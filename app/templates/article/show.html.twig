@@ -212,6 +212,10 @@
     @media (max-width: 767px) {
         .art-content { font-size: 17px; }
     }
+
+    /* Fiche artiste + pilule Brun « Voir sur BazaArt » (porte vers la plateforme). */
+    .art-artist-sheet { margin-bottom: 10px; }
+    .art-artist-link { background: var(--space-bg); color: var(--space-ink); border-color: var(--space-bg); margin-bottom: 22px; }
 </style>
 {% endblock %}
 
@@ -277,7 +281,7 @@
                 {# Rubrique de l'article, cliquable vers sa page. Sans rubrique
                    (articles antérieurs), l'en-tête reste en Bleu Caraïbe. #}
                 {% if article.rubrique %}
-                    <a href="{{ path('app_article_rubrique', {rubrique: article.rubrique.value}) }}" style="color:inherit;">{{ article.rubrique.label }}</a>
+                    <a href="{{ path('app_article_rubrique', {rubrique: article.rubrique.value}) }}" style="color:inherit;">{{ article.rubrique.label }}</a>{% if article.discipline %} · {{ article.discipline.name }}{% endif %}
                 {% endif %}
                 {# publishedAt est null pour un brouillon jamais publié : on le dit. #}
                 {% if article.publishedAt %}
@@ -309,6 +313,23 @@
 
         {# ── 02 · FICHE EN MONO (colonne de gauche) ──────────────────────────── #}
         <aside class="art-side" aria-label="À propos de cet article">
+            {# Fiche de l'artiste présenté·e (annexe C du média) : infos lisibles
+               d'un coup d'œil + lien vers son profil sur la plateforme.
+               Affichée seulement si l'article est rattaché à un profil artiste. #}
+            {% if article.featuredArtist %}
+                {% set fa = article.featuredArtist %}
+                <ul class="kit-sheet art-artist-sheet">
+                    <li><span class="art-sheet__key">Fiche artiste :</span> {{ fa.displayName }}</li>
+                    {% if fa.location %}
+                        <li><span class="art-sheet__key">Basé·e :</span> {{ fa.location }}</li>
+                    {% endif %}
+                    {% if fa.disciplines is not empty %}
+                        <li><span class="art-sheet__key">Disciplines :</span> {{ fa.disciplines|map(d => d.name)|join(', ') }}</li>
+                    {% endif %}
+                </ul>
+                <a class="pill art-artist-link" data-space="espace" href="{{ path('app_artist_profile_public', {id: fa.id}) }}">Voir sur BazaArt ↗</a>
+            {% endif %}
+
             <ul class="kit-sheet">
                 {% if authorName %}
                     <li><span class="art-sheet__key">Par :</span> {{ authorName }}</li>

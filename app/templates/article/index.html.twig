@@ -99,7 +99,12 @@
     @media (max-width: 599px)  { .art-grid { grid-template-columns: minmax(0, 1fr); gap: 24px; } }
 
     /* Menu des rubriques, sous l'en-tête. Le point reprend la couleur de la rubrique. */
-    .art-rubriques { margin: 18px 0 26px; }
+    .art-rubriques { margin: 18px 0 14px; }
+    /* Filtres : la rangée de disciplines, puis artiste + date sur une ligne. */
+    .art-filters { display: grid; gap: 10px; margin: 0 0 26px; }
+    .art-filters .kit-label { align-self: center; }
+    .art-filters__form { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .art-filters__form select { width: auto; min-width: 180px; padding: 6px 30px 6px 14px; border-radius: 999px; font-family: var(--mono); font-size: 11px; letter-spacing: .06em; text-transform: uppercase; }
     .art-rubriques__dot { background: var(--space-bg); }
     .pill--solid .art-rubriques__dot { box-shadow: 0 0 0 1px var(--papier); }
 </style>
@@ -150,6 +155,61 @@
     {% endfor %}
 </nav>
 
+{# ── FILTRES : discipline (pilules), artiste et date (listes) ────────────────
+   Tout passe par l'URL (?discipline=…&artiste=…&date=AAAA-MM) : un filtre se
+   partage par simple lien et fonctionne sans JavaScript. ArticleService nettoie
+   les valeurs et ne propose que des choix qui ont au moins un article.
+   `listUrl` = la page courante (index général ou rubrique), sans filtre. #}
+{% set listUrl = rubrique ? path('app_article_rubrique', {rubrique: rubrique.value}) : path('app_article_index') %}
+{% set activeFilters = filters|filter(v => v is not null) %}
+{% if disciplines is not empty or artists is not empty or months|length > 1 or activeFilters is not empty %}
+<div class="art-filters">
+    {% if disciplines is not empty %}
+        <div class="pill-row pill-scroll" role="group" aria-label="Filtrer par discipline">
+            <span class="kit-label">Filtrer :</span>
+            <a class="pill{{ filters.discipline ? '' : ' pill--solid' }}"
+               href="{{ listUrl }}{{ activeFilters|filter((v, k) => k != 'discipline') is not empty ? '?' ~ activeFilters|filter((v, k) => k != 'discipline')|url_encode : '' }}">Tout</a>
+            {% for d in disciplines %}
+                <a class="pill{{ filters.discipline == d.id ? ' pill--solid' : '' }}"
+                   href="{{ listUrl }}?{{ activeFilters|merge({discipline: d.id})|url_encode }}"
+                   {{ filters.discipline == d.id ? 'aria-current="true"' : '' }}>{{ d.name }}</a>
+            {% endfor %}
+        </div>
+    {% endif %}
+
+    {% if artists is not empty or months|length > 1 or filters.artiste or filters.date %}
+        {# Artiste et date : deux listes dans un petit formulaire GET. Le filtre
+           discipline en cours est conservé par le champ caché. #}
+        <form class="art-filters__form" method="get" action="{{ listUrl }}">
+            {% if filters.discipline %}<input type="hidden" name="discipline" value="{{ filters.discipline }}">{% endif %}
+            {% if artists is not empty %}
+                <label class="sr-only" for="art-filter-artist">Filtrer par artiste</label>
+                <select id="art-filter-artist" name="artiste">
+                    <option value="">Tous les artistes</option>
+                    {% for a in artists %}
+                        <option value="{{ a.id }}"{{ filters.artiste == a.id ? ' selected' : '' }}>{{ a.displayName }}</option>
+                    {% endfor %}
+                </select>
+            {% endif %}
+            {% if months is not empty %}
+                {% set monthNames = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'] %}
+                <label class="sr-only" for="art-filter-date">Filtrer par date</label>
+                <select id="art-filter-date" name="date">
+                    <option value="">Toutes les dates</option>
+                    {% for m in months %}
+                        <option value="{{ m|date('Y-m') }}"{{ filters.date == m|date('Y-m') ? ' selected' : '' }}>{{ monthNames[m|date('n') - 1]|capitalize }} {{ m|date('Y') }}</option>
+                    {% endfor %}
+                </select>
+            {% endif %}
+            <button type="submit" class="pill pill--solid">Filtrer</button>
+            {% if activeFilters is not empty %}
+                <a class="pill" href="{{ listUrl }}">Effacer les filtres</a>
+            {% endif %}
+        </form>
+    {% endif %}
+</div>
+{% endif %}
+
 {% if articles|length > 0 %}
 
     {# Compteur visible, en mono (comme « 42 doses » sur la maquette). #}
@@ -178,7 +238,7 @@
                     {% endif %}
 
                     <span class="kit-label art-item__label">
-                        {% if article.rubrique %}{{ article.rubrique.label }} · {% endif %}
+                        {% if article.rubrique %}{{ article.rubrique.label }} · {% endif %}{% if article.discipline %}{{ article.discipline.name }} · {% endif %}
                         <time datetime="{{ article.publishedAt|date('Y-m-d') }}">{{ article.publishedAt|date('d.m.Y') }}</time>
                     </span>
                     <h2 class="art-item__title">{{ article.title }}</h2>
@@ -200,7 +260,7 @@
                 <li>
                     <a href="{{ path('app_article_show', {slug: article.slug}) }}" class="art-item">
                         <span class="kit-label art-item__label">
-                            {% if article.rubrique %}{{ article.rubrique.label }} · {% endif %}
+                            {% if article.rubrique %}{{ article.rubrique.label }} · {% endif %}{% if article.discipline %}{{ article.discipline.name }} · {% endif %}
                             <time datetime="{{ article.publishedAt|date('Y-m-d') }}">{{ article.publishedAt|date('d.m.Y') }}</time>
                         </span>
                         <h2 class="art-item__title">{{ article.title }}</h2>
@@ -215,7 +275,7 @@
     {# ── ÉTAT VIDE : aucun article publié ────────────────────────────────────── #}
     <div class="art-empty">
         <h2 class="kit-title kit-title--sm">Aucun article <em>pour l'instant</em></h2>
-        <p>{{ rubrique ? 'Rien dans cette rubrique pour le moment.' : 'Les analyses et ressources arrivent bientôt.' }}</p>
+        <p>{{ filters|filter(v => v is not null) is not empty ? 'Aucun article ne correspond à ces filtres.' : (rubrique ? 'Rien dans cette rubrique pour le moment.' : 'Les analyses et ressources arrivent bientôt.') }}</p>
         {% if is_granted('ROLE_ADMIN') %}
             <a href="{{ path('app_article_new') }}" class="pill pill--solid pill--lg">Écrire le premier article</a>
         {% endif %}

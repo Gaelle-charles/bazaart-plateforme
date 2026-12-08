@@ -214,6 +214,32 @@
                         {% endfor %}
                     </select>
                 </div>
+
+                {# Discipline et artiste : facultatifs. Ils alimentent les filtres
+                   « par discipline » et « par artiste » du média, et l'artiste
+                   choisi a sa fiche affichée à côté de l'article. #}
+                {% set currentDiscipline = formData['discipline'] ?? (article and article.discipline ? article.discipline.id : '') %}
+                <div class="art-field">
+                    <label for="art-discipline">Discipline (facultatif)</label>
+                    <select id="art-discipline" name="discipline">
+                        <option value="">Aucune</option>
+                        {% for d in disciplines %}
+                            <option value="{{ d.id }}"{{ currentDiscipline == d.id ? ' selected' : '' }}>{{ d.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                {% set currentArtist = formData['featured_artist'] ?? (article and article.featuredArtist ? article.featuredArtist.id : '') %}
+                <div class="art-field">
+                    <label for="art-artist">Artiste présenté·e dans l'article (facultatif)</label>
+                    <select id="art-artist" name="featured_artist">
+                        <option value="">Aucun·e</option>
+                        {% for a in artists %}
+                            <option value="{{ a.id }}"{{ currentArtist == a.id ? ' selected' : '' }}>{{ a.displayName }}</option>
+                        {% endfor %}
+                    </select>
+                    <span class="art-form-hint">Seuls les artistes inscrits sur BazaArt apparaissent ici.</span>
+                </div>
             </div>
         </div>
 

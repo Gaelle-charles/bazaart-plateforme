@@ -95,6 +95,27 @@ class Article
     private ?ArticleRubrique $rubrique = null;
 
     /**
+     * Discipline artistique dont parle l'article (arts visuels, musique, danse…).
+     * Sert au filtre « par discipline » du média. Facultative.
+     * onDelete SET NULL : si une discipline est supprimée du référentiel,
+     * l'article est conservé, simplement sans discipline.
+     */
+    #[ORM\ManyToOne(targetEntity: Discipline::class)]
+    #[ORM\JoinColumn(nullable: true, onDelete: 'SET NULL')]
+    private ?Discipline $discipline = null;
+
+    /**
+     * Artiste de la plateforme à qui l'article est consacré (portrait, interview…).
+     * À ne pas confondre avec $author, qui est la personne qui ÉCRIT l'article.
+     * Sert au filtre « par artiste » et à la fiche artiste affichée à côté du
+     * texte, avec le lien « Voir sur BazaArt ». Facultatif.
+     * onDelete SET NULL : si le profil est supprimé (RGPD), l'article reste.
+     */
+    #[ORM\ManyToOne(targetEntity: ArtistProfile::class)]
+    #[ORM\JoinColumn(nullable: true, onDelete: 'SET NULL')]
+    private ?ArtistProfile $featuredArtist = null;
+
+    /**
      * Date de publication effective (quand le statut passe à 'published').
      * Null si l'article est encore en brouillon.
      */
@@ -121,6 +142,30 @@ class Article
     }
 
     // --- Getters / Setters ---
+
+    public function getDiscipline(): ?Discipline
+    {
+        return $this->discipline;
+    }
+
+    public function setDiscipline(?Discipline $discipline): static
+    {
+        $this->discipline = $discipline;
+
+        return $this;
+    }
+
+    public function getFeaturedArtist(): ?ArtistProfile
+    {
+        return $this->featuredArtist;
+    }
+
+    public function setFeaturedArtist(?ArtistProfile $featuredArtist): static
+    {
+        $this->featuredArtist = $featuredArtist;
+
+        return $this;
+    }
 
     public function getRubrique(): ?ArticleRubrique
     {
