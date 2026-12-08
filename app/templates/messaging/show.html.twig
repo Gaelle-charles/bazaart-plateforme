@@ -61,8 +61,10 @@
 .msg-bubble--mine   { align-self: flex-end;   align-items: flex-end; }   /* les miens, à droite */
 .msg-bubble--theirs { align-self: flex-start; align-items: flex-start; } /* les reçus, à gauche */
 .msg-bubble__author { margin-bottom: 4px; font-family: var(--mono); font-size: 10px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-mute); }
-/* pre-wrap : préserve les retours à la ligne du texte saisi. */
-.msg-bubble__content { padding: 10px 15px; border-radius: var(--radius-md); font-size: 16px; line-height: 1.45; white-space: pre-wrap; word-break: break-word; }
+/* Pas de white-space: pre-wrap ici : le filtre Twig |nl2br pose déjà un <br> à
+   chaque retour à la ligne, et pre-wrap afficherait en plus l'indentation du
+   gabarit (un grand vide en haut à gauche de chaque bulle). */
+.msg-bubble__content { padding: 10px 15px; border-radius: var(--radius-md); font-size: 16px; line-height: 1.45; overflow-wrap: anywhere; }
 /* Le coin « côté auteur » est moins arrondi : on voit d'où part la bulle. */
 .msg-bubble--mine .msg-bubble__content   { background: var(--lavande);  color: var(--prune); border-bottom-right-radius: 4px; }
 .msg-bubble--theirs .msg-bubble__content { background: var(--papier-2); color: var(--cafe);  border-bottom-left-radius: 4px; }
@@ -81,7 +83,7 @@
 
 @media (max-width: 768px) {
     /* Sur mobile : on laisse aussi la place de la barre d'onglets du bas. */
-    .msg-conv-wrapper { height: calc(100vh - 230px); height: calc(100dvh - 230px); max-height: none; }
+    .msg-conv-wrapper { height: calc(100vh - 250px); height: calc(100dvh - 250px); max-height: none; }
     .msg-bubble { max-width: 86%; }
     .msg-conv-sep { display: none; }
 }

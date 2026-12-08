@@ -3,290 +3,97 @@
 {#
  # artist_profile/directory.html.twig — Annuaire des artistes
  #
- # Thème : Street (--ink, --accent lime, Archivo Black, border-radius 0)
+ # DESIGN : kit du site.
+ #   - En-tête plein Brun (« Mon espace », picto gobelet) : il porte le seul <h1>.
+ #   - « Le bento pour respirer » : une tuile en contour par artiste, avatar rond,
+ #     nom en italique serif (les noms d'artistes sont LE mot en italique du kit),
+ #     disciplines en pilules, ville en étiquette mono.
  # Route : app_artist_profile_directory
  #
  # Variables reçues du contrôleur :
  #   - profiles : ArtistProfile[] (tableau d'objets ArtistProfile)
  #
- # Structure :
- #   - En-tête avec titre géant + compteur
- #   - (Pas de filtre discipline en V1 — non implémenté côté back)
- #   - Grille de cartes artistes : 3 col desktop, 2 col tablet, 1 col mobile
- #   - État vide si aucun profil
+ # (Pas de filtre par discipline en V1 — non implémenté côté back.)
  #}
 
 {% block title %}Annuaire des artistes — BazaArt{% endblock %}
 {% block page_title %}Annuaire{% endblock %}
 
-{#
-    ── H1 unique : topbar comme titre principal ───────────────────────────────
-    Cette page n'a pas de hero photo ni de <h1> dans son contenu.
-    On surcharge topbar_element pour que la topbar soit un <h1> (WCAG 1.3.1 / SEO).
-#}
-{% block topbar_element %}<h1 class="topbar__title">Annuaire</h1>{% endblock %}
-
 {% block stylesheets %}
 {{ parent() }}
 {#
-   Préfixe CSS : .dir- (directory)
-   Toutes les classes de ce template commencent par .dir- pour isolation.
+   Préfixe CSS : .dir- (directory), pour ne pas heurter les classes .ap- des
+   pages de profil ni celles du kit.
 #}
 <style>
 
-/* ============================================================
-   EN-TÊTE DE L'ANNUAIRE
-   Titre display + sous-titre mono + compteur
-   ============================================================ */
+/* ── Grille : 3 colonnes sur ordinateur, 2 sur tablette, 1 sur mobile ── */
+.dir-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
 
-.dir-header {
-    border-bottom: 1px solid var(--ink);
-    padding-bottom: var(--space-lg);
-    margin-bottom: var(--space-xl);
-}
+/* Une carte = une tuile en contour (.tile.tile--outline du kit), cliquable en entier. */
+.dir-card { min-height: 220px; gap: 14px; transition: background var(--transition-fast), transform .18s ease; }
+.dir-card:hover { background: var(--papier-2); }
 
-/* Titre principal — Archivo Black, très grand, uppercase */
-.dir-title {
-    font-family: var(--display);
-    font-size: clamp(40px, 6vw, 80px);
-    text-transform: uppercase;
-    line-height: .9;
-    color: var(--ink);
-    margin: 0 0 var(--space-sm) 0;
-    letter-spacing: -.02em;
-}
-
-/* Sous-titre en mono — style "label machine" */
-.dir-subtitle {
-    font-family: var(--mono);
-    font-size: 12px;
-    color: var(--ink-mute);
-    letter-spacing: .1em;
-    text-transform: uppercase;
-}
-
-/* Compteur de membres — mis en avant avec un fond accent */
-.dir-count {
-    display: inline-block;
-    margin-top: var(--space-md);
-    padding: 4px 10px;
-    background: var(--accent);    /* lime */
-    font-family: var(--mono);
-    font-size: 11px;
-    font-weight: 700;
-    letter-spacing: .06em;
-    text-transform: uppercase;
-    color: var(--ink);
-}
-
-/* ============================================================
-   GRILLE DE CARTES
-   Système de bordures partagées pour créer un tableau cohérent.
-   Technique : toutes les cartes ont border-right + border-bottom,
-   et le container a border-left + border-top → résultat = grille.
-   ============================================================ */
-
-.dir-grid {
-    /* Les bordures extérieures sont portées par le container */
-    border-top: 1px solid var(--ink);
-    border-left: 1px solid var(--ink);
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-}
-
-/* Chaque carte artiste */
-.dir-card {
-    /* Les bordures internes ferment les cases de la grille */
-    border-right: 1px solid var(--ink);
-    border-bottom: 1px solid var(--ink);
-    padding: var(--space-lg);
-    text-decoration: none;
-    color: inherit;
-    display: block;
-    background: var(--bg);
-    /* Transition pour l'effet hover */
-    transition: background var(--transition-fast);
-    /* position relative pour le hover indicator */
-    position: relative;
-    overflow: hidden;
-}
-
-/* Hover : fond légèrement plus sombre + bande accent en haut */
-.dir-card:hover {
-    background: var(--bg-alt);
-}
-/* Petite barre lime en haut de la carte au hover (style affiche) */
-.dir-card::before {
-    content: '';
-    position: absolute;
-    top: 0;
-    left: 0;
-    right: 0;
-    height: 3px;
-    background: var(--accent);
-    transform: scaleX(0);
-    transform-origin: left;
-    transition: transform var(--transition-normal);
-}
-.dir-card:hover::before {
-    transform: scaleX(1);
-}
-
-/* Carré initiales — fond lime, coins francs, mono */
+/* Avatar rond : initiales sur Moutarde. */
 .dir-card__avatar {
-    width: 48px;
-    height: 48px;
-    background: var(--accent);
-    color: var(--ink);
+    width: 52px;
+    height: 52px;
+    border-radius: 50%;
+    background: var(--moutarde);
+    color: var(--cafe);
+    font-family: var(--display);
+    font-weight: 800;
+    font-size: 18px;
     display: flex;
     align-items: center;
     justify-content: center;
-    font-family: var(--mono);
-    font-size: 16px;
-    font-weight: 700;
-    letter-spacing: .04em;
-    margin-bottom: var(--space-md);
     flex-shrink: 0;
 }
 
-/* Nom de l'artiste — Archivo Black */
+/* Nom : italique serif, grand. overflow-wrap évite qu'un long pseudo déborde. */
 .dir-card__name {
-    font-family: var(--display);
-    font-size: 18px;
-    text-transform: uppercase;
-    line-height: 1;
-    color: var(--ink);
-    margin-bottom: var(--space-sm);
-    letter-spacing: -.01em;
-    /* Empêche les noms très longs de déborder */
-    word-break: break-word;
+    font-family: var(--serif);
+    font-style: italic;
+    font-size: clamp(30px, 3vw, 42px);
+    line-height: .95;
+    letter-spacing: -.02em;
+    overflow-wrap: anywhere;
 }
+.dir-card__location { margin-top: auto; }
 
-/* Chips de disciplines */
-.dir-card__chips {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 4px;
-    margin-bottom: var(--space-sm);
-}
-.dir-chip {
-    padding: 3px 7px;
-    font-family: var(--mono);
-    font-size: 9px;
-    font-weight: 700;
-    letter-spacing: .06em;
-    text-transform: uppercase;
-    background: var(--ink);
-    color: var(--accent);       /* lime sur noir — lisible et graphique */
-}
+/* État vide : tuile en contour, centrée. */
+.dir-empty { border: 1px solid var(--cafe); border-radius: var(--radius-lg); padding: 40px 28px; text-align: center; }
+.dir-empty p { max-width: 46ch; margin: 12px auto 18px; color: var(--ink-mute); }
 
-/* Ville en mono, atténuée */
-.dir-card__location {
-    font-family: var(--mono);
-    font-size: 10px;
-    color: var(--ink-mute);
-    letter-spacing: .06em;
-    text-transform: uppercase;
-    margin-top: var(--space-xs);
-}
+@media (max-width: 1023px) { .dir-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 599px)  { .dir-grid { grid-template-columns: minmax(0, 1fr); } .dir-card { min-height: 0; } }
 
-/* ============================================================
-   ÉTAT VIDE
-   ============================================================ */
-
-.dir-empty {
-    border: 1px solid var(--ink);
-    padding: var(--space-3xl) var(--space-xl);
-    text-align: center;
-    background: var(--bg);
-}
-.dir-empty__title {
-    font-family: var(--display);
-    font-size: 24px;
-    text-transform: uppercase;
-    color: var(--ink);
-    margin-bottom: var(--space-sm);
-}
-.dir-empty__text {
-    font-family: var(--mono);
-    font-size: 12px;
-    color: var(--ink-mute);
-    letter-spacing: .06em;
-    margin-bottom: var(--space-xl);
-}
-
-/* Bouton CTA — fond lime, texte noir */
-.dir-btn-cta {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    padding: var(--btn-padding);
-    font-family: var(--body);
-    font-size: var(--btn-font-size);
-    font-weight: var(--btn-font-weight);
-    letter-spacing: var(--btn-letter-spacing);
-    text-transform: uppercase;
-    text-decoration: none;
-    background: var(--accent);
-    color: var(--ink);
-    border: 1px solid var(--ink);
-    transition: box-shadow var(--transition-fast);
-}
-.dir-btn-cta:hover {
-    box-shadow: var(--shadow-offset-sm);
-}
-
-/* ============================================================
-   RESPONSIVE
-   3 colonnes → 2 colonnes (tablet) → 1 colonne (mobile)
-   ============================================================ */
-@media (max-width: 900px) {
-    .dir-grid {
-        grid-template-columns: repeat(2, 1fr);
-    }
-}
-@media (max-width: 540px) {
-    .dir-grid {
-        grid-template-columns: 1fr;
-    }
-    .dir-title {
-        font-size: 36px;
-    }
-}
 </style>
 {% endblock %}
 
 {% block content %}
 
-{# ── EN-TÊTE ──────────────────────────────────────────────────────────────── #}
-<div class="dir-header">
-    <h2 class="dir-title">Annuaire</h2>
-    <p class="dir-subtitle">les artistes de la communauté</p>
-
-    {% if profiles is not empty %}
-        {#
-           Compteur dynamique avec accord en genre et nombre.
-           L'opérateur ternaire ?: gère le pluriel simplement.
-        #}
-        <div class="dir-count">
-            {{ profiles|length }}
-            artiste{{ profiles|length > 1 ? 's' : '' }}
-            inscrit{{ profiles|length > 1 ? 's' : '' }}
-        </div>
-    {% endif %}
-</div>
-
-{# ── GRILLE OU ÉTAT VIDE ─────────────────────────────────────────────────── #}
+{# ── En-tête plein Brun : titre + nombre d'artistes ───────────────────────── #}
+{#
+   Le compteur passe dans la phrase d'accroche. Accord du pluriel :
+   1 artiste inscrit / N artistes inscrits.
+#}
+{% set dirCount = profiles is not empty
+    ? profiles|length ~ ' artiste' ~ (profiles|length > 1 ? 's' : '') ~ ' inscrit' ~ (profiles|length > 1 ? 's' : '')
+    : '' %}
+{% include '_page_hero.html.twig' with {
+    title_html: 'ANNU<em>aire</em>',
+    eyebrow:    'Les artistes de la communauté',
+    subtitle:   dirCount
+} only %}
 
 {% if profiles is empty %}
 
-    {# Aucun profil artiste n'existe encore #}
+    {# Aucun artiste inscrit : message + lien pour créer son profil #}
     <div class="dir-empty">
-        <div class="dir-empty__title">Pas encore d'artiste</div>
-        <p class="dir-empty__text">
-            Soyez le premier à rejoindre l'annuaire.
-        </p>
-        <a href="{{ path('app_artist_profile_edit') }}" class="dir-btn-cta">
+        <h2 class="kit-title kit-title--sm">Pas encore d'<em>artiste</em></h2>
+        <p>Soyez le premier à rejoindre l'annuaire.</p>
+        <a href="{{ path('app_artist_profile_edit') }}" class="pill pill--lg pill--solid pill--bold dir-btn-cta">
             Créer mon profil artiste →
         </a>
     </div>
@@ -297,45 +104,39 @@
 
         {% for profile in profiles %}
             {#
-               Chaque carte est un lien vers le profil public de l'artiste.
-               Route : app_artist_profile_public prend {id: profile.id}
-               (confirmé dans ArtistProfileController::publicShow()).
-
-               role="listitem" sur chaque lien pour l'accessibilité —
-               le role="list" du container déclare une liste de fiches.
+               Chaque carte est un lien <a> : toute la surface est cliquable, sans JS.
+               role="listitem" indique aux lecteurs d'écran que c'est un élément de la
+               liste ; aria-label résume la carte (nom + ville).
             #}
             <a href="{{ path('app_artist_profile_public', {id: profile.id}) }}"
-               class="dir-card"
+               class="tile tile--outline dir-card"
                role="listitem"
                aria-label="{{ profile.displayName }}{% if profile.location %}, {{ profile.location }}{% endif %}">
 
-                {# Carré initiales : 2 premières lettres du nom en majuscules #}
+                {# Avatar : initiales (2 premières lettres du nom, en majuscules) #}
                 <div class="dir-card__avatar" aria-hidden="true">
                     {{ profile.displayName|slice(0, 2)|upper }}
                 </div>
 
-                {# Nom en Archivo Black uppercase #}
                 <div class="dir-card__name">{{ profile.displayName }}</div>
 
-                {# Disciplines en chips #}
+                {# Disciplines : 3 au plus, puis « +N » #}
                 {% if profile.disciplines|length > 0 %}
-                    <div class="dir-card__chips">
-                        {# On affiche au max 3 disciplines pour garder la carte compacte #}
+                    <div class="pill-row dir-card__chips">
                         {% for discipline in profile.disciplines|slice(0, 3) %}
-                            <span class="dir-chip">{{ discipline.name }}</span>
+                            <span class="pill pill--static dir-chip">{{ discipline.name }}</span>
                         {% endfor %}
-                        {# Si plus de 3 disciplines, on indique le surplus #}
                         {% if profile.disciplines|length > 3 %}
-                            <span class="dir-chip" style="background: var(--bg-alt); color: var(--ink-mute);">
+                            <span class="pill pill--static dir-chip">
                                 +{{ profile.disciplines|length - 3 }}
                             </span>
                         {% endif %}
                     </div>
                 {% endif %}
 
-                {# Ville si disponible #}
+                {# Localisation — affichée seulement si renseignée #}
                 {% if profile.location %}
-                    <div class="dir-card__location">{{ profile.location }}</div>
+                    <div class="kit-label dir-card__location">{{ profile.location }}</div>
                 {% endif %}
 
             </a>

@@ -71,8 +71,9 @@
     /* ── Onglets de filtre — pilules mono capitales ── */
     .adm-filter-tabs {
         display: flex;
-        gap: 0;
-        border: 1px solid var(--ink);
+        /* Pilules séparées (kit) : plus de cadre commun, un filet par onglet. */
+        gap: 6px;
+        flex-wrap: wrap;
         margin-bottom: 20px;
         /* inline-flex pour que la largeur épouse le contenu, pas le full-width */
         width: fit-content;
@@ -91,12 +92,11 @@
         text-decoration: none;
         color: var(--ink);
         background: var(--bg);
-        border-right: 1px solid var(--ink);
+        border: 1px solid var(--ink);
         transition: background var(--transition-fast);
         border-radius: var(--radius-full);
     }
-    .adm-filter-tab:last-child { border-right: none; }
-    .adm-filter-tab:hover { background: var(--bg-alt); }
+        .adm-filter-tab:hover { background: var(--bg-alt); }
     /* Onglet actif : fond ink, texte accent */
     .adm-filter-tab--active {
         background: var(--ink);

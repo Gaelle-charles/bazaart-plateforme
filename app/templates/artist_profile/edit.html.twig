@@ -3,7 +3,7 @@
 {#
  # artist_profile/edit.html.twig — Formulaire d'édition du profil artiste
  #
- # Thème : Street (--ink, --accent lime, Archivo Black, border-radius 0)
+ # DESIGN : kit du site (formulaire sur Papier, sections à filets, pilules).
  # Utilisé pour :
  #   - La création initiale du profil (profile = null)
  #   - La modification d'un profil existant (profile = ArtistProfile)
@@ -35,317 +35,139 @@
 #}
 <style>
 
-/* ============================================================
-   CONTENEUR PRINCIPAL
-   Formulaire centré, max 720px — confort de lecture optimal
-   pour les formulaires longs (recommandation UX).
-   ============================================================ */
+/* ================================================================
+   ÉDITION DU PROFIL ARTISTE — formulaire (kit du site)
+   Page de travail de « Mon espace » : sur Papier, en colonne étroite.
+   Sections numérotées séparées par un filet Café, champs aux coins
+   arrondis (10 px), disciplines en pilules, « Enregistrer » en pilule pleine.
+================================================================ */
 
-.ap-edit-container {
-    max-width: 720px;
-    /* margin: 0 auto centrerait le container si la page avait un
-       padding symétrique — ici l'app-content gère l'alignement */
-}
+/* Colonne étroite : un formulaire long se lit mieux sur une largeur courte. */
+.ap-edit-container { max-width: 720px; }
 
-/* Titre principal du formulaire */
+/* Sous-titre de la page (le <h1> est dans la barre de titre du layout). */
 .ap-edit-title {
-    font-family: var(--display);     /* Archivo Black */
-    font-size: clamp(28px, 4vw, 42px);
+    margin: 0 0 24px;
+    font-family: var(--display);
+    font-weight: 800;
+    font-size: clamp(34px, 4.4vw, 60px);
+    line-height: .92;
+    letter-spacing: -.035em;
     text-transform: uppercase;
-    line-height: .95;
-    color: var(--ink);
-    margin-bottom: var(--space-xl);
-    letter-spacing: -.01em;
 }
 
-/* ============================================================
-   SECTIONS DE FORMULAIRE
-   Chaque groupe thématique dans une carte bordée 1px
-   ============================================================ */
-
-/* Carte de section — même esthétique que les ap-card de show.html.twig */
-.ap-edit-section {
-    border: 1px solid var(--ink);
-    background: var(--bg);
-    margin-bottom: var(--space-lg);
-    /* overflow hidden pour que le header ait un fond pleine largeur */
-    overflow: hidden;
-}
-
-/* En-tête de section : fond noir, texte crème, mono uppercase */
+/* ── Une section = un filet + un titre en capitales ── */
+.ap-edit-section { border-top: 1.5px solid var(--cafe); padding: 14px 0 28px; }
 .ap-edit-section__header {
-    background: var(--ink);
-    color: var(--accent);            /* lime sur noir = lisible et graphique */
-    padding: var(--space-sm) var(--space-lg);
-    font-family: var(--mono);
-    font-size: 10px;
-    font-weight: 700;
-    letter-spacing: .12em;
+    margin-bottom: 18px;
+    font-family: var(--display);
+    font-weight: 800;
+    font-size: 22px;
+    line-height: 1;
+    letter-spacing: -.02em;
     text-transform: uppercase;
 }
 
-/* Corps de la section */
-.ap-edit-section__body {
-    padding: var(--space-lg);
-}
-
-/* ============================================================
-   COMPOSANTS DE FORMULAIRE
-   Labels + inputs dans le style Street :
-   bords francs, focus lime, labels mono uppercase
-   ============================================================ */
-
-/* Groupe label + champ */
-.ap-field {
-    margin-bottom: var(--space-lg);
-}
+/* ── Champs ── */
+.ap-field { margin-bottom: 20px; }
 .ap-field:last-child { margin-bottom: 0; }
-
-/* Label en mono uppercase — même style que les eyebrow labels */
 .ap-label {
     display: block;
-    font-family: var(--mono);
-    font-size: var(--label-font-size);          /* 11px */
-    font-weight: var(--label-font-weight);      /* 700 */
-    letter-spacing: var(--label-letter-spacing); /* .08em */
-    text-transform: uppercase;
-    color: var(--ink-mute);
-    margin-bottom: var(--space-xs);
-}
-
-/* Champ texte / url */
-.ap-input {
-    display: block;
-    width: 100%;
-    padding: var(--input-padding);             /* 10px 12px */
-    font-family: var(--body);
-    font-size: var(--input-font-size);         /* 13px */
-    color: var(--ink);
-    background: var(--input-bg);              /* var(--bg) = crème */
-    border: var(--input-border);              /* 1px solid var(--line) */
-    /* border-radius: 0 → bords francs */
-    outline: none;
-    transition: border var(--transition-fast);
-    box-sizing: border-box;
-}
-.ap-input:focus {
-    /* Bordure lime au focus — indicateur visuel clair (accessibilité WCAG AA) */
-    border: var(--input-border-focus);         /* 2px solid var(--accent) */
-}
-.ap-input::placeholder {
-    color: var(--ink-mute);
-    opacity: .6;
-}
-
-/* Textarea — même style que input, hauteur variable */
-.ap-textarea {
-    /* Héritage complet des styles .ap-input */
-    display: block;
-    width: 100%;
-    padding: var(--input-padding);
-    font-family: var(--body);
-    font-size: var(--input-font-size);
-    color: var(--ink);
-    background: var(--input-bg);
-    border: var(--input-border);
-    outline: none;
-    transition: border var(--transition-fast);
-    box-sizing: border-box;
-    /* resize vertical uniquement — évite de casser le layout en horizontal */
-    resize: vertical;
-    line-height: 1.65;
-    min-height: 120px;
-}
-.ap-textarea:focus {
-    border: var(--input-border-focus);
-}
-.ap-textarea::placeholder {
-    color: var(--ink-mute);
-    opacity: .6;
-}
-
-/* Champ file — style minimal cohérent avec le thème */
-.ap-input-file {
-    display: block;
+    margin-bottom: 6px;
     font-family: var(--mono);
     font-size: 11px;
-    color: var(--ink-mute);
-    cursor: pointer;
+    letter-spacing: .08em;
+    text-transform: uppercase;
 }
+.ap-label span[aria-hidden] { color: var(--piment); }   /* astérisque « obligatoire » */
+
+.ap-input,
+.ap-textarea {
+    width: 100%;
+    padding: 11px 14px;
+    border: 1px solid var(--cafe);
+    border-radius: var(--radius-sm);
+    background: var(--color-input-bg);
+    color: var(--cafe);
+    font-family: var(--body);
+    font-size: 16px;              /* 16 px : évite le zoom automatique d'iOS au focus */
+    box-sizing: border-box;
+}
+.ap-input:focus,
+.ap-textarea:focus { outline: 2px solid var(--piment); outline-offset: 1px; border-color: var(--piment); }
+.ap-input::placeholder,
+.ap-textarea::placeholder { color: var(--ink-faint); }
+.ap-textarea { min-height: 150px; resize: vertical; line-height: 1.5; }
+.ap-field-hint { margin: 6px 0 0; font-size: 14px; line-height: 1.4; color: var(--ink-mute); }
+
+/* Champ fichier : le bouton natif « Parcourir » est habillé en pilule. */
+.ap-input-file { width: 100%; font-family: var(--body); font-size: 15px; color: var(--ink-mute); }
 .ap-input-file::file-selector-button {
-    padding: 6px 12px;
+    margin-right: 12px;
+    padding: 8px 14px;
+    border: 1px solid var(--cafe);
+    border-radius: 999px;
+    background: transparent;
+    color: var(--cafe);
     font-family: var(--mono);
-    font-size: 10px;
-    font-weight: 700;
+    font-size: 11px;
     letter-spacing: .06em;
     text-transform: uppercase;
-    background: var(--ink);
-    color: var(--accent);
-    border: none;
     cursor: pointer;
-    margin-right: var(--space-sm);
+    transition: background var(--transition-fast), color var(--transition-fast);
 }
-.ap-input-file::file-selector-button:hover {
-    background: var(--accent);
-    color: var(--ink);
-}
+.ap-input-file::file-selector-button:hover { background: var(--cafe); color: var(--papier); }
 
-/* Note d'aide sous un champ */
-.ap-field-hint {
-    margin-top: var(--space-xs);
-    font-family: var(--mono);
-    font-size: 10px;
-    color: var(--ink-mute);
-    letter-spacing: .04em;
-}
-
-/* ============================================================
-   BOUTONS D'ACTION
-   ============================================================ */
-
-/* Zone de validation en bas du formulaire */
-.ap-edit-actions {
-    display: flex;
-    align-items: center;
-    gap: var(--space-md);
-    flex-wrap: wrap;
-    margin-top: var(--space-xl);
-}
-
-/* Bouton principal — fond lime, texte noir, pleine largeur sur mobile */
-.ap-btn-save {
+/* ── Disciplines : cases à cocher présentées en pilules ── */
+.ap-disciplines-grid { display: flex; flex-wrap: wrap; gap: 6px; }
+.ap-discipline-item {
+    position: relative;
     display: inline-flex;
     align-items: center;
-    justify-content: center;
-    padding: var(--btn-padding);
-    font-family: var(--body);
-    font-size: var(--btn-font-size);
-    font-weight: var(--btn-font-weight);
-    letter-spacing: var(--btn-letter-spacing);
-    text-transform: uppercase;
-    background: var(--accent);      /* lime */
-    color: var(--ink);
-    border: 1px solid var(--ink);
-    cursor: pointer;
-    transition: box-shadow var(--transition-fast), background var(--transition-fast);
-    /* flex-grow pour occuper l'espace sur mobile */
-}
-.ap-btn-save:hover {
-    box-shadow: var(--shadow-offset-sm);   /* décalage "affiche" au hover */
-}
-
-/* Lien "Annuler" — discret, juste du texte */
-.ap-btn-cancel {
+    padding: 7px 13px;
+    border: 1px solid var(--cafe);
+    border-radius: 999px;
     font-family: var(--mono);
     font-size: 11px;
-    font-weight: 700;
     letter-spacing: .06em;
     text-transform: uppercase;
-    text-decoration: none;
-    color: var(--ink-mute);
-    border-bottom: 1px solid var(--line-soft);
-    padding-bottom: 1px;
-    transition: color var(--transition-fast);
-}
-.ap-btn-cancel:hover { color: var(--ink); }
-
-/* ============================================================
-   DISCIPLINES — Grille de cases à cocher
-   Chaque discipline s'affiche comme un label cliquable
-   avec une case à cocher intégrée, style Street :
-   bords francs, fond lime quand coché.
-   ============================================================ */
-
-/* Grille responsive : 2 colonnes sur mobile, 3 sur desktop */
-.ap-disciplines-grid {
-    display: grid;
-    grid-template-columns: repeat(2, 1fr);
-    gap: var(--space-sm);
-}
-
-@media (min-width: 480px) {
-    .ap-disciplines-grid {
-        grid-template-columns: repeat(3, 1fr);
-    }
-}
-
-/* Label cliquable — tout le bloc est la zone de clic */
-.ap-discipline-item {
-    display: flex;
-    align-items: center;
-    gap: var(--space-xs);
-    padding: 8px 10px;
-    border: 1px solid var(--line);
     cursor: pointer;
-    font-family: var(--body);
-    font-size: 13px;
-    color: var(--ink);
-    /* Transition douce pour le survol / sélection */
-    transition: background var(--transition-fast), border-color var(--transition-fast);
-    /* border-radius: 0 — bords francs du thème Street */
     user-select: none;
+    transition: background var(--transition-fast), color var(--transition-fast);
 }
+.ap-discipline-item:hover { background: var(--papier-2); }
+/* :has() : la pilule devient pleine quand la case qu'elle contient est cochée. */
+.ap-discipline-item:has(input:checked) { background: var(--cafe); color: var(--papier); }
+.ap-discipline-item:has(input:focus-visible) { outline: 2px solid var(--piment); outline-offset: 2px; }
+/* La case native est masquée visuellement mais reste accessible au clavier. */
+.ap-discipline-item input[type="checkbox"] { position: absolute; opacity: 0; width: 0; height: 0; pointer-events: none; }
 
-.ap-discipline-item:hover {
-    border-color: var(--ink);
-    background: var(--bg-alt, #f5f5f0);
-}
-
-/* Quand la case est cochée : fond lime, texte noir — indicateur clair */
-.ap-discipline-item:has(input:checked) {
-    background: var(--accent);    /* lime */
-    border-color: var(--ink);
-}
-
-/* La case à cocher elle-même : on la garde visible mais discrète */
-.ap-discipline-item input[type="checkbox"] {
-    flex-shrink: 0;
-    width: 14px;
-    height: 14px;
-    accent-color: var(--ink);     /* Couleur de la coche — noir sur lime */
-    cursor: pointer;
-}
-
-/* ============================================================
-   APERÇU AVATAR ACTUEL
-   ============================================================ */
-.ap-avatar-preview {
-    width: 56px;
-    height: 56px;
-    object-fit: cover;
-    display: block;
-    margin-bottom: var(--space-md);
-    border: 1px solid var(--ink);
-}
-
-/* Carré initiales (fallback quand pas d'avatar) */
+/* ── Avatar actuel : rond (photo ou initiales sur Moutarde) ── */
+.ap-avatar-preview,
 .ap-avatar-initials {
-    width: 56px;
-    height: 56px;
-    background: var(--accent);
-    color: var(--ink);
+    width: 84px;
+    height: 84px;
+    border-radius: 50%;
+    margin-bottom: 16px;
+}
+.ap-avatar-preview { display: block; object-fit: cover; }
+.ap-avatar-initials {
     display: flex;
     align-items: center;
     justify-content: center;
-    font-family: var(--mono);
-    font-size: 18px;
-    font-weight: 700;
-    margin-bottom: var(--space-md);
-    flex-shrink: 0;
+    background: var(--moutarde);
+    color: var(--cafe);
+    font-family: var(--display);
+    font-weight: 800;
+    font-size: 26px;
 }
 
-/* ============================================================
-   RESPONSIVE
-   ============================================================ */
-@media (max-width: 640px) {
-    .ap-btn-save {
-        width: 100%;
-    }
-    .ap-edit-actions {
-        flex-direction: column;
-        align-items: stretch;
-    }
+/* ── Actions ── */
+.ap-edit-actions { border-top: 1.5px solid var(--cafe); padding-top: 20px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+@media (max-width: 767px) {
+    .ap-edit-actions .pill { flex: 1 1 auto; justify-content: center; }
 }
+
 </style>
 {% endblock %}
 
@@ -354,7 +176,7 @@
 
     {# Titre principal H2 (le H1 est dans la topbar via page_title) #}
     <h2 class="ap-edit-title">
-        {{ profile ? 'Mon profil' : 'Créer mon profil' }}
+        {{ profile ? 'Mon' : 'Créer mon' }} <em>profil</em>
     </h2>
 
     {#
@@ -572,7 +394,7 @@
             <div class="ap-edit-section__body">
 
                 <div class="ap-field">
-                    <p class="ap-field-hint" style="margin-bottom: var(--space-md);">
+                    <p class="ap-field-hint" style="margin:0 0 14px;">
                         Sélectionnez une ou plusieurs disciplines qui correspondent à votre pratique.
                     </p>
 
@@ -640,12 +462,12 @@
 
         {# ── Boutons de validation ── #}
         <div class="ap-edit-actions">
-            <button type="submit" class="ap-btn-save">
+            <button type="submit" class="pill pill--lg pill--solid pill--bold ap-btn-save">
                 Enregistrer →
             </button>
             {# Bouton Annuler uniquement si un profil existe déjà #}
             {% if profile %}
-                <a href="{{ path('app_artist_profile_show') }}" class="ap-btn-cancel">
+                <a href="{{ path('app_artist_profile_show') }}" class="pill pill--lg ap-btn-cancel">
                     Annuler
                 </a>
             {% endif %}

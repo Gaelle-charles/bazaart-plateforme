@@ -14,14 +14,12 @@
  #   $user instanceof User (cf. HomeController::index(), $needsMatchingForm).
  #
  # MARKUP ET DESIGN :
- #   Volet design (ADR-0033 §4) : structure inspirée du hero .feat-head du
- #   prototype "BazaArt - Matching Swipe" (eyebrow + gros titre + sous-titre
- #   + repère "3 étapes") mais avec la charte ACTUELLE du site (jaune doré
- #   --accent, pas les couleurs/fonts du prototype). Ce mur est le tout
+ #   Kit du site : brique « bloc Brun pour toi » (tuile Brun, étiquette mono
+ #   Moutarde, titre avec un mot en italique, deux pilules). Ce mur est le tout
  #   PREMIER écran vu par un visiteur qui clique sur "Matching" : il doit
- #   donner envie de créer un compte, d'où le soin apporté ici.
- #   Les classes .mlw-* sont stylées dans templates/vitrine/index.html.twig
- #   (bloc {% block stylesheets %}, section MUR DE CONNEXION MATCHING).
+ #   donner envie de créer un compte.
+ #   Le CSS est posé dans CE partial (bloc <style> juste avant le markup),
+ #   sous l'identifiant #matching-login-wall.
  #
  # CTA "Se connecter" :
  #   Pointe vers app_login avec ?_target_path=<url de la section matching>.
@@ -99,9 +97,7 @@
 
 <div class="mlw-wrap" id="matching-login-wall">
 
-    {# Eyebrow : réutilise le composant .lp-eyebrow déjà stylé site-wide
-       (petit carré jaune doré + texte mono uppercase) — inspiré du
-       "Fonctionnalité · Matching" du prototype, sans dupliquer de CSS. #}
+    {# Étiquette mono au-dessus du titre (Moutarde sur Brun). #}
     <span class="lp-eyebrow mlw-eyebrow">Fonctionnalit&eacute; &middot; Matching</span>
 
     {#
@@ -125,17 +121,13 @@
 
     <div class="mlw-ctas">
         {#
-            Hiérarchie des CTA selon la charte : le jaune doré (--accent) est
-            réservé à l'action PRINCIPALE. Ici, l'action qu'on veut encourager
-            en priorité est la création de compte (c'est la conversion visée
-            par ce mur) — "S'inscrire" est donc en style plein jaune doré,
-            "Se connecter" (retour d'un utilisateur déjà inscrit) en style
-            outline discret, cohérent avec .lp-btn--outline utilisé ailleurs
-            sur la home (ex. bouton "Connexion" de la nav).
+            Hiérarchie des CTA : l'action à encourager en priorité est la
+            création de compte (c'est la conversion visée par ce mur) →
+            "S'inscrire" est la pilule PLEINE, "Se connecter" (retour d'une
+            personne déjà inscrite) la pilule en contour.
+            Les classes .lp-btn* restent dans le markup (compatibilité avec la
+            page d'accueil) mais l'apparence vient de .mlw-cta ci-dessus.
         #}
-        {# Classes .lp-btn / .lp-btn--accent réutilisées : on hérite gratuitement
-           du hover (translation + ombre) déjà défini pour body.page-home .lp-btn.
-           .mlw-cta reste posée pour le layout propre au mur (largeur mobile, etc). #}
         <a
             href="{{ path('app_register', { intent: 'matching' }) }}"
             class="mlw-cta mlw-cta--register lp-btn lp-btn--accent"

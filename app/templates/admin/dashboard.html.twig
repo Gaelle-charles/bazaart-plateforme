@@ -392,6 +392,9 @@
     }
     @media (max-width: 600px) {
         .adm-kpi-grid { grid-template-columns: 1fr; }
+        /* Empilées : le filet de séparation passe du côté droit au bas de chaque case. */
+        .adm-kpi-cell { border-right: none; border-bottom: 1px solid var(--ink); }
+        .adm-kpi-cell:last-child { border-bottom: none; }
     }
 
 </style>
@@ -701,7 +704,7 @@
            — fond bg-alt (neutre) sinon
         #}
         <div class="adm-block__header"
-             style="{{ pendingCount > 0 ? 'background:var(--accent-2);' : 'background:var(--bg-alt);' }}">
+             style="{{ pendingCount > 0 ? 'background:var(--moutarde);' : 'background:var(--bg-alt);' }}">
             {#
                Icône SVG triangle-warning — remplace l'emoji ⚠
                Triangle équilatéral avec point d'exclamation à l'intérieur

@@ -68,7 +68,9 @@
     */
     .adm-tabs {
         display: flex;
-        border: 1px solid var(--ink);
+        /* Pilules séparées (kit) : plus de cadre commun, un filet par onglet. */
+        gap: 6px;
+        flex-wrap: wrap;
         margin-bottom: 20px;
         width: fit-content;
     }
@@ -79,8 +81,7 @@
         font-weight: 700;
         letter-spacing: .08em;
         text-transform: uppercase;
-        border: none;
-        border-right: 1px solid var(--ink);
+        border: 1px solid var(--ink);
         background: var(--bg-alt);
         color: var(--ink);
         cursor: pointer;
@@ -90,8 +91,7 @@
         transition: background var(--transition-fast);
         border-radius: var(--radius-full);
     }
-    .adm-tab-btn:last-child { border-right: none; }
-    /* Onglet actif : fond noir, texte vert */
+        /* Onglet actif : pilule pleine Café, texte Papier */
     .adm-tab-btn.active {
         background: var(--ink);
         color: var(--papier);
