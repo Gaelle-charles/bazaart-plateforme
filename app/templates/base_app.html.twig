@@ -22,32 +22,24 @@
 
 {% block stylesheets %}
     {{- parent() -}}
-    {#
-        Preload des polices Street utilisées dans l'app connectée.
-        Archivo Black = --display (titres), Space Grotesk = --body (corps).
-        Ces polices sont aussi utilisées dans la nav (déjà chargée via base.html.twig),
-        mais le preload ici accélère leur rendu pour les éléments en dessous de la nav.
-    #}
-    <link rel="preload" href="{{ asset('fonts/archivo-black-400.woff2') }}" as="font" type="font/woff2" crossorigin>
-    <link rel="preload" href="{{ asset('fonts/space-grotesk-400.woff2') }}" as="font" type="font/woff2" crossorigin>
 
     <style>
     /*
-     * Surcharge du body pour le thème Street (pages connectées).
+     * Surcharge du body pour le kit BazaArt (pages connectées).
      * base.html.twig définit body { background: var(--color-bg) } (tokens V1).
      * On force ici les tokens V2 : --bg, --ink, --body — cohérence avec la nav.
      */
     body {
         background: var(--bg, #F2EFE6);
         color: var(--ink, #0D0D0D);
-        font-family: var(--body, 'Space Grotesk', sans-serif);
+        font-family: var(--body, sans-serif);
     }
 
     /*
      * ── TOPBAR SECONDAIRE ──────────────────────────────────────────────
      * Barre affichant le titre de la page courante.
      * Sticky sous la nav principale (top: 64px = hauteur de .nav).
-     * Séparée du contenu par une bordure bas 1px --ink (style Street).
+     * Séparée du contenu par une bordure bas 1px --ink (kit BazaArt).
      */
     /* .topbar / .topbar__title : RETIRÉS (barre sticky de titre supprimée). */
 

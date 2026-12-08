@@ -133,6 +133,8 @@
 @media (max-width: 767px) {
     .reg-hero { padding: 20px 20px 22px; }
     .reg-hero__title { padding-right: 0; }
+    /* En-tête court (écran de statut, sans liste) : le titre laisse la place à la pastille. */
+    .reg-hero:not(:has(.reg-hero__benefits)) .reg-hero__title { padding-right: 76px; }
     .reg-hero__benefits { padding-right: 0; padding-bottom: 64px; }   /* la pastille passe sous la liste */
     .status-screen { padding: 20px; }
     .form-actions .pill, .status-screen__actions .pill { flex: 1 1 auto; justify-content: center; }
