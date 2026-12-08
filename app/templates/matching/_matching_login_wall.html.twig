@@ -44,6 +44,59 @@
 
 {% set matching_section_url = path('app_home') ~ '#swipe-section' %}
 
+{#
+    ── HABILLAGE « KIT DU SITE » DU MUR DE CONNEXION ──────────────────────────
+    Brique « bloc Brun pour toi » du kit (matching = ce qui est pour moi) : une
+    tuile Brun, encre Papier, étiquette mono Moutarde, titre avec un mot en
+    italique, deux pilules. Les sélecteurs commencent par #matching-login-wall :
+    l'identifiant passe devant les anciennes règles .mlw-* / .lp-btn de
+    vitrine/index.html.twig sans !important, et ne touche rien d'autre.
+#}
+<style>
+    #matching-login-wall {
+        max-width: 720px;
+        padding: clamp(24px, 4vw, 40px);
+        border: 0;
+        border-radius: var(--radius-lg);
+        background: var(--brun);
+        color: var(--papier);
+    }
+    /* Étiquette mono Moutarde (on retire le petit carré de .lp-eyebrow). */
+    #matching-login-wall .mlw-eyebrow {
+        display: block; margin: 0 0 14px;
+        font-family: var(--mono); font-size: 11px; font-weight: 400; letter-spacing: .1em; text-transform: uppercase;
+        color: var(--moutarde);
+    }
+    #matching-login-wall .mlw-eyebrow::before { content: none; }
+    #matching-login-wall .mlw-title {
+        font-family: var(--display); font-weight: 800; text-transform: uppercase;
+        font-size: clamp(36px, 5.4vw, 64px); line-height: .9; letter-spacing: -.04em;
+        color: var(--papier); margin: 0 0 16px;
+    }
+    #matching-login-wall .mlw-lead { font-size: 17px; line-height: 1.4; max-width: 46ch; color: var(--papier); margin: 0 0 14px; }
+    #matching-login-wall .mlw-meta {
+        font-family: var(--mono); font-size: 11px; font-weight: 400; letter-spacing: .08em; text-transform: uppercase;
+        color: var(--papier); margin: 0 0 22px;
+    }
+    #matching-login-wall .mlw-ctas { display: flex; flex-wrap: wrap; gap: 8px; }
+    /* Pilules sur fond Brun : pleine Papier = action principale (s'inscrire),
+       contour Papier = action secondaire (se connecter). */
+    #matching-login-wall .mlw-cta {
+        display: inline-flex; align-items: center; justify-content: center;
+        min-height: 46px; padding: 10px 22px;
+        border: 1px solid var(--papier); border-radius: 999px;
+        font-family: var(--mono); font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase;
+        text-decoration: none; box-shadow: none; transform: none;
+        transition: background .12s ease, color .12s ease, border-color .12s ease;
+    }
+    #matching-login-wall .mlw-cta--register { background: var(--papier); color: var(--cafe); }
+    #matching-login-wall .mlw-cta--register:hover { background: var(--moutarde); border-color: var(--moutarde); color: var(--cafe); }
+    #matching-login-wall .mlw-cta--login { background: transparent; color: var(--papier); font-weight: 400; }
+    #matching-login-wall .mlw-cta--login:hover { background: var(--papier); color: var(--cafe); }
+    #matching-login-wall .mlw-cta:hover { box-shadow: none; transform: none; }
+    @media (max-width: 599px) { #matching-login-wall .mlw-cta { flex: 1 1 100%; } }
+</style>
+
 <div class="mlw-wrap" id="matching-login-wall">
 
     {# Eyebrow : réutilise le composant .lp-eyebrow déjà stylé site-wide
@@ -58,7 +111,7 @@
         faire de même, sinon la référence ARIA est orpheline pour les visiteurs
         non connectés (lecteurs d'écran : section sans nom accessible).
     #}
-    <h2 class="mlw-title" id="lp-swipe-title">Ton matching</h2>
+    <h2 class="mlw-title" id="lp-swipe-title">Ton <em>matching</em></h2>
 
     <p class="mlw-lead">
         Connecte-toi (ou cr&eacute;e ton compte) pour d&eacute;couvrir les

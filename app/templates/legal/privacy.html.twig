@@ -29,7 +29,7 @@
 
     {# ── En-tête de la page ─────────────────────────────────────────────── #}
     <div class="legal-header">
-        <h1 class="legal-title">Politique de confidentialité</h1>
+        <h1 class="legal-title">Politique de <em>confidentialité</em></h1>
         <p class="legal-meta">Dernière mise à jour : juin 2026</p>
         <p class="legal-intro">
             Bazaart s'engage à protéger la vie privée de ses utilisateurs.
@@ -314,157 +314,70 @@
 
 </div>{# fin .legal-page #}
 
-{# ── Styles spécifiques aux pages légales ─────────────────────────────── #}
-{# Injectés dans le bloc stylesheets pour ne pas impacter les autres pages #}
 {% endblock %}
 
 {% block stylesheets %}
 {{ parent() }}
 <style>
 /*
- * Styles des pages légales.
- * Toutes les classes sont préfixées ".legal-" pour éviter les conflits.
- * Thème Street : bordures 1px --ink, pas de border-radius, Space Grotesk.
+ * Pages légales (CGU, mentions, confidentialité) — pages de LECTURE du kit :
+ * une colonne étroite sur Papier (720 px ≈ 70 caractères par ligne), le titre
+ * du kit avec un mot en italique, des filets Café entre les sections.
+ * Ce bloc est volontairement IDENTIQUE dans les trois gabarits légaux
+ * (classes préfixées .legal-) : si tu modifies l'un, reporte dans les deux autres.
  */
+.legal-page { max-width: 720px; margin: 0 auto; padding: 28px 0 40px; }
 
-.legal-page {
-    max-width: 800px;
-    margin: 0 auto;
-    padding: 32px 0;
-}
-
-.legal-header {
-    margin-bottom: 40px;
-    padding-bottom: 24px;
-    border-bottom: 2px solid var(--ink, #0D0D0D);
-}
-
+/* En-tête : étiquette mono, grand titre, chapeau. Filet épais dessous. */
+.legal-header { margin-bottom: 36px; padding-bottom: 26px; border-bottom: 1.5px solid var(--cafe); }
 .legal-title {
-    font-family: var(--display, 'Archivo Black', sans-serif);
-    font-size: 28px;
-    color: var(--ink, #0D0D0D);
-    letter-spacing: -.02em;
-    margin-bottom: 8px;
+    font-family: var(--display); font-weight: 800; text-transform: uppercase;
+    font-size: clamp(34px, 5.2vw, 64px); line-height: .92; letter-spacing: -.035em;
+    margin: 0 0 16px; hyphens: manual; -webkit-hyphens: manual; overflow-wrap: break-word;
 }
+.legal-page .legal-meta { font-family: var(--mono); font-size: 11px; line-height: 1.5; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-mute); margin: 0 0 14px; }
+.legal-page .legal-intro { font-size: 19px; line-height: 1.45; margin: 0; }
 
-.legal-meta {
-    font-size: 12px;
-    color: var(--ink-mute, #5b584f);
-    font-family: var(--mono, 'JetBrains Mono', monospace);
-    margin-bottom: 12px;
-}
-
-.legal-intro {
-    font-size: 15px;
-    line-height: 1.6;
-    color: var(--ink, #0D0D0D);
-}
-
-.legal-section {
-    margin-bottom: 40px;
-    padding-bottom: 32px;
-    border-bottom: 1px solid rgba(13,13,13,.12);
-}
-
-.legal-section:last-child {
-    border-bottom: none;
-}
-
+/* Une section = un filet en bas (sauf la dernière). */
+.legal-section { margin-bottom: 34px; padding-bottom: 26px; border-bottom: 1px solid var(--cafe); }
+.legal-section:last-child { border-bottom: none; }
 .legal-h2 {
-    font-family: var(--display, 'Archivo Black', sans-serif);
-    font-size: 18px;
-    color: var(--ink, #0D0D0D);
-    margin-bottom: 16px;
-    letter-spacing: -.01em;
+    font-family: var(--display); font-weight: 800; text-transform: uppercase;
+    font-size: clamp(20px, 2.2vw, 26px); line-height: 1.05; letter-spacing: -.02em; margin: 0 0 16px;
 }
+/* Sous-titres : étiquette mono (11.1, « Lors de la création de compte »…). */
+.legal-h3 { font-family: var(--mono); font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; line-height: 1.4; margin: 24px 0 10px; }
 
-.legal-h3 {
-    font-family: var(--body, 'Space Grotesk', sans-serif);
-    font-size: 14px;
-    font-weight: 700;
-    color: var(--ink, #0D0D0D);
-    margin: 16px 0 8px;
-    text-transform: uppercase;
-    letter-spacing: .04em;
-}
+/* Texte courant : 17 px, interligne confortable (règle du kit). */
+.legal-page p { font-size: 17px; line-height: 1.6; margin: 0 0 14px; }
+.legal-list { padding-left: 22px; margin: 0 0 14px; }
+.legal-list li { font-size: 17px; line-height: 1.55; margin-bottom: 8px; }
+.legal-list li::marker { color: var(--piment); }
 
-.legal-page p {
-    font-size: 14px;
-    line-height: 1.65;
-    color: var(--ink, #0D0D0D);
-    margin-bottom: 12px;
-}
+/* Bloc d'identité (raison sociale, SIRET…) : papier soutenu, coins arrondis. */
+.legal-info-block { background: var(--papier-2); border-radius: var(--radius-md); padding: 18px 22px; margin: 18px 0; }
+.legal-page .legal-info-block p { font-size: 16px; line-height: 1.5; margin-bottom: 6px; }
+.legal-info-block p:last-child { margin-bottom: 0; }
 
-.legal-list {
-    padding-left: 20px;
-    margin-bottom: 12px;
-}
-
-.legal-list li {
-    font-size: 14px;
-    line-height: 1.65;
-    color: var(--ink, #0D0D0D);
-    margin-bottom: 8px;
-}
-
-.legal-info-block {
-    background: rgba(13,13,13,.04);
-    border: 1px solid rgba(13,13,13,.12);
-    padding: 16px 20px;
-    margin: 16px 0;
-}
-
-.legal-info-block p {
-    margin-bottom: 6px;
-}
-
-.legal-table-wrapper {
-    overflow-x: auto;
-    margin: 16px 0;
-}
-
-.legal-table {
-    width: 100%;
-    border-collapse: collapse;
-    font-size: 13px;
-}
-
+/* Tableau (finalités / bases légales) : contour arrondi porté par le conteneur,
+   qui autorise aussi le défilement horizontal sur mobile. */
+.legal-table-wrapper { overflow-x: auto; margin: 18px 0; border: 1px solid var(--cafe); border-radius: var(--radius-md); }
+.legal-table { width: 100%; border-collapse: collapse; font-size: 15px; }
 .legal-table th {
-    background: var(--ink, #0D0D0D);
-    color: var(--accent, #FFCB10);
-    padding: 10px 14px;
-    text-align: left;
-    font-family: var(--mono, 'JetBrains Mono', monospace);
-    font-size: 11px;
-    letter-spacing: .06em;
-    text-transform: uppercase;
+    padding: 12px 16px; text-align: left; border-bottom: 1px solid var(--cafe);
+    font-family: var(--mono); font-size: 11px; font-weight: 400; letter-spacing: .08em; text-transform: uppercase;
 }
+.legal-table td { padding: 12px 16px; border-bottom: 1px solid var(--line-soft); line-height: 1.45; vertical-align: top; }
+.legal-table tr:last-child td { border-bottom: none; }
 
-.legal-table td {
-    padding: 10px 14px;
-    border-bottom: 1px solid rgba(13,13,13,.1);
-    line-height: 1.5;
-}
-
-.legal-table tr:hover td {
-    background: rgba(13,13,13,.03);
-}
-
-.legal-page a {
-    color: var(--ink, #0D0D0D);
-    text-decoration: underline;
-    text-decoration-color: var(--accent, #FFCB10);
-    text-underline-offset: 2px;
-}
-
-.legal-page a:hover {
-    background: var(--accent, #FFCB10);
-    text-decoration: none;
-}
+/* Liens : soulignés (reconnaissables sans la couleur), Piment au survol. */
+.legal-page a { color: var(--cafe); text-decoration: underline; text-underline-offset: 3px; overflow-wrap: anywhere; }
+.legal-page a:hover { color: var(--piment); }
 
 @media (max-width: 767px) {
-    .legal-page { padding: 16px 0; }
-    .legal-title { font-size: 22px; }
+    .legal-page { padding: 12px 0 24px; }
+    .legal-page p, .legal-list li { font-size: 16px; }
+    .legal-page .legal-intro { font-size: 17px; }
 }
 </style>
 {% endblock %}

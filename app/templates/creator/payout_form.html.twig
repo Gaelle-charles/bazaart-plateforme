@@ -23,185 +23,75 @@
 {% block stylesheets %}
 {{ parent() }}
 <style>
-    /* Formulaire versement — préfixe .pf- (payout-form) */
-    .pf-section {
-        margin-bottom: 32px;
-    }
+    /* Formulaire versement — préfixe .pf- (payout-form). Kit du site :
+       colonne de formulaire (760 px), sections séparées par un filet Café,
+       étiquettes en mono, champs arrondis (10 px), action en pilule pleine. */
+    .pf-wrap { max-width: 760px; }
+    .pf-intro { font-size: 17px; line-height: 1.45; margin: 0 0 24px; max-width: 60ch; }
+
+    .pf-section { margin-bottom: 32px; }
     .pf-section-title {
-        font-family: var(--display);
-        font-size: 16px;
-        text-transform: uppercase;
-        letter-spacing: .04em;
-        margin: 0 0 16px;
-        padding-bottom: 8px;
-        border-bottom: 1px solid var(--ink);
-        color: var(--ink);
+        font-family: var(--display); font-weight: 800; font-size: clamp(20px, 2vw, 26px);
+        text-transform: uppercase; letter-spacing: -.02em; line-height: 1;
+        margin: 0 0 18px; padding-top: 14px; border-top: 1.5px solid var(--cafe);
     }
-    .pf-grid {
-        display: grid;
-        grid-template-columns: 1fr 1fr;
-        gap: 16px;
-    }
-    @media (max-width: 640px) {
-        .pf-grid { grid-template-columns: 1fr; }
-    }
-    .pf-field {
-        display: flex;
-        flex-direction: column;
-        gap: 6px;
-    }
-    .pf-field--full {
-        grid-column: 1 / -1;
-    }
-    .pf-label {
-        font-family: var(--mono);
-        font-size: 10px;
-        font-weight: 700;
-        letter-spacing: .1em;
-        text-transform: uppercase;
-        color: var(--ink-mute);
-    }
-    .pf-label .pf-required {
-        color: var(--accent-2);
-        margin-left: 2px;
-    }
+    .pf-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 16px; }
+    @media (max-width: 640px) { .pf-grid { grid-template-columns: minmax(0, 1fr); } }
+    .pf-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+    .pf-field--full { grid-column: 1 / -1; }
+    .pf-label { font-family: var(--mono); font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--cafe); }
+    .pf-label .pf-required { color: var(--piment); margin-left: 2px; }
+    .pf-label__opt { font-style: normal; font-weight: 400; color: var(--ink-mute); }
     .pf-input {
-        width: 100%;
-        padding: 10px 12px;
-        border: 1px solid var(--ink);
-        background: #fff;
-        font-family: var(--mono);
-        font-size: 13px;
-        color: var(--ink);
-        box-sizing: border-box;
-        border-radius: 0;
-        transition: border-color var(--transition-fast);
+        width: 100%; padding: 11px 14px; box-sizing: border-box;
+        border: 1px solid var(--cafe); border-radius: var(--radius-sm);
+        background: var(--color-input-bg); font-family: var(--body); font-size: 16px; color: var(--cafe);
     }
-    .pf-input:focus {
-        outline: none;
-        border-color: var(--accent);
-        box-shadow: 0 0 0 2px rgba(255, 203, 16, .25);
-    }
-    .pf-hint {
-        font-family: var(--mono);
-        font-size: 10px;
-        color: var(--ink-mute);
-        line-height: 1.5;
-    }
-    /* Zone upload pièce d'identité */
-    .pf-upload-zone {
-        border: 1px dashed var(--ink);
-        padding: 16px;
-        background: var(--bg-alt);
-    }
-    .pf-upload-input {
-        display: block;
-        margin-top: 8px;
-    }
-    .pf-upload-current {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        margin-bottom: 10px;
-        font-family: var(--mono);
-        font-size: 11px;
-        color: var(--ink-mute);
-    }
-    .pf-doc-icon {
-        width: 14px;
-        height: 14px;
-        stroke: var(--ink-mute);
-        fill: none;
-        stroke-width: 1.5;
-        stroke-linecap: round;
-        stroke-linejoin: round;
-        flex-shrink: 0;
-    }
-    /* Statut du dossier */
-    .pf-status-card {
-        padding: 16px;
-        border: 1px solid var(--ink);
-        background: var(--bg-alt);
-        margin-bottom: 24px;
-    }
-    .pf-status-title {
-        font-family: var(--mono);
-        font-size: 10px;
-        font-weight: 700;
-        letter-spacing: .1em;
-        text-transform: uppercase;
-        color: var(--ink-mute);
-        margin-bottom: 8px;
-    }
-    .pf-chip {
-        display: inline-block;
-        font-family: var(--mono);
-        font-size: 10px;
-        font-weight: 700;
-        letter-spacing: .08em;
-        text-transform: uppercase;
-        padding: 3px 8px;
-        border: 1px solid var(--ink);
-    }
-    .pf-chip--warn   { background: var(--accent-2); color: #fff; border-color: var(--accent-2); }
-    .pf-chip--ok     { background: #1F8A5B; color: #fff; border-color: #1F8A5B; }
-    .pf-chip--danger { background: #E5484D; color: #fff; border-color: #E5484D; }
+    /* Les identifiants (IBAN, BIC, SIRET) se lisent mieux en chasse fixe, espacée. */
+    .pf-input--code { font-family: var(--mono); font-size: 14px; letter-spacing: .08em; }
+    .pf-input--upper { text-transform: uppercase; }
+    .pf-input::placeholder { color: var(--ink-faint); }
+    .pf-input:focus { outline: 2px solid var(--piment); outline-offset: 1px; }
+    .pf-hint { font-size: 14px; color: var(--ink-mute); line-height: 1.4; }
+    .pf-hint--block { display: block; margin-top: 10px; }
+
+    /* Zone d'envoi de la pièce d'identité : contour pointillé arrondi. */
+    .pf-upload-zone { border: 1px dashed var(--cafe); border-radius: var(--radius-md); padding: 18px 20px; background: var(--papier-2); }
+    .pf-upload-zone .pf-label { display: block; margin-bottom: 8px; }
+    .pf-upload-input { display: block; margin-top: 8px; max-width: 100%; font-family: var(--body); font-size: 15px; }
+    .pf-upload-current { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; font-size: 15px; }
+    .pf-doc-icon { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
+
+    /* Statut du dossier : tuile en contour, statut en pilule. */
+    .pf-status-card { padding: 18px 20px; border: 1px solid var(--cafe); border-radius: var(--radius-md); margin-bottom: 14px; }
+    .pf-status-title { font-family: var(--mono); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-mute); margin-bottom: 10px; }
+    .pf-status-row { display: flex; align-items: center; gap: 8px 12px; flex-wrap: wrap; }
+    /* Couleurs de statut : celles du kit (Moutarde = en attente, Vert Bwa = validé,
+       Piment = refusé). Le libellé écrit dit toujours le statut en toutes lettres. */
+    .pf-chip--warn   { background: var(--moutarde); border-color: var(--moutarde); color: var(--cafe); }
+    .pf-chip--ok     { background: var(--vert-bwa); border-color: var(--vert-bwa); color: var(--papier); }
+    .pf-chip--danger { background: var(--piment);   border-color: var(--piment);   color: var(--papier); }
     .pf-rejection-reason {
-        margin-top: 8px;
-        padding: 10px 12px;
-        background: #fff0f0;
-        border-left: 3px solid #E5484D;
-        font-family: var(--body);
-        font-size: 13px;
-        color: var(--ink);
-        line-height: 1.6;
+        margin-top: 12px; padding: 12px 14px; border-radius: var(--radius-sm);
+        border: 1px solid var(--piment); font-size: 15px; line-height: 1.5;
     }
-    .pf-submit {
-        display: inline-flex;
-        align-items: center;
-        gap: 8px;
-        padding: 12px 24px;
-        background: var(--ink);
-        color: var(--accent);
-        border: 1px solid var(--ink);
-        font-family: var(--body);
-        font-size: 13px;
-        font-weight: 700;
-        letter-spacing: .06em;
-        text-transform: uppercase;
-        cursor: pointer;
-        border-radius: 0;
-        transition: background var(--transition-fast), color var(--transition-fast);
-    }
-    .pf-submit:hover {
-        background: var(--accent);
-        color: var(--ink);
-    }
-    /* Bloc d'information RGPD */
-    .pf-rgpd {
-        padding: 14px 16px;
-        border: 1px solid var(--line-soft, rgba(13,13,13,.14));
-        background: var(--bg-alt);
-        font-family: var(--mono);
-        font-size: 10px;
-        color: var(--ink-mute);
-        line-height: 1.7;
-        margin-bottom: 20px;
-    }
-    .pf-rgpd-title {
-        font-weight: 700;
-        letter-spacing: .08em;
-        text-transform: uppercase;
-        margin-bottom: 4px;
-        color: var(--ink);
-    }
+    .pf-status-text { margin: 12px 0 0; font-size: 15px; line-height: 1.5; }
+
+    /* Bloc d'information RGPD : papier soutenu, texte courant lisible. */
+    .pf-rgpd { padding: 16px 20px; border-radius: var(--radius-md); background: var(--papier-2); font-size: 14px; line-height: 1.55; margin-bottom: 28px; }
+    .pf-rgpd-title { font-family: var(--mono); font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; margin-bottom: 6px; }
 </style>
 {% endblock %}
 
 {% block content %}
 
+{# Colonne de formulaire : tout le contenu de la page vit dans .pf-wrap (760 px). #}
+<div class="pf-wrap">
+
 {# ── En-tête de la page ─────────────────────────────────────────────────────── #}
-<p style="font-family: var(--body); font-size: 14px; color: var(--ink-mute); margin-bottom: 24px; max-width: 620px;">
+{# Pas de <h1> ici : il est déjà posé par base_dashboard.html.twig (barre de titre,
+   alimentée par le bloc page_title). Un seul h1 par page. #}
+<p class="pf-intro">
     Ces informations sont nécessaires pour recevoir ton versement (virement bancaire)
     après chaque atelier. Elles sont traitées de façon confidentielle et ne sont
     accessibles qu'à l'équipe Bazaart.
@@ -211,12 +101,14 @@
 {% if profile is not null %}
     <div class="pf-status-card">
         <div class="pf-status-title">Statut de ton dossier</div>
-        <span class="pf-chip pf-chip--{{ profile.status.badgeVariant() }}">
-            {{ profile.status.label() }}
-        </span>
-        <span style="font-family: var(--mono); font-size: 10px; color: var(--ink-mute); margin-left: 10px;">
-            Mis à jour le {{ profile.updatedAt|date('d/m/Y à H:i') }}
-        </span>
+        <div class="pf-status-row">
+            <span class="pill pill--static pill--bold pf-chip pf-chip--{{ profile.status.badgeVariant() }}">
+                {{ profile.status.label() }}
+            </span>
+            <span class="kit-label">
+                Mis à jour le {{ profile.updatedAt|date('d/m/Y à H:i') }}
+            </span>
+        </div>
 
         {# Si refusé : affiche le motif pour que le membre puisse corriger #}
         {% if profile.status.value == 'rejected' and profile.rejectionReason %}
@@ -227,7 +119,7 @@
 
         {# Si validé : message de félicitations #}
         {% if profile.status.value == 'verified' %}
-            <p style="margin: 8px 0 0; font-family: var(--body); font-size: 13px; color: var(--ink);">
+            <p class="pf-status-text">
                 Ton dossier est validé. Tu recevras tes versements par virement après chaque atelier.
                 Toute modification de tes coordonnées repassera ton dossier en attente de re-vérification.
             </p>
@@ -291,30 +183,28 @@
                     type="text"
                     id="iban"
                     name="iban"
-                    class="pf-input"
+                    class="pf-input pf-input--code"
                     required
                     maxlength="34"
                     autocomplete="off"
                     placeholder="FR76 XXXX XXXX XXXX XXXX XXXX XXX"
                     value="{{ (dto is not null ? dto.iban : (profile is not null ? profile.iban : ''))|default('')|e }}"
-                    style="font-family: var(--mono); letter-spacing: .08em;"
                 >
                 <span class="pf-hint">Visible sur ton RIB. Commence par le code pays (ex : FR76...).</span>
             </div>
 
             {# BIC — optionnel #}
             <div class="pf-field">
-                <label class="pf-label" for="bic">BIC / SWIFT <em style="font-style:normal;opacity:.6;">(optionnel)</em></label>
+                <label class="pf-label" for="bic">BIC / SWIFT <em class="pf-label__opt">(optionnel)</em></label>
                 <input
                     type="text"
                     id="bic"
                     name="bic"
-                    class="pf-input"
+                    class="pf-input pf-input--code pf-input--upper"
                     maxlength="11"
                     autocomplete="off"
                     placeholder="ex : BNPAFRPP"
                     value="{{ (dto is not null ? dto.bic : (profile is not null ? profile.bic : ''))|default('')|e }}"
-                    style="font-family: var(--mono); text-transform: uppercase; letter-spacing: .06em;"
                 >
                 <span class="pf-hint">Non obligatoire pour les virements SEPA en France.</span>
             </div>
@@ -328,14 +218,13 @@
                     type="text"
                     id="siret"
                     name="siret"
-                    class="pf-input"
+                    class="pf-input pf-input--code"
                     required
                     maxlength="14"
                     inputmode="numeric"
                     autocomplete="off"
                     placeholder="14 chiffres sans espaces"
                     value="{{ (dto is not null ? dto.siret : (profile is not null ? profile.siret : ''))|default('')|e }}"
-                    style="font-family: var(--mono); letter-spacing: .08em;"
                 >
                 <span class="pf-hint">
                     Ton numéro SIRET (auto-entrepreneur, association...).
@@ -364,7 +253,7 @@
         {% endif %}
 
         <div class="pf-upload-zone">
-            <span class="pf-label" style="display:block;margin-bottom:8px;">
+            <span class="pf-label">
                 {% if profile is not null and profile.hasIdentityDocument() %}
                     Remplacer la pièce d'identité (optionnel)
                 {% else %}
@@ -383,7 +272,7 @@
                 class="pf-upload-input"
                 accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf"
             >
-            <span class="pf-hint" style="display:block;margin-top:8px;">
+            <span class="pf-hint pf-hint--block">
                 Formats acceptés : JPG, PNG, PDF. Taille max : 5 Mo.
                 Carte nationale d'identité recto/verso ou passeport.
                 Le fichier est stocké de façon sécurisée et n'est accessible qu'à l'équipe Bazaart.
@@ -392,7 +281,7 @@
     </div>
 
     {# ── Actions ─── #}
-    <button type="submit" class="pf-submit">
+    <button type="submit" class="pill pill--lg pill--solid pill--bold pf-submit">
         {# Icône disquette (enregistrement) #}
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none"
              stroke="currentColor" stroke-width="1.5"
@@ -405,6 +294,8 @@
     </button>
 
 </form>
+
+</div>{# /.pf-wrap #}
 
 {% endblock %}
 

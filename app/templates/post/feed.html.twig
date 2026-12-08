@@ -3,7 +3,10 @@
 {#
  # post/feed.html.twig — Fil d'actualité de la communauté
  #
- # Thème : Street (--ink, --accent lime, Archivo Black, border-radius 0)
+ # Design : kit du site. La communauté fait partie de l'espace Forum
+ #   (Lavande / encre Prune / picto chaise) : en-tête plein via _page_hero,
+ #   puis retour au Papier. Publications en cartes (coins 16 px, filet Café),
+ #   actions en pilules, à-côtés en tuiles du bento.
  # Route : app_post_feed (GET /community)
  #
  # Variables reçues du contrôleur (PostController::feed()) :
@@ -23,519 +26,107 @@
 {% block title %}Communauté — BazaArt{% endblock %}
 {% block page_title %}Communauté{% endblock %}
 
-{#
-    ── H1 unique : topbar comme titre principal ───────────────────────────────
-    Cette page n'a pas de hero photo ni de <h1> dans son contenu.
-    On surcharge topbar_element pour que la topbar soit un <h1> (WCAG 1.3.1 / SEO).
-#}
-{% block topbar_element %}<h1 class="topbar__title">Communauté</h1>{% endblock %}
-
 {% block stylesheets %}
 {{ parent() }}
-{#
-   Préfixe CSS : .feed-
-   Toutes les classes de ce template commencent par .feed- pour isolation.
-#}
+{# Préfixe CSS : .feed- (toutes les classes propres à cette page). #}
 <style>
+/* ── MISE EN PAGE : le fil + une colonne d'à-côtés ─────────────────────────── */
+.feed-layout { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 40px; align-items: start; max-width: 1120px; margin: 0 auto; }
 
-/* ============================================================
-   LAYOUT PRINCIPAL
-   2 colonnes : 70% contenu / 30% sidebar
-   ============================================================ */
+/* ── COMPOSITEUR : « Publier dans la communauté » ─────────────────────────── */
+.feed-composer { padding: 18px 20px; margin-bottom: 28px; background: var(--papier-2); border-radius: var(--radius-md); }
+.feed-composer__header { margin-bottom: 10px; font-family: var(--mono); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-mute); }
+.feed-textarea { display: block; width: 100%; box-sizing: border-box; min-height: 88px; padding: 12px 14px; border: 1px solid var(--cafe); border-radius: var(--radius-sm); background: var(--color-input-bg); color: var(--cafe); font-family: var(--body); font-size: 16px; line-height: 1.5; resize: vertical; }
+.feed-textarea::placeholder { color: var(--ink-mute); }
+.feed-composer__footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; }
+/* Compteur de caractères : Brun à 85 %, Piment à la limite (classes posées par le JS). */
+.feed-char-counter { font-family: var(--mono); font-size: 11px; letter-spacing: .06em; color: var(--ink-mute); }
+.feed-char-counter--warn { color: var(--brun); font-weight: 700; }
+.feed-char-counter--max  { color: var(--piment); font-weight: 700; }
 
-.feed-layout {
-    display: grid;
-    /* 1fr = tout l'espace restant, 280px = sidebar fixe */
-    grid-template-columns: 1fr 280px;
-    gap: var(--space-xl);
-    align-items: start;
-}
+/* ── CARTE DE PUBLICATION ─────────────────────────────────────────────────── */
+.feed-post { margin-bottom: 16px; border: 1px solid var(--cafe); border-radius: var(--radius-md); overflow: hidden; scroll-margin-top: 90px; }
+.feed-post__header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 16px 20px 0; }
+.feed-post__author { display: flex; align-items: center; gap: 12px; min-width: 0; }
+/* Avatar : rond Lavande / encre Prune (couleurs de l'espace). */
+.feed-avatar { width: 38px; height: 38px; flex-shrink: 0; border-radius: 50%; background: var(--lavande); color: var(--prune); display: grid; place-items: center; font-family: var(--mono); font-size: 13px; font-weight: 700; }
+.feed-author-name { font-size: 15px; font-weight: 700; overflow-wrap: anywhere; }
+.feed-post-time { margin-top: 1px; font-family: var(--mono); font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-mute); }
+/* Supprimer : petite croix discrète, Piment au survol. */
+.feed-btn-delete { padding: 4px 6px; border: 0; background: none; cursor: pointer; font-family: var(--mono); font-size: 12px; font-weight: 700; line-height: 1; color: var(--ink-mute); transition: color var(--transition-fast); }
+.feed-btn-delete:hover { color: var(--piment); }
+.feed-btn-delete--sm { font-size: 10px; }
 
-/* ============================================================
-   FORMULAIRE DE PUBLICATION
-   Encadré en haut du fil — "Publier dans la communauté"
-   ============================================================ */
+.feed-post__body { padding: 14px 20px 16px; }
+/* pre-wrap conserve les espaces du texte saisi ; compatible avec |nl2br. */
+.feed-post-content { margin: 0; font-size: 17px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
 
-.feed-composer {
-    border: 1px solid var(--ink);
-    background: var(--bg);
-    margin-bottom: var(--space-lg);
-    overflow: hidden;   /* pour que le header ait un fond pleine largeur */
-}
+/* Barre d'actions : « j'aime » en pilule + compteur de commentaires en mono. */
+.feed-post__actions { display: flex; align-items: center; gap: 14px; padding: 0 20px 16px; }
+.feed-btn-like { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border: 1px solid var(--line-soft); border-radius: 999px; background: transparent; cursor: pointer; font-family: var(--mono); font-size: 12px; font-weight: 700; color: var(--ink-mute); transition: border-color var(--transition-fast), color var(--transition-fast); }
+.feed-btn-like:hover { border-color: var(--cafe); color: var(--cafe); }
+/* Déjà aimé : Piment. (Le JS met aussi à jour data-liked après le clic.) */
+.feed-btn-like[data-liked="1"] { color: var(--piment); border-color: var(--piment); }
+.feed-comment-count { font-family: var(--mono); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-mute); }
 
-/* En-tête du composer : fond noir + texte lime — style "titre de section" */
-.feed-composer__header {
-    background: var(--ink);
-    color: var(--accent);
-    padding: var(--space-sm) var(--space-lg);
-    font-family: var(--mono);
-    font-size: 10px;
-    font-weight: 700;
-    letter-spacing: .12em;
-    text-transform: uppercase;
-}
+/* ── COMMENTAIRES : zone Papier foncé sous la publication ─────────────────── */
+.feed-comments { padding: 6px 20px; background: var(--papier-2); }
+.feed-comment { display: flex; align-items: flex-start; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--line-soft); }
+.feed-comment:last-child { border-bottom: 0; }
+.feed-comment-avatar { width: 26px; height: 26px; flex-shrink: 0; margin-top: 2px; border-radius: 50%; background: var(--lavande); color: var(--prune); display: grid; place-items: center; font-family: var(--mono); font-size: 10px; font-weight: 700; }
+.feed-comment-content { flex: 1; min-width: 0; }
+.feed-comment-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 2px; }
+.feed-comment-tools { display: flex; align-items: center; gap: 8px; }
+.feed-comment-author { font-size: 14px; font-weight: 700; }
+.feed-comment-date { font-family: var(--mono); font-size: 10px; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-mute); }
+.feed-comment-text { margin: 0; font-size: 15px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
 
-/* Corps du composer */
-.feed-composer__body {
-    padding: var(--space-lg);
-}
-
-/* Textarea du composer */
-.feed-textarea {
-    display: block;
-    width: 100%;
-    padding: var(--input-padding);
-    font-family: var(--body);
-    font-size: 14px;
-    color: var(--ink);
-    background: var(--bg);
-    border: var(--input-border);
-    outline: none;
-    resize: vertical;
-    min-height: 80px;
-    line-height: 1.6;
-    box-sizing: border-box;
-    transition: border var(--transition-fast);
-}
-.feed-textarea:focus {
-    border: var(--input-border-focus);  /* 2px solid var(--accent) = lime */
-}
-.feed-textarea::placeholder {
-    color: var(--ink-mute);
-    font-style: italic;
-}
-
-/* Pied de formulaire : compteur + bouton publier */
-.feed-composer__footer {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    margin-top: var(--space-sm);
-}
-
-/* Compteur de caractères */
-.feed-char-counter {
-    font-family: var(--mono);
-    font-size: 10px;
-    color: var(--ink-mute);
-    letter-spacing: .04em;
-}
-/* Passe en orange/rouge quand on approche la limite */
-.feed-char-counter--warn { color: var(--accent-2); }  /* orange */
-.feed-char-counter--max  { color: var(--danger); }    /* rouge */
-
-/* Bouton "Publier →" — fond lime, texte noir */
-.feed-btn-publish {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    padding: var(--btn-padding-sm);       /* 7px 11px — version compact */
-    font-family: var(--body);
-    font-size: var(--btn-font-size-sm);   /* 11px */
-    font-weight: var(--btn-font-weight);
-    letter-spacing: var(--btn-letter-spacing);
-    text-transform: uppercase;
-    background: var(--accent);
-    color: var(--ink);
-    border: 1px solid var(--ink);
-    cursor: pointer;
-    transition: box-shadow var(--transition-fast);
-}
-.feed-btn-publish:hover {
-    box-shadow: var(--shadow-offset-sm);
-}
-
-/* ============================================================
-   CARTE POST
-   Chaque post est un bloc séparé, bordure 1px tout autour
-   ============================================================ */
-
-.feed-post {
-    border: 1px solid var(--ink);
-    background: var(--bg);
-    margin-bottom: var(--space-md);
-    /* Sans border-radius → bords francs, thème Street */
-}
-
-/* En-tête du post : avatar + nom auteur + date */
-.feed-post__header {
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    padding: var(--space-md) var(--space-lg);
-    border-bottom: 1px solid var(--line-soft);
-}
-
-/* Zone auteur : avatar carré + infos texte */
-.feed-post__author {
-    display: flex;
-    align-items: center;
-    gap: var(--space-md);
-}
-
-/* Carré initiales — fond encre, texte lime (inverse de l'accent card) */
-.feed-avatar {
-    width: 36px;
-    height: 36px;
-    background: var(--ink);
-    color: var(--accent);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-family: var(--mono);
-    font-size: 12px;
-    font-weight: 700;
-    letter-spacing: .04em;
-    flex-shrink: 0;
-}
-
-/* Nom de l'auteur — gras, Space Grotesk */
-.feed-author-name {
-    font-family: var(--body);
-    font-size: 13px;
-    font-weight: 700;
-    color: var(--ink);
-}
-
-/* Heure du post — mono atténué */
-.feed-post-time {
-    font-family: var(--mono);
-    font-size: 10px;
-    color: var(--ink-mute);
-    letter-spacing: .04em;
-    margin-top: 2px;
-}
-
-/* Bouton supprimer — discret, rouge au survol */
-.feed-btn-delete {
-    background: none;
-    border: none;
-    cursor: pointer;
-    font-family: var(--mono);
-    font-size: 11px;
-    font-weight: 700;
-    color: var(--ink-mute);
-    padding: 4px;
-    line-height: 1;
-    transition: color var(--transition-fast);
-}
-.feed-btn-delete:hover { color: var(--danger); }
-
-/* Corps du post — texte principal */
-.feed-post__body {
-    padding: var(--space-md) var(--space-lg);
-}
-
-.feed-post-content {
-    font-family: var(--body);
-    font-size: 14px;
-    line-height: 1.7;
-    color: var(--ink);
-    /* white-space: pre-wrap conserve les sauts de ligne du texte brut.
-       Combiné avec nl2br dans Twig : les deux sont compatibles — nl2br
-       insère des <br> et pre-wrap respecte les espaces. On garde pre-wrap
-       pour la cohérence avec le template original. */
-    white-space: pre-wrap;
-    margin: 0;
-}
-
-/* Barre d'actions : like + compteur commentaires */
-.feed-post__actions {
-    display: flex;
-    align-items: center;
-    gap: var(--space-lg);
-    padding: var(--space-sm) var(--space-lg);
-    border-top: 1px solid var(--line-soft);
-    border-bottom: 1px solid var(--line-soft);
-}
-
-/* Bouton like — état liked = rouge, sinon atténué */
-.feed-btn-like {
-    background: none;
-    border: none;
-    cursor: pointer;
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    font-family: var(--mono);
-    font-size: 11px;
-    font-weight: 700;
-    letter-spacing: .06em;
-    padding: 4px 8px;
-    transition: background var(--transition-fast);
-    color: var(--ink-mute);
-}
-.feed-btn-like:hover {
-    background: rgba(13, 13, 13, .06);
-}
-.feed-btn-like[data-liked="1"] {
-    color: #e0245e;   /* rose vif = liked */
-}
-
-/* Compteur commentaires */
-.feed-comment-count {
-    font-family: var(--mono);
-    font-size: 11px;
-    color: var(--ink-mute);
-    letter-spacing: .06em;
-}
-
-/* ============================================================
-   COMMENTAIRES
-   Liste compacte sous chaque post
-   ============================================================ */
-
-.feed-comments {
-    display: flex;
-    flex-direction: column;
-    gap: 0;   /* séparateur par border-bottom */
-    padding: var(--space-sm) var(--space-lg);
-    background: var(--bg-alt);
-    border-bottom: 1px solid var(--line-soft);
-}
-
-/* Un commentaire = flex : avatar + bulle */
-.feed-comment {
-    display: flex;
-    align-items: flex-start;
-    gap: var(--space-sm);
-    padding: var(--space-sm) 0;
-    border-bottom: 1px solid var(--line-soft);
-}
-.feed-comment:last-child { border-bottom: none; }
-
-/* Petit carré avatar pour les commentaires */
-.feed-comment-avatar {
-    width: 24px;
-    height: 24px;
-    background: var(--ink);
-    color: var(--accent);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-family: var(--mono);
-    font-size: 8px;
-    font-weight: 700;
-    flex-shrink: 0;
-    margin-top: 2px;
-}
-
-/* Bulle commentaire */
-.feed-comment-content { flex: 1; }
-
-.feed-comment-header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    margin-bottom: 2px;
-}
-.feed-comment-author {
-    font-family: var(--body);
-    font-size: 11px;
-    font-weight: 700;
-    color: var(--ink);
-}
-.feed-comment-date {
-    font-family: var(--mono);
-    font-size: 9px;
-    color: var(--ink-mute);
-    letter-spacing: .04em;
-}
-.feed-comment-text {
-    font-family: var(--body);
-    font-size: 12px;
-    line-height: 1.55;
-    color: var(--ink);
-    white-space: pre-wrap;
-    margin: 0;
-}
-
-/* ============================================================
-   FORMULAIRE COMMENTAIRE
-   Ligne compacte : avatar + input + bouton envoyer
-   ============================================================ */
-
-.feed-comment-form {
-    display: flex;
-    align-items: center;
-    gap: var(--space-sm);
-    padding: var(--space-sm) var(--space-lg);
-}
-
-/* Champ commentaire — style flat sans bordure (bordure portée par le parent) */
-.feed-comment-input-wrap {
-    flex: 1;
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    border: 1px solid var(--line-soft);
-    background: var(--bg);
-    padding: 4px 4px 4px 10px;
-}
-.feed-comment-input {
-    flex: 1;
-    border: none;
-    background: transparent;
-    font-family: var(--body);
-    font-size: 12px;
-    color: var(--ink);
-    outline: none;
-}
+/* Formulaire de commentaire : avatar + champ en pilule + « Envoyer ». */
+.feed-comment-form { display: flex; align-items: center; gap: 10px; padding: 12px 20px; background: var(--papier-2); border-top: 1px solid var(--line-soft); }
+.feed-comment-form .feed-comment-avatar { margin-top: 0; }
+.feed-comment-input-wrap { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; padding: 4px 4px 4px 14px; border: 1px solid var(--cafe); border-radius: 999px; background: var(--color-input-bg); }
+/* Le focus est montré sur l'enveloppe (le champ lui-même n'a pas de bord). */
+.feed-comment-input-wrap:focus-within { outline: 2px solid var(--piment); outline-offset: 2px; }
+.feed-comment-input { flex: 1; min-width: 0; border: 0; background: transparent; outline: none; font-family: var(--body); font-size: 15px; color: var(--cafe); }
 .feed-comment-input::placeholder { color: var(--ink-mute); }
 
-.feed-btn-comment {
-    padding: 4px 12px;
-    background: var(--ink);
-    color: var(--accent);
-    border: none;
-    font-family: var(--mono);
-    font-size: 10px;
-    font-weight: 700;
-    letter-spacing: .06em;
-    text-transform: uppercase;
-    cursor: pointer;
-    white-space: nowrap;
-    transition: background var(--transition-fast), color var(--transition-fast);
-}
-.feed-btn-comment:hover {
-    background: var(--accent);
-    color: var(--ink);
-}
+/* ── PAGINATION en pilules ────────────────────────────────────────────────── */
+.feed-pagination { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: 28px; }
+.feed-page-btn { min-width: 34px; justify-content: center; }
+.feed-page-btn--active { background: var(--cafe); border-color: var(--cafe); color: var(--papier); }
 
-/* ============================================================
-   PAGINATION
-   Numéros de page à bords francs
-   ============================================================ */
+/* ── ÉTAT VIDE ────────────────────────────────────────────────────────────── */
+.feed-empty { border: 1px solid var(--cafe); border-radius: var(--radius-lg); padding: 44px 24px; text-align: center; }
+.feed-empty__text { margin: 12px 0 0; color: var(--ink-mute); }
 
-.feed-pagination {
-    display: flex;
-    justify-content: center;
-    gap: 0;   /* les boutons sont jointifs — partage de bordures */
-    margin-top: var(--space-xl);
-}
+/* ── À-CÔTÉS : trois tuiles du bento ──────────────────────────────────────── */
+.feed-sidebar { display: flex; flex-direction: column; gap: 14px; position: sticky; top: 84px; }
+.feed-widget { min-height: 0; padding: 18px 20px; gap: 10px; }
+.feed-widget__header { font-family: var(--mono); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; }
+.feed-widget__body { font-size: 15px; line-height: 1.4; }
+.feed-widget__body p { margin: 0 0 14px; }
+/* Dans une tuile colorée, la pilule prend l'encre de la tuile au survol. */
+.feed-widget a.feed-widget-link:hover { background: var(--space-ink); border-color: var(--space-ink); color: var(--space-bg); }
 
-.feed-page-btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-width: 40px;
-    height: 40px;
-    padding: 0 var(--space-sm);
-    font-family: var(--mono);
-    font-size: 12px;
-    font-weight: 700;
-    text-decoration: none;
-    border: 1px solid var(--ink);
-    border-right: none;             /* évite le doublement des bordures */
-    color: var(--ink);
-    background: var(--bg);
-    transition: background var(--transition-fast), color var(--transition-fast);
+/* ── RESPONSIVE : la colonne d'à-côtés passe sous le fil ──────────────────── */
+@media (max-width: 899px) {
+    .feed-layout { grid-template-columns: minmax(0, 1fr); gap: 32px; }
+    .feed-sidebar { position: static; }
 }
-/* Dernier bouton récupère sa bordure droite */
-.feed-page-btn:last-child { border-right: 1px solid var(--ink); }
-
-.feed-page-btn:hover {
-    background: var(--ink);
-    color: var(--accent);
-}
-/* Page active : fond noir + texte lime */
-.feed-page-btn--active {
-    background: var(--ink);
-    color: var(--accent);
-}
-
-/* ============================================================
-   ÉTAT VIDE
-   ============================================================ */
-
-.feed-empty {
-    border: 1px solid var(--ink);
-    padding: var(--space-3xl) var(--space-xl);
-    text-align: center;
-    background: var(--bg);
-}
-.feed-empty__title {
-    font-family: var(--display);
-    font-size: 24px;
-    text-transform: uppercase;
-    color: var(--ink);
-    margin-bottom: var(--space-sm);
-}
-.feed-empty__text {
-    font-family: var(--mono);
-    font-size: 12px;
-    color: var(--ink-mute);
-    letter-spacing: .06em;
-}
-
-/* ============================================================
-   SIDEBAR — Widgets contextuels
-   ============================================================ */
-
-.feed-sidebar {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-md);
-}
-
-/* Widget générique : bordure 1px, pas de radius */
-.feed-widget {
-    border: 1px solid var(--ink);
-    background: var(--bg);
-    overflow: hidden;
-}
-
-/* En-tête du widget — fond noir, texte lime */
-.feed-widget__header {
-    background: var(--ink);
-    color: var(--accent);
-    padding: var(--space-sm) var(--space-md);
-    font-family: var(--mono);
-    font-size: 10px;
-    font-weight: 700;
-    letter-spacing: .1em;
-    text-transform: uppercase;
-}
-
-/* Corps du widget */
-.feed-widget__body {
-    padding: var(--space-md);
-    font-family: var(--body);
-    font-size: 13px;
-    color: var(--ink-mute);
-    line-height: 1.6;
-}
-
-/* Lien dans le widget */
-.feed-widget-link {
-    display: block;
-    margin-top: var(--space-sm);
-    font-family: var(--mono);
-    font-size: 10px;
-    font-weight: 700;
-    letter-spacing: .06em;
-    text-transform: uppercase;
-    text-decoration: none;
-    color: var(--ink);
-    border-top: 1px solid var(--line-soft);
-    padding-top: var(--space-sm);
-    transition: color var(--transition-fast);
-}
-.feed-widget-link:hover { color: var(--accent-2); }
-
-/* ============================================================
-   RESPONSIVE
-   Sur mobile : 1 seule colonne (sidebar passe sous le fil)
-   ============================================================ */
-@media (max-width: 768px) {
-    .feed-layout {
-        grid-template-columns: 1fr;
-    }
+@media (max-width: 480px) {
+    .feed-post__header, .feed-post__body { padding-inline: 16px; }
+    .feed-post__actions, .feed-comments, .feed-comment-form { padding-inline: 16px; }
 }
 </style>
 {% endblock %}
 
 {% block content %}
+
+{# ── EN-TÊTE PLEIN LAVANDE (espace Forum) ── contient le seul <h1> de la page. #}
+{% include '_page_hero.html.twig' with {
+    title_html: 'COMMU<em>nauté</em>',
+    eyebrow:    'Le fil des artistes'
+} only %}
 
 <div class="feed-layout">
 
@@ -569,7 +160,7 @@
                               aria-live="polite" aria-atomic="true">
                             0 / 2000
                         </span>
-                        <button type="submit" class="feed-btn-publish">
+                        <button type="submit" class="pill pill--lg pill--solid pill--bold feed-btn-publish">
                             Publier →
                         </button>
                     </div>
@@ -581,7 +172,7 @@
         {% if posts is empty %}
 
             <div class="feed-empty">
-                <div class="feed-empty__title">Fil vide</div>
+                <div class="kit-title kit-title--sm feed-empty__title">Fil <em>vide</em></div>
                 <p class="feed-empty__text">
                     Soyez le premier à publier quelque chose dans la communauté.
                 </p>
@@ -601,7 +192,7 @@
 
                         <div class="feed-post__author">
 
-                            {# Carré initiales : première lettre de l'email de l'auteur #}
+                            {# Rond initiales : première lettre de l'email de l'auteur #}
                             <div class="feed-avatar" aria-hidden="true">
                                 {{ post.author.email|first|upper }}
                             </div>
@@ -709,7 +300,7 @@
                             {% for comment in post.comments %}
                                 <div class="feed-comment">
 
-                                    {# Petit carré initiales pour les commentaires #}
+                                    {# Petit rond initiales pour les commentaires #}
                                     <div class="feed-comment-avatar" aria-hidden="true">
                                         {{ comment.author.email|first|upper }}
                                     </div>
@@ -727,7 +318,7 @@
                                                 {% endif %}
                                             </span>
 
-                                            <div style="display:flex;align-items:center;gap:var(--space-sm);">
+                                            <div class="feed-comment-tools">
                                                 <span class="feed-comment-date">
                                                     {{ comment.createdAt|date('d/m à H:i') }}
                                                 </span>
@@ -738,8 +329,7 @@
                                                           onsubmit="return confirm('Supprimer ce commentaire ?')">
                                                         <input type="hidden" name="_token"
                                                                value="{{ csrf_token('comment_delete_' ~ comment.id) }}">
-                                                        <button type="submit" class="feed-btn-delete"
-                                                                style="font-size:9px;"
+                                                        <button type="submit" class="feed-btn-delete feed-btn-delete--sm"
                                                                 aria-label="Supprimer ce commentaire">✕</button>
                                                     </form>
                                                 {% endif %}
@@ -776,7 +366,7 @@
                                    maxlength="1000"
                                    placeholder="Ajouter un commentaire..."
                                    aria-label="Écrire un commentaire sur ce post">
-                            <button type="submit" class="feed-btn-comment">
+                            <button type="submit" class="pill pill--solid feed-btn-comment">
                                 Envoyer
                             </button>
                         </div>
@@ -795,14 +385,14 @@
                     {# Lien "page précédente" #}
                     {% if page > 1 %}
                         <a href="{{ path('app_post_feed', {page: page - 1}) }}"
-                           class="feed-page-btn"
+                           class="pill feed-page-btn"
                            aria-label="Page précédente">←</a>
                     {% endif %}
 
                     {# Numéros de page #}
                     {% for p in 1..totalPages %}
                         <a href="{{ path('app_post_feed', {page: p}) }}"
-                           class="feed-page-btn {{ p == page ? 'feed-page-btn--active' : '' }}"
+                           class="pill feed-page-btn {{ p == page ? 'feed-page-btn--active' : '' }}"
                            {% if p == page %}aria-current="page"{% endif %}>
                             {{ p }}
                         </a>
@@ -811,7 +401,7 @@
                     {# Lien "page suivante" #}
                     {% if page < totalPages %}
                         <a href="{{ path('app_post_feed', {page: page + 1}) }}"
-                           class="feed-page-btn"
+                           class="pill feed-page-btn"
                            aria-label="Page suivante">→</a>
                     {% endif %}
 
@@ -827,8 +417,8 @@
     {# ── SIDEBAR ──────────────────────────────────────────────────────────── #}
     <aside class="feed-sidebar">
 
-        {# Widget : À propos de la communauté #}
-        <div class="feed-widget">
+        {# Widget : À propos de la communauté (tuile en contour) #}
+        <div class="tile tile--outline feed-widget">
             <div class="feed-widget__header">La communauté</div>
             <div class="feed-widget__body">
                 <p>
@@ -839,14 +429,14 @@
                    Lien vers l'annuaire des artistes
                    (route vérifiée dans ArtistProfileController::directory())
                 #}
-                <a href="{{ path('app_artist_profile_directory') }}" class="feed-widget-link">
+                <a href="{{ path('app_artist_profile_directory') }}" class="pill feed-widget-link">
                     Voir l'annuaire →
                 </a>
             </div>
         </div>
 
-        {# Widget : Forum — lien vers le module forum #}
-        <div class="feed-widget">
+        {# Widget : Forum — tuile Lavande (couleur de l'espace Forum) #}
+        <div class="tile feed-widget" data-space="forum">
             <div class="feed-widget__header">Forum</div>
             <div class="feed-widget__body">
                 <p>
@@ -856,21 +446,21 @@
                 {#
                    Lien forum — route vérifiée dans base_app.html.twig
                 #}
-                <a href="{{ path('app_forum_index') }}" class="feed-widget-link">
+                <a href="{{ path('app_forum_index') }}" class="pill feed-widget-link">
                     Aller au forum →
                 </a>
             </div>
         </div>
 
-        {# Widget : Ressources — lien vers la ressourcerie #}
-        <div class="feed-widget">
+        {# Widget : Ressources — tuile Moutarde (couleur de l'espace Opportunités) #}
+        <div class="tile feed-widget" data-space="opportunites">
             <div class="feed-widget__header">Ressources</div>
             <div class="feed-widget__body">
                 <p>
                     Aides, résidences, appels à projets — découvrez les ressources
                     pour votre pratique artistique.
                 </p>
-                <a href="{{ path('app_resource_index') }}" class="feed-widget-link">
+                <a href="{{ path('app_resource_index') }}" class="pill feed-widget-link">
                     Parcourir les ressources →
                 </a>
             </div>
@@ -957,8 +547,8 @@ document.addEventListener('DOMContentLoaded', function () {
                 var count = btn.querySelector('.like-count');
                 if (count) { count.textContent = data.count; }
 
-                // Mise à jour de la couleur (rose = liked, atténué = pas liked)
-                btn.style.color = data.liked ? '#e0245e' : '';
+                // Mise à jour de la couleur (Piment = liked, atténué = pas liked)
+                btn.style.color = data.liked ? 'var(--piment)' : '';
 
                 // Mise à jour des attributs data et aria pour l'accessibilité
                 btn.dataset.liked = data.liked ? '1' : '0';

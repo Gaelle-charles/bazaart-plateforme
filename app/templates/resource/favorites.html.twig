@@ -3,9 +3,12 @@
 {#
  # resource/favorites.html.twig — Mes ressources favorites
  #
- # Thème : Street (app connectée)
- # Layout : grille identique à index.html.twig, sans filtres
- # Référence : OppGrid (screens-opps.jsx) + pattern "mes favoris" du dashboard
+ # DESIGN : kit du site, même gabarit que le catalogue (resource/index.html.twig) :
+ #   - en-tête plein Moutarde (espace Opportunités) avec le picto classeur ;
+ #   - « l'index pour lire » : une ligne par favori (type en mono, échéance en
+ #     pilule colorée selon l'urgence, titre, organisme, date d'ajout) ;
+ #   - le bouton « Retirer » est une pilule en bout de ligne.
+ #   Toutes les briques viennent de public/css/bazaart-kit.css.
  #
  # Variables Twig disponibles :
  #   favorites — collection de ResourceFavorite (accès à la Resource via .resource)
@@ -18,421 +21,130 @@
 {% block stylesheets %}
 {{ parent() }}
 <style>
-    /* ═══════════════════════════════════════════════════════════════════════
-       MES FAVORIS — styles thème Street
-       Réutilise les mêmes patterns que index.html.twig (grille de cartes).
-       Seule différence : le bouton "retirer des favoris" remplace le badge type.
-    ═══════════════════════════════════════════════════════════════════════ */
+    /* Colonnes de la ligne d'index : type | échéance | titre | méta | bouton.
+       (La variable --index-cols est lue par .index-row dans le kit.) */
+    .fav-list { --index-cols: 150px 64px minmax(0, 1fr) auto auto; }
 
-    /* ── En-tête de page ──────────────────────────────────────────────── */
+    /* Ici la ligne n'est PAS un lien entier : elle contient un formulaire
+       (« Retirer »). Seul le titre est cliquable ; on lui rend donc l'effet de
+       survol que le kit donne aux lignes-liens. */
+    .fav-row__link { color: inherit; text-decoration: none; }
+    .fav-row__link:hover { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; }
+    .fav-row__org { display: block; margin-bottom: 4px; font-family: var(--mono); font-size: 11px; font-weight: 400; letter-spacing: .08em; }
+    .fav-row form { margin: 0; }
 
-    .fav-header {
-        display: flex;
-        align-items: flex-start;
-        justify-content: space-between;
-        gap: var(--space-md);
-        flex-wrap: wrap;
-        margin-bottom: var(--space-xl);
-        padding-bottom: var(--space-lg);
-        border-bottom: 1px solid var(--ink);
-    }
+    /* État vide : une tuile en contour, comme sur le catalogue. */
+    .fav-empty { border: 1px solid var(--cafe); border-radius: var(--radius-lg); padding: 40px 28px; text-align: center; }
+    .fav-empty p { max-width: 46ch; margin: 12px auto 18px; color: var(--ink-mute); }
 
-    /* Sur-titre eyebrow */
-    .fav-eyebrow {
-        display: inline-flex;
-        align-items: center;
-        gap: var(--space-sm);
-        font-family: var(--mono);
-        font-size: 10px;
-        font-weight: 700;
-        letter-spacing: .12em;
-        text-transform: uppercase;
-        color: var(--ink-mute);
-        margin-bottom: var(--space-xs);
-    }
-    .fav-eyebrow::before {
-        content: '';
-        display: inline-block;
-        width: 8px;
-        height: 8px;
-        background: var(--accent);
-    }
-
-    /* Titre principal */
-    .fav-title {
-        font-family: var(--display);
-        font-size: clamp(28px, 4vw, 48px);
-        text-transform: uppercase;
-        line-height: .92;
-        color: var(--ink);
-        margin: 0;
-    }
-
-    /* Compteur à côté du titre */
-    .fav-count {
-        font-family: var(--mono);
-        font-size: 11px;
-        letter-spacing: .06em;
-        color: var(--ink-mute);
-        margin-top: var(--space-xs);
-    }
-
-    /* Lien "Voir toutes les ressources" */
-    .btn-browse {
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
-        padding: var(--btn-padding);
-        background: transparent;
-        color: var(--ink);
-        border: 2px solid var(--ink);
-        font-family: var(--body);
-        font-size: var(--btn-font-size);
-        font-weight: var(--btn-font-weight);
-        letter-spacing: var(--btn-letter-spacing);
-        text-transform: uppercase;
-        text-decoration: none;
-        white-space: nowrap;
-        flex-shrink: 0;
-        border-radius: var(--btn-radius);
-        transition: background var(--transition-fast), color var(--transition-fast);
-    }
-    .btn-browse:hover {
-        background: var(--ink);
-        color: var(--accent);
-    }
-
-    /* ── Grille de cartes (identique à index.html.twig) ────────────────── */
-
-    /* 1 → 2 → 3 colonnes selon la largeur d'écran */
-    .resource-grid {
-        display: grid;
-        grid-template-columns: 1fr;
-        gap: 0;
-        border: 1px solid var(--ink);
-    }
-
-    @media (min-width: 640px) {
-        .resource-grid { grid-template-columns: 1fr 1fr; }
-    }
-
-    @media (min-width: 1024px) {
-        .resource-grid { grid-template-columns: 1fr 1fr 1fr; }
-    }
-
-    /* ── Carte ressource (identique à index.html.twig, avec bouton retirer) ── */
-
-    /* La carte est relative pour positionner le bouton "retirer" en absolu */
-    .resource-card {
-        display: flex;
-        flex-direction: column;
-        gap: var(--space-md);
-        padding: var(--space-xl) var(--space-lg);
-        background: var(--bg);
-        border-right: 1px solid var(--ink);
-        border-bottom: 1px solid var(--ink);
-        position: relative;
-        text-decoration: none;
-        color: inherit;
-        transition: background var(--transition-fast);
-        min-height: 260px;
-    }
-    .resource-card:hover { background: var(--bg-alt); }
-
-    {#
-       Différence avec index : on n'applique PAS le hover vert (var(--accent)) ici.
-       La carte n'est pas un lien cliquable sur toute sa surface — le cœur retirer
-       est en absolu, et le titre est le seul lien vers le détail.
-       Fond bg-alt (clair) au hover = signal plus doux.
-    #}
-
-    /* Ligne supérieure : badge type + cœur retirer */
-    .resource-card__top {
-        display: flex;
-        justify-content: space-between;
-        align-items: flex-start;
-        gap: var(--space-sm);
-        flex-wrap: wrap;
-    }
-
-    /* Badge type identique à index */
-    .resource-badge-type {
-        display: inline-flex;
-        align-items: center;
-        gap: 4px;
-        padding: var(--chip-padding);
-        background: var(--ink);
-        color: var(--bg);
-        font-family: var(--mono);
-        font-size: var(--chip-font-size);
-        font-weight: var(--chip-font-weight);
-        letter-spacing: var(--chip-letter-spacing);
-        text-transform: uppercase;
-        border-radius: var(--chip-radius);
-        flex-shrink: 0;
-    }
-
-    /* ── Bouton "Retirer des favoris" ──────────────────────────────────── */
-
-    {#
-       Ce bouton doit conserver les attributs data-* pour la compatibilité Stimulus.
-       Il est positionné dans le flux de la ligne supérieure (pas en absolu),
-       pour éviter les conflits avec l'accessibilité clavier.
-
-       Fallback sans JS : formulaire POST classique qui recharge la page.
-    #}
-    .btn-unfavorite {
-        display: inline-flex;
-        align-items: center;
-        gap: 4px;
-        padding: 5px 8px;
-        background: transparent;
-        color: var(--ink-mute);
-        border: 1px solid var(--line-soft);
-        font-family: var(--mono);
-        font-size: 10px;
-        font-weight: 700;
-        letter-spacing: .04em;
-        text-transform: uppercase;
-        cursor: pointer;
-        border-radius: var(--btn-radius);
-        transition: all var(--transition-fast);
-        flex-shrink: 0;
-    }
-    .btn-unfavorite:hover {
-        border-color: var(--danger);
-        color: var(--danger);
-        background: rgba(229, 72, 77, .06);
-    }
-
-    /* Titre de la carte : lien vers le détail */
-    .resource-card__title-link {
-        font-family: var(--display);
-        font-size: 20px;
-        line-height: 1.05;
-        color: var(--ink);
-        text-decoration: none;
-        display: -webkit-box;
-        -webkit-line-clamp: 3;
-        -webkit-box-orient: vertical;
-        overflow: hidden;
-        transition: color var(--transition-fast);
-    }
-    .resource-card__title-link:hover { color: var(--accent-2); }
-
-    /* Méta organisation */
-    .resource-card__meta {
-        font-family: var(--mono);
-        font-size: 11px;
-        color: var(--ink-mute);
-        letter-spacing: .04em;
-    }
-
-    /* Description courte */
-    .resource-card__desc {
-        font-family: var(--body);
-        font-size: 13px;
-        color: var(--ink-mute);
-        line-height: 1.5;
-        display: -webkit-box;
-        -webkit-line-clamp: 2;
-        -webkit-box-orient: vertical;
-        overflow: hidden;
-        flex: 1;
-    }
-
-    /* Pied de carte : disciplines + date d'ajout en favori */
-    .resource-card__footer {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        gap: var(--space-sm);
-        padding-top: var(--space-sm);
-        border-top: 1px solid var(--line-soft);
-        margin-top: auto;
-    }
-
-    /* Chips disciplines (identique à index) */
-    .resource-disc-chip {
-        display: inline-flex;
-        align-items: center;
-        gap: 4px;
-        padding: 3px 7px;
-        background: var(--bg-alt);
-        border: 1px solid var(--line-soft);
-        font-family: var(--mono);
-        font-size: 10px;
-        font-weight: 600;
-        letter-spacing: .04em;
-        color: var(--ink-mute);
-        border-radius: var(--chip-radius);
-    }
-
-    .resource-disc-list {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 4px;
-    }
-
-    /* Date d'ajout en favori : mono gris, affiché en bas à droite */
-    .fav-date {
-        font-family: var(--mono);
-        font-size: 10px;
-        color: var(--ink-mute);
-        letter-spacing: .04em;
-        white-space: nowrap;
-        flex-shrink: 0;
-    }
-
-    /* ── État vide ─────────────────────────────────────────────────────── */
-
-    .empty-state {
-        border: 1px solid var(--ink);
-        padding: var(--space-3xl) var(--space-2xl);
-        text-align: center;
-        background: var(--bg);
-    }
-
-    /* Grand cœur vide décoratif */
-    .empty-state__icon {
-        font-size: 56px;
-        color: var(--ink-mute);
-        opacity: .2;
-        line-height: 1;
-        margin-bottom: var(--space-md);
-    }
-
-    .empty-state__title {
-        font-family: var(--display);
-        font-size: 22px;
-        text-transform: uppercase;
-        color: var(--ink);
-        margin-bottom: var(--space-sm);
-    }
-
-    .empty-state__text {
-        font-family: var(--body);
-        font-size: 14px;
-        color: var(--ink-mute);
-        line-height: 1.6;
-        margin-bottom: var(--space-lg);
-    }
-
-    .empty-state__cta {
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
-        padding: var(--btn-padding);
-        background: var(--accent);
-        color: var(--ink);
-        border: 2px solid var(--ink);
-        font-family: var(--body);
-        font-size: var(--btn-font-size);
-        font-weight: var(--btn-font-weight);
-        letter-spacing: var(--btn-letter-spacing);
-        text-transform: uppercase;
-        text-decoration: none;
-        border-radius: var(--btn-radius);
-        transition: background var(--transition-fast), color var(--transition-fast);
-    }
-    .empty-state__cta:hover {
-        background: var(--ink);
-        color: var(--accent);
+    @media (max-width: 767px) {
+        /* Mobile : étiquettes en haut, titre, puis méta et bouton sur la même rangée. */
+        .fav-list { --index-cols: 1fr auto; }
+        .fav-row .index-row__meta { grid-column: 1; align-self: center; }
+        .fav-row form { order: 5; justify-self: end; }
     }
 </style>
 {% endblock %}
 
 {% block content %}
 
-{# ── En-tête de page ──────────────────────────────────────────────────────── #}
-<div class="fav-header">
-    <div>
-        <div class="fav-eyebrow">Mon espace</div>
-        <h1 class="fav-title">Mes favoris</h1>
-        {# Compteur de favoris (visible uniquement si la liste n'est pas vide) #}
-        {% if favorites|length > 0 %}
-            <div class="fav-count">
-                → {{ favorites|length }} ressource{{ favorites|length > 1 ? 's' : '' }} sauvegardée{{ favorites|length > 1 ? 's' : '' }}
-            </div>
-        {% endif %}
-    </div>
+{# ── En-tête plein Moutarde ────────────────────────────────────────────────── #}
+{% include '_page_hero.html.twig' with {
+    title_html: 'MES FAVO<em>ris</em>',
+    eyebrow:    'Mon espace · Opportunités sauvegardées',
+    actions:    [{ label: 'Explorer le catalogue →', url: path('app_resource_index') }]
+} only %}
 
-    {# Lien vers le catalogue complet #}
-    <a href="{{ path('app_resource_index') }}" class="btn-browse">
-        Explorer le catalogue
-        <svg width="12" height="12" viewBox="0 0 24 24" fill="none"
-             stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
-            <path d="M5 12h14M13 5l7 7-7 7"/>
-        </svg>
-    </a>
-</div>
-
-{# ── Contenu principal ────────────────────────────────────────────────────── #}
 {% if favorites is empty %}
 
-    {# ── État vide ── #}
-    <div class="empty-state">
-        {# Cœur vide SVG (représentation graphique de l'état) #}
-        <div class="empty-state__icon" aria-hidden="true">
-            <svg width="56" height="56" viewBox="0 0 24 24" fill="none"
-                 stroke="currentColor" stroke-width="1.2" stroke-linecap="round">
-                <path d="M12 21s-7-4.5-9.5-9C.7 8 3 4 6.5 4 9 4 10.5 5.5 12 7.5 13.5 5.5 15 4 17.5 4 21 4 23.3 8 21.5 12 19 16.5 12 21 12 21z"/>
-            </svg>
-        </div>
-        <div class="empty-state__title">Aucun favori</div>
-        <p class="empty-state__text">
+    {# ── État vide : aucun favori ── #}
+    <div class="fav-empty">
+        <h2 class="kit-title kit-title--sm">Aucun <em>favori</em></h2>
+        <p>
             Tu n'as pas encore sauvegardé de ressource.<br>
             Clique sur le cœur d'une opportunité pour la retrouver ici.
         </p>
-        <a href="{{ path('app_resource_index') }}" class="empty-state__cta">
-            Explorer les ressources
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none"
-                 stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
-                <path d="M5 12h14M13 5l7 7-7 7"/>
-            </svg>
-        </a>
+        <a href="{{ path('app_resource_index') }}" class="pill pill--solid pill--lg">Explorer les ressources →</a>
     </div>
 
 {% else %}
 
-    {# ── Grille de cartes favorites ── #}
+    {# Compteur en mono, comme sur le catalogue. #}
+    <div class="index-head">
+        <span>
+            {{ favorites|length }} ressource{{ favorites|length > 1 ? 's' : '' }} sauvegardée{{ favorites|length > 1 ? 's' : '' }}
+        </span>
+    </div>
+
     {#
-       Même structure que index.html.twig, avec deux différences :
-       1. Pas de lien sur toute la surface de la carte (le cœur "retirer" doit être cliquable séparément)
-       2. Bouton "retirer des favoris" dans la ligne supérieure
-       3. Date d'ajout en favori affichée dans le pied de carte
+       ── Une ligne par favori ──
+       La ligne est un <div> et non un <a> : le bouton « Retirer » (un formulaire
+       POST avec jeton CSRF) doit rester cliquable séparément du titre.
     #}
-    <div class="resource-grid">
+    <ul class="index-list fav-list" role="list">
         {% for favorite in favorites %}
-            {# ResourceFavorite.resource = la ressource liée #}
+            {# Chaque favorite est un ResourceFavorite ; on accède à la ressource via .resource #}
             {% set resource = favorite.resource %}
 
-            <div class="resource-card">
+            {# Urgence par la couleur : Piment à J-1, Moutarde sous 10 jours, contour ensuite. #}
+            {% set daysLeft = null %}
+            {% if resource.deadline %}
+                {% set daysLeft = ((resource.deadline|date('U') - 'now'|date('U')) / 86400)|round(0, 'ceil') %}
+            {% endif %}
 
-                {# ── Ligne supérieure : badge type + bouton retirer ── #}
-                <div class="resource-card__top">
+            <li>
+                <div class="index-row fav-row">
 
-                    {# Badge type #}
-                    <span class="resource-badge-type">
+                    <span class="index-row__type">
                         {{ resource.resourceType.icon ? resource.resourceType.icon ~ ' ' : '' }}{{ resource.resourceType.name }}
                     </span>
 
-                    {# ── Bouton "Retirer des favoris" ── #}
+                    {% if daysLeft is null %}
+                        <span class="pill pill-deadline" title="Pas de date limite">∞</span>
+                    {% elseif daysLeft < 0 %}
+                        <span class="pill pill-deadline pill-deadline--past">Clos</span>
+                    {% else %}
+                        <span class="pill pill-deadline{{ daysLeft <= 1 ? ' pill-deadline--urgent' : (daysLeft <= 10 ? ' pill-deadline--soon') }}"
+                              title="Échéance dans {{ daysLeft }} jour{{ daysLeft > 1 ? 's' : '' }}">J-{{ daysLeft }}</span>
+                    {% endif %}
+
+                    <h2 class="index-row__title">
+                        {# Organisation si disponible, en mono au-dessus du titre #}
+                        {% if resource.organization %}
+                            <span class="fav-row__org">{{ resource.organization.name }}</span>
+                        {% endif %}
+                        <a href="{{ path('app_resource_show', {id: resource.id}) }}"
+                           class="fav-row__link"
+                           aria-label="Voir {{ resource.title }}">
+                            {{ resource.title }}
+                        </a>
+                    </h2>
+
+                    {# Disciplines (2 au plus, puis « +N ») · date d'ajout en favori #}
+                    <span class="index-row__meta">
+                        {% for discipline in resource.disciplines|slice(0, 2) %}
+                            {{ discipline.name }}{{ not loop.last ? ', ' }}
+                        {% endfor %}
+                        {% if resource.disciplines|length > 2 %}
+                            +{{ resource.disciplines|length - 2 }}
+                        {% endif %}
+                        {% if resource.disciplines|length > 0 %} · {% endif %}
+                        <span title="Ajouté aux favoris le {{ favorite.createdAt|date('d/m/Y') }}">♡ {{ favorite.createdAt|date('d/m') }}</span>
+                    </span>
+
                     {#
-                       Formulaire POST vers le toggle favoris.
-                       ATTRIBUTS DATA-* CONSERVÉS : indispensables pour Stimulus future.
-                       Le formulaire fonctionne sans JS (fallback POST natif).
+                       Bouton « Retirer des favoris » : formulaire POST vers la route de
+                       bascule, avec le jeton CSRF propre à cette ressource.
                     #}
                     <form method="post"
-                          action="{{ path('app_resource_favorite_toggle', {id: resource.id}) }}"
-                          style="display:inline;">
+                          action="{{ path('app_resource_favorite_toggle', {id: resource.id}) }}">
                         <input type="hidden" name="_token" value="{{ csrf_token('resource_favorite_' ~ resource.id) }}">
                         <button type="submit"
-                                class="btn-unfavorite"
+                                class="pill btn-unfavorite"
                                 data-resource-id="{{ resource.id }}"
                                 title="Retirer des favoris"
                                 aria-label="Retirer {{ resource.title }} des favoris">
-                            {# Icône cœur plein + texte "Retirer" #}
+                            {# Cœur plein — indique que c'est en favori actuellement #}
                             <svg width="12" height="12" viewBox="0 0 24 24"
                                  fill="currentColor" stroke="none" aria-hidden="true">
                                 <path d="M12 21s-7-4.5-9.5-9C.7 8 3 4 6.5 4 9 4 10.5 5.5 12 7.5 13.5 5.5 15 4 17.5 4 21 4 23.3 8 21.5 12 19 16.5 12 21 12 21z"/>
@@ -440,52 +152,11 @@
                             Retirer
                         </button>
                     </form>
+
                 </div>
-
-                {# Organisation soumettrice #}
-                {% if resource.organization %}
-                    <div class="resource-card__meta">
-                        {{ resource.organization.name }}
-                    </div>
-                {% endif %}
-
-                {# Titre cliquable vers le détail (seul lien de la carte) #}
-                <a href="{{ path('app_resource_show', {id: resource.id}) }}"
-                   class="resource-card__title-link"
-                   aria-label="Voir {{ resource.title }}">
-                    {{ resource.title }}
-                </a>
-
-                {# Description courte — striptags car la description peut contenir du HTML Mistral.
-                   On affiche du texte brut dans les previews, pas de balises HTML. #}
-                <p class="resource-card__desc">
-                    {{ resource.description|striptags|slice(0, 160) }}{{ resource.description|striptags|length > 160 ? '…' : '' }}
-                </p>
-
-                {# Pied de carte : disciplines + date d'ajout #}
-                <div class="resource-card__footer">
-                    {# Chips disciplines (2 max + compteur) #}
-                    <div class="resource-disc-list">
-                        {% for discipline in resource.disciplines|slice(0, 2) %}
-                            <span class="resource-disc-chip">
-                                {{ discipline.icon ? discipline.icon ~ ' ' : '' }}{{ discipline.name }}
-                            </span>
-                        {% endfor %}
-                        {% if resource.disciplines|length > 2 %}
-                            <span class="resource-disc-chip">+{{ resource.disciplines|length - 2 }}</span>
-                        {% endif %}
-                    </div>
-
-                    {# Date d'ajout en favori — info utile pour retrouver une ressource récente #}
-                    <span class="fav-date" title="Ajouté aux favoris le {{ favorite.createdAt|date('d/m/Y') }}">
-                        ♡ {{ favorite.createdAt|date('d/m') }}
-                    </span>
-                </div>
-
-            </div>
-
+            </li>
         {% endfor %}
-    </div>
+    </ul>
 
 {% endif %}
 

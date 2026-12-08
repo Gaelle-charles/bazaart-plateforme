@@ -10,418 +10,120 @@
  #   - annualPrice             : float (79.00)  — prix annuel brut pour affichage
  #   - annualMonthlyEquivalent : float (6.58)   — équivalent mensuel du plan annuel
  #
- # Design : thème Street — affiche / street art
- #   - Fond : var(--bg) = #F2EFE6 (crème)
- #   - Encre : var(--ink) = #0D0D0D (quasi-noir)
- #   - Accent : var(--accent) = #FFCB10 (lime)
- #   - border-radius: 0 partout, bordures 1px solid var(--ink), pas d'ombres
- #   - Typographie géante : Archivo Black (--display) pour les titres
- #   - Corps : Space Grotesk (--body), mono : JetBrains Mono (--mono)
+ # Design : kit du site
+ #   - En-tête plein Brun (espace « Mon espace »), posé par _page_hero.
+ #   - Sur Papier : bandeau Moutarde « 1 mois offert », deux TUILES de prix
+ #     (contour pour le mensuel, aplat Café pour l'annuel), tableau comparatif
+ #     arrondi, puis une tuile Vert Bwa pour rappeler que les formations sont à part.
+ #   - Étiquettes et actions en pilules ; aucun coin carré, aucune ombre.
  #}
 
 {# Titre affiché dans la topbar du layout base_app.html.twig #}
 {% block page_title %}Abonnement{% endblock %}
 
-{#
-    Le H1 de la page est désormais porté par le hero (_page_hero) dans le contenu.
-    On NE surcharge donc PAS topbar_element : la topbar reste un <span> (1 seul H1/page).
-#}
+{# Le <h1> unique de la page est porté par l'en-tête d'espace (_page_hero). #}
 
 {% block stylesheets %}
     {{ parent() }}
     {# ── Styles spécifiques à la page tarifaire ──────────────────────────────── #}
     <style>
     /*
-     * Préfixe CSS : .pr- (pricing)
-     * On évite de polluer l'espace global avec des classes trop génériques.
+     * Préfixe CSS : .pr- (pricing). Kit du site :
+     * l'en-tête plein Brun (_page_hero) puis, sur Papier, des TUILES arrondies :
+     * une tuile en contour (mensuel), une tuile Café (annuel, mise en avant),
+     * des pilules pour les étiquettes et les actions. Ni boîte carrée, ni ombre.
      */
 
-    /* ── En-tête de la page ──────────────────────────────────────────────── */
-    .pr-header {
-        border-bottom: 1px solid var(--ink);
-        padding-top: 48px;
-        padding-bottom: 32px;
-    }
-
-    /* Eyebrow — petite ligne de contexte au-dessus du titre principal */
-    .pr-eyebrow {
-        font-family: var(--mono, 'JetBrains Mono', monospace);
-        font-size: 11px;
-        text-transform: uppercase;
-        letter-spacing: .1em;
-        margin-bottom: 16px;
-        color: var(--ink);
-    }
-
-    /*
-     * Titre principal géant.
-     * clamp(72px, 10vw, 140px) : au moins 72px, au plus 140px, 10vw entre les deux.
-     * line-height 0.88 : serré comme une affiche.
-     */
-    .pr-title {
-        font-family: var(--display, 'Archivo Black', sans-serif);
-        font-size: clamp(72px, 10vw, 140px);
-        line-height: 0.88;
-        text-transform: uppercase;
-        color: var(--ink);
-        margin: 0;
-    }
-
-    /* ── Bannière "abonnement actif" ─────────────────────────────────────── */
-    /*
-     * Visible uniquement si hasActiveSubscription = true.
-     * Fond lime, texte encre : contraste maximal, lisibilité garantie.
-     */
-    .pr-active-banner {
-        background: var(--accent);
-        color: var(--ink);
-        padding: 16px 24px;
-        border: 1px solid var(--ink);
-        margin-top: 32px;
-        display: flex;
-        align-items: center;
-        gap: 16px;
-        flex-wrap: wrap;
-    }
-
-    .pr-active-banner__text {
-        font-size: 15px;
-        font-weight: 500;
-        flex: 1;
-    }
-
-    /* Lien "Gérer mon abonnement" dans la bannière */
-    .pr-active-banner__link {
-        font-family: var(--mono, 'JetBrains Mono', monospace);
-        font-size: 12px;
-        text-transform: uppercase;
-        color: var(--ink);
-        text-decoration: none;
-        letter-spacing: .05em;
-        white-space: nowrap;
-    }
-
-    .pr-active-banner__link:hover {
-        text-decoration: underline;
-    }
-
-    /* ── Grille 2 cartes tarifaires ──────────────────────────────────────── */
-    /*
-     * Les deux cartes sont dans une grille côte à côte.
-     * Pas de gap : la séparation est gérée par la bordure droite de la carte mensuelle.
-     * La bordure extérieure de la grille donne l'aspect "encadré" style poster.
-     */
-    .pr-grid {
-        display: grid;
-        grid-template-columns: 1fr 1fr;
-        border: 1px solid var(--ink);
-        margin-top: 40px;
-    }
-
-    /* Carte mensuelle — fond crème par défaut */
-    .pr-card {
-        padding: 40px 36px;
-    }
-
-    /* La carte mensuelle a une séparation droite pour délimiter les deux colonnes */
-    .pr-card--monthly {
-        border-right: 1px solid var(--ink);
-    }
-
-    /* La carte annuelle est sur fond encre — inversion de couleurs */
-    .pr-card--annual {
-        background: var(--ink);
-        color: var(--bg);
-    }
-
-    /* ── En-tête de carte — libellé du plan ─────────────────────────────── */
-    .pr-card__label {
-        font-family: var(--mono, 'JetBrains Mono', monospace);
-        font-size: 11px;
-        text-transform: uppercase;
-        letter-spacing: .1em;
-        margin-bottom: 16px;
-    }
-
-    /* Sur fond sombre, la couleur du label est atténuée */
-    .pr-card--annual .pr-card__label {
-        color: rgba(242, 239, 230, 0.6);
-    }
-
-    /* ── Bloc de prix ────────────────────────────────────────────────────── */
-    .pr-price {
-        display: flex;
-        align-items: baseline;
-        gap: 8px;
-        margin-bottom: 8px;
-    }
-
-    /*
-     * Chiffre du prix — Archivo Black 72px : l'argument visuel principal.
-     * line-height: 1 pour un bloc compact sans espace vertical superflu.
-     */
-    .pr-price__amount {
-        font-family: var(--display, 'Archivo Black', sans-serif);
-        font-size: 72px;
-        line-height: 1;
-    }
-
-    /* Période (/mois ou /an) — couleur atténuée sur fond crème */
-    .pr-price__period {
-        font-size: 16px;
-        color: var(--ink-mute, #555);
-    }
-
-    /* Sur fond sombre, la période hérite de la couleur par défaut (crème) */
-    .pr-card--annual .pr-price__period {
-        color: inherit;
-    }
-
-    /* Équivalent mensuel du plan annuel (ex: "soit 6,58 €/mois") */
-    .pr-price__equiv {
-        font-family: var(--mono, 'JetBrains Mono', monospace);
-        font-size: 12px;
-        color: rgba(242, 239, 230, 0.6);
-        margin-bottom: 24px;
-    }
-
-    /* ── Badge "Meilleure offre" — carte annuelle ───────────────────────── */
-    .pr-badge {
-        display: inline-block;
-        background: var(--accent);
-        color: var(--ink);
-        font-family: var(--mono, 'JetBrains Mono', monospace);
-        font-size: 10px;
-        text-transform: uppercase;
-        letter-spacing: .08em;
-        padding: 4px 10px;
-        margin-bottom: 16px;
-    }
-
-    /* ── Liste des avantages ─────────────────────────────────────────────── */
-    /*
-     * Pas de puces (list-style: none) — on utilise ✓ dans le HTML.
-     * Espacement régulier entre chaque item.
-     */
-    .pr-features {
-        list-style: none;
-        padding: 0;
-        margin: 0 0 32px 0;
-    }
-
-    .pr-features li {
-        font-size: 15px;
-        padding: 6px 0;
-        border-bottom: 1px solid rgba(13, 13, 13, 0.1);
-    }
-
-    /* Sur fond sombre, séparateur plus clair */
-    .pr-card--annual .pr-features li {
-        border-bottom-color: rgba(242, 239, 230, 0.15);
-    }
-
-    /* ── CTA carte annuelle — bouton custom fond lime ───────────────────── */
-    /*
-     * On ne peut pas utiliser btn-primary directement car la carte est sur fond noir.
-     * On crée un style spécifique pour le bouton annuel (fond lime, texte encre).
-     */
-    .btn-annual {
-        display: block;
-        width: 100%;
-        padding: 14px 24px;
-        background: var(--accent);
-        color: var(--ink);
-        border: 1px solid var(--accent);
-        font-family: var(--display, 'Archivo Black', sans-serif);
-        font-size: 14px;
-        text-transform: uppercase;
-        letter-spacing: .05em;
-        cursor: pointer;
-        text-align: center;
-        border-radius: 0;
-    }
-
-    .btn-annual:hover:not(:disabled) {
-        background: var(--accent); opacity: .88; /* jaune doré charte, légèrement atténué au survol */
-    }
-
-    .btn-annual:disabled {
-        opacity: 0.5;
-        cursor: not-allowed;
-    }
-
-    /* ── Bandeau "1 mois offert" (nouveauté audit) ──────────────────────────
-       En haut de page, avant les prix. Fond encre + accent jaune doré pour
-       être bien repérable sans écraser les cartes tarifaires. */
+    /* ── Bandeau « 1 mois offert » : aplat Moutarde arrondi ──────────────── */
     .pr-trial-banner {
-        margin-top: 32px;
-        background: var(--ink);
-        color: var(--bg);
-        border: 1px solid var(--ink);
-        padding: 18px 24px;
-        display: flex;
-        align-items: center;
-        gap: 12px;
-        flex-wrap: wrap;
+        background: var(--moutarde); color: var(--cafe);
+        border-radius: var(--radius-md); padding: 14px 20px;
+        display: flex; align-items: center; gap: 10px 14px; flex-wrap: wrap;
     }
-    .pr-trial-banner__tag {
-        font-family: var(--mono, monospace);
-        font-size: 11px;
-        font-weight: 700;
-        letter-spacing: .08em;
-        text-transform: uppercase;
-        color: var(--ink);
-        background: var(--accent);
-        padding: 4px 10px;
-        white-space: nowrap;
-    }
-    .pr-trial-banner__text { font-size: 15px; font-weight: 600; }
-    .pr-trial-banner__text strong { color: var(--accent); }
+    .pr-trial-banner__text { font-size: 17px; line-height: 1.3; }
 
-    /* ── Tableau comparatif Gratuit / Mensuel / Annuel (item 5 audit) ────────
-       Bordures partagées façon "grille d'affiche". Colonne annuelle mise en
-       valeur (fond encre + accents jaune doré sur les ✓). */
-    .pr-compare {
-        margin-top: 56px;
-        border: 1px solid var(--ink);
-        border-collapse: collapse;
-        width: 100%;
-        font-size: 14px;
+    /* ── Bannière « abonnement actif » : aplat Sauge, encre Marine ───────── */
+    .pr-active-banner {
+        background: var(--sauge); color: var(--marine);
+        border-radius: var(--radius-md); padding: 14px 20px; margin-top: 14px;
+        display: flex; align-items: center; gap: 10px 16px; flex-wrap: wrap;
     }
-    .pr-compare th, .pr-compare td {
-        border: 1px solid var(--line-soft, rgba(13,13,13,.18));
-        padding: 12px 14px;
-        text-align: center;
-    }
-    .pr-compare thead th {
-        font-family: var(--mono, monospace);
-        font-size: 12px;
-        text-transform: uppercase;
-        letter-spacing: .04em;
-        background: var(--bg-alt, #E8E5DC);
-    }
-    /* Première colonne (libellés de fonctionnalités) alignée à gauche */
-    .pr-compare tbody th {
-        text-align: left;
-        font-weight: 600;
-        background: var(--bg);
-    }
-    /* Colonne "Annuel" mise en avant : fond encre, texte crème */
-    .pr-compare .pr-compare__col-annual {
-        background: var(--ink);
-        color: var(--bg);
-    }
-    /* ✓ standard en encre (état de validation neutre, item 9 : l'orange est réservé
-       aux actions secondaires, pas aux coches). La colonne annuelle, mise en avant,
-       garde ses ✓ en jaune doré (règle ci-dessous). */
-    .pr-compare .pr-compare__yes { color: var(--ink); font-weight: 700; }
-    /* Dans la colonne annuelle (fond sombre), le ✓ passe en jaune doré */
-    .pr-compare .pr-compare__col-annual.pr-compare__yes { color: var(--accent); }
-    .pr-compare .pr-compare__no { color: var(--ink-mute, #9a9a9a); }
-    .pr-compare__note {
-        margin-top: 12px;
-        font-size: 12px;
-        line-height: 1.5;
-        color: var(--ink-mute, #6b6b6b);
-        max-width: 760px;
-    }
+    .pr-active-banner__text { font-size: 16px; flex: 1; min-width: 220px; }
 
-    /* ── Section formations : encadré distinct (item 6 audit) ────────────────
-       Auparavant simple note en bas de page. Désormais encadré bordé + fond
-       contrasté + icône d'information, pour éviter la frustration post-achat. */
-    .pr-formations {
-        margin-top: 56px;
-        border: 1.5px solid var(--ink);
-        background: var(--bg-alt, #E8E5DC);
-        padding: 22px 26px;
-        display: flex;
-        gap: 16px;
-        align-items: flex-start;
-    }
-    /* Pastille icône "information" */
-    .pr-formations__icon {
-        flex-shrink: 0;
-        width: 34px;
-        height: 34px;
-        border-radius: 50%;
-        background: var(--ink);
-        color: var(--accent);
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        font-family: var(--display, sans-serif);
-        font-size: 18px;
-        font-weight: 700;
-    }
-    .pr-formations__body { flex: 1; }
+    /* ── Les deux tuiles de prix ─────────────────────────────────────────── */
+    .pr-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-top: 14px; }
+    .pr-card { padding: 28px 30px 30px; gap: 0; min-height: 0; }
+    /* Le formulaire (bouton) est poussé en bas : les deux boutons s'alignent
+       même si la tuile annuelle a une ligne d'avantages en plus. */
+    .pr-card form { margin-top: auto; }
 
-    .pr-formations__label {
-        font-family: var(--mono, 'JetBrains Mono', monospace);
-        font-size: 11px;
-        text-transform: uppercase;
-        letter-spacing: .1em;
-        margin-bottom: 12px;
-    }
+    .pr-card__head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 22px; min-height: 28px; }
+    .pr-card__label { font-family: var(--mono); font-size: 11px; text-transform: uppercase; letter-spacing: .08em; margin: 0; }
 
-    .pr-formations__text {
-        font-size: 15px;
-        margin-bottom: 16px;
-        max-width: 600px;
-    }
+    .pr-price { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
+    /* Le prix : l'argument principal, en très grand (comme un chiffre de tuile). */
+    .pr-price__amount { font-family: var(--display); font-weight: 800; font-size: clamp(52px, 6.4vw, 96px); line-height: .9; letter-spacing: -.04em; white-space: nowrap; }
+    .pr-price__period { font-family: var(--serif); font-style: italic; font-size: clamp(24px, 2.6vw, 36px); line-height: 1; }
+    .pr-price__equiv { font-family: var(--mono); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; margin: 6px 0 0; }
 
-    .pr-formations__link {
-        font-family: var(--mono, 'JetBrains Mono', monospace);
-        font-size: 12px;
-        text-transform: uppercase;
-        letter-spacing: .05em;
-        color: var(--ink);
-        text-decoration: none;
-    }
+    /* Liste des avantages : une ligne, un filet (dans l'encre de la tuile). */
+    .pr-features { list-style: none; padding: 0; margin: 22px 0 26px; border-top: 1px solid currentColor; }
+    .pr-features li { font-size: 16px; line-height: 1.35; padding: 10px 0; border-bottom: 1px solid currentColor; }
 
-    .pr-formations__link:hover {
-        text-decoration: underline;
-    }
+    /* Boutons d'abonnement : grandes pilules sur toute la largeur. */
+    .pr-btn { width: 100%; justify-content: center; padding: 15px 18px; font-size: 12px; }
+    .pr-btn:disabled { opacity: .5; cursor: not-allowed; }
+    /* Sur la tuile Café, la pilule pleine est Moutarde (le Café serait invisible). */
+    .pr-card--annual .pr-btn { background: var(--moutarde); border-color: var(--moutarde); color: var(--cafe); }
+    .pr-card--annual button.pr-btn:hover:not(:disabled) { background: var(--papier); border-color: var(--papier); color: var(--cafe); }
+    .pr-btn:disabled:hover { background: var(--cafe); border-color: var(--cafe); }
+    .pr-card--annual .pr-btn:disabled:hover { background: var(--moutarde); border-color: var(--moutarde); }
 
-    /* ── Responsive — sur mobile, une colonne au lieu de deux ──────────── */
+    /* ── Tableau comparatif ──────────────────────────────────────────────────
+       Le conteneur porte le contour arrondi (un <table> ne sait pas arrondir ses
+       coins) et autorise le défilement horizontal sur mobile. */
+    .pr-compare-head { margin: 56px 0 14px; }
+    .pr-compare-wrap { overflow-x: auto; border: 1px solid var(--cafe); border-radius: var(--radius-md); }
+    .pr-compare { border-collapse: collapse; width: 100%; font-size: 16px; }
+    .pr-compare th, .pr-compare td { padding: 14px 16px; text-align: center; border-bottom: 1px solid var(--cafe); }
+    .pr-compare tbody tr:last-child th, .pr-compare tbody tr:last-child td { border-bottom: none; }
+    .pr-compare thead th { font-family: var(--mono); font-size: 11px; font-weight: 400; text-transform: uppercase; letter-spacing: .08em; line-height: 1.5; }
+    .pr-compare thead th small { font-size: inherit; opacity: .8; }
+    /* Première colonne (libellés) alignée à gauche */
+    .pr-compare tbody th, .pr-compare thead th:first-child { text-align: left; }
+    .pr-compare tbody th { font-weight: 500; }
+    /* Colonne « Annuel » mise en avant : aplat Café, encre Papier, ✓ Moutarde */
+    .pr-compare .pr-compare__col-annual { background: var(--cafe); color: var(--papier); border-bottom-color: var(--cafe); }
+    .pr-compare .pr-compare__yes { font-weight: 700; }
+    .pr-compare .pr-compare__col-annual.pr-compare__yes { color: var(--moutarde); }
+    .pr-compare .pr-compare__no { color: var(--ink-mute); }
+    .pr-compare__note { margin-top: 12px; font-size: 14px; line-height: 1.5; color: var(--ink-mute); max-width: 760px; }
+
+    /* ── Note « Formations » : une tuile Vert Bwa avec le picto lampe ───────
+       Les formations s'achètent à part : on le dit dans la couleur de LEUR
+       espace, pour que le lien avec le catalogue soit immédiat. */
+    .pr-formations { margin-top: 44px; min-height: 0; padding: 24px 28px; padding-right: 120px; }
+    .pr-formations__text { font-size: 17px; line-height: 1.4; margin: 0; max-width: 56ch; }
+    .pr-formations .pastille { top: 50%; bottom: auto; right: 24px; margin-top: -36px; --pastille-size: 72px; }
+    .pr-formations .pill { align-self: flex-start; }
+    .pr-formations a.pill:hover { background: var(--papier); border-color: var(--papier); color: var(--vert-bwa); }
+
+    /* ── Mobile : une colonne ────────────────────────────────────────────── */
     @media (max-width: 767px) {
-        .pr-grid {
-            grid-template-columns: 1fr;
-        }
-
-        /* Sur mobile, la carte mensuelle a une bordure basse à la place de droite */
-        .pr-card--monthly {
-            border-right: none;
-            border-bottom: 1px solid var(--ink);
-        }
-
-        .pr-card {
-            padding: 32px 24px;
-        }
-
-        .pr-price__amount {
-            font-size: clamp(40px, 14vw, 56px); /* adaptatif : 40px min sur 320px */
-        }
-
-        /* Titre géant : plancher de 72px trop imposant sur mobile */
-        .pr-title {
-            font-size: clamp(40px, 12vw, 72px);
-        }
-
-        /* Le tableau comparatif reste lisible sur mobile : on autorise un
-           défilement horizontal via son conteneur .pr-compare-wrap. */
-        .pr-compare { font-size: 12.5px; min-width: 480px; }
-        .pr-compare th, .pr-compare td { padding: 10px 8px; }
-        /* L'encadré formations passe en colonne sur petit écran */
-        .pr-formations { flex-direction: column; }
+        .pr-grid { grid-template-columns: minmax(0, 1fr); }
+        .pr-card { padding: 22px 20px 24px; }
+        .pr-compare { font-size: 14px; min-width: 480px; }
+        .pr-compare th, .pr-compare td { padding: 11px 10px; }
+        .pr-formations { padding: 22px 20px; }
+        .pr-formations .pastille { position: relative; top: auto; right: auto; margin: 0 0 4px; --pastille-size: 56px; order: -1; }
     }
     </style>
 {% endblock %}
 
 {% block content %}
 
-{# ── HERO DE PAGE (même composant que les autres pages publiques) ──────────────
-   Photo (celle retirée du blog) + voile + titre animé + sous-titre.
-   Porte le <h1> unique de la page (la topbar reste un <span>). #}
+{# ── EN-TÊTE PLEIN BRUN (même composant que les autres espaces) ────────────────
+   Porte le <h1> unique de la page. #}
 {% include '_page_hero.html.twig' with {
     title_html: 'TA<em>rifs</em>',
     eyebrow: 'Adhésion et abonnements',
@@ -432,7 +134,7 @@
    Visible en haut de page, avant les blocs de prix. Met en avant l'essai gratuit
    d'un mois offert à tout nouvel inscrit (ADR-0028). #}
 <div class="pr-trial-banner">
-    <span class="pr-trial-banner__tag">Nouvel inscrit&nbsp;?</span>
+    <span class="pill pill--solid pill--static pr-trial-banner__tag">Nouvel inscrit&nbsp;?</span>
     <span class="pr-trial-banner__text">
         Ton premier mois est <strong>offert</strong>, accès à tout sans engagement.
     </span>
@@ -446,13 +148,13 @@
      #}
     <div class="pr-active-banner">
         <span class="pr-active-banner__text">
-            &#10003; Tu es abonne·e
+            &#10003; Tu es abonné·e
             {# On affiche le libellé du plan en français selon la valeur en BDD #}
             &middot; plan {{ activeSubscription.plan == 'monthly' ? 'mensuel' : 'annuel' }},
             valable jusqu'au {{ activeSubscription.currentPeriodEnd|date('d/m/Y') }}
         </span>
-        <a href="{{ path('app_subscription_manage') }}" class="pr-active-banner__link">
-            Gerer mon abonnement &#8594;
+        <a href="{{ path('app_subscription_manage') }}" class="pill pr-active-banner__link">
+            Gérer mon abonnement &#8594;
         </a>
     </div>
 {% endif %}
@@ -463,10 +165,13 @@
     {# ════════════════════════════════════════════════════════════════════════
      # CARTE MENSUELLE
      # ════════════════════════════════════════════════════════════════════════ #}
-    <div class="pr-card pr-card--monthly">
+    {# Tuile en contour : filet Café sur Papier. #}
+    <div class="tile tile--outline pr-card pr-card--monthly">
 
-        {# Label du plan en mono uppercase #}
-        <p class="pr-card__label">MENSUEL</p>
+        {# Label du plan en mono capitales #}
+        <div class="pr-card__head">
+            <p class="pr-card__label">Mensuel</p>
+        </div>
 
         {# Bloc de prix : montant géant + période #}
         <div class="pr-price">
@@ -476,10 +181,10 @@
 
         {# Liste des avantages inclus dans l'abonnement mensuel #}
         <ul class="pr-features">
-            <li>&#10003; Acces au forum communautaire</li>
-            <li>&#10003; Ressourcerie complete (opportunites + alertes)</li>
-            <li>&#10003; Messagerie privee entre membres</li>
-            <li>&#10003; Acces aux lives programmes</li>
+            <li>&#10003; Accès au forum communautaire</li>
+            <li>&#10003; Ressourcerie complète (opportunités + alertes)</li>
+            <li>&#10003; Messagerie privée entre membres</li>
+            <li>&#10003; Accès aux lives programmés</li>
         </ul>
 
         {#
@@ -497,12 +202,12 @@
              # On compare la propriété plan de l'abonnement actif.
              #}
             {% if hasActiveSubscription and activeSubscription is not null and activeSubscription.plan == 'monthly' %}
-                <button type="button" class="btn btn-primary w-100" disabled>
-                    PLAN ACTUEL
+                <button type="button" class="pill pill--solid pill--bold pr-btn" disabled>
+                    Plan actuel
                 </button>
             {% else %}
-                <button type="submit" class="btn btn-primary w-100">
-                    S'ABONNER MAINTENANT
+                <button type="submit" class="pill pill--solid pill--bold pr-btn">
+                    S'abonner maintenant
                 </button>
             {% endif %}
 
@@ -512,15 +217,15 @@
     {# /CARTE MENSUELLE #}
 
     {# ════════════════════════════════════════════════════════════════════════
-     # CARTE ANNUELLE — fond encre, couleur crème (inversion thème Street)
+     # CARTE ANNUELLE — tuile Café, encre Papier (data-space="cafe") : mise en avant
      # ════════════════════════════════════════════════════════════════════════ #}
-    <div class="pr-card pr-card--annual">
+    <div class="tile pr-card pr-card--annual" data-space="cafe">
 
-        {# Badge "Meilleure offre" en lime sur fond encre #}
-        <div class="pr-badge">MEILLEURE OFFRE</div>
-
-        {# Label du plan en mono uppercase, couleur atténuée sur fond sombre #}
-        <p class="pr-card__label">ANNUEL</p>
+        {# Label du plan + badge « Meilleure offre » en pilule Moutarde #}
+        <div class="pr-card__head">
+            <p class="pr-card__label">Annuel</p>
+            <span class="pill pill--moutarde pill--static pill--bold pr-badge">Meilleure offre</span>
+        </div>
 
         {# Bloc de prix : montant géant + période #}
         <div class="pr-price">
@@ -535,15 +240,15 @@
          #}
         <p class="pr-price__equiv">
             soit {{ annualMonthlyEquivalent }} &euro;/mois,
-            economisez {{ ((9.9 * 12 - 79) | round(2))|number_format(2, ',', ' ') }} &euro;
+            économisez {{ ((9.9 * 12 - 79) | round(2))|number_format(2, ',', ' ') }} &euro;
         </p>
 
         {# Liste des avantages — identique au mensuel + bonus "2 mois offerts" #}
         <ul class="pr-features">
-            <li>&#10003; Acces au forum communautaire</li>
-            <li>&#10003; Ressourcerie complete (opportunites + alertes)</li>
-            <li>&#10003; Messagerie privee entre membres</li>
-            <li>&#10003; Acces aux lives programmes</li>
+            <li>&#10003; Accès au forum communautaire</li>
+            <li>&#10003; Ressourcerie complète (opportunités + alertes)</li>
+            <li>&#10003; Messagerie privée entre membres</li>
+            <li>&#10003; Accès aux lives programmés</li>
             {# Avantage exclusif du plan annuel : 2 mois gratuits vs mensuel #}
             <li>&#10003; 2 mois offerts vs mensuel</li>
         </ul>
@@ -559,14 +264,13 @@
             {% if hasActiveSubscription and activeSubscription is not null and activeSubscription.plan == 'annual' %}
                 {#
                  # Plan annuel déjà actif : bouton désactivé.
-                 # On reprend le style btn-annual mais on force l'opacité via l'attribut disabled.
                  #}
-                <button type="button" class="btn-annual" disabled>
-                    PLAN ACTUEL
+                <button type="button" class="pill pill--solid pill--bold pr-btn btn-annual" disabled>
+                    Plan actuel
                 </button>
             {% else %}
-                <button type="submit" class="btn-annual">
-                    S'ABONNER &middot; OFFRE ANNUELLE
+                <button type="submit" class="pill pill--solid pill--bold pr-btn btn-annual">
+                    S'abonner &middot; offre annuelle
                 </button>
             {% endif %}
 
@@ -581,7 +285,8 @@
 {# ── TABLEAU COMPARATIF Gratuit / Mensuel / Annuel (item 5 de l'audit) ───────
    Conteneur .pr-compare-wrap : autorise le scroll horizontal sur mobile pour
    garder le tableau lisible (overflow-x:auto). #}
-<div class="pr-compare-wrap" style="overflow-x:auto;margin-top:8px;">
+<h2 class="kit-title pr-compare-head">Compa<em>rer</em></h2>
+<div class="pr-compare-wrap">
     <table class="pr-compare">
         <thead>
             <tr>
@@ -631,19 +336,17 @@
  # Conformément au CDC V3, l'abonnement ne donne PAS accès aux formations payantes.
  # On l'indique clairement pour éviter toute confusion chez l'utilisateur.
  #}
-<div class="pr-formations">
-    {# Icône d'information pour signaler une note importante #}
-    <div class="pr-formations__icon" aria-hidden="true">&#8505;</div>
-    <div class="pr-formations__body">
-        <p class="pr-formations__label">FORMATIONS</p>
-        <p class="pr-formations__text">
-            Les formations sont disponibles à l'achat individuel sur leur page
-            dédiée. <strong>L'abonnement ne les inclut pas.</strong>
-        </p>
-        <a href="{{ path('app_course_index') }}" class="pr-formations__link">
-            Voir le catalogue formations &#8594;
-        </a>
-    </div>
-</div>
+<aside class="tile pr-formations" data-space="formations">
+    {# Picto lampe de l'espace Formations, décoratif. #}
+    <span class="pastille" aria-hidden="true"></span>
+    <p class="tile__label"><span>Formations</span></p>
+    <p class="pr-formations__text">
+        Les formations sont disponibles à l'achat individuel sur leur page
+        dédiée. <strong>L'abonnement ne les inclut pas.</strong>
+    </p>
+    <a href="{{ path('app_course_index') }}" class="pill pr-formations__link">
+        Voir le catalogue formations &#8594;
+    </a>
+</aside>
 
 {% endblock %}

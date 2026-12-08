@@ -10,136 +10,51 @@
  # Donc à l'arrivée sur ce template, activeSubscription est toujours non-null.
  # On conserve quand même une vérification défensive (Twig est permissif).
  #
- # Design : page max-width 800px, paddingTop 48px, thème Street.
+ # Design : kit du site — colonne étroite (800 px), fiche en mono dans une tuile en contour.
  #}
 
 {% block page_title %}Mon abonnement{% endblock %}
-
-{#
-    ── H1 unique : topbar comme titre principal ───────────────────────────────
-    Cette page n'a pas de hero photo ni de <h1> dans son contenu.
-    On surcharge topbar_element pour que la topbar soit un <h1> (WCAG 1.3.1 / SEO).
-#}
-{% block topbar_element %}<h1 class="topbar__title">Mon abonnement</h1>{% endblock %}
 
 {% block stylesheets %}
     {{ parent() }}
     <style>
     /*
-     * Préfixe CSS : .sm- (subscription-manage)
+     * Préfixe CSS : .sm- (subscription-manage). Kit du site :
+     * une colonne étroite, le titre du kit, puis une FICHE en mono
+     * (une ligne, un filet) dans une tuile en contour.
      */
+    .sm-container { max-width: 800px; padding-top: 20px; padding-bottom: 48px; }
+    .sm-title { margin: 8px 0 28px; }
 
-    /* ── Conteneur de la page ─────────────────────────────────────────────── */
-    .sm-container {
-        max-width: 800px;
-        padding-top: 48px;
-        padding-bottom: 64px;
-    }
+    /* Tuile en contour : filet Café, coins arrondis. */
+    .sm-card { border: 1px solid var(--cafe); border-radius: var(--radius-lg); padding: 10px 26px; }
 
-    /* ── Titre principal ──────────────────────────────────────────────────── */
-    .sm-title {
-        font-family: var(--display, 'Archivo Black', sans-serif);
-        font-size: 56px;
-        line-height: 0.9;
-        text-transform: uppercase;
-        color: var(--ink);
-        margin: 0 0 40px 0;
-    }
-
-    /* ── Carte d'abonnement ───────────────────────────────────────────────── */
-    /*
-     * Encadré sobre : bordure 1px var(--ink), pas d'ombre, pas de border-radius.
-     * Style Street : carré et net.
-     */
-    .sm-card {
-        border: 1px solid var(--ink);
-        padding: 32px;
-    }
-
-    /* ── Ligne plan ───────────────────────────────────────────────────────── */
     .sm-row {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        padding: 14px 0;
-        border-bottom: 1px solid rgba(13, 13, 13, 0.12);
-        flex-wrap: wrap;
-        gap: 8px;
+        display: flex; align-items: center; justify-content: space-between;
+        padding: 16px 0; border-bottom: 1px solid var(--cafe); flex-wrap: wrap; gap: 8px;
     }
+    .sm-row:last-child { border-bottom: none; }
+    .sm-row__label { font-family: var(--mono); font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: var(--ink-mute); }
+    .sm-row__value { font-family: var(--display); font-weight: 800; font-size: 18px; letter-spacing: -.02em; text-transform: uppercase; }
+    .sm-renew-note { font-family: var(--mono); font-size: 12px; letter-spacing: .06em; text-transform: uppercase; }
 
-    /* Dernière ligne sans bordure basse */
-    .sm-row:last-child {
-        border-bottom: none;
-    }
-
-    /* Label de la ligne (gauche) */
-    .sm-row__label {
-        font-family: var(--mono, 'JetBrains Mono', monospace);
-        font-size: 11px;
-        text-transform: uppercase;
-        letter-spacing: .08em;
-        color: var(--ink-mute, #555);
-    }
-
-    /* Valeur de la ligne (droite) */
-    .sm-row__value {
-        font-size: 15px;
-        font-weight: 600;
-        color: var(--ink);
-    }
-
-    /* ── Badge statut "ACTIF" ─────────────────────────────────────────────── */
     /*
-     * Fond lime + texte encre : signal positif, cohérent avec le design system.
-     * Pas de border-radius : style Street.
+     * Bloc d'information sur l'annulation.
+     * En V1, pas de portail client Stripe pour l'auto-annulation : on indique le
+     * contact email. En V2 ce bloc sera remplacé par un bouton vers le Stripe
+     * Customer Portal.
      */
-    .sm-badge-active {
-        display: inline-block;
-        background: var(--accent, #FFCB10);
-        color: var(--ink);
-        font-family: var(--mono, 'JetBrains Mono', monospace);
-        font-size: 10px;
-        text-transform: uppercase;
-        letter-spacing: .08em;
-        padding: 4px 10px;
-    }
-
-    /* ── Note de renouvellement ───────────────────────────────────────────── */
-    .sm-renew-note {
-        font-size: 14px;
-        color: var(--ink);
-    }
-
-    /* ── Bloc d'information sur l'annulation ──────────────────────────────── */
-    /*
-     * En V1, pas de portail client Stripe pour l'auto-annulation.
-     * On indique le contact email. En V2 ce bloc sera remplacé par un bouton
-     * qui redirige vers le Stripe Customer Portal.
-     #}
     .sm-cancel-info {
-        margin-top: 24px;
-        padding: 16px;
-        border: 1px solid rgba(13, 13, 13, 0.2);
-        font-size: 14px;
-        line-height: 1.5;
-        color: var(--ink-mute, #555);
+        margin-top: 14px; padding: 16px 26px; border-radius: var(--radius-md);
+        background: var(--papier-2); font-size: 15px; line-height: 1.5;
     }
+    .sm-cancel-info a { color: var(--cafe); text-decoration: underline; text-underline-offset: 3px; }
+    .sm-cancel-info a:hover { color: var(--piment); }
 
-    .sm-cancel-info a {
-        color: var(--ink);
-        text-decoration: underline;
-    }
-
-    /* ── Bloc "pas d'abonnement" (cas défensif) ───────────────────────────── */
-    .sm-empty {
-        padding: 40px 0;
-    }
-
-    .sm-empty__text {
-        font-size: 16px;
-        margin-bottom: 24px;
-        color: var(--ink);
-    }
+    /* Cas défensif « pas d'abonnement ». */
+    .sm-empty { padding: 20px 0; }
+    .sm-empty__text { font-size: 17px; margin: 0 0 18px; }
+    @media (max-width: 767px) { .sm-card { padding: 6px 18px; } .sm-cancel-info { padding: 14px 18px; } }
     </style>
 {% endblock %}
 
@@ -147,8 +62,9 @@
 
 <div class="sm-container">
 
-    {# Titre principal — uppercase Archivo Black 56px #}
-    <h2 class="sm-title">MON ABONNEMENT.</h2>
+    {# <h1> : titre principal de la page (l'ancienne barre de titre a été retirée). #}
+    <p class="kit-label" style="margin:0;">Mon espace</p>
+    <h1 class="kit-title sm-title">Mon <em>abonnement</em></h1>
 
     {#
      # Vérification défensive : le contrôleur garantit qu'activeSubscription est non-null,
@@ -178,7 +94,7 @@
             {# Ligne 2 : Statut de l'abonnement (toujours ACTIF ici) #}
             <div class="sm-row">
                 <span class="sm-row__label">Statut</span>
-                <span class="sm-badge-active">ACTIF</span>
+                <span class="pill pill--moutarde pill--static pill--bold sm-badge-active">Actif</span>
             </div>
 
             {# Ligne 3 : Date de prochain renouvellement #}
@@ -215,7 +131,7 @@
          #}
         <div class="sm-empty">
             <p class="sm-empty__text">Tu n'as pas d'abonnement actif.</p>
-            <a href="{{ path('app_pricing') }}" class="btn btn-ghost">
+            <a href="{{ path('app_pricing') }}" class="pill pill--lg">
                 Voir les offres
             </a>
         </div>

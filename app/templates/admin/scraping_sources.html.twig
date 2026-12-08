@@ -393,7 +393,7 @@
                     style="margin-top: 4px; padding: 3px 8px; font-family: var(--mono);
                            font-size: 10px; letter-spacing: .05em; cursor: pointer;
                            border: 1px solid var(--ink-mute); background: var(--bg);
-                           color: var(--ink-mute);">
+                           color: var(--ink-mute); border-radius: 999px;">
                 🔍 Détecter le type
             </button>
             {# Zone de feedback — affichée dynamiquement par le JS après la détection #}
@@ -527,7 +527,7 @@
                                        text-decoration: none;
                                        background: color-mix(in srgb, var(--moutarde) 20%, transparent);
                                        color: var(--vert-bwa);
-                                       border: 1px solid var(--accent);
+                                       border: 1px solid var(--accent); border-radius: 999px;
                                    ">RSS ↗</a>
                             {% else %}
                                 {# Aucun flux connu #}
@@ -620,7 +620,7 @@
                                    border: 1px solid var(--ink);
                                    background: var(--bg);
                                    color: var(--ink);
-                                   transition: opacity var(--transition-fast), background var(--transition-fast);
+                                   transition: opacity var(--transition-fast), background var(--transition-fast); border-radius: 999px;
                                "
                                onmouseover="this.style.boxShadow='var(--shadow-offset-sm)'"
                                onmouseout="this.style.boxShadow='none'">
@@ -673,7 +673,7 @@
     border: 1px solid var(--line-soft);
     background: var(--bg-alt);
     letter-spacing: .03em;
-    line-height: 1.6;
+    line-height: 1.6; border-radius: var(--radius-sm);
 ">
     Pour lancer le scraping manuellement :
     <code style="background: var(--ink); color: var(--accent); padding: 2px 6px; font-size: 11px;">

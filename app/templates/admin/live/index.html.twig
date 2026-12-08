@@ -62,7 +62,11 @@
 /* Tableau principal */
 .adm-live-table {
     width: 100%;
-    border-collapse: collapse;
+    /* « separate » + overflow:hidden : permet d'arrondir l'en-tête Café du tableau. */
+    border-collapse: separate;
+    border-spacing: 0;
+    border-radius: var(--radius-md);
+    overflow: hidden;
     font-family: var(--body);
     font-size: 13px;
 }

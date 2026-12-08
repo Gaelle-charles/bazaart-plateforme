@@ -351,6 +351,17 @@
 /* danger  : alias de error pour les messages bloquants à fort impact (URL vidéo invalide) */
 .flash--danger  { background: var(--piment); color: var(--papier); border-color: var(--piment); }
 
+/* ── Rayons par défaut du kit dans tout le back-office ──────────────────────
+ * Beaucoup d'écrans admin posent leurs boutons et champs avec des styles
+ * « en ligne ». Plutôt que de répéter le rayon partout, on donne ici une
+ * valeur PAR DÉFAUT : boutons en pilule, champs à 10 px, <code> adouci.
+ * :where() a une spécificité nulle : n'importe quelle règle de page
+ * (classe, style en ligne) reste prioritaire sur ces valeurs.
+ */
+:where(.app-content) :where(button, input[type="submit"], input[type="button"]) { border-radius: var(--radius-full); }
+:where(.app-content) :where(input:not([type="checkbox"]):not([type="radio"]):not([type="submit"]):not([type="button"]):not([type="color"]):not([type="range"]), select, textarea) { border-radius: var(--radius-sm); }
+:where(.app-content) :where(code, kbd) { border-radius: 6px; }
+
 /* ── Responsive admin (< 900px) ─────────────────────────────────────────── */
 @media (max-width: 900px) {
     .app-main  { margin-left: 0; }

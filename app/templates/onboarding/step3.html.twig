@@ -17,111 +17,8 @@
 
 {% block stylesheets %}
 {{ parent() }}
-<style>
-.ob-wrap { max-width: 620px; margin: 40px auto; padding: 0 16px; }
-
-/* Progression */
-.ob-progress { display: flex; align-items: center; gap: 6px; margin-bottom: 36px; }
-.ob-step-dot { width: 28px; height: 4px; background: var(--line-soft, #ddd); }
-.ob-step-dot--active { background: var(--accent); }
-.ob-step-dot--done { background: var(--ink); }
-.ob-progress__label {
-    font-family: var(--mono); font-size: 10px; font-weight: 700;
-    letter-spacing: .10em; text-transform: uppercase; color: var(--ink-mute); margin-left: 8px;
-}
-
-/* Titre */
-.ob-title {
-    font-family: var(--display); font-size: clamp(24px, 4vw, 38px); font-weight: 400;
-    text-transform: uppercase; letter-spacing: -.02em; line-height: .95;
-    color: var(--ink); margin: 0 0 8px;
-}
-.ob-title .it {
-    font-family: var(--serif); font-style: italic;
-    text-transform: none; font-weight: 400; color: var(--accent-2, #FF6B2C);
-}
-.ob-subtitle { font-size: 14px; color: var(--ink-mute); margin: 0 0 32px; line-height: 1.5; }
-
-/* Liste des options */
-.ob-options { display: flex; flex-direction: column; gap: 0; margin-bottom: 24px; }
-
-.ob-option-item input[type="checkbox"] {
-    position: absolute; opacity: 0; width: 0; height: 0;
-}
-.ob-option-item label {
-    display: flex; align-items: flex-start; gap: 14px;
-    padding: 18px 20px;
-    border: 1px solid var(--line-soft);
-    border-bottom: none;
-    cursor: pointer; font-size: 14px; color: var(--ink); line-height: 1.4;
-    transition: background .10s;
-}
-.ob-option-item:last-child label { border-bottom: 1px solid var(--line-soft); }
-.ob-option-item label:hover { background: var(--bg-alt); }
-
-.ob-option-item input:checked + label {
-    background: var(--accent); border-color: var(--ink); font-weight: 600;
-}
-
-/* Case visuelle à gauche */
-.ob-checkbox-visual {
-    width: 18px; height: 18px; flex-shrink: 0; margin-top: 1px;
-    border: 2px solid var(--ink); background: var(--bg);
-    display: flex; align-items: center; justify-content: center;
-    transition: background .10s;
-}
-.ob-option-item input:checked + label .ob-checkbox-visual {
-    background: var(--ink);
-}
-.ob-check-icon { display: none; }
-.ob-option-item input:checked + label .ob-check-icon { display: block; }
-
-/* Champ libre "Autre" — caché par défaut, affiché par JS */
-#autre-field {
-    display: none;
-    margin-top: 12px;
-    border-left: 3px solid var(--accent);
-    padding-left: 16px;
-}
-#autre-field.visible { display: block; }
-
-.ob-input {
-    width: 100%; box-sizing: border-box;
-    border: 1px solid var(--ink); background: var(--bg);
-    color: var(--ink); font-family: var(--body); font-size: 14px;
-    padding: 10px 12px; border-radius: 0;
-}
-.ob-input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 2px rgba(255, 203, 16,.3); }
-
-.ob-label {
-    display: block; font-family: var(--mono); font-size: 10px; font-weight: 700;
-    letter-spacing: .10em; text-transform: uppercase; color: var(--ink-mute); margin-bottom: 6px;
-}
-
-/* Actions */
-.ob-actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.ob-btn-back {
-    font-family: var(--mono); font-size: 11px; font-weight: 700;
-    letter-spacing: .06em; text-transform: uppercase;
-    padding: 12px 20px; background: transparent; color: var(--ink-mute);
-    border: 1px solid var(--line-soft); cursor: pointer; border-radius: 0;
-    text-decoration: none; transition: border-color .12s, color .12s;
-}
-.ob-btn-back:hover { color: var(--ink); border-color: var(--ink); }
-.ob-btn-next {
-    font-family: var(--display); font-size: 13px; font-weight: 400;
-    text-transform: uppercase; letter-spacing: .04em;
-    padding: 14px 40px; background: var(--ink); color: var(--bg);
-    border: 1px solid var(--ink); cursor: pointer; border-radius: 0;
-    transition: background .12s, color .12s; flex: 1; text-align: center;
-}
-.ob-btn-next:hover { background: var(--accent); color: var(--ink); }
-
-.ob-error {
-    background: #fff0f0; border: 1px solid #c00; color: #c00;
-    padding: 10px 14px; font-size: 13px; margin-bottom: 20px; border-radius: 0;
-}
-</style>
+{# Tout le CSS de l'onboarding est partagé dans ce partial (kit du site). #}
+{% include 'onboarding/_onboarding_kit.html.twig' %}
 {% endblock %}
 
 {% block content %}
@@ -136,7 +33,7 @@
         <span class="ob-progress__label">Étape 3 / 4</span>
     </div>
 
-    <h1 class="ob-title">Que <span class="it">recherches-tu</span> ?</h1>
+    <h1 class="ob-title">Que <em>recherches-tu</em> ?</h1>
     <p class="ob-subtitle">
         Coche tout ce qui correspond a tes besoins.
         Ces informations permettront de personnaliser les opportunites qui te sont proposees.

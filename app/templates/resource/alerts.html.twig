@@ -3,10 +3,8 @@
 {#
  # resource/alerts.html.twig — Préférences d'alertes email
  #
- # Thème : Street (app connectée)
- # Layout : centré max 640px, formulaire en sections
- # Référence : patterns de formulaire du prototype (style guides ui.jsx) +
- #             sections de paramètres du dashboard artiste (screens-dash.jsx)
+ # DESIGN : kit du site. En-tête plein Moutarde, puis formulaire sur Papier :
+ #   sections numérotées, choix en pilules, enregistrement en pilule pleine.
  #
  # Variables Twig disponibles :
  #   disciplines — tableau de Discipline (pour les checkboxes)
@@ -21,385 +19,136 @@
 {{ parent() }}
 <style>
     /* ═══════════════════════════════════════════════════════════════════════
-       ALERTES RESSOURCES — styles thème Street
-       Formulaire de préférences centré, max 640px.
-       Sections avec en-tête encre + corps crème — pattern identique à submit.html.twig.
+       ALERTES RESSOURCES — formulaire de préférences (kit du site)
+       En-tête plein Moutarde (_page_hero), puis on revient au Papier :
+       des sections numérotées séparées par un filet Café, des choix en PILULES
+       (pleine = sélectionnée), le bouton d'enregistrement en pilule pleine.
     ═══════════════════════════════════════════════════════════════════════ */
 
-    /* ── Conteneur centré ──────────────────────────────────────────────── */
+    /* Colonne étroite : un formulaire se lit mieux sur une largeur courte. */
+    .alerts-wrap { max-width: 720px; }
 
-    /* Largeur plus étroite que submit (formulaire moins dense = 640px) */
-    .alerts-wrap {
-        max-width: 640px;
-    }
-
-    /* ── En-tête de page ──────────────────────────────────────────────── */
-
-    .alerts-header {
-        margin-bottom: var(--space-xl);
-        padding-bottom: var(--space-lg);
-        border-bottom: 1px solid var(--ink);
-    }
-
-    /* Eyebrow au-dessus du titre */
-    .alerts-eyebrow {
-        display: inline-flex;
-        align-items: center;
-        gap: var(--space-sm);
-        font-family: var(--mono);
-        font-size: 10px;
-        font-weight: 700;
-        letter-spacing: .12em;
-        text-transform: uppercase;
-        color: var(--ink-mute);
-        margin-bottom: var(--space-xs);
-    }
-    .alerts-eyebrow::before {
-        content: '';
-        display: inline-block;
-        width: 8px;
-        height: 8px;
-        background: var(--accent);
-    }
-
-    /* Titre de page */
-    .alerts-title {
-        font-family: var(--display);
-        font-size: clamp(28px, 4vw, 48px);
-        text-transform: uppercase;
-        line-height: .92;
-        color: var(--ink);
-        margin: 0 0 var(--space-sm);
-    }
-
-    /* Chapeau explicatif sous le titre */
-    .alerts-desc {
-        font-family: var(--serif);
-        font-style: italic;
-        font-size: 15px;
-        color: var(--ink-mute);
-        line-height: 1.55;
-        border-left: 3px solid var(--accent);
-        padding-left: var(--space-md);
-        margin: var(--space-md) 0 0;
-    }
-
-    /* ── Bannière "alerte déjà configurée" ─────────────────────────────── */
-
-    /* Encadré vert discret indiquant que des alertes sont actives.
-       Fond bg-alt + bordure accent = confirmation positive */
+    /* Bandeau « alertes activées » : aplat Sauge (encre Marine), coins arrondis. */
     .alert-active-banner {
         display: flex;
         align-items: center;
-        gap: var(--space-md);
-        padding: var(--space-md) var(--space-lg);
-        background: var(--bg-alt);
-        border: 1px solid var(--ink);
-        border-left: 4px solid var(--accent);
-        margin-bottom: var(--space-xl);
-        font-family: var(--body);
-        font-size: 13px;
-        color: var(--ink);
+        gap: 12px;
+        padding: 12px 18px;
+        margin-bottom: 28px;
+        border-radius: var(--radius-md);
+        background: var(--sauge);
+        color: var(--marine);
+        font-size: 15px;
     }
+    .alert-active-banner__icon { flex-shrink: 0; display: flex; }
 
-    /* Icône cloche dans la bannière */
-    .alert-active-banner__icon {
-        color: var(--accent-2);
-        flex-shrink: 0;
-    }
-
-    /* ── Sections de formulaire ────────────────────────────────────────── */
-
-    /* Identiques à submit.html.twig : bordure ink, en-tête encre, corps crème */
-    .form-section {
-        border: 1px solid var(--ink);
-        margin-bottom: var(--space-md);
-        background: var(--bg);
-    }
-
+    /* ── Une section = un filet, un numéro en mono, un titre en capitales ── */
+    .form-section { border-top: 1.5px solid var(--cafe); padding: 14px 0 28px; }
     .form-section__header {
         display: flex;
-        align-items: center;
-        gap: var(--space-sm);
-        padding: var(--space-sm) var(--space-lg);
-        background: var(--ink);
-        color: var(--accent);
-        font-family: var(--mono);
-        font-size: 11px;
-        font-weight: 700;
-        letter-spacing: .1em;
+        align-items: baseline;
+        gap: 12px;
+        margin-bottom: 16px;
+        font-family: var(--display);
+        font-weight: 800;
+        font-size: 22px;
+        line-height: 1;
+        letter-spacing: -.02em;
         text-transform: uppercase;
     }
+    .form-section__num { font-family: var(--mono); font-weight: 400; font-size: 11px; letter-spacing: .08em; color: var(--ink-mute); }
 
-    .form-section__num {
-        font-family: var(--display);
-        font-size: 18px;
-        color: rgba(255, 203, 16, .4);
-        margin-right: 2px;
-    }
-
-    .form-section__body {
-        padding: var(--space-xl);
-    }
-
-    /* ── Toggle "Activer les alertes" ──────────────────────────────────── */
-
-    /* Rangée avec la grande checkbox et son texte explicatif.
-       Style "toggle-row" inspiré du dashboard artiste (mode privé/public). */
+    /* ── Case « recevoir des alertes » : une carte arrondie cliquable ── */
     .toggle-row {
         display: flex;
         align-items: flex-start;
-        gap: var(--space-md);
-        padding: var(--space-md) var(--space-lg);
-        background: var(--bg-alt);
-        border: 1px solid var(--line-soft);
+        gap: 14px;
+        padding: 16px 18px;
+        border: 1px solid var(--cafe);
+        border-radius: var(--radius-md);
         cursor: pointer;
-        transition: border-color var(--transition-fast);
+        transition: background var(--transition-fast);
     }
-    .toggle-row:hover { border-color: var(--ink); }
-    .toggle-row:has(input:checked) {
-        border-color: var(--accent);
-        border-left: 4px solid var(--accent);
-        background: var(--bg);
-    }
+    .toggle-row:hover { background: var(--papier-2); }
+    /* :has() : la carte se colore en Moutarde quand la case qu'elle contient est cochée. */
+    .toggle-row:has(input:checked) { background: var(--moutarde); border-color: var(--moutarde); }
+    .toggle-row:has(input:focus-visible) { outline: 2px solid var(--piment); outline-offset: 2px; }
+    /* Vraie case à cocher du navigateur (accessible), simplement teintée en Café. */
+    .toggle-row input[type="checkbox"] { width: 18px; height: 18px; flex-shrink: 0; margin-top: 3px; cursor: pointer; accent-color: var(--cafe); }
+    .toggle-text__title { font-weight: 700; font-size: 17px; line-height: 1.25; }
+    .toggle-text__desc { margin-top: 4px; font-size: 15px; line-height: 1.4; }
 
-    /* La checkbox native est agrandie mais on garde son apparence native
-       pour l'accessibilité (accent-color) */
-    .toggle-row input[type="checkbox"] {
-        width: 18px;
-        height: 18px;
-        flex-shrink: 0;
-        margin-top: 2px;
-        cursor: pointer;
-        accent-color: var(--accent);
-    }
-
-    .toggle-text__title {
-        font-family: var(--body);
-        font-size: 14px;
-        font-weight: 700;
-        color: var(--ink);
-        cursor: pointer;
-    }
-
-    .toggle-text__desc {
-        font-family: var(--body);
-        font-size: 12px;
-        color: var(--ink-mute);
-        line-height: 1.5;
-        margin-top: 3px;
-    }
-
-    /* ── Select de fréquence ───────────────────────────────────────────── */
-
-    /* Label section */
-    .field-label {
-        font-family: var(--mono);
-        font-size: 10px;
-        font-weight: 700;
-        letter-spacing: .1em;
-        text-transform: uppercase;
-        color: var(--ink-mute);
-        display: block;
-        margin-bottom: var(--space-sm);
-    }
-
-    /* Select pleine largeur, bords francs */
-    .field-select {
-        width: 100%;
-        padding: var(--input-padding);
-        background: var(--input-bg);
-        border: var(--input-border);
-        border-radius: var(--input-radius);
-        font-family: var(--body);
-        font-size: var(--input-font-size);
-        color: var(--ink);
-        outline: none;
-        transition: border var(--transition-fast);
-        cursor: pointer;
-        box-sizing: border-box;
-    }
-    .field-select:focus { border: var(--input-border-focus); }
-
-    {#
-       Alternative "radio buttons" sous forme de pills :
-       plus tactile et lisible que un select déroulant pour 3 options.
-       On reprend le pattern toggle de la topbar du dashboard (vue privée/publique).
-    #}
-
-    /* Groupe de radio-boutons style segmented control */
-    .radio-group {
-        display: flex;
-        border: 1px solid var(--ink);
-        gap: 0;
-    }
-
-    .radio-option {
-        flex: 1;
-        position: relative;
-    }
-
-    /* Input radio caché — l'aspect visuel vient du label */
-    .radio-option input[type="radio"] {
-        position: absolute;
-        opacity: 0;
-        width: 0;
-        height: 0;
-        pointer-events: none;
-    }
-
-    /* Label comme bouton */
+    /* ── Fréquence : trois boutons radio présentés comme des pilules ── */
+    .radio-group { display: flex; flex-wrap: wrap; gap: 8px; }
+    .radio-option { position: relative; flex: 1 1 150px; }
+    /* Le bouton radio natif est masqué visuellement mais reste focusable au clavier. */
+    .radio-option input[type="radio"] { position: absolute; opacity: 0; width: 0; height: 0; pointer-events: none; }
     .radio-option label {
         display: flex;
         flex-direction: column;
         align-items: center;
-        justify-content: center;
-        gap: 2px;
-        padding: var(--space-md) var(--space-sm);
+        gap: 3px;
+        padding: 12px 14px;
+        border: 1px solid var(--cafe);
+        border-radius: var(--radius-md);
         font-family: var(--mono);
-        font-size: 10px;
+        font-size: 12px;
         font-weight: 700;
         letter-spacing: .06em;
         text-transform: uppercase;
-        color: var(--ink-mute);
-        cursor: pointer;
-        border-right: 1px solid var(--ink);
-        background: transparent;
-        transition: background var(--transition-fast), color var(--transition-fast);
         text-align: center;
-        line-height: 1.3;
+        cursor: pointer;
+        transition: background var(--transition-fast), color var(--transition-fast);
     }
-    .radio-option:last-child label { border-right: none; }
+    .radio-option label:hover { background: var(--papier-2); }
+    .radio-option input[type="radio"]:checked + label { background: var(--cafe); color: var(--papier); }
+    .radio-option input[type="radio"]:focus-visible + label { outline: 2px solid var(--piment); outline-offset: 2px; }
+    .radio-desc { font-weight: 400; font-size: 11px; letter-spacing: .04em; text-transform: none; opacity: .85; }
 
-    /* Option sélectionnée : fond encre, texte accent */
-    .radio-option input[type="radio"]:checked + label {
-        background: var(--ink);
-        color: var(--accent);
-    }
-
-    .radio-option label:hover {
-        background: var(--bg-alt);
-        color: var(--ink);
-    }
-
-    /* Sous-texte dans le radio (description de la fréquence) */
-    .radio-desc {
-        font-weight: 400;
-        font-size: 9px;
-        letter-spacing: .02em;
-        opacity: .7;
-        text-transform: none;
-        margin-top: 2px;
-    }
-
-    /* ── Grille de checkboxes (disciplines / types) ─────────────────────── */
-
-    /* Identique à submit.html.twig */
-    .checkboxes-grid {
-        display: flex;
-        flex-wrap: wrap;
-        gap: var(--space-sm);
-    }
-
+    /* ── Disciplines / types : cases à cocher en pilules ── */
+    .checkboxes-grid { display: flex; flex-wrap: wrap; gap: 6px; }
     .checkbox-chip {
+        position: relative;
         display: inline-flex;
         align-items: center;
-        gap: var(--space-sm);
-        padding: 6px 12px;
-        border: 1px solid var(--line-soft);
-        background: var(--bg);
-        color: var(--ink-mute);
+        gap: 6px;
+        padding: 7px 13px;
+        border: 1px solid var(--cafe);
+        border-radius: 999px;
         font-family: var(--mono);
         font-size: 11px;
-        font-weight: 600;
-        letter-spacing: .04em;
-        cursor: pointer;
-        transition: all var(--transition-fast);
-        user-select: none;
-    }
-
-    .checkbox-chip:hover {
-        border-color: var(--ink);
-        color: var(--ink);
-    }
-
-    /* Coché = fond accent vert */
-    .checkbox-chip:has(input:checked) {
-        background: var(--accent);
-        border-color: var(--ink);
-        color: var(--ink);
-        font-weight: 700;
-    }
-
-    /* Checkbox native masquée */
-    .checkbox-chip input[type="checkbox"] {
-        position: absolute;
-        opacity: 0;
-        width: 0;
-        height: 0;
-        pointer-events: none;
-    }
-
-    /* Indication "tous cochés = aucun filtre" */
-    .field-hint {
-        font-family: var(--mono);
-        font-size: 10px;
-        color: var(--ink-mute);
-        letter-spacing: .04em;
-        margin-bottom: var(--space-md);
-        display: block;
-    }
-
-    /* ── Bouton sauvegarder ────────────────────────────────────────────── */
-
-    /* Bouton plein accent, pleine largeur */
-    .btn-save {
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        gap: var(--space-sm);
-        width: 100%;
-        padding: 16px var(--space-xl);
-        background: var(--accent);
-        color: var(--ink);
-        border: 2px solid var(--ink);
-        font-family: var(--body);
-        font-size: 14px;
-        font-weight: 700;
-        letter-spacing: .08em;
+        letter-spacing: .06em;
         text-transform: uppercase;
         cursor: pointer;
-        border-radius: var(--btn-radius);
+        user-select: none;
         transition: background var(--transition-fast), color var(--transition-fast);
     }
-    .btn-save:hover {
-        background: var(--ink);
-        color: var(--accent);
-    }
+    .checkbox-chip:hover { background: var(--papier-2); }
+    .checkbox-chip:has(input:checked) { background: var(--cafe); color: var(--papier); }
+    .checkbox-chip:has(input:focus-visible) { outline: 2px solid var(--piment); outline-offset: 2px; }
+    .checkbox-chip input[type="checkbox"] { position: absolute; opacity: 0; width: 0; height: 0; pointer-events: none; }
 
-    /* Mention "dernière alerte envoyée" sous le bouton */
-    .last-sent {
-        font-family: var(--mono);
-        font-size: 11px;
-        color: var(--ink-mute);
-        letter-spacing: .04em;
-        text-align: center;
-        margin-top: var(--space-md);
+    .field-hint { display: block; margin-bottom: 14px; font-size: 15px; color: var(--ink-mute); }
+
+    /* ── Enregistrer : pilule pleine (.pill du kit), sur toute la largeur en mobile ── */
+    .alerts-submit { border-top: 1.5px solid var(--cafe); padding-top: 20px; display: flex; align-items: center; gap: 12px 20px; flex-wrap: wrap; }
+    .last-sent { margin: 0; font-family: var(--mono); font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-mute); }
+    @media (max-width: 767px) {
+        .btn-save { width: 100%; justify-content: center; }
     }
 </style>
 {% endblock %}
 
 {% block content %}
+{# ── En-tête plein Moutarde (espace Opportunités) ─────────────────────────── #}
+{% include '_page_hero.html.twig' with {
+    title_html: 'ALERTES <em>ressources</em>',
+    eyebrow:    'Mon espace',
+    subtitle:   'Reçois les nouvelles opportunités par email, filtrées selon tes préférences artistiques.'
+} only %}
+
 <div class="alerts-wrap">
 
-    {# ── En-tête ── #}
-    <div class="alerts-header">
-        <div class="alerts-eyebrow">Mon espace</div>
-        <h1 class="alerts-title">Alertes ressources</h1>
-        <p class="alerts-desc">
-            Reçois les nouvelles opportunités par email, filtrées selon tes préférences artistiques.
-        </p>
-    </div>
 
     {# ── Bannière "alertes actives" ── #}
     {#
@@ -548,7 +297,7 @@
 
                 {% if disciplines is empty %}
                     {# Cas rare : aucune discipline en base — message discret #}
-                    <p style="font-family:var(--body); font-size:13px; color:var(--ink-mute);">
+                    <p class="field-hint">
                         Aucune discipline disponible pour l'instant.
                     </p>
                 {% else %}
@@ -590,7 +339,7 @@
                 </span>
 
                 {% if types is empty %}
-                    <p style="font-family:var(--body); font-size:13px; color:var(--ink-mute);">
+                    <p class="field-hint">
                         Aucun type de ressource disponible pour l'instant.
                     </p>
                 {% else %}
@@ -623,12 +372,8 @@
            Pleine largeur + font grande = action principale de la page.
            Feedback immédiat : fond lime, hover encre. Pas de doute sur l'action.
         #}
-        <div style="margin-top: var(--space-lg);">
-            <button type="submit" class="btn-save">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none"
-                     stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true">
-                    <path d="m5 12 5 5L20 7"/>
-                </svg>
+        <div class="alerts-submit">
+            <button type="submit" class="pill pill--lg pill--solid pill--bold btn-save">
                 Enregistrer mes préférences
             </button>
 

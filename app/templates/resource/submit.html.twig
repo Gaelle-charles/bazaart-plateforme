@@ -3,9 +3,9 @@
 {#
  # resource/submit.html.twig — Formulaire de soumission d'une ressource
  #
- # Thème : Street (app connectée)
- # Layout : centré, max 720px, pas de sidebar
- # Référence : sections "form" du prototype + style guide design-tokens.css
+ # DESIGN : kit du site. En-tête plein Moutarde (espace Opportunités), puis
+ #   formulaire en colonne étroite sur Papier : sections numérotées, champs
+ #   arrondis, disciplines en pilules, envoi en pilule pleine.
  #
  # Variables Twig disponibles :
  #   organization  — entité OrganizationProfile|null (si l'utilisateur n'en a pas, blocage)
@@ -18,362 +18,159 @@
 {% block title %}Soumettre une ressource — Bazaart{% endblock %}
 {% block page_title %}Soumettre une ressource{% endblock %}
 
-{#
-    ── H1 unique : topbar comme titre principal ───────────────────────────────
-    Cette page n'a pas de hero photo ni de <h1> dans son contenu.
-    On surcharge topbar_element pour que la topbar émette un <h1> (WCAG 1.3.1 / SEO).
-    Mécanisme défini dans base_app.html.twig : le bloc contient l'élément entier.
-#}
-{% block topbar_element %}<h1 class="topbar__title">Soumettre une ressource</h1>{% endblock %}
 
 {% block stylesheets %}
 {{ parent() }}
 <style>
     /* ═══════════════════════════════════════════════════════════════════════
-       FORMULAIRE SOUMISSION — styles thème Street
-       Formulaire centré, max 720px, sections en cartes bordées.
+       SOUMETTRE UNE RESSOURCE — formulaire (kit du site)
+       En-tête plein Moutarde (_page_hero), puis formulaire sur Papier :
+       sections numérotées séparées par un filet Café, champs aux coins
+       arrondis (10 px), disciplines en pilules, envoi en pilule pleine.
     ═══════════════════════════════════════════════════════════════════════ */
 
-    /* ── Conteneur centré ──────────────────────────────────────────────── */
+    /* Colonne étroite : un formulaire long se lit mieux sur une largeur courte. */
+    .submit-wrap { max-width: 720px; }
+    .submit-intro { margin: 0 0 24px; font-size: 17px; line-height: 1.45; }
 
-    /* Largeur max pour les formulaires longs (meilleure lisibilité que pleine largeur) */
-    .submit-wrap {
-        max-width: 720px;
-    }
-
-    /* ── Chapeau introductif ───────────────────────────────────────────── */
-
-    /* Texte d'intro : serif pour le ton éditorial, couleur muted */
-    .submit-intro {
-        font-family: var(--serif);
-        font-style: italic;
-        font-size: 17px;
-        color: var(--ink-mute);
-        line-height: 1.55;
-        margin-bottom: var(--space-xl);
-        border-left: 3px solid var(--accent);
-        padding-left: var(--space-md);
-    }
-
-    /* ── Bannière organisation active ──────────────────────────────────── */
-
-    /* Encadré de confirmation : "tu soumets au nom de [organisation]"
-       Fond bg-alt + point accent vert = signal positif / informatif */
+    /* ── Rappel de l'organisation au nom de laquelle on soumet ── */
     .org-banner {
         display: flex;
         align-items: center;
-        gap: var(--space-md);
-        padding: var(--space-md) var(--space-lg);
-        background: var(--bg-alt);
-        border: 1px solid var(--ink);
-        border-left: 4px solid var(--accent);
-        margin-bottom: var(--space-xl);
-        font-family: var(--body);
-        font-size: 13px;
-        color: var(--ink);
+        gap: 14px;
+        padding: 14px 18px;
+        margin-bottom: 28px;
+        border: 1px solid var(--cafe);
+        border-radius: var(--radius-md);
     }
-
-    /* Icône organisation dans la bannière */
+    /* Initiale de l'organisation dans un rond Moutarde. */
     .org-banner__icon {
-        width: 36px;
-        height: 36px;
-        background: var(--ink);
-        color: var(--accent);
+        width: 44px;
+        height: 44px;
+        border-radius: 50%;
+        background: var(--moutarde);
+        color: var(--cafe);
         display: flex;
         align-items: center;
         justify-content: center;
         font-family: var(--display);
-        font-size: 16px;
-        font-weight: 700;
+        font-weight: 800;
+        font-size: 20px;
         flex-shrink: 0;
     }
-
-    /* Badge "Vérifiée" dans la bannière */
+    .org-banner .kit-label { display: block; margin-bottom: 2px; color: var(--ink-mute); }
     .verified-badge {
-        display: inline-block;
-        margin-left: 6px;
-        padding: 1px 5px;
-        background: rgba(31, 138, 91, .15);
-        color: var(--ok);
+        display: inline-flex;
+        margin-left: 8px;
+        padding: 2px 9px;
+        border-radius: 999px;
+        background: var(--sauge);
+        color: var(--marine);
         font-family: var(--mono);
-        font-size: 9px;
-        font-weight: 700;
+        font-size: 10px;
         letter-spacing: .06em;
         text-transform: uppercase;
-        border-radius: var(--radius-sm);
+        vertical-align: 2px;
     }
 
-    /* ── Sections de formulaire ────────────────────────────────────────── */
-
-    /* Chaque groupe de champs = "carte" avec bordure et titre de section.
-       Bords francs (radius 0) = thème Street. */
-    .form-section {
-        border: 1px solid var(--ink);
-        margin-bottom: var(--space-md);
-        background: var(--bg);
-    }
-
-    /* En-tête de section : fond encre, titre en accent = tabulation visuelle forte */
+    /* ── Une section = un filet, un numéro en mono, un titre en capitales ── */
+    .form-section { border-top: 1.5px solid var(--cafe); padding: 14px 0 28px; }
     .form-section__header {
         display: flex;
-        align-items: center;
-        gap: var(--space-sm);
-        padding: var(--space-sm) var(--space-lg);
-        background: var(--ink);
-        color: var(--accent);
+        align-items: baseline;
+        gap: 12px;
+        margin-bottom: 18px;
+        font-family: var(--display);
+        font-weight: 800;
+        font-size: 22px;
+        line-height: 1;
+        letter-spacing: -.02em;
+        text-transform: uppercase;
+    }
+    .form-section__num { font-family: var(--mono); font-weight: 400; font-size: 11px; letter-spacing: .08em; color: var(--ink-mute); }
+
+    /* ── Champs ── */
+    .form-field { margin-bottom: 20px; }
+    .form-field:last-child { margin-bottom: 0; }
+    .field-label {
+        display: block;
+        margin-bottom: 6px;
         font-family: var(--mono);
         font-size: 11px;
-        font-weight: 700;
-        letter-spacing: .1em;
+        letter-spacing: .08em;
         text-transform: uppercase;
     }
+    /* Astérisque Piment après le libellé d'un champ obligatoire. */
+    .field-label--required::after { content: ' *'; color: var(--piment); }
 
-    /* Numéro de section dans l'en-tête */
-    .form-section__num {
-        font-family: var(--display);
-        font-size: 18px;
-        color: rgba(255, 203, 16, .4);
-        margin-right: 2px;
-    }
-
-    /* Corps de la section */
-    .form-section__body {
-        padding: var(--space-xl);
-    }
-
-    /* ── Champs de formulaire ──────────────────────────────────────────── */
-
-    /* Groupe label + champ : marge entre groupes */
-    .form-field {
-        display: flex;
-        flex-direction: column;
-        gap: var(--space-xs);
-        margin-bottom: var(--space-lg);
-    }
-    .form-field:last-child { margin-bottom: 0; }
-
-    /* Label : mono très petit, uppercase — style éditorial strict */
-    .field-label {
-        font-family: var(--mono);
-        font-size: var(--label-font-size);
-        font-weight: var(--label-font-weight);
-        letter-spacing: var(--label-letter-spacing);
-        text-transform: uppercase;
-        color: var(--label-color);
-    }
-    .field-label--required::after {
-        content: ' *';
-        color: var(--accent-2);
-    }
-
-    /* Inputs text, url, date, select : pleine largeur, bords francs */
     .field-input,
     .field-select,
     .field-textarea {
         width: 100%;
-        padding: var(--input-padding);
-        background: var(--input-bg);
-        border: var(--input-border);
-        border-radius: var(--input-radius);
+        padding: 11px 14px;
+        border: 1px solid var(--cafe);
+        border-radius: var(--radius-sm);
+        background: var(--color-input-bg);
+        color: var(--cafe);
         font-family: var(--body);
-        font-size: var(--input-font-size);
-        color: var(--ink);
-        outline: none;
-        transition: border var(--transition-fast);
+        font-size: 16px;            /* 16 px : évite le zoom automatique d'iOS au focus */
         box-sizing: border-box;
+        transition: border-color var(--transition-fast);
     }
     .field-input:focus,
     .field-select:focus,
-    .field-textarea:focus {
-        border: var(--input-border-focus);
-    }
+    .field-textarea:focus { outline: 2px solid var(--piment); outline-offset: 1px; border-color: var(--piment); }
+    .field-input::placeholder,
+    .field-textarea::placeholder { color: var(--ink-faint); }
+    .field-textarea { min-height: 160px; resize: vertical; line-height: 1.5; }
+    .field-hint { display: block; margin-top: 6px; font-size: 14px; line-height: 1.4; color: var(--ink-mute); }
+    .field-error { display: block; margin-top: 6px; font-size: 14px; font-weight: 700; color: var(--piment); }
 
-    /* Textarea : hauteur fixe, pas de redimensionnement horizontal */
-    .field-textarea {
-        resize: vertical;
-        min-height: 140px;
-        line-height: 1.6;
-    }
-
-    /* Aide sous le champ : petite note grise */
-    .field-hint {
-        font-family: var(--mono);
-        font-size: 10px;
-        color: var(--ink-mute);
-        letter-spacing: .04em;
-    }
-
-    /* Message d'erreur : rouge, mono, compact */
-    .field-error {
-        font-family: var(--mono);
-        font-size: 10px;
-        font-weight: 700;
-        color: var(--danger);
-        letter-spacing: .04em;
-    }
-
-    /* ── Grille de checkboxes (disciplines) ────────────────────────────── */
-
-    /* Grille auto-fill : s'adapte à la largeur disponible */
-    .disciplines-grid {
-        display: flex;
-        flex-wrap: wrap;
-        gap: var(--space-sm);
-    }
-
-    /* Chaque checkbox discipline = label stylisé façon chip */
+    /* ── Disciplines : cases à cocher présentées en pilules ── */
+    .disciplines-grid { display: flex; flex-wrap: wrap; gap: 6px; }
     .discipline-check {
+        position: relative;
         display: inline-flex;
         align-items: center;
-        gap: var(--space-sm);
-        padding: 6px 12px;
-        border: 1px solid var(--line-soft);
-        background: var(--bg);
-        color: var(--ink-mute);
+        gap: 6px;
+        padding: 7px 13px;
+        border: 1px solid var(--cafe);
+        border-radius: 999px;
         font-family: var(--mono);
         font-size: 11px;
-        font-weight: 600;
-        letter-spacing: .04em;
-        cursor: pointer;
-        transition: all var(--transition-fast);
-        user-select: none;
-    }
-
-    /* Survol : bordure encre */
-    .discipline-check:hover {
-        border-color: var(--ink);
-        color: var(--ink);
-    }
-
-    /* État coché : fond accent lime = confirmation claire */
-    .discipline-check:has(input:checked) {
-        background: var(--accent);
-        border-color: var(--ink);
-        color: var(--ink);
-        font-weight: 700;
-    }
-
-    /* La checkbox native est masquée — l'aspect visuel vient du label */
-    .discipline-check input[type="checkbox"] {
-        position: absolute;
-        opacity: 0;
-        width: 0;
-        height: 0;
-        pointer-events: none;
-    }
-
-    /* ── Bloc d'alerte (pas d'organisation) ────────────────────────────── */
-
-    /* Alerte "orange" : fond crème foncé, bordure accent-2, texte foncé */
-    .alert-block {
-        border: 2px solid var(--accent-2);
-        padding: var(--space-2xl) var(--space-xl);
-        text-align: center;
-        background: var(--bg);
-    }
-
-    /* Icône grande et décorative dans l'alerte */
-    .alert-block__icon {
-        font-family: var(--display);
-        font-size: 56px;
-        color: var(--accent-2);
-        opacity: .6;
-        line-height: 1;
-        margin-bottom: var(--space-md);
-    }
-
-    .alert-block__title {
-        font-family: var(--display);
-        font-size: 22px;
-        text-transform: uppercase;
-        color: var(--ink);
-        margin-bottom: var(--space-sm);
-    }
-
-    .alert-block__text {
-        font-family: var(--body);
-        font-size: 14px;
-        color: var(--ink-mute);
-        line-height: 1.6;
-        margin-bottom: var(--space-lg);
-    }
-
-    /* ── Boutons du formulaire ──────────────────────────────────────────── */
-
-    /* Bouton soumettre : plein accent, pleine largeur, grand */
-    .btn-submit {
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        gap: var(--space-sm);
-        width: 100%;
-        padding: 16px var(--space-xl);
-        background: var(--accent);
-        color: var(--ink);
-        border: 2px solid var(--ink);
-        font-family: var(--body);
-        font-size: 14px;
-        font-weight: 700;
-        letter-spacing: .08em;
-        text-transform: uppercase;
-        cursor: pointer;
-        border-radius: var(--btn-radius);
-        transition: background var(--transition-fast), color var(--transition-fast);
-    }
-    .btn-submit:hover {
-        background: var(--ink);
-        color: var(--accent);
-    }
-
-    /* Bouton annuler : ghost, outline soft */
-    .btn-cancel {
-        display: inline-flex;
-        align-items: center;
-        gap: var(--space-xs);
-        padding: var(--btn-padding);
-        background: transparent;
-        color: var(--ink-mute);
-        border: 1px solid var(--line-soft);
-        font-family: var(--mono);
-        font-size: var(--btn-font-size);
-        font-weight: 600;
         letter-spacing: .06em;
         text-transform: uppercase;
-        text-decoration: none;
-        border-radius: var(--btn-radius);
-        transition: color var(--transition-fast), border-color var(--transition-fast);
-    }
-    .btn-cancel:hover {
-        color: var(--ink);
-        border-color: var(--ink);
-    }
-
-    /* Bouton primaire pour l'alerte (lien vers créer profil org) */
-    .btn-primary-ink {
-        display: inline-flex;
-        align-items: center;
-        gap: var(--space-sm);
-        padding: var(--btn-padding);
-        background: var(--ink);
-        color: var(--accent);
-        border: 2px solid var(--ink);
-        font-family: var(--body);
-        font-size: var(--btn-font-size);
-        font-weight: var(--btn-font-weight);
-        letter-spacing: var(--btn-letter-spacing);
-        text-transform: uppercase;
-        text-decoration: none;
-        border-radius: var(--btn-radius);
+        cursor: pointer;
+        user-select: none;
         transition: background var(--transition-fast), color var(--transition-fast);
     }
-    .btn-primary-ink:hover {
-        background: var(--accent);
-        color: var(--ink);
+    .discipline-check:hover { background: var(--papier-2); }
+    /* :has() : la pilule devient pleine quand la case qu'elle contient est cochée. */
+    .discipline-check:has(input:checked) { background: var(--cafe); color: var(--papier); }
+    .discipline-check:has(input:focus-visible) { outline: 2px solid var(--piment); outline-offset: 2px; }
+    /* La case native est masquée visuellement mais reste accessible au clavier. */
+    .discipline-check input[type="checkbox"] { position: absolute; opacity: 0; width: 0; height: 0; pointer-events: none; }
+
+    /* ── Blocage : profil organisation requis (tuile en contour) ── */
+    .alert-block { border: 1px solid var(--cafe); border-radius: var(--radius-lg); padding: 36px 28px; text-align: center; }
+    .alert-block p { max-width: 46ch; margin: 12px auto 18px; color: var(--ink-mute); }
+
+    /* ── Actions ── */
+    .submit-actions { border-top: 1.5px solid var(--cafe); padding-top: 20px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    @media (max-width: 767px) {
+        .submit-actions .pill { flex: 1 1 auto; justify-content: center; }
     }
 </style>
 {% endblock %}
 
 {% block content %}
+
+{# ── En-tête plein Moutarde : porte le seul <h1> de la page ───────────────── #}
+{% include '_page_hero.html.twig' with {
+    title_html: 'SOUMETTRE <em>une ressource</em>',
+    eyebrow:    'Opportunités · Proposer une ressource'
+} only %}
+
 <div class="submit-wrap">
 
     {# ── Chapeau introductif ── #}
@@ -392,18 +189,13 @@
 
         <div class="alert-block" role="alert">
             {# Numéro décoratif style éditorial #}
-            <div class="alert-block__icon">!</div>
-            <div class="alert-block__title">Profil organisation requis</div>
+            <h2 class="kit-title kit-title--sm alert-block__title">Profil organisation <em>requis</em></h2>
             <p class="alert-block__text">
                 Pour soumettre une ressource, tu dois d'abord créer un profil organisation.<br>
                 Cela nous permet d'identifier la structure qui propose l'opportunité.
             </p>
-            <a href="{{ path('app_org_profile_edit') }}" class="btn-primary-ink">
-                Créer mon profil organisation
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none"
-                     stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
-                    <path d="M5 12h14M13 5l7 7-7 7"/>
-                </svg>
+            <a href="{{ path('app_org_profile_edit') }}" class="pill pill--lg pill--solid pill--bold btn-primary-ink">
+                Créer mon profil organisation →
             </a>
         </div>
 
@@ -427,9 +219,7 @@
                 {{ organization.name|first|upper }}
             </div>
             <div>
-                <div style="font-family:var(--mono); font-size:9px; letter-spacing:.1em; text-transform:uppercase; color:var(--ink-mute); margin-bottom:2px;">
-                    Soumission au nom de
-                </div>
+                <span class="kit-label">Soumission au nom de</span>
                 <strong>{{ organization.name }}</strong>
                 {% if organization.isVerified %}
                     <span class="verified-badge">✓ Vérifiée</span>
@@ -513,7 +303,7 @@
                 </div>
                 <div class="form-section__body">
 
-                    <p class="field-hint" style="margin-bottom:var(--space-md);">
+                    <p class="field-hint" style="margin:0 0 14px;">
                         Coche toutes les disciplines concernées par cette opportunité.<br>
                         Laisse vide si la ressource est ouverte à toutes les disciplines.
                     </p>
@@ -591,19 +381,13 @@
                Le bouton submit est en pleine largeur (style affiche, très visible).
                Le lien annuler est plus discret (ghost) — hiérarchie d'action respectée.
             #}
-            <div style="display:flex; flex-direction:column; gap:var(--space-sm); margin-top:var(--space-lg);">
-                <button type="submit" class="btn-submit">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none"
-                         stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true">
-                        <path d="M12 16V4M5 11l7-7 7 7M4 20h16"/>
-                    </svg>
+            <div class="submit-actions">
+                <button type="submit" class="pill pill--lg pill--solid pill--bold btn-submit">
                     Soumettre pour validation
                 </button>
-                <div style="text-align:center;">
-                    <a href="{{ path('app_resource_index') }}" class="btn-cancel">
-                        Annuler
-                    </a>
-                </div>
+                <a href="{{ path('app_resource_index') }}" class="pill pill--lg btn-cancel">
+                    Annuler
+                </a>
             </div>
 
         </form>

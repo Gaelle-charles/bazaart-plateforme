@@ -539,7 +539,7 @@
                         <span class="adc-field__label">Slug URL</span>
                         <code style="font-family: var(--mono); font-size: 11px;
                                      color: var(--ink-mute); padding: 6px 10px;
-                                     background: var(--bg-alt); border: 1px solid var(--line-soft);">
+                                     background: var(--bg-alt); border: 1px solid var(--line-soft); border-radius: var(--radius-sm);">
                             /formations/{{ course.slug|e }}
                         </code>
                         <span class="adc-field__help">
@@ -862,7 +862,7 @@
                          #}
                         <div style="font-family: var(--mono); font-size: 10px; color: var(--ink-mute);
                                     padding: 10px 12px; background: var(--bg-alt);
-                                    border: 1px solid var(--line-soft); margin-bottom: 16px;">
+                                    border: 1px solid var(--line-soft); margin-bottom: 16px; border-radius: var(--radius-sm);">
                             {% if course.eventMode is not null %}
                                 {{ course.eventMode.label() }}
                             {% else %}
@@ -899,7 +899,7 @@
 
                         <div style="font-family: var(--mono); font-size: 10px; color: var(--ink-mute);
                                     padding: 10px 12px; background: var(--bg-alt);
-                                    border: 1px solid var(--line-soft); margin-bottom: 16px;">
+                                    border: 1px solid var(--line-soft); margin-bottom: 16px; border-radius: var(--radius-sm);">
                             {{ modules|length }} module{{ modules|length > 1 ? 's' : '' }}
                             · {{ lessonCount }} leçon{{ lessonCount > 1 ? 's' : '' }}
                         </div>
@@ -1025,7 +1025,7 @@
                                   color: var(--ink-mute); margin: 0 0 10px;">
                             Inscrits actifs ({{ enrollments|length }})
                         </p>
-                        <div style="border: 1px solid var(--line-soft);">
+                        <div style="border: 1px solid var(--line-soft); border-radius: var(--radius-sm);">
                             {% for enrollment in enrollments %}
                                 <div style="display: flex; align-items: center; justify-content: space-between;
                                             padding: 8px 12px; gap: 10px; border-bottom: 1px solid var(--line-soft);

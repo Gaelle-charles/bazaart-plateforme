@@ -68,8 +68,13 @@
     /* ── Tableau ─────────────────────────────────────────────────────────── */
     .adc-table {
         width: 100%;
-        border-collapse: collapse;
+        /* « separate » + overflow:hidden : seule façon d'arrondir un <table>
+           (un tableau en border-collapse ignore border-radius). */
+        border-collapse: separate;
+        border-spacing: 0;
         border: 1px solid var(--ink);
+        border-radius: var(--radius-md);
+        overflow: hidden;
         font-size: 13px;
     }
 
@@ -168,7 +173,8 @@
         border-radius: var(--radius-full);
     }
 
-    .adc-status--published { color: var(--ok); border-color: var(--ok); background: transparent; }
+    /* Statut « succès » du kit : Sauge + Marine. */
+    .adc-status--published { color: var(--marine); border-color: var(--marine); background: var(--sauge); }
     .adc-status--draft     { color: var(--ink-mute); border-color: var(--line-soft); background: transparent; }
 
     /* ── Actions dans le tableau ─────────────────────────────────────────── */
@@ -188,6 +194,8 @@
         text-decoration: none;
         padding: 3px 8px;
         border: 1px solid var(--line-soft);
+        border-radius: var(--radius-full);
+        white-space: nowrap;
         transition: border-color var(--transition-fast), background var(--transition-fast);
     }
 
