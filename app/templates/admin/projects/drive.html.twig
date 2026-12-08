@@ -21,7 +21,9 @@
 
 <div class="pm-head">
     <div>
-        <h1 class="pm-title">Google Drive <small>{{ driveAccount }}</small></h1>
+        {# Titre de page : <h2> (le seul <h1> est dans la barre du haut de base_admin) au
+           format du kit — capitales ExtraBold, et un mot en italique quand le titre en a plusieurs. #}
+        <h2 class="pm-title kit-title">Google <em>Drive</em> <small>{{ driveAccount }}</small></h2>
     </div>
     {% if connection %}
         <div class="pm-head__actions">

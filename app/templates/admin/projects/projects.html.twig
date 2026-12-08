@@ -15,7 +15,9 @@
 
 <div class="pm-head">
     <div>
-        <h1 class="pm-title">Projets <small>{{ projects|length }} projet{{ projects|length > 1 ? 's' }}{{ statusParam == 'all' ? ', archivés compris' }}</small></h1>
+        {# Titre de page : <h2> (le seul <h1> est dans la barre du haut de base_admin) au
+           format du kit — capitales ExtraBold, et un mot en italique quand le titre en a plusieurs. #}
+        <h2 class="pm-title kit-title">Projets <small>{{ projects|length }} projet{{ projects|length > 1 ? 's' }}{{ statusParam == 'all' ? ', archivés compris' }}</small></h2>
     </div>
     <div class="pm-head__actions">
         <a class="pm-btn pm-btn--primary" href="{{ path('app_admin_pm_project_new') }}">{{ pm.icon('plus') }} Nouveau projet</a>
@@ -63,7 +65,7 @@
     <div class="pm-tl">
         <div class="pm-tl__inner">
             <div class="pm-tl__row" style="min-height: 0">
-                <div class="pm-tl__name" style="background: var(--ink); color: var(--bg); font: 700 10px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase">Projet</div>
+                <div class="pm-tl__name pm-tl__name--head">Projet</div>
                 <div class="pm-tl__track pm-tl__months">
                     {% for m in timeline.months %}<span class="pm-tl__month" style="left: {{ m.left }}%; width: {{ m.width }}%">{{ m.label }}</span>{% endfor %}
                 </div>
