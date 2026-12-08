@@ -31,8 +31,8 @@
   --space-ink:   var(--cafe);
   --space-picto: none;
 }
-[data-space="opportunites"]   { --space-bg: var(--moutarde);     --space-ink: var(--cafe);   --space-picto: url('/images/pictos/classeur.png'); }
-[data-space="forum"]          { --space-bg: var(--lavande);      --space-ink: var(--prune);  --space-picto: url('/images/pictos/chaise.png'); }
+[data-space="opportunites"]   { --space-bg: var(--moutarde);     --space-ink: var(--cafe);   --space-picto: url('/images/pictos/classeur.svg'); }
+[data-space="forum"]          { --space-bg: var(--lavande);      --space-ink: var(--prune);  --space-picto: url('/images/pictos/chaise.svg'); }
 [data-space="formations"]     { --space-bg: var(--vert-bwa);     --space-ink: var(--papier); --space-picto: url('/images/pictos/lampe.svg'); }
 [data-space="evenements"]     { --space-bg: var(--bleu-caraibe); --space-ink: var(--marine); --space-picto: url('/images/pictos/verres.svg'); }
 [data-space="accompagnement"] { --space-bg: var(--sauge);        --space-ink: var(--marine); --space-picto: url('/images/pictos/prise.png'); }
