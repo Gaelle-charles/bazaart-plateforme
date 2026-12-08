@@ -1,0 +1,105 @@
+{% extends 'base_app.html.twig' %}
+
+{#
+ # support/index.html.twig — Espace « Accompagnement » (Hub 02 · Ingénierie culturelle)
+ # ===========================================================================
+ # Route : /accompagnement (app_support_index), page PUBLIQUE.
+ # Contrôleur : SupportController::index() (aucune donnée : page éditoriale).
+ #
+ # Design (« Vision du site », page 04 Architecture : Ingénierie culturelle,
+ # Montage de projets, Contact) :
+ #   01 En-tête plein Sauge, encre Marine, picto prise (_page_hero). La couleur
+ #      vient de <body data-space="accompagnement">, posé par base.html.twig
+ #      parce que la route commence par app_support.
+ #   02 Deux tuiles : Ingénierie culturelle / Montage de projets.
+ #   03 Un appel « Contact » en pilule pleine.
+ #
+ # RÈGLE DE CONTENU : page courte et honnête. Le seul texte de fond est celui
+ # du hub, tel qu'il est écrit sur la page d'accueil (vitrine/index.html.twig,
+ # section « Les trois hubs de l'asso ») :
+ #   « On structure. Conseil aux artistes et aux structures sur le montage de
+ #     projets, les financements croisés, et la conduite d'une production de A à Z. »
+ # Il est simplement réparti sur les deux tuiles. Aucune offre, aucun tarif,
+ # aucune étape : rien de tout cela n'est défini dans le projet pour l'instant.
+ # → Quand Gaëlle aura rédigé le détail de l'accompagnement, l'ajouter ici.
+ #
+ # LE CONTACT : la route app_contact (/contact) n'accepte que l'ENVOI d'un
+ # formulaire (méthode POST) ; il n'existe pas de page de contact à afficher.
+ # On propose donc l'adresse de l'association, déjà publiée dans les mentions
+ # légales (contact@bazaart.fr), en lien « mailto: ».
+ #}
+
+{% block title %}Accompagnement — Bazaart{% endblock %}
+{% block page_title %}Accompagnement{% endblock %}
+
+{% block stylesheets %}
+{{ parent() }}
+<style>
+    /* Le dessin vient du kit (bazaart-kit.css) : .space-head, .bento, .tile, .pill. */
+
+    /* « Accompagnement » est le plus long nom d'espace du site (14 lettres) :
+       à la taille standard de l'en-tête il déborderait de l'écran. On réduit
+       un peu le corps du titre sur cette page seulement ; sur mobile il se
+       coupe en deux lignes à l'endroit choisi (le &shy; du titre), comme sur
+       la maquette d'architecture : « ACCOMPA- / GNEMENT ». */
+    .space-head__title { font-size: clamp(44px, 9.4vw, 156px); }
+
+    .sp-bento { margin-bottom: 14px; }
+    .sp-bento .tile { min-height: 240px; }
+    .sp-bento .tile__text { font-size: 17px; max-width: 40ch; }
+    /* Laisse la place de la pastille posée en bas à droite de la première tuile. */
+    .sp-tile--picto .tile__text { padding-right: 84px; }
+
+    /* Bloc contact : tuile en contour, le texte à gauche, la pilule à droite. */
+    .sp-contact { min-height: 0; flex-direction: row; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 16px 28px; padding: 26px 28px; margin-bottom: 12px; }
+    .sp-contact__mail { font-family: var(--mono); font-size: 12px; letter-spacing: .06em; margin-top: 8px; }
+
+    @media (max-width: 767px) {
+        .sp-bento .tile { min-height: 200px; }
+        .sp-tile--picto .tile__text { padding-right: 0; padding-bottom: 72px; }
+        .sp-contact { flex-direction: column; align-items: flex-start; padding: 22px 20px; }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+
+{# ── 01 · EN-TÊTE PLEIN SAUGE ──────────────────────────────────────────────────
+     &shy; = « trait d'union conditionnel » : invisible tant que le mot tient sur
+     la ligne, il indique au navigateur OÙ couper s'il doit le faire (mobile). #}
+{% include '_page_hero.html.twig' with {
+    title_html: 'ACCOMPA&shy;<em>gnement</em>',
+    eyebrow:    'Hub 02 · Ingénierie culturelle'
+} only %}
+
+{# ── 02 · LES DEUX TUILES ──────────────────────────────────────────────────────
+     Le texte du hub (page d'accueil), réparti sans rien ajouter :
+       tuile 1 = à qui on s'adresse ; tuile 2 = sur quoi porte le conseil. #}
+<section class="bento sp-bento" aria-label="Ce que fait le hub">
+    <article class="tile span-6 sp-tile--picto" data-space="accompagnement">
+        <span class="tile__label"><span>Hub 02</span><span>Accompagnement</span></span>
+        <h2 class="tile__title">Ingénierie <em>culturelle</em></h2>
+        <p class="tile__text">On structure. Conseil aux artistes et aux structures.</p>
+        <span class="pastille" aria-hidden="true"></span>
+    </article>
+
+    <article class="tile tile--outline span-6">
+        <span class="tile__label"><span>Hub 02</span><span>Accompagnement</span></span>
+        <h2 class="tile__title">Montage <em>de projets</em></h2>
+        <p class="tile__text">Le montage de projets, les financements croisés, et la conduite d'une production de A à Z.</p>
+    </article>
+</section>
+
+{# ── 03 · CONTACT ──────────────────────────────────────────────────────────────
+     Pilule PLEINE (« l'action principale est toujours une pilule pleine »).
+     Lien mailto: : ouvre le logiciel de messagerie de la personne. L'adresse est
+     aussi écrite en clair, pour qui n'a pas de messagerie configurée. #}
+<section class="tile tile--outline sp-contact" aria-labelledby="sp-contact-title">
+    <div>
+        <h2 class="kit-title kit-title--sm" id="sp-contact-title">Con<em>tact</em></h2>
+        <p class="sp-contact__mail">contact@bazaart.fr</p>
+    </div>
+    <a class="pill pill--lg pill--solid pill--bold" href="mailto:contact@bazaart.fr?subject={{ 'Accompagnement'|url_encode }}">Nous écrire <span aria-hidden="true">→</span></a>
+</section>
+
+{% endblock %}

@@ -22,26 +22,30 @@
 {{ parent() }}
 {{ include('admin/association_projects/_styles.html.twig') }}
 <style>
-.adm-ap-docs { list-style: none; margin: 0 0 24px; padding: 0; border: 1px solid var(--ink); background: var(--bg); }
+/* Liste des documents : des lignes d'index (filet Café 1,5 px entre chaque
+   ligne, pas de cadre), comme les listes du reste de l'admin. */
+.adm-ap-docs { list-style: none; margin: 0 0 28px; padding: 0; border-top: 1.5px solid var(--cafe); }
 .adm-ap-doc {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     gap: 12px 16px;
     align-items: center;
-    padding: 14px 16px;
-    border-top: 1px solid var(--line-soft);
-    border-radius: var(--radius-md); overflow: hidden;
+    padding: 14px 0;
+    border-bottom: 1.5px solid var(--cafe);
+    scroll-margin-top: 84px; /* l'ancre #document-12 ne glisse pas sous la barre du haut */
 }
-.adm-ap-doc:first-child { border-top: 0; }
 .adm-ap-doc__rename { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 0; }
-.adm-ap-doc__rename .adm-ap-input { flex: 1 1 260px; border-radius: var(--radius-sm); }
-.adm-ap-doc__meta { font-family: var(--mono); font-size: 11px; color: var(--ink-mute); margin-top: 6px; }
-.adm-ap-doc__meta a { color: var(--ink); }
+.adm-ap-doc__rename .adm-ap-input { flex: 1 1 220px; min-width: 0; font-weight: 700; }
+.adm-ap-doc__meta { margin: 8px 0 0; font: 400 11px/1.4 var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--ink-mute); }
+.adm-ap-doc__meta a { color: var(--cafe); }
 .adm-ap-doc__tools { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
 .adm-ap-doc__tools form { margin: 0; }
-@media (max-width: 720px) { .adm-ap-doc { grid-template-columns: 1fr; } .adm-ap-doc__tools { justify-content: flex-start; } }
-.adm-ap-doc-new { border: 1px dashed var(--ink); background: var(--bg); padding: 16px; max-width: 720px; border-radius: var(--radius-md); overflow: hidden; }
+@media (max-width: 720px) { .adm-ap-doc { grid-template-columns: minmax(0, 1fr); } .adm-ap-doc__tools { justify-content: flex-start; } }
+/* « Ajouter un document » : tuile en contour pointillé = emplacement encore vide. */
+.adm-ap-doc-new { border: 1px dashed var(--cafe); border-radius: var(--radius-lg); background: transparent; padding: 18px 20px; max-width: 720px; }
+@media (max-width: 900px) { .adm-ap-doc-new { padding: 16px; } }
 </style>
+
 {% endblock %}
 
 {% block content %}
@@ -54,13 +58,17 @@
     <span>Documents</span>
 </nav>
 
+{# Grand titre du kit + introduction à gauche, actions en pilules à droite. #}
 <div class="adm-ap-header">
+    <div>
+    <h2 class="kit-title">Documents de la <em>fiche</em></h2>
     <p class="adm-ap-header__intro">
         Documents PDF proposés aux partenaires dans « En pratique » (dossier de présentation,
         budget prévisionnel…). Ils ne sont visibles que si la fiche est publiée, par le même
         lien secret que la page.
     </p>
-    <span>
+    </div>
+    <span class="adm-ap-header__actions">
         <a href="{{ path('app_admin_asso_project_edit', {id: project.id}) }}" class="adm-ap-btn adm-ap-btn--ghost">Modifier la fiche</a>
         <a href="{{ path('app_admin_asso_project_preview', {id: project.id}) }}" class="adm-ap-btn adm-ap-btn--ghost" target="_blank" rel="noopener">Aperçu</a>
     </span>

@@ -3,7 +3,9 @@
 {#
  # admin/scraped_opportunity_edit.html.twig — Édition d'une opportunité scrapée
  #
- # Thème : kit du site (coins arrondis et pilules du kit, classes .adm-*)
+ # Design : kit du site — titre .kit-title (un mot en italique), formulaire et
+ #          métadonnées en tuiles contour (.ak-panel), champs .ak-input, statut
+ #          .ak-status, boutons en pilules. Briques .ak-* : base_admin.html.twig.
  # Layout parent : base_admin.html.twig
  #
  # Variables disponibles (AdminController::editScrapedOpportunity()) :
@@ -24,269 +26,68 @@
 {% block stylesheets %}
 {{ parent() }}
 <style>
+    /* Cet écran s'appuie sur les briques partagées de base_admin.html.twig :
+       .ak-back, .ak-head (titre du kit), .ak-panel (tuiles en contour),
+       .ak-label / .ak-input / .ak-hint (champs), .ak-status (statut),
+       .ak-fields (fiche « étiquette : valeur ») et les pilules .pill du kit.
+       Il ne reste ici que la mise en page propre à l'écran (préfixe .adm-). */
 
-    /* ── Zone de contenu fond sable ─────────────────────────────────────────── */
-    .app-content {
-        background: var(--bg);
-        font-family: var(--body);
-    }
-
-    /* ── Lien retour — mono compact ─────────────────────────────────────────── */
-    .adm-back {
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
-        font-family: var(--mono);
-        font-size: 11px;
-        letter-spacing: .06em;
-        color: var(--ink-mute);
-        text-decoration: none;
-        margin-bottom: 20px;
-        transition: color var(--transition-fast);
-    }
-    .adm-back:hover { color: var(--ink); }
-
-    /* ── En-tête de la page ─────────────────────────────────────────────────── */
-    .adm-edit-header {
-        margin-bottom: 28px;
-    }
-    .adm-edit-title {
-        font-family: var(--display);
-        font-size: 22px;
-        text-transform: uppercase;
-        letter-spacing: -.01em;
-        color: var(--ink);
-        margin-bottom: 6px;
-    }
-    .adm-edit-subtitle {
-        font-family: var(--mono);
-        font-size: 11px;
-        color: var(--ink-mute);
-        letter-spacing: .04em;
-    }
-
-    /* ── Grille deux colonnes : formulaire à gauche, lecture seule à droite ── */
+    /* Deux colonnes : le formulaire à gauche, les métadonnées (lecture seule) à
+       droite. minmax(0, 1fr) : un champ large ne peut pas élargir la colonne. */
     .adm-edit-grid {
         display: grid;
-        grid-template-columns: 1fr 280px;
+        grid-template-columns: minmax(0, 1fr) 300px;
         gap: 24px;
         align-items: start;
     }
-
-    /* Responsive : colonne unique sur petit écran */
+    /* Une seule colonne sur petit écran. */
     @media (max-width: 800px) {
-        .adm-edit-grid { grid-template-columns: 1fr; }
+        .adm-edit-grid { grid-template-columns: minmax(0, 1fr); }
     }
 
-    /* ── Formulaire d'édition ────────────────────────────────────────────────── */
-    .adm-form {
-        border: 1px solid var(--ink);
-        background: var(--bg);
-        border-radius: var(--radius-md); overflow: hidden;
-    }
-
-    /* En-tête du bloc formulaire */
-    .adm-form-header {
-        padding: 12px 18px;
-        background: var(--ink);
-        font-family: var(--mono);
-        font-size: 10px;
-        font-weight: 700;
-        letter-spacing: .12em;
-        text-transform: uppercase;
-        color: var(--accent);
-    }
-
-    /* Corps du formulaire */
-    .adm-form-body {
-        padding: 22px 18px;
-    }
-
-    /* ── Champ de formulaire ─────────────────────────────────────────────────── */
-    .adm-field {
-        margin-bottom: 18px;
-    }
+    /* Un champ = étiquette + contrôle + aide éventuelle. */
+    .adm-field { margin-bottom: 18px; }
     .adm-field:last-child { margin-bottom: 0; }
+    /* Astérisque Piment des champs obligatoires. */
+    .adm-label--required::after { content: ' *'; color: var(--piment); font-weight: 700; }
+    .adm-textarea { min-height: 140px; resize: vertical; line-height: 1.55; }
 
-    .adm-label {
-        display: block;
-        font-family: var(--mono);
-        font-size: 10px;
-        font-weight: 700;
-        letter-spacing: .10em;
-        text-transform: uppercase;
-        color: var(--ink);
-        margin-bottom: 6px;
-    }
-    .adm-label--required::after {
-        content: ' *';
-        color: var(--accent-2);
-    }
-
-    /* Inputs et selects : bords francs, fond sable clair */
-    .adm-input,
-    .adm-select,
-    .adm-textarea {
-        width: 100%;
-        padding: 9px 12px;
-        font-family: var(--body);
-        font-size: 13px;
-        color: var(--ink);
-        background: var(--bg-alt);
-        border: 1px solid var(--ink);
-        border-radius: var(--radius-sm);
-        outline: none;
-        transition: border-color var(--transition-fast), background var(--transition-fast);
-        box-sizing: border-box;
-    }
-    .adm-input:focus,
-    .adm-select:focus,
-    .adm-textarea:focus {
-        border-color: var(--accent);
-        background: var(--color-white);
-    }
-
-    .adm-textarea {
-        min-height: 120px;
-        resize: vertical;
-        line-height: 1.6;
-        border-radius: var(--radius-sm);
-    }
-
-    /* Note d'aide sous le champ */
-    .adm-field-hint {
-        font-family: var(--mono);
-        font-size: 10px;
-        color: var(--ink-mute);
-        letter-spacing: .04em;
-        margin-top: 5px;
-    }
-
-    /* ── Bloc "Métadonnées" (lecture seule) à droite ────────────────────────── */
-    .adm-meta-bloc {
-        border: 1px solid var(--ink);
-        background: var(--bg);
-        border-radius: var(--radius-md); overflow: hidden;
-    }
-    .adm-meta-header {
-        padding: 12px 18px;
-        background: var(--ink);
-        font-family: var(--mono);
-        font-size: 10px;
-        font-weight: 700;
-        letter-spacing: .12em;
-        text-transform: uppercase;
-        color: var(--accent);
-    }
-    .adm-meta-body {
-        padding: 16px 18px;
-    }
-
-    /* Ligne de métadonnée : label + valeur */
-    .adm-meta-row {
-        margin-bottom: 14px;
-    }
-    .adm-meta-row:last-child { margin-bottom: 0; }
-    .adm-meta-label {
-        font-family: var(--mono);
-        font-size: 9px;
-        font-weight: 700;
-        letter-spacing: .12em;
-        text-transform: uppercase;
-        color: var(--ink-mute);
-        margin-bottom: 3px;
-    }
-    .adm-meta-value {
-        font-size: 13px;
-        color: var(--ink);
-        font-weight: 500;
-    }
-
-    /* Badge de statut (lecture seule) */
-    .adm-badge-status {
-        display: inline-flex;
-        align-items: center;
-        padding: 3px 9px;
-        font-family: var(--mono);
-        font-size: 10px;
-        font-weight: 700;
-        letter-spacing: .06em;
-        text-transform: uppercase;
-        border-radius: var(--radius-full);
-    }
-    .adm-badge-status--pending  { background: var(--moutarde); color: var(--cafe); }
-    .adm-badge-status--verified { background: var(--sauge);   color: var(--marine); border-color: var(--marine); }
-    .adm-badge-status--rejected { background: var(--piment); color: var(--papier); border-color: var(--piment); }
-    .adm-badge-status--archived { background: var(--ink-mute); color: var(--bg); opacity: .75; }
-
-    /* ── Barre d'actions (bas du formulaire) ────────────────────────────────── */
+    /* Barre d'actions sous le formulaire, séparée par un filet Café. */
     .adm-form-actions {
         display: flex;
         align-items: center;
-        gap: 10px;
-        padding: 16px 18px;
-        border-top: 1px solid var(--ink);
-        background: var(--bg-alt);
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-top: 20px;
+        padding-top: 16px;
+        border-top: 1.5px solid var(--cafe);
     }
 
-    /* Bouton principal : Enregistrer */
-    .adm-btn-save {
-        height: 36px;
-        padding: 0 22px;
-        background: var(--accent);
-        color: var(--ink);
-        border: 1px solid var(--ink);
-        font-family: var(--mono);
-        font-size: 11px;
-        font-weight: 700;
-        letter-spacing: .08em;
-        text-transform: uppercase;
-        cursor: pointer;
-        transition: opacity var(--transition-fast), background var(--transition-fast);
-        border-radius: var(--radius-full);
-    }
-    .adm-btn-save:hover { opacity: .82; }
-
-    /* Lien Annuler — discret */
-    .adm-btn-cancel {
-        height: 36px;
-        padding: 0 18px;
-        display: inline-flex;
-        align-items: center;
-        background: var(--bg);
-        color: var(--ink-mute);
-        border: 1px solid var(--ink);
-        font-family: var(--mono);
-        font-size: 11px;
-        font-weight: 700;
-        letter-spacing: .08em;
-        text-transform: uppercase;
-        text-decoration: none;
-        cursor: pointer;
-        transition: color var(--transition-fast);
-        border-radius: var(--radius-full);
-    }
-    .adm-btn-cancel:hover { color: var(--ink); opacity: .82; }
-
+    /* Score de pertinence : étoiles Piment, étoiles vides estompées. */
+    .adm-stars { color: var(--piment); font-size: 15px; letter-spacing: 2px; }
+    .adm-stars__off { color: var(--ink-mute); opacity: .5; }
 </style>
 {% endblock %}
 
 {% block content %}
 
 {# ── Lien retour vers la liste des opportunités scrapées ─────────────────── #}
-<a href="{{ path('app_admin_scraped_opportunities') }}" class="adm-back">
+<a href="{{ path('app_admin_scraped_opportunities') }}" class="ak-back">
     ← Opportunités scrapées
 </a>
 
 {# ── En-tête de la page d'édition ────────────────────────────────────────── #}
-<div class="adm-edit-header">
-    <h2 class="adm-edit-title">Modifier l'opportunité</h2>
+<div class="ak-head">
+    <div>
+    {# Titre du kit : capitales grasses + UN mot en italique (<em>). #}
+    <h2 class="kit-title">Modifier l'<em>opportunité</em></h2>
     {# Sous-titre : affiche l'ID et la source pour s'y retrouver facilement #}
-    <p class="adm-edit-subtitle">
+    <p class="ak-meta" style="margin: 10px 0 0;">
         #{{ scraped.id }}
         {% if scraped.sourceSite %} · Source : {{ scraped.sourceSite }}{% endif %}
         · Scrapée le {{ scraped.scrapedAt|date('d/m/Y à H:i') }}
     </p>
+    </div>
 </div>
 
 {# ── Grille formulaire + métadonnées ─────────────────────────────────────── #}
@@ -303,14 +104,14 @@
         {# Token CSRF caché — vérifié dans AdminController::editScrapedOpportunity() #}
         <input type="hidden" name="_token" value="{{ csrf_token('edit_scraped_' ~ scraped.id) }}">
 
-        <div class="adm-form">
-            <div class="adm-form-header">Champs éditables</div>
-            <div class="adm-form-body">
+        <div class="ak-panel">
+            <h3 class="ak-panel__title">Champs éditables</h3>
+            <div>
 
                 {# ── Titre (obligatoire) ───────────────────────────────── #}
                 <div class="adm-field">
-                    <label class="adm-label adm-label--required" for="title">Titre</label>
-                    <input class="adm-input"
+                    <label class="ak-label adm-label--required" for="title">Titre</label>
+                    <input class="ak-input"
                            type="text"
                            id="title"
                            name="title"
@@ -328,8 +129,8 @@
                   on affiche quand même le select avec la valeur actuelle.
                 #}
                 <div class="adm-field">
-                    <label class="adm-label" for="type">Type d'opportunité</label>
-                    <select class="adm-select" id="type" name="type">
+                    <label class="ak-label" for="type">Type d'opportunité</label>
+                    <select class="ak-input" id="type" name="type">
                         <option value="">— Non renseigné —</option>
                         {% set knownTypes = [
                             'Appel à projets',
@@ -356,15 +157,15 @@
                             </option>
                         {% endif %}
                     </select>
-                    <p class="adm-field-hint">
+                    <p class="ak-hint">
                         Types courants proposés. La valeur est stockée telle quelle en base.
                     </p>
                 </div>
 
                 {# ── Description (textarea libre, nullable) ────────────── #}
                 <div class="adm-field">
-                    <label class="adm-label" for="description">Description</label>
-                    <textarea class="adm-textarea"
+                    <label class="ak-label" for="description">Description</label>
+                    <textarea class="ak-input adm-textarea"
                               id="description"
                               name="description">{{ scraped.description|e }}</textarea>
                 </div>
@@ -376,21 +177,21 @@
                   contraindre des valeurs comme "Clôture le 30 juin 2026".
                 #}
                 <div class="adm-field">
-                    <label class="adm-label" for="deadline">Date limite (texte libre)</label>
-                    <input class="adm-input"
+                    <label class="ak-label" for="deadline">Date limite (texte libre)</label>
+                    <input class="ak-input"
                            type="text"
                            id="deadline"
                            name="deadline"
                            maxlength="150"
                            placeholder="Ex: 30/06/2026, avant fin juillet, clôture le 15 mai…"
                            value="{{ scraped.deadline ? scraped.deadline|e('html_attr') : '' }}">
-                    <p class="adm-field-hint">Format libre — le scraper peut retourner des formats variés.</p>
+                    <p class="ak-hint">Format libre — le scraper peut retourner des formats variés.</p>
                 </div>
 
                 {# ── Disciplines (texte libre, nullable) ──────────────── #}
                 <div class="adm-field">
-                    <label class="adm-label" for="disciplines">Disciplines</label>
-                    <input class="adm-input"
+                    <label class="ak-label" for="disciplines">Disciplines</label>
+                    <input class="ak-input"
                            type="text"
                            id="disciplines"
                            name="disciplines"
@@ -401,32 +202,32 @@
 
                 {# ── URL source (nullable, doit être une URL valide si renseignée) #}
                 <div class="adm-field">
-                    <label class="adm-label" for="url">URL de l'opportunité</label>
-                    <input class="adm-input"
+                    <label class="ak-label" for="url">URL de l'opportunité</label>
+                    <input class="ak-input"
                            type="url"
                            id="url"
                            name="url"
                            maxlength="500"
                            placeholder="https://…"
                            value="{{ scraped.url ? scraped.url|e('html_attr') : '' }}">
-                    <p class="adm-field-hint">
+                    <p class="ak-hint">
                         Lien vers la page source de l'opportunité.
                         Sert aussi de clé de déduplication : modifier l'URL peut entraîner
                         des doublons si une autre ligne avec cette URL existe déjà.
                     </p>
                 </div>
 
-            </div>{# /adm-form-body #}
+            </div>{# /corps du formulaire #}
 
             {# ── Barre d'actions ────────────────────────────────────────── #}
             <div class="adm-form-actions">
-                <button type="submit" class="adm-btn-save">Enregistrer</button>
-                <a href="{{ path('app_admin_scraped_opportunities') }}" class="adm-btn-cancel">
+                <button type="submit" class="pill pill--lg pill--solid pill--bold">Enregistrer</button>
+                <a href="{{ path('app_admin_scraped_opportunities') }}" class="pill pill--lg">
                     Annuler
                 </a>
             </div>
 
-        </div>{# /adm-form #}
+        </div>{# /ak-panel #}
 
     </form>
 
@@ -439,35 +240,39 @@
        - score       → calculé par AfrodiasporaRelevanceScorer
     ────────────────────────────────────────────────────────────────────── #}
     <div>
-        <div class="adm-meta-bloc">
-            <div class="adm-meta-header">Métadonnées (lecture seule)</div>
-            <div class="adm-meta-body">
+        <div class="ak-panel">
+            <h3 class="ak-panel__title">Métadonnées (lecture seule)</h3>
+            {# Fiche « étiquette : valeur » sur une colonne (.ak-fields--1). #}
+            <div class="ak-fields ak-fields--1">
 
                 {# Source du scraping #}
-                <div class="adm-meta-row">
-                    <div class="adm-meta-label">Source</div>
-                    <div class="adm-meta-value">{{ scraped.sourceSite ?: '—' }}</div>
+                <div>
+                    <div class="ak-fields__label">Source</div>
+                    <div class="ak-fields__value">{{ scraped.sourceSite ?: '—' }}</div>
                 </div>
 
                 {# Date de scraping #}
-                <div class="adm-meta-row">
-                    <div class="adm-meta-label">Scrapée le</div>
-                    <div class="adm-meta-value">
+                <div>
+                    <div class="ak-fields__label">Scrapée le</div>
+                    <div class="ak-fields__value">
                         {{ scraped.scrapedAt|date('d/m/Y à H:i') }}
                     </div>
                 </div>
 
                 {# Statut de l'opportunité (non éditable ici) #}
-                <div class="adm-meta-row">
-                    <div class="adm-meta-label">Statut</div>
-                    <div class="adm-meta-value">
+                <div>
+                    <div class="ak-fields__label">Statut</div>
+                    <div class="ak-fields__value">
                         {#
                           On affiche un badge coloré selon le statut de l'enum.
                           label() est la méthode définie sur ScrapedResourceStatus.
                           Si elle n'existe pas, on affiche la valeur brute.
                         #}
                         {% set statusVal = scraped.status.value %}
-                        <span class="adm-badge-status adm-badge-status--{{ statusVal }}">
+                        {# Code couleur commun de l'admin : Moutarde = à vérifier,
+                           Sauge = vérifié, Piment = rejeté, contour = archivé. #}
+                        {% set statusClass = {pending: 'wait', verified: 'ok', rejected: 'ko', archived: 'off'} %}
+                        <span class="ak-status ak-status--{{ statusClass[statusVal]|default('off') }}">
                             {% if statusVal == 'pending'  %}À vérifier
                             {% elseif statusVal == 'verified' %}Vérifié
                             {% elseif statusVal == 'rejected' %}Rejeté
@@ -475,28 +280,28 @@
                             {% else %}{{ statusVal }}
                             {% endif %}
                         </span>
-                        <p style="font-family:var(--mono);font-size:10px;color:var(--ink-mute);margin-top:6px;letter-spacing:.04em;">
+                        <p class="ak-hint">
                             Géré via Vérifier / Rejeter dans la liste.
                         </p>
                     </div>
                 </div>
 
                 {# Score de pertinence afro-atlantique (calculé, non éditable) #}
-                <div class="adm-meta-row">
-                    <div class="adm-meta-label">Score Afro</div>
-                    <div class="adm-meta-value">
-                        <span style="color:var(--accent-2); font-size:14px; letter-spacing:2px;">
+                <div>
+                    <div class="ak-fields__label">Score Afro</div>
+                    <div class="ak-fields__value">
+                        <span class="adm-stars">
                             {% for i in 1..5 %}
-                                {% if i <= scraped.relevanceScore %}★{% else %}<span style="color:var(--line-soft);">☆</span>{% endif %}
+                                {% if i <= scraped.relevanceScore %}★{% else %}<span class="adm-stars__off">☆</span>{% endif %}
                             {% endfor %}
                         </span>
-                        <span style="font-family:var(--mono);font-size:10px;color:var(--ink-mute);margin-left:6px;">
+                        <span class="ak-meta" style="margin-left:6px;">
                             {{ scraped.relevanceScore }}/5
                         </span>
                     </div>
                 </div>
 
-            </div>{# /adm-meta-body #}
+            </div>{# /ak-fields #}
         </div>
     </div>
 

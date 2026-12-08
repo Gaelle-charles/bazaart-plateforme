@@ -39,14 +39,24 @@
     <span>{{ formTitle }}</span>
 </nav>
 
-{% if isEdit %}
-    <div class="adm-ap-header">
-        <p class="adm-ap-header__intro">
-            Informations principales de la fiche. Les blocs de la page « Présentation »
-            s'affichent juste après la description ; « Le projet en détail » (plus bas)
-            s'affiche après « En pratique ». Les PDF se gèrent dans « Documents PDF ».
-        </p>
-        <span>
+{#
+    En-tête : le grand titre du kit est affiché dans les deux cas (création et
+    modification). L'introduction et les liens vers Présentation / Documents /
+    Aperçu n'existent que pour une fiche déjà créée (même condition qu'avant).
+#}
+<div class="adm-ap-header">
+    <div>
+        <h2 class="kit-title">{% if isEdit %}Modifier la <em>fiche</em>{% else %}Nouvelle <em>fiche</em>{% endif %}</h2>
+        {% if isEdit %}
+            <p class="adm-ap-header__intro">
+                Informations principales de la fiche. Les blocs de la page « Présentation »
+                s'affichent juste après la description ; « Le projet en détail » (plus bas)
+                s'affiche après « En pratique ». Les PDF se gèrent dans « Documents PDF ».
+            </p>
+        {% endif %}
+    </div>
+    {% if isEdit %}
+        <span class="adm-ap-header__actions">
             <a href="{{ path('app_admin_asso_project_presentation', {id: project.id}) }}" class="adm-ap-btn adm-ap-btn--ghost">
                 Présentation ({{ project.blocks|length }} bloc{{ project.blocks|length > 1 ? 's' }})
             </a>
@@ -55,8 +65,8 @@
             </a>
             <a href="{{ path('app_admin_asso_project_preview', {id: project.id}) }}" class="adm-ap-btn adm-ap-btn--ghost" target="_blank" rel="noopener">Aperçu</a>
         </span>
-    </div>
-{% endif %}
+    {% endif %}
+</div>
 
 {#
     enctype="multipart/form-data" : obligatoire pour envoyer un fichier (le visuel).

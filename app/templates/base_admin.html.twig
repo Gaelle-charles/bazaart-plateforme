@@ -421,6 +421,12 @@
 .pill--sauge { background: var(--sauge); border-color: var(--sauge); color: var(--marine); }
 /* Bouton désactivé : on l'estompe et on retire la main. */
 .pill:disabled, .pill[disabled] { opacity: .45; cursor: not-allowed; }
+/* « Refuser » : pilule en contour qui vire au Piment au survol (le refus reste
+   discret tant qu'on ne le vise pas, puis s'annonce clairement). */
+a.ak-btn-reject:hover, button.ak-btn-reject:hover { background: var(--piment); border-color: var(--piment); color: var(--papier); }
+/* Lien dans un texte de l'admin : souligné, encre Café (pas de bleu navigateur). */
+.ak-link { color: var(--cafe); text-decoration: underline; text-underline-offset: 2px; overflow-wrap: anywhere; }
+.ak-link:hover { color: var(--piment); }
 /* Une pilule-bouton dans un tableau : un peu plus compacte. */
 .pill--sm { padding: 4px 9px; font-size: 10px; }
 
@@ -571,6 +577,97 @@
     color: var(--ink-mute);
 }
 
+/* ── Titre de section dans une page (« En attente (3) », « Traitées (12) ») ──
+   Un petit titre du kit, souligné par rien : c'est la liste qui suit qui porte
+   le filet. À droite, un compteur ou une action en pilule. */
+.ak-section {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px 16px;
+    margin: 32px 0 14px;
+}
+.ak-section:first-child { margin-top: 0; }
+
+/* ── Dossier à examiner : une tuile en contour en trois étages ────────────
+   (versements créateurs, propositions de formation…)
+   tête  = qui / quoi + pilule de statut ;
+   corps = les informations à vérifier ;
+   pied  = la décision (note + boutons), séparée par un filet Café.
+   overflow:hidden : les filets internes s'arrêtent net sur les coins arrondis. */
+.ak-card {
+    margin: 0 0 16px;
+    border: 1px solid var(--cafe);
+    border-radius: var(--radius-lg);
+    background: transparent;
+    overflow: hidden;
+}
+.ak-card__head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px 16px;
+    padding: 16px 22px;
+    border-bottom: 1.5px solid var(--cafe);
+}
+/* Nom du dossier : gras capitales du kit (comme un titre de ligne d'index). */
+.ak-card__title {
+    margin: 0;
+    font-family: var(--display);
+    font-weight: 800;
+    font-size: clamp(17px, 1.6vw, 21px);
+    line-height: 1.08;
+    letter-spacing: -.02em;
+    text-transform: uppercase;
+    overflow-wrap: anywhere;
+}
+.ak-card__body { padding: 18px 22px; }
+.ak-card__foot { padding: 16px 22px 18px; border-top: 1.5px solid var(--cafe); background: var(--papier-2); }
+
+/* Méta d'un dossier (e-mail, date, auteur) : étiquette mono discrète.
+   overflow-wrap : une adresse e-mail longue passe à la ligne sur téléphone. */
+.ak-meta {
+    font: 400 11px/1.5 var(--mono);
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    color: var(--ink-mute);
+    overflow-wrap: anywhere;
+}
+
+/* ── Fiche « étiquette : valeur » ─────────────────────────────────────────
+   Grille de paires : l'étiquette en mono capitales, la valeur dessous.
+   Deux colonnes par défaut ; .ak-fields--1 pour des textes longs. */
+.ak-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 28px; margin: 0; }
+.ak-fields--1 { grid-template-columns: minmax(0, 1fr); }
+.ak-fields__wide { grid-column: 1 / -1; }
+.ak-fields dt, .ak-fields__label {
+    margin: 0 0 4px;
+    font: 400 10px/1.3 var(--mono);
+    letter-spacing: .1em;
+    text-transform: uppercase;
+    color: var(--ink-mute);
+}
+.ak-fields dd, .ak-fields__value { margin: 0; font-size: 15px; line-height: 1.5; color: var(--cafe); overflow-wrap: anywhere; }
+
+/* ── Liste « façon index » sans tableau ───────────────────────────────────
+   Pour un historique où chaque ligne est une phrase (statut, nom, méta…) :
+   les éléments se suivent et passent à la ligne d'eux-mêmes, un filet Café
+   1,5 px entre chaque ligne, comme .index-list du kit. */
+.ak-rows { list-style: none; margin: 0; padding: 0; border-top: 1.5px solid var(--cafe); }
+.ak-row {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px 12px;
+    padding: 12px 0;
+    border-bottom: 1.5px solid var(--cafe);
+    font-size: 14px;
+}
+.ak-row__title { font-family: var(--display); font-weight: 800; font-size: 15px; line-height: 1.12; letter-spacing: -.01em; text-transform: uppercase; }
+.ak-row__end { margin-left: auto; }
+
 /* ── Responsive admin (< 900 px) ────────────────────────────────────────────
    La tuile latérale sort de l'écran et devient un panneau : le bouton « Menu »
    de la barre du haut l'ouvre (classe .is-open posée par le script). */
@@ -582,6 +679,18 @@
     .topbar__menu { display: inline-flex; }
     .topbar__vitrine { display: none; }   /* le lien « Vitrine publique » est déjà dans le menu */
     .app-content { padding: 16px; }
+    /* Menu ouvert : la barre du haut passe AU-DESSUS du voile (z-index 199),
+       sinon le bouton « Fermer » qu'elle contient est recouvert par le voile et
+       n'est plus cliquable. Elle reste SOUS le panneau (200) ; le script décale
+       le haut du panneau sous la barre pour que ni le titre ni « Fermer » ne
+       soient masqués (variable --ak-menu-top). */
+    .app-layout.is-menu-open .topbar { z-index: 199; }
+    .app-layout.is-menu-open .sd-overlay { z-index: 198; }
+    .app-layout.is-menu-open .sd-side { top: var(--ak-menu-top, var(--ak-side-gap)); }
+    /* Fiches et dossiers : une seule colonne, marges resserrées. */
+    .ak-fields { grid-template-columns: minmax(0, 1fr); }
+    .ak-card__head, .ak-card__body, .ak-card__foot { padding-inline: 16px; }
+    .ak-panel { padding: 16px; }
     /* Un tableau large défile dans son cadre : on le DIT (sinon rien n'indique que
        le statut et les actions sont plus à droite). L'étiquette reste collée à
        gauche pendant le défilement (position: sticky). */
@@ -878,10 +987,12 @@
 
             {#
                 Formations — module Formation V1.
-                Actif pour toutes les routes "app_admin_course_*".
+                Actif pour toutes les routes "app_admin_course_*", SAUF celles des
+                propositions ("app_admin_course_proposal_*") qui ont leur propre lien
+                plus bas : sinon deux pilules du menu s'allumaient en même temps.
             #}
             <a href="{{ path('app_admin_course_index') }}"
-               class="sd-link {{ app.request.attributes.get('_route') starts with 'app_admin_course' ? 'sd-link--active' : '' }}">
+               class="sd-link {{ app.request.attributes.get('_route') starts with 'app_admin_course' and not (app.request.attributes.get('_route') starts with 'app_admin_course_proposal') ? 'sd-link--active' : '' }}">
                 {# Icône mortier (enseignement) #}
                 <svg class="sd-icon" viewBox="0 0 24 24" aria-hidden="true">
                     <path d="M22 10v6M2 10l10-5 10 5-10 5z"/>
@@ -1171,7 +1282,17 @@
     }
 
     // Ouvre ou ferme le panneau, et tient aria-expanded à jour pour les lecteurs d'écran.
+    var layout = sidebar.closest('.app-layout');
+    var topbar = toggle.closest('.topbar');
     function setOpen(open) {
+        // .is-menu-open sur le layout : la CSS remonte la barre du haut au-dessus
+        // du voile (sinon « Fermer » serait sous le voile, donc incliquable).
+        if (layout) { layout.classList.toggle('is-menu-open', open); }
+        // Le panneau commence juste SOUS la barre du haut (dont la hauteur varie
+        // quand le titre passe sur deux lignes) : on mesure au moment d'ouvrir.
+        if (open && layout && topbar) {
+            layout.style.setProperty('--ak-menu-top', Math.max(12, Math.round(topbar.getBoundingClientRect().bottom) + 8) + 'px');
+        }
         sidebar.classList.toggle('is-open', open);
         overlay.classList.toggle('is-visible', open);
         toggle.setAttribute('aria-expanded', open ? 'true' : 'false');

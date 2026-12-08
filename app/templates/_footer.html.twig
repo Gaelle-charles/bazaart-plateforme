@@ -20,8 +20,12 @@
                 <li><a href="{{ path('app_resource_index') }}">Opportunités</a></li>
                 <li><a href="{{ path('app_forum_index') }}">Forum</a></li>
                 <li><a href="{{ path('app_course_index') }}">Formations</a></li>
+                <li><a href="{{ path('app_event_index') }}">Événements</a></li>
                 <li><a href="{{ path('app_live_index') }}">Lives</a></li>
                 <li><a href="{{ path('app_article_index') }}">Média</a></li>
+                {# Accompagnement : absent du menu du haut (fidèle aux maquettes),
+                   donc proposé ici pour que la page reste trouvable. #}
+                <li><a href="{{ path('app_support_index') }}">Accompagnement</a></li>
                 <li><a href="{{ path('app_pricing') }}">Tarifs</a></li>
             </ul>
         </nav>

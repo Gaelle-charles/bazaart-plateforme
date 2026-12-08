@@ -25,12 +25,17 @@
 
 {% block content %}
 
+{# En-tête : grand titre du kit (capitales + UN mot en italique) et introduction
+   à gauche, action principale en pilule à droite. Le <h1> est dans la barre du haut. #}
 <div class="adm-ap-header">
+    <div>
+    <h2 class="kit-title">Projets de l'<em>association</em></h2>
     <p class="adm-ap-header__intro">
         Fiches affichées sur la page « Projets en cours » envoyée aux partenaires.
         Seules les fiches publiées y apparaissent. L'ordre va du plus petit au plus grand
         (de gauche à droite dans le carrousel).
     </p>
+    </div>
     <a href="{{ path('app_admin_asso_project_new') }}" class="adm-ap-btn">+ Nouvelle fiche</a>
 </div>
 

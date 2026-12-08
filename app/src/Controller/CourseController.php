@@ -6,6 +6,7 @@ namespace App\Controller;
 
 use App\Entity\Course;
 use App\Entity\Lesson;
+use App\Enum\CourseLevel;
 use App\Repository\CourseRepository;
 use App\Repository\LessonProgressRepository;
 use App\Service\CourseService;
@@ -57,21 +58,45 @@ class CourseController extends AbstractController
     // ─── Catalogue public ─────────────────────────────────────────────────────
 
     /**
-     * GET /formations — Catalogue de toutes les formations publiées.
+     * GET /formations — Catalogue des formations publiées, filtrable par l'URL.
      *
      * Accessible sans authentification (formations visibles par tous).
      * Seules les formations isPublished = true sont affichées.
+     *
+     * Filtres (les pilules à droite de « CATAlogue », sans JavaScript) :
+     *   /formations                       → tout
+     *   /formations?niveau=debutant       → un niveau (cf. CourseLevel::slug())
+     *   /formations?gratuit=1             → uniquement les gratuites
+     * Les deux peuvent se cumuler (?niveau=debutant&gratuit=1).
+     *
+     * Répartition des rôles (contrôleur fin) :
+     *   - validation de `niveau` : CourseLevel::tryFromSlug() (inconnu → null = tout) ;
+     *   - requêtes : CourseRepository ;
+     *   - ici : lire l'URL, passer les variables au gabarit.
      */
     #[Route('', name: 'index', methods: ['GET'])]
-    public function index(): Response
+    public function index(Request $request): Response
     {
-        // findAllPublished() retourne Course[] triés par publishedAt DESC
-        $courses = $this->courseRepository->findAllPublished();
+        // getString() garantit une chaîne (vide si le paramètre est absent).
+        // tryFromSlug() renvoie null si elle ne correspond à aucun niveau.
+        $level = CourseLevel::tryFromSlug($request->query->getString('niveau'));
+
+        // getBoolean() : "1", "true", "on", "yes" → true ; tout le reste → false
+        $freeOnly = $request->query->getBoolean('gratuit');
+
+        // Course[] triés par publishedAt DESC, filtrés côté base
+        $courses = $this->courseRepository->findPublishedFiltered($level, $freeOnly);
 
         return $this->render('course/index.html.twig', [
-            'courses'      => $courses,
-            // totalCourses pour l'en-tête "N formations disponibles"
-            'totalCourses' => count($courses),
+            'courses'         => $courses,
+            // Compteur « N formations disponibles » : suit le filtre actif
+            'totalCourses'    => count($courses),
+            // État des pilules
+            'activeLevel'     => $level,
+            'freeOnly'        => $freeOnly,
+            // Pilules à proposer : seulement celles qui mènent à des formations
+            'availableLevels' => $this->courseRepository->findPublishedLevels(),
+            'hasFreeCourses'  => $this->courseRepository->hasPublishedFreeCourse(),
         ]);
     }
 

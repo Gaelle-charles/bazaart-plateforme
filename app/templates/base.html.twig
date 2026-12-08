@@ -99,6 +99,8 @@
 {% if _route starts with 'app_resource' or _route starts with 'app_matching' or _route starts with 'api_matching' %}{% set _space = 'opportunites' %}
 {% elseif _route starts with 'app_forum' or _route starts with 'app_post' or _route starts with 'app_messaging' %}{% set _space = 'forum' %}
 {% elseif _route starts with 'app_course' %}{% set _space = 'formations' %}
+{% elseif _route starts with 'app_event' %}{% set _space = 'evenements' %}
+{% elseif _route starts with 'app_support' %}{% set _space = 'accompagnement' %}
 {% elseif _route starts with 'app_live' %}{% set _space = 'lives' %}
 {% elseif _route starts with 'app_article' %}{% set _space = 'media' %}
 {% elseif _route starts with 'app_dashboard' or _route starts with 'app_artist_profile' or _route starts with 'app_org_profile'
@@ -172,15 +174,16 @@
 {# ══════════════════════════════════════════════════════════════════════════════
  # NAVIGATION — le menu en pilules (brique 05 du kit)
  #
- #   [logo]  Opportunités · Forum · Formations · Lives · Média        Tarifs · Se connecter · REJOINDRE ↗
+ #   [logo]  Opportunités · Forum · Formations · Événements · Lives · Média        Tarifs · Se connecter · REJOINDRE ↗
  #
  # - Pilule en contour par défaut, pilule PLEINE pour la page courante.
  # - « Rejoindre » : toujours en pilule pleine, toujours au même endroit.
  # - Connecté·e : « Rejoindre » devient « Mon espace » + l'avatar (menu déroulant).
  # - Mobile : pas de menu hamburger. Les pilules passent sur une 2e ligne qui
  #   défile au doigt (cf. bazaart-kit.css, section 7).
- # - Événements et Accompagnement (prévus dans la vision du site) apparaîtront ici
- #   quand leurs pages existeront : on n'affiche pas de lien vers une page absente.
+ # - « Événements » est entre Formations et Lives, comme sur les maquettes.
+ #   « Accompagnement » n'est PAS dans le menu des maquettes : sa page existe
+ #   (/accompagnement) mais on y accède par le pied de page et par l'accueil.
  # ══════════════════════════════════════════════════════════════════════════ #}
 {# currentRoute : nom Symfony de la route active (ex. "app_resource_index"). #}
 {% set currentRoute = app.request.attributes.get('_route') ?? '' %}
@@ -189,6 +192,7 @@
     ['Opportunités', 'app_resource_index', currentRoute starts with 'app_resource' or currentRoute starts with 'app_matching'],
     ['Forum',        'app_forum_index',    currentRoute starts with 'app_forum' or currentRoute starts with 'app_post' or currentRoute starts with 'app_messaging'],
     ['Formations',   'app_course_index',   currentRoute starts with 'app_course'],
+    ['Événements',   'app_event_index',    currentRoute starts with 'app_event'],
     ['Lives',        'app_live_index',     currentRoute starts with 'app_live'],
     ['Média',        'app_article_index',  currentRoute starts with 'app_article'],
 ] %}

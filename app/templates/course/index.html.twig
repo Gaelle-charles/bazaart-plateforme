@@ -11,17 +11,25 @@
  #   02 Catalogue en index : niveau et prix en pilules, titre en capitales grasses,
  #      durée · modules et intervenant·e en mono.
  #   03 Pastille Piment « GRATUIT » sur les formations gratuites.
+ #   04 Filtres en pilules à droite de « CATAlogue » : TOUT / niveaux / GRATUIT.
+ #      De vrais liens (?niveau=… , ?gratuit=1), sans JavaScript.
+ #   05 Rappel adhérents en haut à droite de la tuile verte, lien vers les tarifs.
  #
- # Variables : courses (Course[] publiées), totalCourses (int).
+ # Variables (CourseController::index) :
+ #   courses          Course[]          formations publiées, filtrées côté base
+ #   totalCourses     int               nombre de formations affichées
+ #   activeLevel      CourseLevel|null  niveau filtré (null = tous)
+ #   freeOnly         bool              filtre « gratuit » actif ?
+ #   availableLevels  CourseLevel[]     niveaux ayant au moins une formation publiée
+ #   hasFreeCourses   bool              existe-t-il une formation gratuite publiée ?
  # Préfixe CSS local : .cf- (course-formation). Tout le reste vient de bazaart-kit.css.
  #
- # Ce qu'on n'affiche PAS (pas de contenu inventé) :
- #   - Pas de filtres en pilules : le contrôleur renvoie toutes les formations
- #     publiées, sans paramètre de filtre. Des pilules qui ne filtrent rien
- #     seraient une fausse promesse.
- #   - Pas de mention « Gratuit pour les adhérents » : l'abonnement ne donne pas
- #     accès aux formations payantes (cf. subscription/pricing.html.twig).
- #   - Pas de tuile « Bientôt » : aucune formation « à venir » n'existe en base.
+ # Écarts VOULUS avec la maquette (pas de contenu inventé) :
+ #   - La maquette dit « Gratuit pour les adhérents ». Décision de Gaëlle : ce
+ #     n'est pas gratuit → « Tarif préférentiel adhérents ».
+ #   - Pas de tuile « Bientôt » : c'est un exemple de la maquette, aucune
+ #     formation « à venir » n'existe en base.
+ #   - Une pilule de filtre n'apparaît que si elle mène à au moins une formation.
  #}
 
 {% block page_title %}Formations{% endblock %}
@@ -30,26 +38,43 @@
 {{ parent() }}
 <style>
     /* ── EN-TÊTE EN DEUX TUILES ─────────────────────────────────────────────
-       Le kit fournit .duo-head ; on ajuste seulement deux détails locaux. */
-    /* La pastille (picto lampe) se pose en haut à droite de la tuile, comme sur
-       la maquette, au lieu du coin bas-droit par défaut des tuiles du bento.
-       Elle chevauche légèrement la fin du titre : c'est voulu (effet sticker). */
-    .cf-head .pastille { top: 56px; right: 22px; bottom: auto; --pastille-size: clamp(64px, 7.4vw, 104px); }
-    /* Le titre passe AU-DESSUS de la pastille (z-index) pour rester lisible
-       si les deux se touchent sur un écran étroit. */
-    .cf-head .duo-head__title { position: relative; z-index: 1; padding-top: 24px; }
-    .cf-head .duo-head__lead  { margin-top: 18px; }
+       Le kit fournit .duo-head ; on ajuste localement pour coller à la maquette. */
+    /* Étiquette du haut : « HUB 03 · TRANSMISSION » à gauche, le rappel adhérents
+       à droite (.tile__label est déjà un flex « space-between »). Le lien garde
+       l'encre de la tuile ; un soulignement fin signale qu'il est cliquable. */
+    .cf-head .tile__label { position: relative; z-index: 2; flex-wrap: wrap; }
+    .cf-head__member { color: inherit; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+    .cf-head__member:hover, .cf-head__member:focus-visible { text-decoration-thickness: 2px; }
+    /* Maquette : le titre remplit presque toute la largeur de la tuile. La taille
+       suit la largeur de l'écran (vw), bornée par clamp() pour rester lisible. */
+    .cf-head .duo-head__title { position: relative; z-index: 1; font-size: clamp(56px, 8.9vw, 148px); }
+    /* La pastille (picto lampe) se pose en haut à droite et CHEVAUCHE la fin du
+       titre, comme un sticker collé dessus. Sa position est exprimée par rapport
+       au bas de la tuile (bottom) : le titre étant lui aussi calé sur le bas,
+       le chevauchement reste le même quelle que soit la hauteur de la tuile. */
+    .cf-head .pastille {
+        z-index: 2; top: auto; right: 22px;
+        --pastille-size: clamp(60px, 6.6vw, 100px);
+        bottom: calc(var(--cf-lead-space) + clamp(56px, 7.2vw, 112px));
+    }
+    /* Espace réservé au chapeau sous le titre (maquette : le texte est tout en
+       bas de la tuile, détaché du titre). */
+    .cf-head { --cf-lead-space: 92px; }
+    .cf-head .duo-head__lead  { min-height: var(--cf-lead-space); display: flex; align-items: flex-end; margin-top: 0; font-size: 16px; }
     @media (max-width: 767px) {
-        .cf-head .pastille { top: 48px; right: 16px; --pastille-size: 56px; }
         /* 390 px : « FORMAtions » doit tenir sur une seule ligne dans la tuile. */
-        .cf-head .duo-head__title { font-size: clamp(40px, 15.5vw, 72px); padding-top: 64px; }
-        .cf-head .duo-head__lead  { font-size: 16px; }
+        .cf-head .duo-head__title { font-size: clamp(40px, 15.5vw, 72px); padding-top: 56px; }
+        .cf-head .pastille { --pastille-size: 52px; right: 14px; bottom: calc(var(--cf-lead-space) + 13vw); }
+        .cf-head { --cf-lead-space: 84px; }
     }
 
     /* ── CATALOGUE EN INDEX ─────────────────────────────────────────────────
        Des cartes SANS boîte : juste un filet Café en haut (comme une ligne
        d'index), puis le contenu posé directement sur le Papier. */
-    .cf-catalogue-head { align-items: baseline; justify-content: flex-start; }
+    /* En-tête de section : titre + compteur à gauche, pilules de filtre à droite.
+       scroll-margin-top : l'ancre #catalogue ne colle pas le titre sous le menu. */
+    .cf-catalogue-head { align-items: baseline; justify-content: flex-start; scroll-margin-top: 90px; }
+    .cf-filters { display: flex; flex-wrap: wrap; gap: 6px; margin-left: auto; align-self: center; }
     .cf-grid {
         display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
         gap: 28px 20px; list-style: none; margin: 0; padding: 0;
@@ -87,6 +112,7 @@
 
     /* ── État vide ──────────────────────────────────────────────────────────── */
     .cf-empty { border: 1px solid var(--cafe); border-radius: var(--radius-lg); padding: 40px 28px; text-align: center; }
+    .cf-empty .pill { margin-top: 16px; }
 </style>
 {% endblock %}
 
@@ -99,7 +125,14 @@
     sans retoucher le fichier. Aucun texte posé dessus, seulement une légende. #}
 <header class="duo-head cf-head">
     <div class="tile duo-head__tile" data-space="formations">
-        <p class="tile__label"><span>Hub 03 · Transmission</span></p>
+        {# Étiquette : le hub à gauche, le rappel adhérents à droite.
+           La maquette écrivait « Gratuit pour les adhérents » ; Gaëlle a tranché :
+           ce n'est PAS gratuit, c'est un tarif préférentiel. Le lien mène à la
+           page des tarifs (route app_pricing). #}
+        <p class="tile__label">
+            <span>Hub 03 · Transmission</span>
+            <a class="cf-head__member" href="{{ path('app_pricing') }}">Tarif préférentiel adhérents</a>
+        </p>
         {# Picto décoratif → masqué aux lecteurs d'écran. #}
         <span class="pastille" aria-hidden="true"></span>
         <h1 class="duo-head__title">FORMA<em>tions</em></h1>
@@ -112,17 +145,60 @@
     </figure>
 </header>
 
-{# ── 02 · CATALOGUE ───────────────────────────────────────────────────────── #}
-<div class="kit-section-head cf-catalogue-head">
+{# ── 02 · CATALOGUE + FILTRES EN PILULES ──────────────────────────────────────
+    Les pilules sont de vrais liens vers la même page avec un paramètre d'URL :
+      TOUT → /formations · un niveau → ?niveau=debutant · GRATUIT → ?gratuit=1
+    path() ajoute en « query string » les paramètres hors route. L'ancre
+    #catalogue ramène la page sur la liste après le clic.
+    Pilule active = pleine (classe is-active du kit) + aria-current pour les
+    lecteurs d'écran. Une pilule n'est proposée que si elle mène à au moins une
+    formation (availableLevels / hasFreeCourses, calculés par le repository) ;
+    on l'affiche aussi si elle est active, pour ne jamais cacher le filtre en cours. #}
+{% set noFilter = activeLevel is null and not freeOnly %}
+<div class="kit-section-head cf-catalogue-head" id="catalogue">
     <h2 class="kit-title">CATA<em>logue</em></h2>
     <span class="kit-label">
         {{ totalCourses }} formation{{ totalCourses > 1 ? 's' : '' }} disponible{{ totalCourses > 1 ? 's' : '' }}
     </span>
+
+    <nav class="cf-filters" aria-label="Filtrer les formations">
+        <a class="pill{{ noFilter ? ' is-active' }}" href="{{ path('app_course_index') }}#catalogue"
+           {% if noFilter %}aria-current="true"{% endif %}>Tout</a>
+
+        {% for level in availableLevels %}
+            {# On compare les valeurs (chaînes) des enums : simple et sans surprise. #}
+            {% set isActive = activeLevel is not null and activeLevel.value == level.value %}
+            <a class="pill{{ isActive ? ' is-active' }}"
+               href="{{ path('app_course_index', { niveau: level.slug() }) }}#catalogue"
+               {% if isActive %}aria-current="true"{% endif %}>{{ level.label() }}</a>
+        {% endfor %}
+
+        {# Niveau demandé dans l'URL mais sans formation publiée (ex. ?niveau=avance) :
+           on montre quand même sa pilule, active, pour que la personne voie quel
+           filtre explique la liste vide. #}
+        {% if activeLevel is not null and activeLevel.value not in availableLevels|map(l => l.value) %}
+            <a class="pill is-active" href="{{ path('app_course_index', { niveau: activeLevel.slug() }) }}#catalogue"
+               aria-current="true">{{ activeLevel.label() }}</a>
+        {% endif %}
+
+        {% if hasFreeCourses or freeOnly %}
+            <a class="pill{{ freeOnly ? ' is-active' }}"
+               href="{{ path('app_course_index', { gratuit: 1 }) }}#catalogue"
+               {% if freeOnly %}aria-current="true"{% endif %}>Gratuit</a>
+        {% endif %}
+    </nav>
 </div>
 
 {% if courses is empty %}
-    <div class="cf-empty">
-        <p class="kit-label">Aucune formation disponible pour le moment. Reviens bientôt !</p>
+    {# Deux états vides : un filtre sans résultat (on propose de tout revoir),
+       ou un catalogue réellement vide. #}
+    <div class="cf-empty" role="status">
+        {% if noFilter %}
+            <p class="kit-label">Aucune formation disponible pour le moment. Reviens bientôt !</p>
+        {% else %}
+            <p class="kit-label">Aucune formation ne correspond à ce filtre pour le moment.</p>
+            <a class="pill" href="{{ path('app_course_index') }}#catalogue">Voir toutes les formations</a>
+        {% endif %}
     </div>
 {% else %}
     <ul class="cf-grid" role="list">
@@ -157,6 +233,10 @@
                     <p class="cf-card__desc">{{ course.description|striptags|slice(0, 110)|e }}{% if course.description|striptags|length > 110 %}…{% endif %}</p>
                 {% endif %}
 
+                {# Le pied n'est rendu que s'il a quelque chose à dire : sinon on
+                   verrait un filet suivi d'une ligne vide (cas des formations de
+                   type « événement », sans durée ni module). #}
+                {% if course.durationMinutesTotal is not null or course.modules|length > 0 or course.instructorName is not null %}
                 <div class="cf-card__meta kit-label">
                     <span>
                         {% if course.durationMinutesTotal is not null %}◷ {{ course.durationMinutesTotal }} min{% endif %}
@@ -167,6 +247,7 @@
                         <span>{{ course.instructorName|e }}</span>
                     {% endif %}
                 </div>
+                {% endif %}
 
             </a>
             </li>

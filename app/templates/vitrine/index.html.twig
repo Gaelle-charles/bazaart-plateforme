@@ -1827,6 +1827,11 @@
 /* Pas de césure automatique dans les gros titres (« gratuite-ment »). */
 .hm-cta .kit-title, .hm-hero__title { hyphens: manual; }
 .hm-cta .kit-title { font-size: clamp(28px, 4.4vw, 64px); }
+    /* Tuile Événements du bento : une ligne par date, coupée proprement, et
+       de la place à droite en bas pour la pastille. */
+    .hm-events { margin-top: 10px; line-height: 1.9; }
+    .hm-events li { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .hm-events li:last-child { padding-right: 64px; }
 </style>
 {% endblock %}
 
@@ -1879,6 +1884,11 @@
                         {# Nombre RÉEL d'opportunités qui correspondent au profil connecté. #}
                         <span class="tile__figure">{{ swipeCount }} <em>opportunité{{ swipeCount > 1 ? 's' : '' }}</em></span>
                         <p class="tile__text">Elles correspondent à ton profil. Fais ton choix.</p>
+                    {% elseif openOpportunitiesCount > 0 %}
+                        {# Visiteur (ou profil sans match) : le nombre RÉEL d'opportunités
+                           ouvertes sur le site, comme le « 240+ » de la maquette. #}
+                        <span class="tile__figure">{{ openOpportunitiesCount }} <em>opportunité{{ openOpportunitiesCount > 1 ? 's' : '' }}</em></span>
+                        <p class="tile__text">Ton profil, leurs critères, le match. Indexées chaque semaine.</p>
                     {% else %}
                         <span class="tile__figure">Tes <em>opportunités</em></span>
                         <p class="tile__text">Ton profil, leurs critères, le match. Indexées chaque semaine.</p>
@@ -1896,7 +1906,13 @@
                 {# Formations (Vert Bwa, lampe). #}
                 <a class="tile span-3" data-space="formations" href="{{ path('app_course_index') }}">
                     <span class="tile__label">Formations</span>
-                    <span class="tile__title">Les <em>formations</em> dispo</span>
+                    {# Maquette : « 2 formations DISPO ». Le chiffre est le nombre réel de
+                       formations publiées ; sans formation, on garde le titre sans chiffre. #}
+                    {% if availableCoursesCount > 0 %}
+                        <span class="tile__title">{{ availableCoursesCount }} <em>formation{{ availableCoursesCount > 1 ? 's' : '' }}</em> dispo</span>
+                    {% else %}
+                        <span class="tile__title">Les <em>formations</em></span>
+                    {% endif %}
                     <span class="pastille" aria-hidden="true"></span>
                 </a>
 
@@ -1907,10 +1923,21 @@
                     <span class="sticker sticker--moutarde" aria-hidden="true">Lire →</span>
                 </a>
 
-                {# Lives (Prune, vinyle). #}
-                <a class="tile span-3" data-space="lives" href="{{ path('app_live_index') }}">
-                    <span class="tile__label">Lives</span>
-                    <span class="tile__title">Les <em>lives</em></span>
+                {# Événements (Bleu Caraïbe, verres) : les deux prochains rendez-vous
+                   RÉELS (événements et lives), en mono comme sur la maquette
+                   (« VEN. 12 · VERNISSAGE »). Sans date à venir, la tuile reste,
+                   avec le titre seul : elle mène toujours à l'agenda. #}
+                <a class="tile span-3" data-space="evenements" href="{{ path('app_event_index') }}">
+                    <span class="tile__label">Événements</span>
+                    {% if upcomingEvents is not empty %}
+                        <ul class="tile__list hm-events">
+                            {% for item in upcomingEvents %}
+                                <li>{{ item.dayLabel }} · {{ item.isLive ? 'Live · ' : '' }}{{ item.title }}</li>
+                            {% endfor %}
+                        </ul>
+                    {% else %}
+                        <span class="tile__title">L'<em>agenda</em></span>
+                    {% endif %}
                     <span class="pastille" aria-hidden="true"></span>
                 </a>
             </div>
@@ -2546,8 +2573,8 @@
         {# ══════════════════════════════════════════════════════════════════
            5. LES TROIS HUBS DE L'ASSO — une tuile par hub, à la couleur de
            l'espace correspondant (Événements, Accompagnement, Formations).
-           Ce sont des tuiles d'information : pas de lien tant que les pages
-           Événements et Accompagnement n'existent pas.
+           Chaque tuile est un lien (<a class="tile">) vers la page du hub :
+           /evenements, /accompagnement et /formations.
         ══════════════════════════════════════════════════════════════════ #}
         <section class="hm-wrap hm-section" aria-labelledby="hm-hubs-title">
             <div class="kit-section-head">
@@ -2556,24 +2583,24 @@
             </div>
 
             <div class="bento hm-bento">
-                <article class="tile span-4" data-space="evenements">
+                <a class="tile span-4" data-space="evenements" href="{{ path('app_event_index') }}">
                     <span class="tile__label"><span>Hub 01</span><span>Programmation</span></span>
                     <h3 class="tile__title">Event</h3>
                     <p class="tile__text">On produit. Soirées de restitution, vernissages alternatifs, plateaux mixtes : on met les artistes BazaArt sur scène, en vrai, devant des gens.</p>
                     <span class="pastille" aria-hidden="true"></span>
-                </article>
-                <article class="tile span-4" data-space="accompagnement">
+                </a>
+                <a class="tile span-4" data-space="accompagnement" href="{{ path('app_support_index') }}">
                     <span class="tile__label"><span>Hub 02</span><span>Accompagnement</span></span>
                     <h3 class="tile__title">Ingénierie <em>culturelle</em></h3>
                     <p class="tile__text">On structure. Conseil aux artistes et aux structures sur le montage de projets, les financements croisés, et la conduite d'une production de A à Z.</p>
                     <span class="pastille" aria-hidden="true"></span>
-                </article>
-                <article class="tile span-4" data-space="formations">
+                </a>
+                <a class="tile span-4" data-space="formations" href="{{ path('app_course_index') }}">
                     <span class="tile__label"><span>Hub 03</span><span>Transmission</span></span>
                     <h3 class="tile__title">Formation</h3>
                     <p class="tile__text">On forme. Cycles courts (fiscalité, droit, communication, IA) animés par des pairs et des experts. Tarif préférentiel pour les adhérents.</p>
                     <span class="pastille" aria-hidden="true"></span>
-                </article>
+                </a>
             </div>
         </section>
 

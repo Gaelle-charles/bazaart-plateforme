@@ -6,7 +6,9 @@ namespace App\Repository;
 
 use App\Entity\ForumCategory;
 use App\Entity\ForumThread;
+use App\Enum\ForumThreadSort;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
+use Doctrine\ORM\QueryBuilder;
 use Doctrine\Persistence\ManagerRegistry;
 
 /**
@@ -139,23 +141,83 @@ class ForumThreadRepository extends ServiceEntityRepository
      *     - thread.category.slug → pas de requête supplémentaire
      *     - thread.author.email  → pas de requête supplémentaire
      *
-     * Utilisé par ForumController::index() — variable `threads` dans le template.
+     * Utilisé par findForIndex() (tri « Récents », le tri par défaut de /forum).
      *
      * @return ForumThread[]
      */
     public function findRecent(int $limit = 20): array
     {
-        return $this->createQueryBuilder('t')
-            // FETCH JOIN : charge category et author en une seule requête SQL
-            ->addSelect('c', 'u')
-            ->join('t.category', 'c')
-            ->join('t.author', 'u')
+        return $this->createIndexQueryBuilder()
             // Tri unique : activité la plus récente en tête (updatedAt jamais NULL)
             ->orderBy('t.updatedAt', 'DESC')
             // Limite le nombre de résultats pour le feed de la page d'accueil
             ->setMaxResults($limit)
             ->getQuery()
             ->getResult();
+    }
+
+    /**
+     * Retourne les sujets de l'accueil du forum selon la pilule choisie :
+     * RÉCENTS · POPULAIRES · SANS RÉPONSE (cf. enum ForumThreadSort).
+     *
+     * Pourquoi la requête est ici et pas dans le contrôleur ?
+     *   Convention du projet : le contrôleur ne fait que lire l'URL et rendre le
+     *   gabarit ; tout ce qui touche à la base (WHERE, ORDER BY) vit dans le
+     *   repository. Le contrôleur passe un ForumThreadSort DÉJÀ validé : aucune
+     *   chaîne venue de l'URL n'arrive jusqu'à la requête.
+     *
+     * Les trois cas :
+     *   - RECENT     → findRecent() : activité récente d'abord (comportement d'origine).
+     *   - POPULAR    → le plus de réponses d'abord. On trie sur `repliesCount`, le
+     *                  compteur dénormalisé tenu à jour par ForumService : pas de
+     *                  COUNT() ni de jointure sur les réponses. À égalité, le sujet
+     *                  à l'activité la plus récente passe devant (ordre stable).
+     *   - UNANSWERED → uniquement les sujets à 0 réponse (repliesCount = 0),
+     *                  les plus récemment actifs d'abord.
+     *
+     * `match` est exhaustif : si un nouveau case est ajouté à l'enum sans être
+     * traité ici, PHPStan (et PHP à l'exécution) le signalera.
+     *
+     * @return ForumThread[]
+     */
+    public function findForIndex(ForumThreadSort $sort, int $limit = 20): array
+    {
+        return match ($sort) {
+            ForumThreadSort::RECENT => $this->findRecent($limit),
+
+            ForumThreadSort::POPULAR => $this->createIndexQueryBuilder()
+                ->orderBy('t.repliesCount', 'DESC')
+                // Départage : à nombre de réponses égal, le plus récemment actif d'abord
+                ->addOrderBy('t.updatedAt', 'DESC')
+                ->setMaxResults($limit)
+                ->getQuery()
+                ->getResult(),
+
+            ForumThreadSort::UNANSWERED => $this->createIndexQueryBuilder()
+                // Filtre (et non tri) : on ne garde que les sujets sans réponse
+                ->andWhere('t.repliesCount = 0')
+                ->orderBy('t.updatedAt', 'DESC')
+                ->setMaxResults($limit)
+                ->getQuery()
+                ->getResult(),
+        };
+    }
+
+    /**
+     * Base commune des requêtes de l'accueil du forum : le sujet + sa catégorie
+     * + son auteur, chargés en UNE requête SQL (FETCH JOIN via addSelect).
+     *
+     * Factorisée en méthode privée pour que les trois tris partagent exactement
+     * les mêmes jointures : le gabarit lit thread.category.slug / .kitSpace sur
+     * chaque ligne, sans requête supplémentaire (pas de N+1).
+     */
+    private function createIndexQueryBuilder(): QueryBuilder
+    {
+        return $this->createQueryBuilder('t')
+            // FETCH JOIN : charge category et author en une seule requête SQL
+            ->addSelect('c', 'u')
+            ->join('t.category', 'c')
+            ->join('t.author', 'u');
     }
 
     /**
