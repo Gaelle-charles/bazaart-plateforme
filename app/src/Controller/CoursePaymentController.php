@@ -170,7 +170,12 @@ class CoursePaymentController extends AbstractController
      * (checkout.session.completed) — un court délai est possible avant que l'accès
      * soit effectif. On le signale dans le template.
      */
-    #[Route('/formations/paiement-succes', name: 'app_course_payment_success', methods: ['GET'])]
+    // priority: 10 → cette URL fixe doit être testée AVANT la route générique
+    // /formations/{slug} (app_course_show, priorité 0 par défaut). Sans cela,
+    // le routeur prend "paiement-succes" pour un slug de formation et renvoie un 404.
+    // Règle Symfony : à priorité égale, la première route chargée gagne ;
+    // une priorité plus haute passe devant, quel que soit l'ordre des fichiers.
+    #[Route('/formations/paiement-succes', name: 'app_course_payment_success', methods: ['GET'], priority: 10)]
     #[IsGranted('ROLE_USER')]
     public function paymentSuccess(Request $request): Response
     {
@@ -205,7 +210,12 @@ class CoursePaymentController extends AbstractController
      * Aucun CoursePayment ni CourseEnrollment n'est créé.
      * On récupère la formation depuis ?session_id pour afficher son titre.
      */
-    #[Route('/formations/paiement-annule', name: 'app_course_payment_cancel', methods: ['GET'])]
+    // priority: 10 → cette URL fixe doit être testée AVANT la route générique
+    // /formations/{slug} (app_course_show, priorité 0 par défaut). Sans cela,
+    // le routeur prend "paiement-annule" pour un slug de formation et renvoie un 404.
+    // Règle Symfony : à priorité égale, la première route chargée gagne ;
+    // une priorité plus haute passe devant, quel que soit l'ordre des fichiers.
+    #[Route('/formations/paiement-annule', name: 'app_course_payment_cancel', methods: ['GET'], priority: 10)]
     #[IsGranted('ROLE_USER')]
     public function paymentCancel(Request $request): Response
     {
