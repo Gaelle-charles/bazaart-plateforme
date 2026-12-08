@@ -171,12 +171,14 @@
         <span class="pastille" aria-hidden="true"></span>
     </article>
 
+    {% if lives_enabled %}
     {# Passerelle vers les replays et les directs : la page Lives existe déjà. #}
     <a class="tile tile--outline span-4" href="{{ path('app_live_index') }}">
         <span class="tile__label"><span>Espace</span><span>Lives</span></span>
         <h2 class="tile__title">Les <em>lives</em></h2>
         <div class="tile__foot"><span class="pill pill--static">Voir les lives →</span></div>
     </a>
+    {% endif %}
 </section>
 
 {% endblock %}

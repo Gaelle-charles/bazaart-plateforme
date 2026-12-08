@@ -125,13 +125,12 @@
     sans retoucher le fichier. Aucun texte posé dessus, seulement une légende. #}
 <header class="duo-head cf-head">
     <div class="tile duo-head__tile" data-space="formations">
-        {# Étiquette : le hub à gauche, le rappel adhérents à droite.
-           La maquette écrivait « Gratuit pour les adhérents » ; Gaëlle a tranché :
-           ce n'est PAS gratuit, c'est un tarif préférentiel. Le lien mène à la
-           page des tarifs (route app_pricing). #}
+        {# Étiquette : le hub. La maquette ajoutait à droite « Gratuit pour les
+           adhérents » : ce n'est pas le cas (les adhérents auront un tarif
+           préférentiel), et tant que les tarifs ne sont pas fixés on n'affiche
+           AUCUNE promesse de prix. À rétablir quand Gaëlle aura fixé les tarifs. #}
         <p class="tile__label">
             <span>Hub 03 · Transmission</span>
-            <a class="cf-head__member" href="{{ path('app_pricing') }}">Tarif préférentiel adhérents</a>
         </p>
         {# Picto décoratif → masqué aux lecteurs d'écran. #}
         <span class="pastille" aria-hidden="true"></span>

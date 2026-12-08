@@ -21,7 +21,8 @@
                 <li><a href="{{ path('app_forum_index') }}">Forum</a></li>
                 <li><a href="{{ path('app_course_index') }}">Formations</a></li>
                 <li><a href="{{ path('app_event_index') }}">Événements</a></li>
-                <li><a href="{{ path('app_live_index') }}">Lives</a></li>
+                {# Lives en pause : lien masqué tant que lives_enabled vaut false. #}
+                {% if lives_enabled %}<li><a href="{{ path('app_live_index') }}">Lives</a></li>{% endif %}
                 <li><a href="{{ path('app_article_index') }}">Média</a></li>
                 {# Accompagnement : absent du menu du haut (fidèle aux maquettes),
                    donc proposé ici pour que la page reste trouvable. #}
@@ -53,7 +54,7 @@
     </div>
 
     {# Le nom géant : purement décoratif (aria-hidden), le lien d'accueil est déjà dans le menu. #}
-    <div class="giant-name" aria-hidden="true">
+    <div class="giant-name giant-name--full" aria-hidden="true">
         <span class="giant-name__mark"></span>
     </div>
 

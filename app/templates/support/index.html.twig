@@ -26,7 +26,7 @@
  # LE CONTACT : la route app_contact (/contact) n'accepte que l'ENVOI d'un
  # formulaire (méthode POST) ; il n'existe pas de page de contact à afficher.
  # On propose donc l'adresse de l'association, déjà publiée dans les mentions
- # légales (contact@bazaart.fr), en lien « mailto: ».
+ # légales (bonjourbazaart@gmail.com), en lien « mailto: ».
  #}
 
 {% block title %}Accompagnement — Bazaart{% endblock %}
@@ -59,6 +59,16 @@
         .sp-tile--picto .tile__text { padding-right: 0; padding-bottom: 72px; }
         .sp-contact { flex-direction: column; align-items: flex-start; padding: 22px 20px; }
     }
+    /* Présentation : titre à gauche, texte à droite (empilés sur mobile). */
+    .sp-intro { display: grid; gap: 14px 40px; grid-template-columns: minmax(0, 1fr); margin: 30px 0 26px; }
+    @media (min-width: 900px) { .sp-intro { grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); } }
+    .sp-intro__text p { font-size: clamp(18px, 1.6vw, 22px); line-height: 1.35; max-width: 52ch; margin: 0 0 12px; }
+    .sp-refs { margin: 30px 0 14px; }
+    .sp-ref__text { text-transform: none; letter-spacing: 0; font-family: var(--body); font-size: 15px; }
+    /* Appel à l'action : tuile Café, texte à gauche, pilule Moutarde à droite. */
+    .sp-cta { min-height: 0; flex-direction: row; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 18px 28px; padding: 30px 32px; margin: 14px 0 12px; }
+    .sp-cta .tile__text { margin-top: 10px; }
+    @media (max-width: 767px) { .sp-cta { flex-direction: column; align-items: flex-start; padding: 24px 20px; } }
 </style>
 {% endblock %}
 
@@ -69,37 +79,78 @@
      la ligne, il indique au navigateur OÙ couper s'il doit le faire (mobile). #}
 {% include '_page_hero.html.twig' with {
     title_html: 'ACCOMPA&shy;<em>gnement</em>',
-    eyebrow:    'Hub 02 · Ingénierie culturelle'
+    eyebrow:    'Hub 02 · Ingénierie culturelle',
+    actions:    [{ label: 'Être accompagné·e →', url: path('app_contact', {sujet: 'accompagnement'}), solid: true }]
 } only %}
 
-{# ── 02 · LES DEUX TUILES ──────────────────────────────────────────────────────
-     Le texte du hub (page d'accueil), réparti sans rien ajouter :
-       tuile 1 = à qui on s'adresse ; tuile 2 = sur quoi porte le conseil. #}
-<section class="bento sp-bento" aria-label="Ce que fait le hub">
-    <article class="tile span-6 sp-tile--picto" data-space="accompagnement">
-        <span class="tile__label"><span>Hub 02</span><span>Accompagnement</span></span>
-        <h2 class="tile__title">Ingénierie <em>culturelle</em></h2>
-        <p class="tile__text">On structure. Conseil aux artistes et aux structures.</p>
+{# ── 02 · PRÉSENTATION ─────────────────────────────────────────────────────────
+     Texte de présentation de l'ingénierie culturelle. PREMIÈRE VERSION rédigée à
+     partir de la phrase du hub de la page d'accueil (« On structure. Conseil aux
+     artistes et aux structures… ») : à relire et compléter par Gaëlle. Aucun
+     chiffre, tarif ou promesse de résultat. #}
+<section class="sp-intro" aria-labelledby="sp-intro-title">
+    <h2 class="kit-title kit-title--sm" id="sp-intro-title">L'ingénierie <em>culturelle</em></h2>
+    <div class="sp-intro__text">
+        <p>BazaArt accompagne les artistes et les structures qui portent un projet culturel, de l'idée à sa réalisation.</p>
+        <p>On t'aide à le structurer : clarifier le projet, monter le dossier, croiser les financements, puis conduire la production de A à Z.</p>
+    </div>
+</section>
+
+{# ── 03 · CE QU'ON FAIT : trois tuiles, reprises du texte du hub ────────────── #}
+<section class="bento sp-bento" aria-label="Ce que couvre l'accompagnement">
+    <article class="tile span-4 sp-tile--picto" data-space="accompagnement">
+        <span class="tile__label"><span>01</span><span>Conseil</span></span>
+        <h3 class="tile__title">Montage <em>de projets</em></h3>
+        <p class="tile__text">Structurer l'idée, le calendrier et le budget, pour les artistes comme pour les structures.</p>
         <span class="pastille" aria-hidden="true"></span>
     </article>
-
-    <article class="tile tile--outline span-6">
-        <span class="tile__label"><span>Hub 02</span><span>Accompagnement</span></span>
-        <h2 class="tile__title">Montage <em>de projets</em></h2>
-        <p class="tile__text">Le montage de projets, les financements croisés, et la conduite d'une production de A à Z.</p>
+    <article class="tile tile--outline span-4">
+        <span class="tile__label"><span>02</span><span>Financement</span></span>
+        <h3 class="tile__title">Financements <em>croisés</em></h3>
+        <p class="tile__text">Identifier les aides et les partenaires qui correspondent au projet, et préparer les dossiers.</p>
+    </article>
+    <article class="tile tile--outline span-4">
+        <span class="tile__label"><span>03</span><span>Production</span></span>
+        <h3 class="tile__title">Conduite <em>de production</em></h3>
+        <p class="tile__text">Suivre la production de A à Z, jusqu'à la restitution.</p>
     </article>
 </section>
 
-{# ── 03 · CONTACT ──────────────────────────────────────────────────────────────
-     Pilule PLEINE (« l'action principale est toujours une pilule pleine »).
-     Lien mailto: : ouvre le logiciel de messagerie de la personne. L'adresse est
-     aussi écrite en clair, pour qui n'a pas de messagerie configurée. #}
-<section class="tile tile--outline sp-contact" aria-labelledby="sp-contact-title">
-    <div>
-        <h2 class="kit-title kit-title--sm" id="sp-contact-title">Con<em>tact</em></h2>
-        <p class="sp-contact__mail">contact@bazaart.fr</p>
+{# ── 04 · PROJETS DÉJÀ ACCOMPAGNÉS ─────────────────────────────────────────────
+     Liste des structures et artistes accompagnés, en lignes d'index.
+     ⚠️ VOLONTAIREMENT VIDE : on n'invente aucune référence. Gaëlle fournit la
+     liste (nom, type, année, une phrase) ; il suffit de remplir le tableau
+     ci-dessous. Tant qu'il est vide, la section entière n'est pas affichée.
+     Exemple de ligne :
+       { name: 'Nom de la structure', kind: 'Structure', year: '2026', text: 'Ce qu'on a fait ensemble.' } #}
+{% set supportedProjects = [] %}
+{% if supportedProjects is not empty %}
+<section class="sp-refs" aria-labelledby="sp-refs-title">
+    <div class="kit-section-head">
+        <h2 class="kit-title kit-title--sm" id="sp-refs-title">Déjà <em>accompagnés</em></h2>
+        <span class="kit-label">{{ supportedProjects|length }} projet{{ supportedProjects|length > 1 ? 's' : '' }}</span>
     </div>
-    <a class="pill pill--lg pill--solid pill--bold" href="mailto:contact@bazaart.fr?subject={{ 'Accompagnement'|url_encode }}">Nous écrire <span aria-hidden="true">→</span></a>
+    <ul class="index-list" role="list">
+        {% for project in supportedProjects %}
+            <li class="index-row sp-ref">
+                <span class="index-row__type">{{ project.kind }}{% if project.year %} · {{ project.year }}{% endif %}</span>
+                <span class="index-row__title">{{ project.name }}</span>
+                <span class="index-row__meta sp-ref__text">{{ project.text }}</span>
+            </li>
+        {% endfor %}
+    </ul>
+</section>
+{% endif %}
+
+{# ── 05 · APPEL À L'ACTION : vers le formulaire de contact, sujet présélectionné.
+     Un seul formulaire pour tout le site (/contact) : ?sujet=accompagnement
+     sélectionne d'avance le bon sujet dans la liste déroulante. #}
+<section class="tile sp-cta" data-space="cafe" aria-labelledby="sp-cta-title">
+    <div>
+        <h2 class="tile__title" id="sp-cta-title">Un projet à <em>faire accompagner</em>&nbsp;?</h2>
+        <p class="tile__text">Présente-le-nous en quelques lignes : on revient vers toi par e-mail.</p>
+    </div>
+    <a class="pill pill--lg pill--moutarde" href="{{ path('app_contact', {sujet: 'accompagnement'}) }}">Nous présenter ton projet <span aria-hidden="true">→</span></a>
 </section>
 
 {% endblock %}

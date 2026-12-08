@@ -196,6 +196,11 @@
     ['Lives',        'app_live_index',     currentRoute starts with 'app_live'],
     ['Média',        'app_article_index',  currentRoute starts with 'app_article'],
 ] %}
+{# Lives en pause : on retire la pilule tant que lives_enabled vaut false
+   (variable globale Twig, réglée dans config/services.yaml). #}
+{% if not lives_enabled %}
+    {% set navItems = navItems|filter(item => item[1] != 'app_live_index') %}
+{% endif %}
 {% set onPricing = currentRoute starts with 'app_pricing' or currentRoute starts with 'app_subscri' %}
 
 <header class="nav" role="banner">

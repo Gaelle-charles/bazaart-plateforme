@@ -10,6 +10,7 @@ use App\Entity\Live;
 use App\Enum\CourseEventMode;
 use App\Repository\CourseRepository;
 use App\Repository\LiveRepository;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
 
 /**
  * EventAgendaService — construit l'agenda public de la page /evenements.
@@ -42,6 +43,11 @@ final class EventAgendaService
     public function __construct(
         private readonly CourseRepository $courseRepository,
         private readonly LiveRepository $liveRepository,
+        // Interrupteur de l'espace Lives (config/services.yaml). #[Autowire] dit à
+        // Symfony d'injecter la valeur du paramètre : un bool ne peut pas être
+        // deviné par l'autowiring comme l'est un service.
+        #[Autowire(param: 'app.lives_enabled')]
+        private readonly bool $livesEnabled,
     ) {
     }
 
@@ -73,8 +79,11 @@ final class EventAgendaService
             );
         }
 
-        foreach ($this->liveRepository->findUpcoming(self::MAX_LIVES) as $live) {
-            $items[] = $this->fromLive($live);
+        // Lives en pause : ils ne figurent plus dans l'agenda public.
+        if ($this->livesEnabled) {
+            foreach ($this->liveRepository->findUpcoming(self::MAX_LIVES) as $live) {
+                $items[] = $this->fromLive($live);
+            }
         }
 
         // Tri chronologique des deux sources mélangées. L'opérateur « <=> »

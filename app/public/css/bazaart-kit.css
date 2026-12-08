@@ -522,6 +522,10 @@ body:has(.space-head) .nav { background: var(--space-bg); color: var(--space-ink
           mask: url('/images/logo-black.svg') center top / 100% auto no-repeat;
 }
 .giant-name--full .giant-name__mark { aspect-ratio: 1120 / 152; }
+/* Pied de page : le logo est montré EN ENTIER (demande de Gaëlle ; le recadrage
+   visible sur certaines maquettes venait de la capture). La marge du bas le
+   décolle du bord de la page pour qu'on voie bien qu'il n'est pas coupé. */
+.giant-name--full { padding-bottom: 30px; }
 @media (max-width: 767px) { .kit-footer__bar { padding-inline: 16px; } .giant-name { padding-inline: 16px; } }
 
 

@@ -100,7 +100,8 @@ class ForumController extends AbstractController
             'sort'       => $sort,
             'sorts'      => ForumThreadSort::cases(),
             // Live|null : le gabarit n'affiche la tuile que s'il y a un live à venir
-            'nextLive'   => $this->liveRepository->findNextUpcoming(),
+            // Lives en pause (paramètre app.lives_enabled) : pas de tuile « prochain live ».
+            'nextLive'   => $this->getParameter('app.lives_enabled') ? $this->liveRepository->findNextUpcoming() : null,
         ]);
     }
 
