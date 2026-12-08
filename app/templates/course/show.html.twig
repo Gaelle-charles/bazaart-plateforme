@@ -1,7 +1,7 @@
 {% extends 'base_app.html.twig' %}
 
 {#
- # course/show.html.twig — Page d'une formation ou d'un événement (design Street, bloc « en avant »).
+ # course/show.html.twig — Page d'une formation ou d'un événement (kit du site, annexe D).
  #
  # Variables :
  #   - course         (Course)              — la formation ou l'événement
@@ -9,9 +9,9 @@
  #   - enrollment     (CourseEnrollment|null) — l'inscription de l'utilisateur si présente
  #   - seatsRemaining (int|null)            — places restantes (null si illimité ou pas un événement)
  #
- # Hero : colonne gauche NOIRE (titre/sous-titre/formateur) + panneau droit LIME (stats + CTA),
- #        d'après le bloc « formation en avant » du prototype.
- # Sections suivantes : Description, Aperçu vidéo, Plan de la formation.
+ # En-tête en deux tuiles : à gauche la tuile Vert Bwa (titre, accroche, intervenant·e),
+ #        à droite une tuile en contour (fiche en mono : durée, niveau, tarif + action).
+ # Sections suivantes, sur Papier : Description, Aperçu vidéo, Infos pratiques, Plan.
  #
  # Comportement selon le type de formation :
  #   CONTENU  → affichage habituel (modules, leçons, progression)
@@ -25,101 +25,132 @@
 {% block stylesheets %}
 {{ parent() }}
 <style>
-    /* ── HERO « formation en avant » (noir + lime) ──────────────────────────── */
+    /* ── EN-TÊTE EN DEUX TUILES ─────────────────────────────────────────────
+       À gauche la tuile Vert Bwa (titre, accroche, intervenant·e), à droite une
+       tuile en contour : la fiche en mono (durée, niveau, tarif) + l'action.
+       Même logique que le catalogue : la couleur de l'espace en tête, puis
+       retour au Papier pour lire. */
     .cf-show-hero {
-        display: grid; grid-template-columns: 1fr 320px;
-        border: 1px solid var(--ink); margin-bottom: 32px;
+        display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 14px;
+        margin-bottom: 40px;
     }
-    @media (max-width: 768px) { .cf-show-hero { grid-template-columns: 1fr; } }
+    @media (max-width: 860px) { .cf-show-hero { grid-template-columns: minmax(0, 1fr); } }
 
-    /* Colonne gauche : bloc noir */
-    .cf-show-hero__info { background: var(--ink); color: var(--bg); padding: 30px 32px; }
-    .cf-eyebrow {
-        display: inline-flex; align-items: center; gap: 8px;
-        font-family: var(--mono); font-size: 10px; font-weight: 700; letter-spacing: .12em;
-        text-transform: uppercase; color: var(--accent); margin-bottom: 16px;
+    /* Tuile de gauche : couleurs fournies par data-space="formations" (kit). */
+    .cf-show-hero__info {
+        background: var(--space-bg); color: var(--space-ink);
+        border-radius: var(--radius-lg); padding: 24px 28px 28px;
+        display: flex; flex-direction: column; min-width: 0;
     }
-    .cf-eyebrow::before { content: ""; width: 8px; height: 8px; background: var(--accent); display: block; }
-    .cf-show-hero__cover { border: 1px solid rgba(242,239,230,.2); margin-bottom: 18px; max-height: 200px; overflow: hidden; }
+    .cf-eyebrow {
+        display: flex; align-items: center; justify-content: space-between; gap: 12px;
+        font-family: var(--mono); font-size: 11px; letter-spacing: .08em;
+        text-transform: uppercase; margin-bottom: 20px;
+    }
+    .cf-eyebrow a { text-decoration: none; }
+    .cf-eyebrow a:hover { text-decoration: underline; }
+    /* La couverture est une image à part, arrondie, AU-DESSUS du titre :
+       jamais de texte posé sur une photo. */
+    .cf-show-hero__cover { border-radius: var(--radius-md); margin-bottom: 20px; max-height: 240px; overflow: hidden; }
     .cf-show-hero__cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
     .cf-show-hero__title {
-        font-family: var(--display); font-size: clamp(1.8rem, 4vw, 3rem);
-        line-height: .95; text-transform: uppercase; letter-spacing: -.02em; margin: 0 0 14px; color: var(--bg);
+        font-family: var(--display); font-weight: 800; text-transform: uppercase;
+        font-size: clamp(28px, 3.8vw, 56px); line-height: .96; letter-spacing: -.035em;
+        margin: auto 0 16px; color: inherit;
+        overflow-wrap: break-word;         /* un titre très long ne déborde pas sur mobile */
+        hyphens: manual; -webkit-hyphens: manual;   /* pas de césure automatique (« MON-TER ») */
     }
-    .cf-show-hero__subtitle { font-family: var(--mono); font-size: 13px; line-height: 1.6; color: rgba(242,239,230,.7); margin: 0 0 4px; max-width: 540px; }
+    .cf-show-hero__subtitle { font-size: 17px; line-height: 1.35; margin: 0; max-width: 52ch; }
     .cf-show-hero__instructor {
-        margin-top: 18px; padding-top: 16px; border-top: 1px solid rgba(242,239,230,.18);
-        font-family: var(--mono); font-size: 12px; color: rgba(242,239,230,.6);
+        margin-top: 22px; padding-top: 14px; border-top: 1px solid currentColor;
+        font-family: var(--mono); font-size: 11px; letter-spacing: .08em; text-transform: uppercase;
     }
     .cf-show-hero__instructor strong {
-        display: block; font-family: var(--display); font-size: 15px; color: var(--accent);
-        font-weight: 400; letter-spacing: -.01em; text-transform: uppercase; margin-top: 2px;
+        display: block; font-family: var(--display); font-weight: 800; font-size: 18px;
+        letter-spacing: -.02em; margin-top: 4px;
     }
-    .cf-show-hero__instructor p { margin: 8px 0 0; line-height: 1.5; }
+    .cf-show-hero__instructor p {
+        margin: 8px 0 0; font-family: var(--body); font-size: 15px; line-height: 1.4;
+        letter-spacing: 0; text-transform: none; max-width: 60ch;
+    }
 
-    /* Colonne droite : panneau lime (stats + CTA) */
-    .cf-show-hero__aside { background: var(--accent); color: var(--ink); padding: 24px; display: flex; flex-direction: column; }
-    .cf-stat { padding: 10px 0; border-bottom: 1px solid rgba(13,13,13,.18); }
+    /* Tuile de droite : contour Café sur Papier, fiche en mono + action. */
+    .cf-show-hero__aside {
+        border: 1px solid var(--cafe); border-radius: var(--radius-lg);
+        color: var(--cafe); padding: 22px; display: flex; flex-direction: column;
+    }
+    .cf-stat { padding: 11px 0; border-bottom: 1px solid var(--cafe); display: flex; flex-direction: column-reverse; gap: 4px; }
     .cf-stat:first-child { padding-top: 0; }
-    .cf-stat__value { font-family: var(--display); font-size: 19px; line-height: 1; text-transform: uppercase; letter-spacing: -.01em; }
-    .cf-stat__label { font-family: var(--mono); font-size: 10px; letter-spacing: .08em; text-transform: uppercase; color: rgba(13,13,13,.6); margin-top: 4px; }
-    .cf-aside-cta { margin-top: 20px; }
+    .cf-stat__value { font-family: var(--display); font-weight: 800; font-size: 22px; line-height: 1; text-transform: uppercase; letter-spacing: -.02em; }
+    .cf-stat__value--sm { font-size: 16px; }
+    .cf-stat__label { font-family: var(--mono); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-mute); }
+    .cf-full { color: var(--piment); }                    /* « Complet » : l'urgence en Piment */
+    .cf-aside-cta { margin-top: auto; padding-top: 20px; }
 
-    /* Boutons CTA (fond ink sur le panneau lime) */
+    /* Boutons d'action : grandes pilules pleines, sur toute la largeur de la tuile. */
     .cf-btn {
-        display: block; width: 100%; padding: 14px 18px;
-        font-family: var(--body); font-size: 13px; font-weight: 700; letter-spacing: .06em;
+        display: block; width: 100%; padding: 14px 18px; border-radius: 999px;
+        font-family: var(--mono); font-size: 12px; font-weight: 700; letter-spacing: .06em;
         text-transform: uppercase; text-align: center; text-decoration: none;
-        border: 1px solid var(--ink); background: var(--ink); color: var(--accent);
-        cursor: pointer; transition: background var(--transition-fast), color var(--transition-fast);
+        border: 1px solid var(--cafe); background: var(--cafe); color: var(--papier);
+        cursor: pointer; transition: background var(--transition-fast), color var(--transition-fast), border-color var(--transition-fast);
     }
-    .cf-btn:hover { background: var(--bg); color: var(--ink); }
-    .cf-btn--outline { background: transparent; color: var(--ink); }
-    .cf-btn--outline:hover { background: var(--ink); color: var(--accent); }
+    .cf-btn:hover:not([disabled]) { background: var(--piment); border-color: var(--piment); color: var(--papier); }
+    .cf-btn[disabled] { opacity: .45; cursor: not-allowed; }
+    .cf-btn--outline { background: transparent; color: var(--cafe); }
+    .cf-btn--outline:hover { background: var(--cafe); border-color: var(--cafe); color: var(--papier); }
+    .cf-confirmed { margin: 0 0 12px; }
 
-    /* Progression (panneau lime) */
-    .cf-progress { margin-bottom: 12px; }
-    .cf-progress__label { font-family: var(--mono); font-size: 10px; letter-spacing: .06em; text-transform: uppercase; color: rgba(13,13,13,.7); display: flex; justify-content: space-between; margin-bottom: 4px; }
-    .cf-progress__bar { height: 6px; background: rgba(13,13,13,.12); border: 1px solid var(--ink); overflow: hidden; }
-    .cf-progress__fill { height: 100%; background: var(--ink); transition: width .3s ease; }
+    /* Progression : une piste arrondie, remplie en Vert Bwa. */
+    .cf-progress { margin-bottom: 14px; }
+    .cf-progress__label { font-family: var(--mono); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; display: flex; justify-content: space-between; margin-bottom: 6px; }
+    .cf-progress__bar { height: 10px; border-radius: 999px; border: 1px solid var(--cafe); overflow: hidden; }
+    .cf-progress__fill { height: 100%; background: var(--vert-bwa); transition: width .3s ease; }
 
-    /* ── Sections (description, plan) ───────────────────────────────────────── */
-    .cf-section { margin-bottom: 32px; border: 1px solid var(--ink); }
-    .cf-section__header { padding: 12px 20px; background: var(--ink); color: var(--bg); }
-    .cf-section__title { font-family: var(--mono); font-size: 10px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; margin: 0; }
-    .cf-section__body { padding: 20px; line-height: 1.7; font-size: 14px; white-space: pre-line; }
+    /* ── Sections de lecture (description, infos pratiques, plan) ───────────
+       Pas de boîte : un filet Café, un titre du kit, puis le texte en colonne
+       étroite (≈ 70 caractères par ligne, confortable à lire). */
+    .cf-section, .cf-trailer, .cf-plan { margin-bottom: 44px; border-top: 1.5px solid var(--cafe); padding-top: 14px; }
+    .cf-section__header { margin-bottom: 14px; }
+    .cf-section__title { font-family: var(--display); font-weight: 800; text-transform: uppercase; font-size: clamp(22px, 2.2vw, 30px); letter-spacing: -.02em; line-height: 1; margin: 0; }
+    .cf-section__body { max-width: 70ch; line-height: 1.55; font-size: 17px; white-space: pre-line; }
+    .cf-section__body--plain { white-space: normal; }
+    .cf-section__body--plain p { margin: 0 0 8px; }
+    .cf-note { font-size: 15px; color: var(--ink-mute); }
 
-    /* ── Trailer vidéo ──────────────────────────────────────────────────────── */
-    .cf-trailer { margin-bottom: 32px; }
-    .cf-trailer__embed { position: relative; padding-bottom: 56.25%; height: 0; overflow: hidden; border: 1px solid var(--ink); }
+    /* ── Aperçu vidéo : cadre 16/9 arrondi ──────────────────────────────────── */
+    /* max-width : sur grand écran la vidéo ne dépasse pas 960 px de large (sinon
+       elle occuperait plus d'un écran de haut). aspect-ratio garde le 16/9. */
+    .cf-trailer__embed { position: relative; max-width: 960px; aspect-ratio: 16 / 9; overflow: hidden; border-radius: var(--radius-lg); background: var(--papier-2); }
     .cf-trailer__embed iframe { position: absolute; top: 0; left: 0; width: 100%; height: 100%; border: none; }
 
-    /* ── Plan de la formation ───────────────────────────────────────────────── */
-    .cf-plan { margin-bottom: 32px; border: 1px solid var(--ink); }
-    .cf-plan__module { border-bottom: 1px solid var(--line-soft); }
-    .cf-plan__module:last-child { border-bottom: none; }
-    .cf-plan__module-header { padding: 12px 20px; background: var(--bg-alt); display: flex; align-items: center; gap: 10px; border-bottom: 1px solid var(--line-soft); }
-    .cf-plan__module-title { font-family: var(--display); font-size: 13px; font-weight: 400; letter-spacing: -.01em; margin: 0; flex: 1; text-transform: uppercase; }
-    .cf-plan__module-count { font-family: var(--mono); font-size: 9px; color: var(--ink-mute); letter-spacing: .05em; }
+    /* ── Plan de la formation : un index (module = titre, leçons = lignes) ──── */
+    .cf-plan__module { margin-bottom: 22px; }
+    .cf-plan__module:last-child { margin-bottom: 0; }
+    .cf-plan__module-header { padding: 10px 0; display: flex; align-items: baseline; gap: 12px; border-bottom: 1.5px solid var(--cafe); }
+    .cf-plan__module-title { font-family: var(--display); font-weight: 800; font-size: 18px; letter-spacing: -.02em; line-height: 1.1; margin: 0; flex: 1; text-transform: uppercase; }
+    .cf-plan__module-count { font-family: var(--mono); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; white-space: nowrap; }
     .cf-plan__lessons { list-style: none; margin: 0; padding: 0; }
-    .cf-plan__lesson { display: flex; align-items: center; gap: 10px; padding: 8px 20px 8px 28px; border-bottom: 1px solid var(--line-soft); font-size: 13px; }
-    .cf-plan__lesson:last-child { border-bottom: none; }
-    .cf-plan__lesson-icon { flex-shrink: 0; opacity: .35; }
-    .cf-plan__lesson-title { flex: 1; color: var(--ink-mute); }
-    .cf-plan__lesson--preview .cf-plan__lesson-title { color: var(--ink); }
-    .cf-plan__lesson--preview .cf-plan__lesson-icon { opacity: .7; color: var(--ok); }
-    .cf-plan__lesson-duration { font-family: var(--mono); font-size: 10px; color: var(--ink-mute); }
+    .cf-plan__lesson { display: flex; align-items: center; gap: 12px; padding: 11px 0; border-bottom: 1px solid var(--line-soft); font-size: 16px; }
+    .cf-plan__lesson-icon { flex-shrink: 0; color: var(--ink-mute); }
+    .cf-plan__lesson-title { flex: 1; min-width: 0; color: var(--ink-mute); }
+    .cf-plan__lesson--preview .cf-plan__lesson-title { color: var(--cafe); }
+    .cf-plan__lesson--preview .cf-plan__lesson-icon { color: var(--vert-bwa); }
+    .cf-plan__lesson-duration { font-family: var(--mono); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; white-space: nowrap; }
 </style>
 {% endblock %}
 
 {% block content %}
 
-{# ── HERO « formation en avant » ──────────────────────────────────────────── #}
+{# ── EN-TÊTE EN DEUX TUILES ───────────────────────────────────────────────── #}
 <section class="cf-show-hero" aria-label="Présentation de la formation">
 
-    {# Colonne gauche : bloc noir #}
-    <div class="cf-show-hero__info">
-        <span class="cf-eyebrow">Formation</span>
+    {# Tuile de gauche : data-space="formations" lui donne le Vert Bwa et l'encre Papier. #}
+    <div class="cf-show-hero__info" data-space="formations">
+        <p class="cf-eyebrow">
+            <a href="{{ path('app_course_index') }}">← Formations</a>
+            <span>{{ course.isEvent() ? 'Événement' : 'Formation' }}</span>
+        </p>
 
         {% if course.coverImage is not null %}
             <div class="cf-show-hero__cover">
@@ -150,7 +181,7 @@
         {% endif %}
     </div>
 
-    {# Colonne droite : panneau lime (stats + CTA) #}
+    {# Tuile de droite : la fiche (étiquette mono + valeur en gras) puis l'action. #}
     <div class="cf-show-hero__aside">
 
         {#
@@ -203,14 +234,14 @@
                      # |last est plus prudent : même si le format varie, la ville est toujours
                      # en dernier dans une adresse française standard.
                      #}
-                    <div class="cf-stat__value" style="font-size: 14px;">
+                    <div class="cf-stat__value cf-stat__value--sm">
                         {{ course.eventLocation|split(',')|last|trim|e }}
                     </div>
                     <div class="cf-stat__label">Lieu (détails après inscription)</div>
                 </div>
             {% elseif course.eventMode is not null and course.eventMode.value == 'online' %}
                 <div class="cf-stat">
-                    <div class="cf-stat__value" style="font-size: 12px;">Lien après inscription</div>
+                    <div class="cf-stat__value cf-stat__value--sm">Lien après inscription</div>
                     <div class="cf-stat__label">Accès visio</div>
                 </div>
             {% endif %}
@@ -223,7 +254,7 @@
                         ∞
                     {% elseif seatsRemaining == 0 %}
                         {# Complet #}
-                        <span style="color: #d00;">Complet</span>
+                        <span class="cf-full">Complet</span>
                     {% else %}
                         {{ seatsRemaining }}
                     {% endif %}
@@ -274,10 +305,7 @@
                      # Événement inscrit : rediriger vers le dashboard où le lien/adresse est révélé.
                      # On n'affiche PAS de barre de progression (pas de leçons pour un événement).
                      #}
-                    <p style="font-family: var(--mono); font-size: 11px; margin: 0 0 12px;
-                               padding: 8px 10px; background: rgba(13,13,13,.08); border: 1px solid rgba(13,13,13,.2);">
-                        ✓ Inscription confirmée
-                    </p>
+                    <p class="cf-confirmed"><span class="pill pill--moutarde pill--static">✓ Inscription confirmée</span></p>
                     <a href="{{ path('app_dashboard') }}" class="cf-btn cf-btn--outline">
                         Voir l'accès sur mon dashboard
                     </a>
@@ -314,9 +342,7 @@
                      #}
                     {% if seatsRemaining is not null and seatsRemaining == 0 %}
                         {# Événement complet : bouton désactivé #}
-                        <button type="button" class="cf-btn" disabled
-                                style="opacity: .4; cursor: not-allowed;"
-                                aria-disabled="true">
+                        <button type="button" class="cf-btn" disabled aria-disabled="true">
                             Événement complet
                         </button>
                     {% elseif course.priceInCents is not null and course.priceInCents > 0 %}
@@ -385,7 +411,7 @@
 {% if course.description is not null %}
     <section class="cf-section" aria-label="Description de la formation">
         <div class="cf-section__header">
-            <h3 class="cf-section__title">Description</h3>
+            <h2 class="cf-section__title">Description</h2>
         </div>
         <div class="cf-section__body">{{ course.description|e }}</div>
     </section>
@@ -394,8 +420,8 @@
 {# ── APERÇU VIDÉO ─────────────────────────────────────────────────────────── #}
 {% if course.trailerVideoUrl is not null %}
     <section class="cf-trailer" aria-label="Vidéo de présentation">
-        <div class="cf-section__header" style="border: 1px solid var(--ink); border-bottom: none;">
-            <h3 class="cf-section__title">Aperçu de la formation</h3>
+        <div class="cf-section__header">
+            <h2 class="cf-section__title">Aperçu de la formation</h2>
         </div>
         <div class="cf-trailer__embed">
             <iframe src="{{ course.trailerVideoUrl|e }}"
@@ -415,9 +441,10 @@
 {% if course.isEvent() %}
     <section class="cf-section" aria-label="Informations pratiques de l'événement">
         <div class="cf-section__header">
-            <h3 class="cf-section__title">Informations pratiques</h3>
+            <h2 class="cf-section__title">Informations pratiques</h2>
         </div>
-        <div class="cf-section__body">
+        {# --plain : ce bloc contient des <p>, on n'y garde pas les retours à la ligne du gabarit. #}
+        <div class="cf-section__body cf-section__body--plain">
             {# Date et horaires #}
             {% if course.eventStartAt is not null %}
                 <p><strong>Date :</strong> {{ course.eventStartAt|date('d/m/Y') }}</p>
@@ -431,7 +458,7 @@
             {# Format (visio ou présentiel) avec note sur l'accès #}
             {% if course.eventMode is not null and course.eventMode.value == 'online' %}
                 <p><strong>Format :</strong> En ligne (visioconférence)</p>
-                <p style="font-style: italic; color: var(--ink-mute);">
+                <p class="cf-note">
                     Le lien de connexion vous sera communiqué dans votre tableau de bord
                     après inscription. Il n'est pas affiché sur cette page.
                 </p>
@@ -444,7 +471,7 @@
                      # Pour un inscrit (isEnrolled) : idem — l'adresse est dans le dashboard.
                      #}
                     <p><strong>Ville :</strong> {{ course.eventLocation|split(',')|last|trim|e }}</p>
-                    <p style="font-style: italic; color: var(--ink-mute);">
+                    <p class="cf-note">
                         L'adresse complète est disponible dans votre tableau de bord après inscription.
                     </p>
                 {% endif %}
@@ -456,7 +483,7 @@
                     {% if seatsRemaining is not null %}
                         —
                         {% if seatsRemaining == 0 %}
-                            <strong style="color: #d00;">Complet</strong>
+                            <strong class="cf-full">Complet</strong>
                         {% else %}
                             <strong>{{ seatsRemaining }} place{{ seatsRemaining > 1 ? 's' : '' }} restante{{ seatsRemaining > 1 ? 's' : '' }}</strong>
                         {% endif %}
@@ -473,18 +500,13 @@
 {% if course.isEvent() == false and course.modules is not empty %}
     <section class="cf-plan" aria-label="Plan de la formation">
         <div class="cf-section__header">
-            <h3 class="cf-section__title">Plan de la formation</h3>
+            <h2 class="cf-section__title">Plan de la formation</h2>
         </div>
 
         {% for module in course.modules %}
             <div class="cf-plan__module">
                 <div class="cf-plan__module-header">
-                    <svg viewBox="0 0 24 24" aria-hidden="true"
-                         style="width:14px;height:14px;stroke:var(--ink-mute);fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0;">
-                        <rect x="3" y="3" width="18" height="18" rx="0"/>
-                        <path d="M3 9h18M9 21V9"/>
-                    </svg>
-                    <h4 class="cf-plan__module-title">{{ module.title|e }}</h4>
+                    <h3 class="cf-plan__module-title">{{ module.title|e }}</h3>
                     <span class="cf-plan__module-count">
                         {{ module.lessons|length }} leçon{{ module.lessons|length > 1 ? 's' : '' }}
                     </span>
@@ -505,7 +527,7 @@
                                     <svg class="cf-plan__lesson-icon" width="12" height="12" viewBox="0 0 24 24" fill="none"
                                          stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
                                          aria-label="Réservé aux inscrits">
-                                        <rect x="3" y="11" width="18" height="11"/>
+                                        <rect x="3" y="11" width="18" height="11" rx="2"/>
                                         <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
                                     </svg>
                                 {% endif %}
@@ -517,11 +539,7 @@
                                 {% endif %}
 
                                 {% if lesson.isFreePreview %}
-                                    <span style="font-family: var(--mono); font-size: 8px; font-weight: 700;
-                                                 letter-spacing: .1em; text-transform: uppercase; padding: 2px 5px;
-                                                 background: var(--accent); color: var(--ink); border: 1px solid var(--accent);">
-                                        Gratuit
-                                    </span>
+                                    <span class="pill pill--moutarde pill--static">Gratuit</span>
                                 {% endif %}
                             </li>
                         {% endfor %}

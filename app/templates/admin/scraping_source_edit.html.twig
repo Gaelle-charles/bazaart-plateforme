@@ -3,7 +3,7 @@
 {#
  # admin/scraping_source_edit.html.twig — Modification d'une source de scraping
  #
- # Thème : Street (tokens CSS depuis design-tokens.css, border-radius: 0 partout)
+ # Thème : kit du site (tokens CSS depuis design-tokens.css, coins arrondis et pilules du kit)
  # Layout parent : base_admin.html.twig
  #
  # Variables disponibles (AdminScrapingSourceController::edit()) :
@@ -84,6 +84,7 @@
     .adm-form {
         border: 1px solid var(--ink);
         background: var(--bg);
+        border-radius: var(--radius-md); overflow: hidden;
     }
     .adm-form-header {
         padding: 12px 18px;
@@ -93,7 +94,7 @@
         font-weight: 700;
         letter-spacing: .12em;
         text-transform: uppercase;
-        /* Accent vert acide — repris de scraped_opportunity_edit */
+        /* Accent Moutarde — repris de scraped_opportunity_edit */
         color: var(--accent);
     }
     .adm-form-body {
@@ -122,7 +123,7 @@
         color: var(--accent-2);
     }
 
-    /* Inputs, selects — pas d'arrondi (thème Street) */
+    /* Inputs, selects — pas d'arrondi (kit du site) */
     .adm-input,
     .adm-select {
         width: 100%;
@@ -132,7 +133,7 @@
         color: var(--ink);
         background: var(--bg-alt);
         border: 1px solid var(--ink);
-        border-radius: 0;
+        border-radius: var(--radius-sm);
         outline: none;
         transition: border-color var(--transition-fast), background var(--transition-fast);
         box-sizing: border-box;
@@ -140,7 +141,7 @@
     .adm-input:focus,
     .adm-select:focus {
         border-color: var(--accent);
-        background: #fff;
+        background: var(--color-white);
     }
 
     /* Note d'aide sous un champ */
@@ -164,7 +165,7 @@
         .adm-fields-row { grid-template-columns: 1fr; }
     }
 
-    /* ── Cases à cocher style Street ────────────────────────────────────────── */
+    /* ── Cases à cocher style du kit ────────────────────────────────────────── */
     .adm-checkbox-row {
         display: flex;
         align-items: center;
@@ -212,7 +213,7 @@
         border-top: 1px solid var(--ink);
         background: var(--bg-alt);
     }
-    /* Bouton "Enregistrer" — fond vert acide (accent) */
+    /* Bouton "Enregistrer" — fond Moutarde (accent) */
     .adm-btn-save {
         height: 36px;
         padding: 0 22px;
@@ -225,9 +226,10 @@
         letter-spacing: .08em;
         text-transform: uppercase;
         cursor: pointer;
-        transition: box-shadow var(--transition-fast);
+        transition: opacity var(--transition-fast), background var(--transition-fast);
+        border-radius: var(--radius-full);
     }
-    .adm-btn-save:hover { box-shadow: var(--shadow-offset-sm); }
+    .adm-btn-save:hover { opacity: .82; }
     /* Lien "Annuler" — discret */
     .adm-btn-cancel {
         height: 36px;
@@ -244,14 +246,16 @@
         text-transform: uppercase;
         text-decoration: none;
         cursor: pointer;
-        transition: color var(--transition-fast), box-shadow var(--transition-fast);
+        transition: color var(--transition-fast);
+        border-radius: var(--radius-full);
     }
-    .adm-btn-cancel:hover { color: var(--ink); box-shadow: var(--shadow-offset-sm); }
+    .adm-btn-cancel:hover { color: var(--ink); opacity: .82; }
 
     /* ── Bloc métadonnées (lecture seule, colonne droite) ───────────────────── */
     .adm-meta-bloc {
         border: 1px solid var(--ink);
         background: var(--bg);
+        border-radius: var(--radius-md); overflow: hidden;
     }
     .adm-meta-header {
         padding: 12px 18px;
@@ -295,11 +299,11 @@
         letter-spacing: .08em;
         text-transform: uppercase;
         border: 1px solid var(--ink);
-        border-radius: 0;
+        border-radius: var(--radius-full);
         white-space: nowrap;
     }
     .ss-chip--rss      { background: var(--accent);   color: var(--ink); }
-    .ss-chip--html_llm { background: var(--accent-2); color: var(--ink); }
+    .ss-chip--html_llm { background: var(--moutarde); color: var(--cafe); }
     .ss-chip--html_css { background: var(--bg-alt);   color: var(--ink); }
 
     /* ── Badge de statut dernier run (lecture seule dans la sidebar) ────────── */
@@ -312,12 +316,12 @@
         letter-spacing: .06em;
         text-transform: uppercase;
         border: 1px solid;
-        border-radius: 0;
+        border-radius: var(--radius-full);
         white-space: nowrap;
     }
     .ss-status--never_run { background: var(--bg-alt); color: var(--ink-mute); border-color: var(--line-soft); }
-    .ss-status--success   { background: rgba(255, 203, 16,.2); color: #2a6e00; border-color: var(--accent); }
-    .ss-status--error     { background: rgba(246, 43, 28,.15); color: #c4400c; border-color: var(--accent-2); }
+    .ss-status--success   { background: var(--sauge); color: var(--marine); border-color: var(--marine); }
+    .ss-status--error     { background: var(--piment); color: var(--papier); border-color: var(--piment); }
 
 </style>
 {% endblock %}
@@ -715,7 +719,7 @@
                         {#
                            Seuil d'alerte : 5 échecs → désactivation automatique (WS3).
                            On colore le badge selon le niveau de risque :
-                             0-2  : vert acide (normal)
+                             0-2  : Moutarde (normal)
                              3-4  : orange d'avertissement
                              ≥5   : rouge (seuil critique atteint)
                         #}
@@ -730,16 +734,16 @@
                             border: 1px solid;
                             border-radius: 0;
                             {% if failures >= 5 %}
-                                background: rgba(220,53,69,.15);
-                                color: #a71d2a;
-                                border-color: var(--danger, #dc3545);
+                                background: color-mix(in srgb, var(--piment) 15%, transparent);
+                                color: var(--coral-deep);
+                                border-color: var(--danger, var(--piment));
                             {% elseif failures >= 3 %}
-                                background: rgba(246, 43, 28,.15);
-                                color: #c4400c;
+                                background: color-mix(in srgb, var(--piment) 15%, transparent);
+                                color: var(--coral-deep);
                                 border-color: var(--accent-2);
                             {% else %}
-                                background: rgba(255, 203, 16,.15);
-                                color: #2a6e00;
+                                background: color-mix(in srgb, var(--moutarde) 15%, transparent);
+                                color: var(--vert-bwa);
                                 border-color: var(--accent);
                             {% endif %}
                         ">

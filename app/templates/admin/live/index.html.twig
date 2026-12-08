@@ -11,7 +11,7 @@
  # Variables injectées par AdminLiveController::index() :
  #   - lives : App\Entity\Live[] — tous les lives, triés par scheduledAt DESC
  #
- # Thème : Street (tokens CSS base_admin.html.twig)
+ # Thème : kit du site (tokens CSS base_admin.html.twig)
  # Préfixe CSS : .adm-live- pour éviter les conflits
  #}
 
@@ -55,6 +55,7 @@
     text-decoration: none;
     cursor: pointer;
     transition: background .12s ease, color .12s ease;
+    border-radius: var(--radius-full);
 }
 .adm-btn-create:hover { background: var(--accent); color: var(--ink); border-color: var(--accent); }
 
@@ -80,7 +81,7 @@
 }
 .adm-live-table td {
     padding: 12px 14px;
-    border-bottom: 1px solid rgba(13,13,13,.1);
+    border-bottom: 1px solid color-mix(in srgb, var(--cafe) 10%, transparent);
     vertical-align: middle;
 }
 .adm-live-table tr:hover td { background: var(--bg-alt); }
@@ -96,11 +97,12 @@
     padding: 2px 8px;
     border: 1px solid currentColor;
     white-space: nowrap;
+    border-radius: var(--radius-full);
 }
-.lv-badge--scheduled { color: var(--accent); border-color: var(--accent); background: rgba(255, 203, 16,.12); }
-.lv-badge--live      { color: var(--accent-2); border-color: var(--accent-2); background: rgba(255,107,44,.12); }
+.lv-badge--scheduled { color: var(--cafe); border-color: var(--cafe); background: var(--moutarde); }
+.lv-badge--live      { color: var(--papier); border-color: var(--piment); background: var(--piment); }
 .lv-badge--ended     { color: var(--ink-mute); }
-.lv-badge--cancelled { color: #999; }
+.lv-badge--cancelled { color: var(--ink-faint); }
 
 /* Titre du live — lien vers l'édition */
 .adm-live-title {
@@ -133,6 +135,7 @@
     cursor: pointer;
     transition: background .12s ease, color .12s ease;
     white-space: nowrap;
+    border-radius: var(--radius-full);
 }
 .adm-act-btn:hover { background: var(--ink); color: var(--bg); }
 
@@ -141,14 +144,15 @@
     border-color: var(--accent-2);
     color: var(--accent-2);
 }
-.adm-act-btn--danger:hover { background: var(--accent-2); color: var(--ink); }
+.adm-act-btn--danger:hover { background: var(--accent-2); color: var(--papier); }
 
 /* État vide */
 .adm-live-empty {
     text-align: center;
     padding: 40px;
     color: var(--ink-mute);
-    border: 1px dashed rgba(13,13,13,.2);
+    border: 1px dashed color-mix(in srgb, var(--cafe) 20%, transparent);
+    border-radius: var(--radius-md); overflow: hidden;
 }
 </style>
 {% endblock %}
@@ -240,7 +244,7 @@
                             </svg>
                         </a>
                     {% else %}
-                        <span style="color: rgba(13,13,13,.2);">—</span>
+                        <span style="color: color-mix(in srgb, var(--cafe) 20%, transparent);">—</span>
                     {% endif %}
                 </td>
 

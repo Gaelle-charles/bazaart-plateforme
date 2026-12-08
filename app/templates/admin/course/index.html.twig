@@ -19,7 +19,7 @@
     /*
      * ── LISTE ADMIN FORMATIONS — Styles ─────────────────────────────────────
      * Préfixe .adc- (admin-dashboard-course)
-     * border-radius: 0 partout
+     * coins arrondis et pilules du kit
      */
 
     /* ── En-tête : titre + bouton "Nouvelle formation" ──────────────────── */
@@ -56,6 +56,7 @@
         text-decoration: none;
         cursor: pointer;
         transition: background var(--transition-fast), color var(--transition-fast);
+        border-radius: var(--radius-full);
     }
 
     .adc-btn:hover {
@@ -130,6 +131,7 @@
         padding: 2px 6px;
         border: 1px solid var(--ink);
         white-space: nowrap;
+        border-radius: var(--radius-full);
     }
 
     .adc-badge--beginner     { background: var(--accent); border-color: var(--accent); color: var(--ink); }
@@ -147,6 +149,7 @@
         border: 1px solid;
         white-space: nowrap;
         display: inline-block;
+        border-radius: var(--radius-full);
     }
 
     .adc-type-badge--content { color: var(--ink-mute); border-color: var(--line-soft); }
@@ -162,6 +165,7 @@
         padding: 2px 7px;
         border: 1px solid;
         white-space: nowrap;
+        border-radius: var(--radius-full);
     }
 
     .adc-status--published { color: var(--ok); border-color: var(--ok); background: transparent; }
@@ -209,6 +213,7 @@
         border: 1px solid var(--ink);
         cursor: pointer;
         transition: background var(--transition-fast);
+        border-radius: var(--radius-full);
     }
 
     .adc-action-btn:hover {
@@ -224,6 +229,7 @@
         border: 1px solid var(--line-soft);
         color: var(--ink-mute);
         font-size: 13px;
+        border-radius: var(--radius-md); overflow: hidden;
     }
     </style>
 {% endblock %}

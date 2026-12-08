@@ -3,7 +3,7 @@
 {#
  # admin/resources_pending.html.twig — File de modération (ressources en attente)
  #
- # Thème : Street
+ # Thème : kit du site
  # Layout parent : base_admin.html.twig
  #
  # Variables disponibles (AdminController::resourcesPending()) :
@@ -66,16 +66,18 @@
         letter-spacing: .08em;
         text-transform: uppercase;
         padding: 5px 12px;
-        background: var(--accent-2);  /* orange tangerine */
-        color: var(--ink);
+        background: var(--moutarde);  /* Piment */
+        color: var(--cafe);
         border: 1px solid var(--ink);
+        border-radius: var(--radius-full);
     }
 
-    /* ── Carte de ressource à modérer — style Street ─────────────────────────── */
+    /* ── Carte de ressource à modérer — style du kit ─────────────────────────── */
     .adm-mod-card {
         border: 1px solid var(--ink);
         background: var(--bg);
         margin-bottom: 20px;
+        border-radius: var(--radius-md); overflow: hidden;
     }
     /* En-tête de carte : méta-info + badge */
     .adm-mod-card__head {
@@ -95,7 +97,7 @@
         gap: 8px;
         flex-wrap: wrap;
     }
-    /* Chip générique — style Street (bords francs, mono) */
+    /* Chip générique — style du kit (bords francs, mono) */
     .adm-chip {
         display: inline-flex;
         align-items: center;
@@ -108,16 +110,17 @@
         border: 1px solid var(--ink);
         background: var(--bg);
         color: var(--ink);
+        border-radius: var(--radius-full);
     }
-    /* Chip accent : fond vert acide */
+    /* Chip accent : fond Moutarde */
     .adm-chip--accent {
         background: var(--accent);
         border-color: var(--accent);
     }
     /* Chip warn : fond orange */
     .adm-chip--warn {
-        background: var(--accent-2);
-        border-color: var(--accent-2);
+        background: var(--moutarde);
+        border-color: var(--cafe);
     }
     /* Date de soumission à droite */
     .adm-mod-card__date {
@@ -131,7 +134,7 @@
     .adm-mod-card__body {
         padding: 20px 18px;
     }
-    /* Titre en Archivo Black */
+    /* Titre en Bricolage ExtraBold */
     .adm-mod-card__title {
         font-family: var(--display);
         font-size: 22px;
@@ -181,18 +184,19 @@
 
     /* Badge org vérifiée / non vérifiée */
     .adm-org-ok {
-        background: var(--accent);
-        color: var(--ink);
+        background: var(--sauge);
+        color: var(--marine);
         padding: 1px 6px;
         font-family: var(--mono);
         font-size: 9px;
         font-weight: 700;
         letter-spacing: .06em;
         text-transform: uppercase;
+        border-color: var(--marine);
     }
     .adm-org-warn {
-        background: var(--accent-2);
-        color: var(--ink);
+        background: var(--moutarde);
+        color: var(--cafe);
         padding: 1px 6px;
         font-family: var(--mono);
         font-size: 9px;
@@ -209,7 +213,7 @@
         flex-wrap: wrap;
     }
 
-    /* Bouton Valider — fond vert acide, style Street */
+    /* Bouton Valider — fond Moutarde, style du kit */
     .adm-btn-publish {
         height: 38px;
         padding: 0 22px;
@@ -222,16 +226,17 @@
         letter-spacing: .08em;
         text-transform: uppercase;
         cursor: pointer;
-        transition: box-shadow var(--transition-fast);
+        transition: opacity var(--transition-fast), background var(--transition-fast);
+        border-radius: var(--radius-full);
     }
-    .adm-btn-publish:hover { box-shadow: var(--shadow-offset-sm); }
+    .adm-btn-publish:hover { opacity: .82; }
 
     /* Bouton Rejeter — fond danger, bords francs */
     .adm-btn-reject {
         height: 38px;
         padding: 0 22px;
         background: var(--danger);
-        color: #fff;
+        color: var(--papier);
         border: 2px solid var(--danger);
         font-family: var(--mono);
         font-size: 12px;
@@ -239,9 +244,10 @@
         letter-spacing: .08em;
         text-transform: uppercase;
         cursor: pointer;
-        transition: box-shadow var(--transition-fast);
+        transition: opacity var(--transition-fast), background var(--transition-fast);
+        border-radius: var(--radius-full);
     }
-    .adm-btn-reject:hover { box-shadow: 4px 4px 0 var(--danger); }
+    .adm-btn-reject:hover { opacity: .82; }
 
     /* ── État vide ──────────────────────────────────────────────────────────── */
     .adm-empty-state {
@@ -249,6 +255,7 @@
         background: var(--bg);
         padding: 56px 48px;
         text-align: center;
+        border-radius: var(--radius-md); overflow: hidden;
     }
     .adm-empty-state__icon {
         font-family: var(--display);
@@ -316,7 +323,7 @@
             {# Corps de la carte #}
             <div class="adm-mod-card__body">
 
-                {# Titre de la ressource en Archivo Black #}
+                {# Titre de la ressource en Bricolage ExtraBold #}
                 <h3 class="adm-mod-card__title">{{ resource.title }}</h3>
 
                 {#
@@ -392,7 +399,7 @@
                               background:var(--bg); color:var(--ink); border:2px solid var(--ink);
                               font-family:var(--mono); font-size:12px; font-weight:700;
                               letter-spacing:.08em; text-transform:uppercase; text-decoration:none;
-                              transition:box-shadow var(--transition-fast);"
+                              transition: opacity var(--transition-fast), background var(--transition-fast);"
                        onmouseover="this.style.boxShadow='var(--shadow-offset-sm)'"
                        onmouseout="this.style.boxShadow='none'">
                         ✎ Modifier

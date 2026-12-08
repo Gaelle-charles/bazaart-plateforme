@@ -4,7 +4,7 @@
  # base_admin.html.twig — Layout réservé aux pages d'administration
  #
  # Différent de base_app.html.twig (dashboard utilisateur) :
- # - Sidebar sombre (ardoise) avec navigation admin uniquement
+ # - Sidebar sombre (Café) avec navigation admin uniquement
  # - Badge ADMIN visible
  # - Pas de navigation utilisateur (profil, communauté, etc.)
  #
@@ -15,8 +15,8 @@
  #}
 
 {#
-    L'admin utilise sa propre sidebar de navigation (ardoise foncé).
-    La nav Street globale n'est pas pertinente ici → bloc vidé.
+    L'admin utilise sa propre sidebar de navigation (Café).
+    La nav globale du site n'est pas pertinente ici → bloc vidé.
 #}
 {% block navbar %}{% endblock %}
 
@@ -34,23 +34,16 @@
 <style>
 
 {# ==========================================================================
-   CSS du layout admin — thème Street V3
-   Préfixe .sd-* pour le sidebar (partagé avec base_dashboard.html.twig),
-   classes .app-layout / .app-main / .topbar / .app-content pour la structure admin.
+   CSS du layout admin — kit du site (décembre 2026)
+   « L'admin ne bouge pas » : même structure qu'avant (barre latérale fixe +
+   zone principale), on ne reprend QUE les couleurs, les typos et les rayons.
 
-   TOKENS DESIGN (design-tokens.css) :
-     --bg (#F2EFE6)    --bg-alt (#EAE6D9)
-     --ink (#0D0D0D)   --ink-mute (#5b584f)
-     --accent (#FFCB10) — vert acide
-     --accent-2 (#FF6B2C) — orange
-     --line-soft : rgba(13,13,13,.14)
-     --display (Archivo Black)  --body (Space Grotesk)  --mono (JetBrains Mono)
-     --transition-fast (.12s ease)
-
-   DESIGN STREET :
-     border-radius: 0 PARTOUT — aucun arrondi nulle part
-     Bordures 1px solid --ink
-     Pas d'emojis dans le HTML rendu
+   - Barre latérale : fond Café, texte Papier, accent Moutarde.
+   - Lien actif : pilule Moutarde pleine + texte Café (lisible d'un coup d'œil,
+     contraste ≈ 10:1, bien mieux qu'un simple texte jaune).
+   - Badges, avatar, étiquette « Admin » : pilules (rayon 999px).
+   - Aucune ombre, aucun dégradé ; toutes les couleurs viennent de
+     design-tokens.css (--cafe, --papier, --moutarde, --piment, --sauge…).
    ========================================================================== #}
 
 /* ── Layout principal : sidebar fixe + zone principale ─────────────────────
@@ -71,7 +64,7 @@
  * Si une refactorisation est faite, centraliser dans un fichier CSS externe.
  */
 
-/* Sidebar fixe fond ink (#0D0D0D) */
+/* Barre latérale fixe, fond Café */
 .sd-side {
     width: 220px;
     min-height: 100vh;
@@ -95,7 +88,7 @@
     align-items: center;
     gap: 10px;
     padding: 20px 20px 16px;
-    border-bottom: 1px solid rgba(242,239,230,.1);
+    border-bottom: 1px solid color-mix(in srgb, var(--papier) 10%, transparent);
     flex-shrink: 0;
 }
 
@@ -128,6 +121,7 @@
     color: var(--ink);
     border: 1px solid var(--accent);
     white-space: nowrap;
+    border-radius: var(--radius-full);
 }
 
 .sd-role-pill--admin {
@@ -143,7 +137,7 @@
     font-weight: 700;
     letter-spacing: .12em;
     text-transform: uppercase;
-    color: rgba(242,239,230,.35);
+    color: color-mix(in srgb, var(--papier) 35%, transparent);
     padding: 16px 20px 5px;
     flex-shrink: 0;
 }
@@ -160,28 +154,34 @@
     gap: 10px;
     padding: 9px 20px;
     font: 500 13px/1.3 var(--body);
-    color: rgba(242,239,230,.65);
+    color: color-mix(in srgb, var(--papier) 65%, transparent);
     text-decoration: none;
     transition: background var(--transition-fast), color var(--transition-fast);
-    border-left: 2px solid transparent;
+    /* Chaque lien est une pilule : on la décolle des bords de la barre latérale. */
+    margin: 1px 10px;
+    padding: 8px 12px;
+    border-radius: var(--radius-full);
     position: relative;
 }
 
 .sd-link:hover {
-    background: rgba(242,239,230,.05);
-    color: var(--bg);
-    border-left-color: rgba(255, 203, 16,.5);
+    background: color-mix(in srgb, var(--papier) 5%, transparent);
+    color: var(--papier);
 }
 
-.sd-link--active {
-    color: var(--accent);
-    font-weight: 600;
-    border-left-color: var(--accent);
-    background: rgba(255, 203, 16,.07);
-}
-
+/* Élément actif : pilule Moutarde pleine, texte Café. */
+.sd-link--active,
 .sd-link--active:hover {
-    background: rgba(255, 203, 16,.10);
+    background: var(--moutarde);
+    color: var(--cafe);
+    font-weight: 700;
+}
+/* Sur la pilule Moutarde, un badge Piment ou Moutarde se lirait mal : on le passe en Café. */
+.sd-link--active .sd-badge {
+    background: var(--cafe) !important;
+    color: var(--papier) !important;
+    border-color: var(--cafe) !important;
+    border-radius: var(--radius-full);
 }
 
 /* Icônes SVG inline */
@@ -203,15 +203,17 @@
     font: 700 9px/1 var(--mono);
     letter-spacing: .04em;
     padding: 2px 6px;
-    background: rgba(242,239,230,.12);
-    color: rgba(242,239,230,.8);
-    border: 1px solid rgba(242,239,230,.15);
+    background: color-mix(in srgb, var(--papier) 12%, transparent);
+    color: color-mix(in srgb, var(--papier) 80%, transparent);
+    border: 1px solid color-mix(in srgb, var(--papier) 15%, transparent);
     white-space: nowrap;
+    border-radius: var(--radius-full);
 }
 
+/* Action requise : Piment + Papier (statut « urgent » du kit). */
 .sd-badge--warn {
     background: var(--accent-2);
-    color: var(--ink);
+    color: var(--papier);
     border-color: var(--accent-2);
 }
 
@@ -219,7 +221,7 @@
 .sd-user {
     margin-top: auto;
     padding: 14px 16px;
-    border-top: 1px solid rgba(242,239,230,.08);
+    border-top: 1px solid color-mix(in srgb, var(--papier) 8%, transparent);
     display: flex;
     align-items: center;
     gap: 10px;
@@ -236,8 +238,9 @@
     justify-content: center;
     font: 700 11px var(--mono);
     letter-spacing: .04em;
-    border: 1px solid rgba(255, 203, 16,.5);
+    border: 1px solid color-mix(in srgb, var(--moutarde) 50%, transparent);
     flex-shrink: 0;
+    border-radius: var(--radius-full);
 }
 
 .sd-user__name {
@@ -255,7 +258,7 @@
     font: 600 9px var(--mono);
     letter-spacing: .08em;
     text-transform: uppercase;
-    color: rgba(242,239,230,.4);
+    color: color-mix(in srgb, var(--papier) 40%, transparent);
     margin-top: 1px;
 }
 
@@ -263,7 +266,7 @@
     margin-left: auto;
     display: flex;
     align-items: center;
-    color: rgba(242,239,230,.35);
+    color: color-mix(in srgb, var(--papier) 35%, transparent);
     text-decoration: none;
     transition: color var(--transition-fast);
     flex-shrink: 0;
@@ -303,9 +306,11 @@
 .topbar__title {
     font-family: var(--display);
     font-size: 16px;
-    font-weight: 400;
+    font-weight: 800;
+    text-transform: uppercase;
     color: var(--ink);
-    letter-spacing: -.01em;
+    letter-spacing: -.02em;
+    margin: 0;
 }
 
 /* Lien discret dans la topbar (ex : "Voir la vitrine") */
@@ -326,22 +331,25 @@
     flex: 1;
 }
 
-/* Flash messages — Street (bordure ink, aucun arrondi) */
+/* Messages flash — statuts du kit :
+   succès = Sauge + Marine, attente/avertissement = Moutarde + Café,
+   erreur = Piment + Papier, information = Bleu Caraïbe + Marine. */
 .flash {
     padding: 12px 16px;
     border: 1px solid var(--ink);
+    border-radius: var(--radius-sm);
     margin-bottom: 16px;
     font-size: 13px;
     font-weight: 500;
 }
 
-.flash--success { background: #d4edda; color: #155724; }
-.flash--error   { background: #f8d7da; color: #721c24; }
-.flash--info    { background: #d1ecf1; color: #0c5460; }
-/* warning : fond jaune pâle (erreurs non-bloquantes, ex : Stripe partiel) */
-.flash--warning { background: #fff3cd; color: #856404; }
+.flash--success { background: var(--sauge); color: var(--marine); border-color: var(--marine); }
+.flash--error   { background: var(--piment); color: var(--papier); border-color: var(--piment); }
+.flash--info    { background: var(--bleu-caraibe); color: var(--marine); border-color: var(--marine); }
+/* warning : fond Moutarde (erreurs non-bloquantes, ex : Stripe partiel) */
+.flash--warning { background: var(--moutarde); color: var(--cafe); }
 /* danger  : alias de error pour les messages bloquants à fort impact (URL vidéo invalide) */
-.flash--danger  { background: #f8d7da; color: #721c24; }
+.flash--danger  { background: var(--piment); color: var(--papier); border-color: var(--piment); }
 
 /* ── Responsive admin (< 900px) ─────────────────────────────────────────── */
 @media (max-width: 900px) {
@@ -355,7 +363,7 @@
 {% block body %}
 <div class="app-layout">
 
-    {# ── SIDEBAR ADMIN — thème Street V3 ──────────────────────────────────── #}
+    {# ── SIDEBAR ADMIN ──────────────────────────────────── #}
     {#
         Sidebar refontée avec les classes .sd-* (identiques aux dashboards artiste/structure).
         Les anciens styles --admin-* ont été supprimés.
@@ -393,7 +401,7 @@
             {#
                 Pill "ADMIN" — variante sable (.sd-role-pill--admin).
                 Fond --bg (sable) sur fond --ink (noir) pour se distinguer des
-                variantes artiste (lime) et structure (orange).
+                variantes artiste (Moutarde) et structure (Piment).
             #}
             <span class="sd-role-pill sd-role-pill--admin">Admin</span>
         </div>
@@ -527,7 +535,7 @@
                 {#
                     Badge "ressources en attente" : appelle admin_badge_resources_pending()
                     definie dans AdminBadgeExtension. Affiche uniquement si > 0.
-                    Couleur orange (--accent-2) pour signaler une action requise.
+                    Couleur Piment (--accent-2) pour signaler une action requise.
                 #}
                 {% set _rp = admin_badge_resources_pending() %}
                 {% if _rp > 0 %}
@@ -660,7 +668,7 @@
                 {#
                     Badge "propositions en attente" — appelle admin_badge_proposals_pending()
                     definie dans AdminBadgeExtension. Affiche uniquement si > 0.
-                    Couleur lime (--accent) : moins urgent que validation/structures,
+                    Couleur Moutarde (--accent) : moins urgent que validation/structures,
                     mais merite l'attention de l'admin.
                 #}
                 {% set _pp = admin_badge_proposals_pending() %}
@@ -699,7 +707,7 @@
                 {#
                     Badge "a verifier" — appelle admin_badge_scraped_pending()
                     definie dans AdminBadgeExtension. Affiche uniquement si > 0.
-                    Orange (--accent-2) : action requise de l'admin.
+                    Piment (--accent-2) : action requise de l'admin.
                 #}
                 {% set _scp = admin_badge_scraped_pending() %}
                 {% if _scp > 0 %}
@@ -793,11 +801,11 @@
                 {#
                     Initiales : 2 premiers caractères de la partie locale de l'email.
                     |e pour protection XSS.
-                    Avatar orange (--accent-2) pour distinguer l'admin des artistes (vert).
+                    Avatar Piment (--accent-2), texte Papier, pour distinguer l'admin des artistes.
                 #}
                 {% set adminInitials = app.user.email|split('@')|first|slice(0,2)|upper %}
                 <div class="sd-avatar"
-                     style="background: var(--accent-2); border-color: var(--accent-2);"
+                     style="background: var(--accent-2); border-color: var(--accent-2); color: var(--papier);"
                      aria-hidden="true">
                     {{ adminInitials|e }}
                 </div>

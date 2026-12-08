@@ -28,6 +28,7 @@
     }
     .cpd-card {
         border: 1px solid var(--ink); background: var(--bg); margin-bottom: 18px;
+        border-radius: var(--radius-md); overflow: hidden;
     }
     .cpd-card__head {
         display: flex; align-items: flex-start; justify-content: space-between; gap: 12px;
@@ -47,15 +48,16 @@
         display: inline-block; font-family: var(--mono); font-size: 10px; font-weight: 700;
         letter-spacing: .08em; text-transform: uppercase; padding: 3px 8px; border: 1px solid var(--ink);
         white-space: nowrap;
+        border-radius: var(--radius-full);
     }
-    .cpd-chip--warn   { background: var(--accent-2); color: #fff; border-color: var(--accent-2); }
-    .cpd-chip--ok     { background: #1F8A5B; color: #fff; border-color: #1F8A5B; }
-    .cpd-chip--danger { background: #E5484D; color: #fff; border-color: #E5484D; }
+    .cpd-chip--warn   { background: var(--moutarde); color: var(--cafe); border-color: var(--cafe); }
+    .cpd-chip--ok     { background: var(--sauge); color: var(--marine); border-color: var(--marine); }
+    .cpd-chip--danger { background: var(--piment); color: var(--papier); border-color: var(--piment); }
     .cpd-doc-link {
         display: inline-flex; align-items: center; gap: 6px;
         font-family: var(--mono); font-size: 11px; color: var(--ink);
         text-decoration: none; padding: 5px 10px;
-        border: 1px solid var(--line-soft, rgba(13,13,13,.14));
+        border: 1px solid var(--line-soft, var(--line-soft));
         transition: border-color var(--transition-fast), background var(--transition-fast);
     }
     .cpd-doc-link:hover { border-color: var(--ink); background: var(--bg-alt); }
@@ -71,10 +73,11 @@
     /* Zone actions admin */
     .cpd-review {
         padding: 14px 20px; border-top: 1px solid var(--line-soft); background: var(--bg-alt);
+        border-radius: var(--radius-md); overflow: hidden;
     }
     .cpd-reason {
-        width: 100%; min-height: 60px; padding: 10px 12px; border: 1px solid var(--line, rgba(13,13,13,.3));
-        font-family: var(--body); font-size: 13px; color: var(--ink); background: #fff;
+        width: 100%; min-height: 60px; padding: 10px 12px; border: 1px solid var(--line, color-mix(in srgb, var(--cafe) 30%, transparent));
+        font-family: var(--body); font-size: 13px; color: var(--ink); background: var(--color-white);
         box-sizing: border-box; resize: vertical; margin-bottom: 10px;
         border-radius: 0;
     }
@@ -82,23 +85,24 @@
     .cpd-btn {
         display: inline-flex; align-items: center; gap: 6px; padding: 9px 16px;
         border: 1px solid var(--ink); font-family: var(--body); font-size: 12px; font-weight: 700;
-        letter-spacing: .06em; text-transform: uppercase; cursor: pointer; border-radius: 0;
+        letter-spacing: .06em; text-transform: uppercase; cursor: pointer; border-radius: var(--radius-full);
     }
-    .cpd-btn--verify { background: #1F8A5B; color: #fff; border-color: #1F8A5B; }
-    .cpd-btn--verify:hover { background: #176b47; border-color: #176b47; }
+    .cpd-btn--verify { background: var(--vert-bwa); color: var(--papier); border-color: var(--vert-bwa); }
+    .cpd-btn--verify:hover { background: var(--vert-bwa); border-color: var(--vert-bwa); }
     .cpd-btn--reject { background: transparent; color: var(--ink); }
-    .cpd-btn--reject:hover { background: #E5484D; color: #fff; border-color: #E5484D; }
+    .cpd-btn--reject:hover { background: var(--piment); color: var(--papier); border-color: var(--piment); }
     .cpd-empty {
         font-family: var(--mono); font-size: 12px; color: var(--ink-mute); padding: 20px;
         border: 1px solid var(--line-soft);
+        border-radius: var(--radius-md); overflow: hidden;
     }
     /* Lignes historique */
     .cpd-row {
         display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
-        padding: 10px 16px; border: 1px solid var(--line-soft, rgba(13,13,13,.14));
+        padding: 10px 16px; border: 1px solid var(--line-soft, var(--line-soft));
         border-top: none; font-size: 13px;
     }
-    .cpd-row:first-child { border-top: 1px solid var(--line-soft, rgba(13,13,13,.14)); }
+    .cpd-row:first-child { border-top: 1px solid var(--line-soft, var(--line-soft)); }
 </style>
 {% endblock %}
 

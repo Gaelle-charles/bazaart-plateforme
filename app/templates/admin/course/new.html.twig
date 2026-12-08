@@ -26,7 +26,7 @@
     /*
      * ── FORMULAIRE NOUVELLE FORMATION — Styles ───────────────────────────────
      * Préfixe .adc- (admin-dashboard-course)
-     * border-radius: 0 partout
+     * coins arrondis et pilules du kit
      */
 
     /* ── Navigation retour ───────────────────────────────────────────────── */
@@ -50,6 +50,7 @@
     .adc-form {
         max-width: 700px;
         border: 1px solid var(--ink);
+        border-radius: var(--radius-md); overflow: hidden;
     }
 
     .adc-form__header {
@@ -117,7 +118,7 @@
         box-sizing: border-box;
         /* border-radius: 0 — par défaut en CSS si on ne le spécifie pas,
            mais on le force pour éviter les navigateurs qui arrondissent par défaut. */
-        border-radius: 0;
+        border-radius: var(--radius-sm);
         -webkit-appearance: none;
         appearance: none;
     }
@@ -127,7 +128,7 @@
     .adc-textarea:focus {
         background: var(--bg-alt);
         border-color: var(--ink);
-        box-shadow: 0 0 0 2px var(--accent);  /* focus ring visible en vert acide */
+        outline: 2px solid var(--piment); outline-offset: 1px;  /* focus ring visible en Moutarde */
         outline: none;
     }
 
@@ -135,6 +136,7 @@
         resize: vertical;
         min-height: 100px;
         line-height: 1.6;
+        border-radius: var(--radius-sm);
     }
 
     /* ── Séparateur de section ─────────────────────────────────────────── */
@@ -174,7 +176,7 @@
         background: var(--ink);
         color: var(--bg);
         cursor: pointer;
-        border-radius: 0;
+        border-radius: var(--radius-full);
         transition: background var(--transition-fast), color var(--transition-fast);
     }
 
@@ -202,9 +204,10 @@
         flex-direction: column;
         gap: 18px;
         padding: 16px;
-        background: rgba(var(--accent-rgb, 199,247,81), .07);
+        background: color-mix(in srgb, var(--moutarde) 7%, transparent);
         border: 1px dashed var(--ink);
         margin: 0;
+        border-radius: var(--radius-md); overflow: hidden;
     }
 
     .adc-event-section.is-visible {

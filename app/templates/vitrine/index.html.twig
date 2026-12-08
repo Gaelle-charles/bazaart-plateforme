@@ -1,65 +1,123 @@
 {#
     Page d'accueil publique — bazaart.fr
     Route : /  (app_home)
-    Thème : Street (tokens :root par défaut — PAS de data-theme)
 
-    Cette page traduit le composant LandingManifesto du prototype JSX
-    (src/screens-public.jsx) en HTML/CSS pur Twig. Elle est la vitrine
-    principale de l'association et de la plateforme.
+    DESIGN : « kit média » BazaArt (PDF « Vision du site », annexe A).
+    La page est construite avec les briques partagées de public/css/bazaart-kit.css :
+      - accroche géante « LE BAZAR QUI TE connaît » (un seul mot en italique Piment) ;
+      - bento des espaces : une tuile = une couleur du kit + son picto en pastille ;
+      - lignes d'index pour tout ce qui se LIT (opportunités, fils du forum) ;
+      - pilules pour tout ce qui se CLIQUE.
+    Règle du kit : « bento pour respirer, index pour lire ».
 
-    Sections produites (ordre réel du HTML, après réorganisation audit item 7) :
-      1. Navbar (rendue par base.html.twig via {% block navbar %})
-      2. Hero 100vh photo fixe (H1 animé par title-reveal.js + sous-titre + 2 CTAs)
-      3. Matching / swipe (section "Ton matching")
-      4. SaaS pitch "On fait le tri. Tu fais le choix." (fond --ink)
-      5. Hubs (3 colonnes, bordures partagées, index 01) — remontée ici (item 7)
-      6. Vidéo de présentation "En 3 étapes" (grille texte + vidéo, index 02)
-      7. Opportunités (flux BDD, 3 cartes max, index 03)
-      8. Communauté (live fictif + fils de discussion, index 04)
-      9. Témoignages (3 cartes, index 05) — nouvelle section (item 8)
-     10. CTA inscription (fond --accent = jaune doré)
-     11. Footer (rendu par base.html.twig via {% block footer %})
+    Sections (ordre du HTML) :
+      1. Accroche + bento des espaces
+      2. Matching / swipe (#swipe-section) — markup et JS INCHANGÉS (ADR-0021/0033),
+         seul l'habillage est aligné sur le kit
+      3. Extrait du flux d'opportunités (lignes d'index, variable opportunities)
+      4. La commu : photo + derniers fils du forum (variable recentThreads)
+      5. Les trois hubs de l'asso (tuiles)
+      6. En 3 étapes + vidéo
+      7. Inscription (tuile Café)
 
-    Polices : Archivo Black (--display) + Space Grotesk (--body)
-              + JetBrains Mono (--mono) + Instrument Serif (--serif)
-    Pas de Tailwind, pas de classes Symfony UX, pas de data-theme Cream.
-    Tous les styles sont dans le bloc {% block stylesheets %}.
-    Préfixe CSS : .lp- (landing page) pour éviter toute collision.
+    AUCUN chiffre inventé : la maquette montre « 240+ opportunités » à titre
+    d'exemple. On n'affiche un nombre que s'il vient de la base (swipeCount).
+
+    Préfixes CSS : .hm- (home, nouveau), .lp- / .swipe- / .mf- / .mlw- (matching, conservés).
 #}
 {% extends 'base.html.twig' %}
 
-{# Classe body « page-home » : active la navbar transparente fixée par-dessus le hero
-   (cf. base.html.twig). Le hero (100vh) passe ainsi sous la navbar. #}
 {% block body_class %}page-home{% endblock %}
 
-{# ── TITRE DE L'ONGLET ──────────────────────────────────────────────────────── #}
 {% block title %}Bazaart — La plateforme des artistes de la diaspora afro-atlantique{% endblock %}
 
-{# ── CSS SPÉCIFIQUE À LA PAGE D'ACCUEIL ─────────────────────────────────────── #}
 {#
-    {{ parent() }} est OBLIGATOIRE ici : il injecte design-tokens.css + fonts.css
-    déclarés dans base.html.twig. Sans lui, aucun token CSS (--ink, --accent…)
-    ne serait disponible et la page serait sans style.
+    {{ parent() }} est OBLIGATOIRE : il injecte design-tokens.css, fonts.css et
+    bazaart-kit.css déclarés dans base.html.twig.
 #}
 {% block stylesheets %}
 {{ parent() }}
 <style>
 /* =====================================================================
-   LANDING PAGE — Styles propres à la page d'accueil (thème Street)
-   Préfixe : .lp- pour éviter toute collision avec les styles de base.html.twig
+   PAGE D'ACCUEIL — styles propres à la page
+   1. .hm-*  : mise en page de l'accueil (nouveau design)
+   2. .lp-*  : petits composants historiques encore utilisés par le matching
+   3. .swipe-* / .mf-* / .mlw-* : section matching (fonctionnel inchangé)
+   4. Habillage kit du matching (coins ronds, pilules, pas d'ombre)
+===================================================================== */
 
-   Thème Street actif par défaut (tokens :root de design-tokens.css) :
-     --bg        : #F2EFE6  (fond sable)
-     --ink       : #0D0D0D  (quasi-noir)
-     --accent    : #FFCB10  (lime)
-     --accent-2  : #F62B1C  (orange)
-     --display   : 'Archivo Black'
-     --body      : 'Space Grotesk'
-     --mono      : 'JetBrains Mono'
-     --serif     : 'Instrument Serif'
-   ===================================================================== */
+/* ── 1. MISE EN PAGE DE L'ACCUEIL ──────────────────────────────────────── */
 
+/* Conteneur : même largeur et mêmes marges que le reste du site. */
+.hm-wrap {
+    max-width: var(--container-max, 1280px);
+    margin-inline: auto;
+    padding-inline: clamp(16px, 4vw, 40px);
+}
+.hm-section { padding-block: clamp(36px, 6vw, 72px); }
 
+/* Accroche : le titre prend toute la largeur à gauche, le texte d'intro et
+   les deux pilules sont calés en bas à droite (comme sur la maquette). */
+.hm-hero {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px 40px;
+    align-items: end;
+    padding-block: clamp(20px, 3vw, 36px) clamp(18px, 2.4vw, 28px);
+    border-bottom: 1.5px solid var(--cafe);
+    margin-bottom: 14px;
+}
+@media (min-width: 900px) {
+    .hm-hero { grid-template-columns: minmax(0, 1fr) minmax(240px, 300px); }
+}
+/* Le mot en italique passe en Piment : c'est LA touche de couleur du titre. */
+.hm-hero__title em { color: var(--piment); }
+.hm-hero__lead { font-size: 17px; line-height: 1.4; margin: 0 0 14px; }
+
+/* Les tuiles du bento d'accueil sont un peu plus hautes que la tuile standard. */
+.hm-bento .tile { min-height: 210px; }
+.hm-bento .tile--photo { min-height: 300px; }
+/* Le texte s'arrête avant la pastille posée en bas à droite de la tuile. */
+.hm-bento .tile__text { padding-right: 76px; }
+/* « TES opportunités » : capitales pour le mot gras, l'italique reste en minuscules. */
+.hm-bento .tile__figure { text-transform: uppercase; font-size: clamp(44px, 5.4vw, 84px); }
+.hm-bento .tile__figure em { text-transform: none; }
+/* La vidéo remplit sa tuile comme une photo. */
+.tile--photo > video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+
+/* Liste numérotée « en 3 étapes » : le numéro en mono, le texte en courant. */
+.hm-steps { list-style: none; margin: 0; padding: 0; counter-reset: step; display: grid; gap: 14px; }
+.hm-steps li { counter-increment: step; display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 4px 10px; font-size: 16px; line-height: 1.4; }
+.hm-steps li::before { content: "0" counter(step); font-family: var(--mono); font-size: 12px; letter-spacing: .08em; padding-top: 4px; }
+
+/* Lignes d'index de l'accueil : 4 colonnes (pas de pastille d'échéance) pour le forum. */
+.hm-threads { --index-cols: 150px minmax(0, 1fr) auto 20px; }
+@media (max-width: 767px) {
+    /* Mobile : le type et les infos passent au-dessus / en dessous du titre. */
+    .hm-index .index-row, .hm-threads .index-row { grid-template-columns: minmax(0, 1fr) auto; row-gap: 6px; }
+    .hm-index .index-row__type, .hm-threads .index-row__type { grid-column: 1; }
+    .hm-index .index-row__title, .hm-threads .index-row__title { grid-column: 1 / -1; }
+    .hm-index .index-row__meta, .hm-threads .index-row__meta { grid-column: 1; text-align: left; }
+    .hm-index .index-row .pill-deadline { grid-column: 2; grid-row: 1; justify-self: end; }
+    .hm-index .index-row__arrow, .hm-threads .index-row__arrow { grid-column: 2; justify-self: end; }
+}
+
+/* Inscription : tuile Café pleine largeur, formulaire à droite. */
+.hm-cta { display: grid; gap: 24px 48px; grid-template-columns: minmax(0, 1fr); align-items: end; padding: clamp(24px, 4vw, 48px); }
+@media (min-width: 900px) { .hm-cta { grid-template-columns: minmax(0, 1.3fr) minmax(280px, 1fr); } }
+.hm-cta__form { display: flex; gap: 8px; flex-wrap: wrap; }
+.hm-cta__form input[type="email"] {
+    flex: 1 1 200px; min-width: 0;
+    padding: 12px 18px; border-radius: 999px;
+    border: 1.5px solid var(--papier); background: transparent; color: var(--papier);
+    font-family: var(--body); font-size: 16px;
+}
+.hm-cta__form input[type="email"]::placeholder { color: var(--papier); opacity: .6; }
+.hm-cta__form input[type="email"]:focus { outline: 2px solid var(--moutarde); outline-offset: 2px; }
+.hm-cta__note { font-family: var(--mono); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; margin: 12px 0 0; }
+.hm-cta__note a { color: inherit; }
+
+/* ── 2. COMPOSANTS HISTORIQUES (.lp-) UTILISÉS PAR LE MATCHING ─────────── */
 /* ──────────────────────────────────────────────────────────────────────
    UTILITAIRES LOCAUX
 ────────────────────────────────────────────────────────────────────── */
@@ -354,1311 +412,8 @@
 }
 
 
-/* ──────────────────────────────────────────────────────────────────────
-   2. HERO — Photo fixe 100vh (simplifié)
 
-   ARCHITECTURE SIMPLIFIÉE :
-   Le hero est une section classique de hauteur 100vh.
-   Plus de scroll-expand (plus de 200vh sticky, plus de JS d'écartement).
-   L'animation du titre H1 est désormais gérée par title-reveal.js
-   (effet par caractère : fondu + blur + bandes lime).
-
-   COUCHES (du bas vers le haut) :
-     1. .lp-hero__bg   — photo hero-bazaart.jpg (fond fixe, voile sombre ::after)
-     2. .lp-hero__text — titre H1 + sous-titre (positionnés en bas)
-     3. .lp-hero__ctas-reveal — CTAs, toujours visibles
-
-   ACCESSIBILITÉ :
-   prefers-reduced-motion : section normale, pas d'animation du titre.
-   Sans JS : titre visible normalement (progressive enhancement title-reveal.js).
-────────────────────────────────────────────────────────────────────── */
-
-/* ── Section conteneur principal ────────────────────────────────────── */
-.lp-hero {
-    /* 100vh : exactement la hauteur du viewport (plus de 200vh scroll-expand).
-       min-height:100vh : sur très petits écrans où 100vh = 0px (rare), sécurité. */
-    height:        100vh;
-    min-height:    560px;   /* plancher pour les très petits viewports (ex: 360px) */
-    position:      relative;
-    border-bottom: 1px solid var(--ink);
-    /* overflow:hidden : contient le voile sombre et les éventuels débordements */
-    overflow:      hidden;
-    /* Fond noir derrière tout — visible si l'image ne se charge pas */
-    background:    #0D0D0D;
-}
-
-/* ── .lp-hero__sticky : colonne flex centrée verticalement, alignée à gauche ──
-   Auparavant en position:absolute avec les enfants positionnés en absolute.
-   Nouvelle disposition : flex-column + justify-content:center pour centrer
-   verticalement le bloc [eyebrow → titre → sous-titre → CTAs] dans le hero.
-   align-items:flex-start = alignement gauche (texte reste justifié à gauche).
-   Le padding-inline applique le même retrait horizontal que .lp-container. */
-.lp-hero__sticky {
-    /* Couvre toute la section hero (100vh) */
-    position:        absolute;
-    inset:           0;
-    overflow:        hidden;
-    /* Flex colonne : centre verticalement le contenu dans la section */
-    display:         flex;
-    flex-direction:  column;
-    justify-content: center;
-    align-items:     flex-start;
-    /* Padding horizontal identique au conteneur global */
-    padding-inline:  var(--container-px, 32px);
-}
-
-/* ── Couche 1 : image de fond (hero-bazaart.jpg) ────────────────────── */
-.lp-hero__bg {
-    position:    absolute;
-    inset:       0;
-    /* Voile sombre superposé via ::after pour la lisibilité du titre blanc */
-    background:  url('/images/hero-bg.jpg') center/cover no-repeat;
-    z-index:     0;
-    /* will-change: opacity retiré — le fond est statique depuis la suppression
-       du scroll-expand qui animait l'opacité. Un will-change orphelin
-       consomme des ressources GPU sans apporter aucun bénéfice. */
-    opacity:     1;
-}
-
-/* Voile gradient sombre sur la photo (lisibilité du titre blanc) */
-.lp-hero__bg::after {
-    content:  '';
-    position: absolute;
-    inset:    0;
-    background: linear-gradient(
-        to bottom,
-        rgba(0, 0, 0, 0.20) 0%,
-        rgba(0, 0, 0, 0.55) 60%,
-        rgba(0, 0, 0, 0.70) 100%
-    );
-}
-
-/* ── Couche 2 : texte du hero (eyebrow + titre + sous-titre) ────────────
-   Auparavant en position:absolute, ancré en bas à 15%.
-   Désormais dans le flux flex de .lp-hero__sticky :
-   le parent flex (justify-content:center) gère le centrage vertical.
-   z-index:3 conservé pour passer devant .lp-hero__bg (z-index:0).
-   Le padding-inline est porté par .lp-hero__sticky (parent).
-   width:100% garantit l'alignement gauche des enfants.
-   max-width : limite la largeur du texte sur très grands écrans (> 1200px)
-   pour garder une longueur de ligne lisible et un effet éditorial resserré. */
-.lp-hero__text {
-    position:  relative;   /* contexte d'empilement, plus d'absolu */
-    z-index:   3;
-    width:     100%;
-    max-width: 860px;      /* plafond de lisibilité sur grand écran */
-}
-
-/* Ligne du titre : overflow:hidden conservé pour l'animation title-reveal
-   (les bandes de balayage horizontales doivent être clippées). */
-.lp-hero__title-row {
-    /* AUCUN clipping ici. La 3e ligne « LES INTERMÉDIAIRES. » est un bloc
-       insécable (les &nbsp; collent les mots) plus large que le plafond de
-       860px de .lp-hero__text : avec un overflow:hidden/clip, elle était
-       ROGNÉE sur la droite (titre tronqué dans la capture). On laisse donc
-       déborder librement — le mot reste entièrement lisible, borné au pire
-       par .lp-hero__sticky (overflow:hidden, pleine largeur du hero) qui
-       évite tout scroll horizontal de page. Le balayage des bandes
-       d'animation est déjà contenu lettre par lettre par .tr-char
-       (overflow-x:clip), donc ce clip global n'est plus nécessaire. */
-    overflow: visible;
-}
-
-/* .lp-hero__title-left et .lp-hero__title-right ne sont plus utilisés
-   (l'ancien JS scroll-expand a été supprimé). Les <span> correspondants
-   ont été retirés du HTML. Ces règles sont conservées en commentaire
-   pour documenter la suppression, sans effet sur les styles actifs. */
-
-/* Sous-titre en Instrument Serif */
-.lp-hero__desc {
-    font-family:  var(--serif);
-    /* +5px par rapport à la taille d'origine clamp(16px, 1.8vw, 22px) :
-       on ajoute 5px aux bornes ET à la valeur préférée (via calc) pour un
-       agrandissement de 5px garanti quelle que soit la largeur d'écran. */
-    font-size:    clamp(21px, calc(1.8vw + 5px), 27px);
-    line-height:  1.3;
-    margin:       0;
-    color:        rgba(255, 255, 255, 0.88);
-    max-width:    600px;
-    /* Pas de will-change ici : le sous-titre n'est plus animé par JS.
-       Il est visible immédiatement, sans animation. */
-}
-
-/* .js-hero-scroll-active n'est plus utilisée (JS scroll-expand supprimé).
-   La règle will-change sur .lp-hero__desc a été retirée. */
-
-.lp-hero__desc em {
-    font-style: italic;
-}
-
-/* Couche 3 : CTAs du hero.
-   Auparavant en position:absolute, ancré à 7% du bas.
-   Désormais dans le flux flex de .lp-hero__sticky :
-   s'affiche juste sous le sous-titre, grâce au flux de la colonne.
-   Le margin-top crée l'espace entre .lp-hero__desc et les CTAs.
-   z-index:4 conservé pour passer devant le texte (z-index:3).
-   Option 1 validée : pas de masquage progressif, toujours visibles. */
-.lp-hero__ctas-reveal {
-    position:   relative;
-    z-index:    4;
-    display:    flex;
-    gap:        12px;
-    margin-top: 28px;  /* espace entre le sous-titre et les CTAs */
-    flex-wrap:  wrap;  /* évite le débordement sur petits écrans */
-}
-
-/* NOTE : la règle .js-hero-scroll-active .lp-hero__ctas-reveal (opacity:0)
-   a été supprimée. Les CTAs ne sont plus jamais masqués par le JS. */
-
-/* Réassurance "1 mois offert" sous les CTAs du hero (nouveauté audit).
-   Petit texte blanc cassé, lisible sur le hero sombre, aligné avec les boutons. */
-.lp-hero__trial {
-    position:    relative;
-    z-index:     4;
-    margin-top:  12px;
-    font-size:   13px;
-    font-weight: 600;
-    letter-spacing: .02em;
-    color:       rgba(255, 255, 255, .82);
-}
-/* Le "1 mois offert" est mis en valeur en jaune doré (couleur d'accent charte). */
-.lp-hero__trial strong { color: var(--accent); font-weight: 700; }
-
-/* ── Coordonnées géographiques : discret en haut à droite ───────────────
-   Auparavant .lp-hero__meta contenait eyebrow + coordonnées (flex row).
-   Désormais l'eyebrow est dans le flux du bloc de contenu centré.
-   .lp-hero__meta ne contient plus que les coordonnées, positionnées en
-   absolu dans le coin haut-droit, sous la navbar, de façon discrète.
-   top = hauteur navbar (--nav-height 64px) + 16px d'air.
-   right = même padding horizontal que le conteneur global.
-   z-index:5 pour être devant tous les autres éléments du hero. */
-.lp-hero__meta {
-    position: absolute;
-    top:      calc(var(--nav-height, 64px) + 16px);
-    right:    var(--container-px, 32px);
-    z-index:  5;
-}
-
-/* ── Coordonnées géographiques ──────────────────────────────────────── */
-.lp-hero__coords {
-    font-family:    var(--mono);
-    font-size:      11px;
-    letter-spacing: .1em;
-    color:          rgba(255, 255, 255, 0.65);
-}
-
-/* ── Typographie du H1 ─────────────────────────────────────────────── */
-
-.lp-hero__h1 {
-    font-family:    var(--display);
-    font-size:      clamp(3rem, 7vw, 7rem);
-    line-height:    .88;
-    letter-spacing: -.03em;
-    margin:         0 0 16px;
-    color:          #ffffff;
-    text-transform: uppercase;
-}
-
-.lp-hero__h1-orange {
-    /* Rouge #F62B1C (remplace l'orange --accent-2) — uniquement sur le titre du hero. */
-    color: #F62B1C;
-}
-
-.lp-hero__h1-lime {
-    background:  var(--accent);
-    padding:     0 .12em;
-    display:     inline;
-    color:       var(--ink);
-}
-
-/* .lp-hero__grid conservé vide pour compatibilité */
-.lp-hero__grid {
-    display: none;
-}
-
-/* ─── ACCESSIBILITÉ : prefers-reduced-motion ──────────────────────────
-   Le JS title-reveal.js sort immédiatement si cet OS préférence est détectée.
-   Ces règles CSS sont un garde-fou : si une classe d'animation avait
-   quand même été posée, on force la visibilité totale.
-   La section hero est désormais 100vh (pas 200vh) : aucun ajustement
-   de hauteur nécessaire ici. */
-@media (prefers-reduced-motion: reduce) {
-    /* Fond photo : toujours opaque */
-    .lp-hero__bg {
-        opacity: 1 !important;
-    }
-    /* CTAs : toujours visibles et cliquables */
-    .lp-hero__ctas-reveal {
-        opacity:        1 !important;
-        pointer-events: auto !important;
-    }
-}
-
-/* ─── MOBILE : hero ─────────────────────────────────────────────────── */
-@media (max-width: 768px) {
-    /* Le hero mobile est aussi 100vh (plus de 180vh scroll-expand).
-       min-height conservé pour les petits viewports. */
-    .lp-hero__h1 {
-        overflow-wrap: break-word;
-    }
-    /* .lp-hero__meta ne contient plus que les coordonnées (span unique).
-       Sur mobile, on le place en bas à droite pour libérer le haut,
-       ou on le masque si l'espace est trop contraint — ici on le garde
-       en haut à droite mais avec un font-size réduit. */
-    .lp-hero__meta {
-        right: 16px;  /* padding réduit sur mobile */
-    }
-    .lp-hero__coords {
-        font-size: 10px;  /* légèrement plus petit sur mobile */
-    }
-}
-
-@media (max-width: 480px) {
-    .lp-hero__h1 {
-        font-size:      clamp(28px, 8vw, 36px);
-        letter-spacing: -.01em;
-        line-height:    .92;
-    }
-    /* .lp-hero__text : plus de bottom:20% (désormais dans le flux flex) */
-    .lp-hero__ctas-reveal {
-        /* Sur petit mobile : empile les deux CTAs en colonne */
-        flex-direction: column;
-        /* margin-top légèrement réduit pour économiser l'espace vertical */
-        margin-top:     20px;
-    }
-    /* Réduire légèrement le padding du sticky sur très petit écran */
-    .lp-hero__sticky {
-        padding-inline: 16px;
-    }
-}
-
-/* ─── FIN DES STYLES HERO SCROLL-EXPAND (sans vidéo) ────────────────── */
-
-/* ──────────────────────────────────────────────────────────────────────
-   3. MARQUEE — Bande defilante (suit la section hero dans le flux normal)
-   Fond --ink, texte --accent (lime), animation CSS pure.
-   Pause au survol via animation-play-state.
-   margin-top:0 car le marquee est maintenant APRES .lp-hero dans le HTML.
-────────────────────────────────────────────────────────────────────── */
-
-.lp-marquee {
-    border-top:    1px solid var(--ink);
-    border-bottom: 1px solid var(--ink);
-    background:    var(--ink);
-    color:         var(--accent);
-    padding:       14px 0;
-    overflow:      hidden;
-    margin-top:    0;
-}
-
-/* Piste défilante — width:max-content pour ne pas contraindre la largeur */
-.lp-marquee__track {
-    display:   flex;
-    width:     max-content;
-    animation: lp-marquee-scroll 30s linear infinite;
-}
-
-/* Pause au survol — accessibilité : l'utilisateur peut lire sans le défilement */
-.lp-marquee:hover .lp-marquee__track {
-    animation-play-state: paused;
-}
-
-/* Keyframe local pour le marquee.
-   On défile de 0 à -33.333% car le contenu est répété 3x :
-   quand on arrive à -33.333%, on est revenu au début — seamless. */
-@keyframes lp-marquee-scroll {
-    from { transform: translateX(0); }
-    to   { transform: translateX(-33.333%); }
-}
-
-/* Chaque item de la bande */
-.lp-marquee__item {
-    font-family:  var(--display); /* Archivo Black */
-    font-size:    32px;
-    padding:      0 32px;
-    white-space:  nowrap;
-    color:        var(--accent);
-}
-
-/* Séparateur (image SVG) entre les libellés — remplace les anciens points. */
-.lp-marquee__sep {
-    display:     inline-flex;
-    align-items: center;
-    padding:     0 14px;
-    flex-shrink: 0;
-}
-.lp-marquee__sep img {
-    height:  28px;
-    width:   28px;
-    display: block;
-}
-
-
-/* ──────────────────────────────────────────────────────────────────────
-   4. SECTION HUBS
-   Grille 3 colonnes avec bordures partagées (style "grille d'affiche").
-   Pas de gap → les bordures font le travail de séparation.
-────────────────────────────────────────────────────────────────────── */
-
-.lp-hubs {
-    /* padding-bottom géré par le container de section */
-    padding-bottom: 48px;
-}
-
-/* La grille des 3 colonnes hubs.
-   border-left + right + bottom sur le conteneur.
-   border-right sur chaque colonne (sauf la dernière) = bordures partagées,
-   sans gap, style "tableau imprimé". */
-.lp-hubs__grid {
-    display:               grid;
-    grid-template-columns: 1fr 1fr 1fr;
-    border-left:           1px solid var(--ink);
-    border-right:          1px solid var(--ink);
-    border-bottom:         1px solid var(--ink);
-}
-
-/* Colonne hub individuelle */
-.lp-hub {
-    padding:        32px 28px;
-    display:        flex;
-    flex-direction: column;
-    gap:            20px;
-    /* Hauteur réduite après retrait des stats par carte (demande Gaëlle) :
-       les cartes s'adaptent désormais à leur contenu (header + titre + description). */
-    min-height:     340px;
-    /* ─── CORRECTION OVERFLOW GRID ─────────────────────────────────────
-       Problème : par défaut, les cellules CSS Grid ont min-width: auto.
-       Cela signifie qu'elles NE PEUVENT PAS rétrécir sous la taille de
-       leur contenu. Si "INGÉNIERIE" ou "CULTURELLE" dépasse 1fr, la
-       cellule force le grid à déborder → overflow-x visible.
-       Solution : min-width: 0 = la cellule peut rétrécir librement.
-       word-wrap sur .lp-hub__name prend ensuite le relais pour couper
-       les mots longs si nécessaire.
-       Voir : https://css-tricks.com/min-content-size-grid-items/ */
-    min-width:      0;
-    /* container-type: inline-size → fait de chaque colonne un "conteneur de
-       requête". Cela permet à .lp-hub__name d'être dimensionné en unités cqi
-       (% de la largeur de SA colonne) plutôt qu'en vw (% de l'écran). Résultat :
-       le titre se réduit juste ce qu'il faut pour tenir sur UNE ligne dans sa
-       colonne, quelle que soit la largeur d'écran — fini les mots coupés. */
-    container-type: inline-size;
-    /* border-right ajouté via modificateur .lp-hub--bordered */
-}
-
-/* Séparateur vertical entre colonnes — border-right sur col 1 et 2 */
-.lp-hub--bordered {
-    border-right: 1px solid var(--ink);
-}
-
-/* En-tête de la colonne : numéro mono + chip */
-.lp-hub__header {
-    display:         flex;
-    justify-content: space-between;
-    align-items:     flex-start;
-}
-
-/* Numéro HUB 01/02/03 — mono uppercase discret */
-.lp-hub__no {
-    font-family:    var(--mono);
-    font-size:      12px;
-    font-weight:    700;
-    letter-spacing: .1em;
-    color:          var(--ink-mute);
-}
-
-/* Chip de badge (tag du hub) */
-.lp-chip {
-    display:        inline-flex;
-    align-items:    center;
-    padding:        var(--chip-padding);         /* 5px 9px */
-    border-radius:  var(--chip-radius);          /* 0 — bords francs */
-    font-family:    var(--mono);
-    font-size:      var(--chip-font-size);       /* 11px */
-    font-weight:    var(--chip-font-weight);     /* 600 */
-    letter-spacing: var(--chip-letter-spacing);  /* .04em */
-    text-transform: uppercase;
-    background:     var(--chip-default-bg);      /* --bg */
-    color:          var(--chip-default-color);   /* --ink */
-    border:         1px solid var(--ink);
-}
-
-/* Variante lime (hub Event) */
-.lp-chip--lime {
-    background:  var(--chip-accent-bg);  /* var(--accent) = lime */
-    color:       var(--ink);
-    border-color: var(--accent);
-}
-
-/* Variante orange (hub Formation) */
-.lp-chip--orange {
-    background:  var(--accent-2);
-    color:       var(--ink);
-    border-color: var(--accent-2);
-}
-
-/* Variante neutre sable (hub Ingénierie) */
-.lp-chip--sand {
-    background:  var(--bg-alt);   /* #EAE6D9 — crème foncée */
-    color:       var(--ink);
-    border-color: var(--line-soft);
-}
-
-/* Nom du hub — Archivo Black très grand */
-.lp-hub__name {
-    font-family:    var(--display);
-    /* Taille calée sur la largeur de la COLONNE (cqi) et non de l'écran (vw).
-       9cqi = 9% de la largeur de la colonne → le titre grandit/rétrécit avec
-       sa colonne. Le clamp borne entre 20px (plancher lisible) et 46px (plafond
-       esthétique sur grand écran). Ainsi "INGÉNIERIE", "CULTURELLE", "FORMATION"
-       tiennent toujours sur une seule ligne sans déborder. */
-    font-size:      clamp(20px, 9cqi, 46px);
-    line-height:    .88;
-    letter-spacing: -.02em;
-    margin:         0;
-    color:          var(--ink);
-    /* white-space:normal : autorise le retour à la ligne automatique.
-       On a retiré le <br> de "INGÉNIERIE CULTURELLE" (car il créait un espace
-       vide au-dessus dans l'animation title-reveal.js). Le retour à la ligne
-       entre les deux mots est désormais géré naturellement par le navigateur
-       quand la fonte clampée (9cqi) est trop grande pour tenir sur une ligne.
-       Pour "EVENT" et "FORMATION" (mots uniques), aucun retour involontaire
-       ne peut se produire. */
-    white-space:    normal;
-}
-
-/* Description du hub */
-.lp-hub__desc {
-    font-size:   15px;
-    line-height: 1.5;
-    color:       var(--ink-mute);
-    margin:      0;
-    flex:        1; /* pousse les stats en bas */
-}
-
-/* (Les stats par carte hub ont été retirées : CSS .lp-hub__stats supprimé.) */
-
-
-/* ──────────────────────────────────────────────────────────────────────
-   5. SECTION SAAS PITCH
-   Fond --ink (quasi-noir), texte --bg (sable).
-   Grille 2 colonnes : pitch textuel (60%) + liste de features (40%).
-────────────────────────────────────────────────────────────────────── */
-
-.lp-saas {
-    background:  var(--ink);
-    color:       var(--bg);
-    border-top:  1px solid var(--ink);
-}
-
-.lp-saas__grid {
-    display:               grid;
-    grid-template-columns: 1.3fr .9fr;
-    gap:                   48px;
-    align-items:           flex-start;
-    padding-block:         64px;
-}
-
-/* Côté gauche : eyebrow + H2 + description */
-.lp-saas__h2 {
-    font-family:    var(--display);
-    font-size:      clamp(56px, 8vw, 108px);
-    line-height:    .85;
-    letter-spacing: -.03em;
-    margin:         12px 0 24px;
-    color:          var(--bg);
-}
-
-/* "sans le bruit." — mot mis en avant en lime */
-.lp-saas__h2-accent {
-    color: var(--accent);
-}
-
-.lp-saas__desc {
-    font-size:   18px;
-    line-height: 1.5;
-    max-width:   560px;
-    color:       rgba(242, 239, 230, .75); /* --bg à 75% d'opacité */
-    margin:      0;
-}
-
-/* Côté droit : liste de features dans un encadré.
-   Modif C : on passe de 4 à 2 features (retrait Forum + Lives et Blog & ressources).
-   La disposition flex colonne est conservée — chaque feature occupe 50% de la hauteur
-   de l'encadré. Avec seulement 2 items, les cartes sont plus aérées et le CTA
-   "Opportunités" / "Dashboard artiste" ressort mieux visuellement. */
-.lp-saas__features {
-    border:  1px solid var(--bg);
-    display: flex;
-    flex-direction: column;
-    gap:     0;
-}
-
-/* Ligne de feature individuelle */
-.lp-saas__feature {
-    display:     flex;
-    gap:         18px;
-    align-items: center;
-    padding:     20px 22px;
-    border-bottom: 1px solid rgba(242, 239, 230, .1);
-    text-decoration: none;
-    color:       var(--bg);
-    transition:  background var(--transition-fast);
-}
-
-.lp-saas__feature:last-child {
-    border-bottom: none;
-}
-
-.lp-saas__feature:hover {
-    background: rgba(255, 203, 16, .08); /* lime à 8% d'opacité */
-}
-
-/* Icône carré lime 48×48px — lettre d'initiale en Archivo Black */
-.lp-saas__feature-icon {
-    width:           48px;
-    height:          48px;
-    background:      var(--accent); /* lime */
-    color:           var(--ink);
-    display:         flex;
-    align-items:     center;
-    justify-content: center;
-    flex-shrink:     0;
-    font-family:     var(--display);
-    font-size:       22px;
-}
-
-.lp-saas__feature-body {
-    flex: 1;
-    min-width: 0;
-}
-
-/* Titre de la feature — Archivo Black */
-.lp-saas__feature-title {
-    font-family:  var(--display);
-    font-size:    22px;
-    margin-bottom: 4px;
-    line-height:  1;
-}
-
-/* Description courte de la feature */
-.lp-saas__feature-desc {
-    font-size: 13px;
-    color:     rgba(242, 239, 230, .65);
-    margin:    0;
-}
-
-/* Flèche → à droite */
-.lp-saas__feature-arrow {
-    font-family:  var(--mono);
-    font-size:    16px;
-    color:        rgba(242, 239, 230, .4);
-    flex-shrink:  0;
-}
-
-
-/* ──────────────────────────────────────────────────────────────────────
-   6. SECTION OPPORTUNITÉS — Aperçu statique
-   3 cartes en grille avec bordures partagées. Même pattern que les hubs.
-────────────────────────────────────────────────────────────────────── */
-
-.lp-opps {
-    padding-bottom: 0; /* la grille a sa propre border-bottom */
-}
-
-/* État vide : affiché uniquement si aucune opportunité publiée (début de vie du site).
-   Style sobre, cohérent avec le ton éditorial de la vitrine. */
-.lp-opps__empty {
-    padding:     48px 24px;
-    border:      1px solid var(--ink);
-    text-align:  center;
-    font-size:   16px;
-    color:       var(--ink-mute);
-}
-
-/* Grille des 3 cartes opportunité */
-.lp-opps__grid {
-    display:               grid;
-    grid-template-columns: 1fr 1fr 1fr;
-    border-left:           1px solid var(--ink);
-    border-right:          1px solid var(--ink);
-    border-bottom:         1px solid var(--ink);
-}
-
-/* Carte opportunité individuelle */
-.lp-opp-card {
-    padding:        28px 24px;
-    display:        flex;
-    flex-direction: column;
-    gap:            16px;
-    min-height:     340px;
-    /* TOUTE la carte est cliquable ("stretched link") : position:relative ici +
-       le pseudo-élément ::after du titre-lien (plus bas) qui s'étire sur la carte.
-       Avantage : un seul vrai lien (le titre), pas de <a> imbriqués, et le titre
-       n'a plus besoin du style "lien bleu souligné" qui faisait moche. */
-    position:       relative;
-    cursor:         pointer;
-    transition:     background var(--transition-fast);
-    /* border-right ajouté via modificateur */
-}
-
-/* Survol : on signale visuellement que la carte entière est cliquable. */
-.lp-opp-card:hover {
-    background: var(--bg-alt);
-}
-
-/* Le lien du titre : texte normal (couleur encre, sans soulignement). */
-.lp-opp-card__title-link {
-    color:           var(--ink);
-    text-decoration: none;
-}
-/* C'est ce ::after qui capte le clic n'importe où dans la carte. */
-.lp-opp-card__title-link::after {
-    content:  '';
-    position: absolute;
-    inset:    0;
-    z-index:  1;
-}
-
-.lp-opp-card--bordered {
-    border-right: 1px solid var(--ink);
-}
-
-/* En-tête de la carte : chip type + countdown */
-.lp-opp-card__header {
-    display:         flex;
-    justify-content: space-between;
-    align-items:     center;
-}
-
-/* Countdown "J-12" en mono */
-.lp-opp-card__countdown {
-    font-family:    var(--mono);
-    font-size:      11px;
-    font-weight:    700;
-    letter-spacing: .08em;
-    color:          var(--ink-mute);
-}
-
-/* Titre de l'opportunité — Archivo Black */
-.lp-opp-card__title {
-    font-family:    var(--display);
-    font-size:      clamp(22px, 2.5vw, 28px);
-    letter-spacing: -.01em;
-    margin:         0;
-    line-height:    1.05;
-    color:          var(--ink);
-    /* Troncature à 4 lignes maximum avec « … » automatique (line-clamp).
-       overflow:hidden est ici sur le h3 (non positionné) : il ne clippe donc
-       PAS le ::after du titre-lien (dont le conteneur de référence est
-       .lp-opp-card), le "stretched link" reste fonctionnel sur toute la carte. */
-    display:             -webkit-box;
-    -webkit-line-clamp:  4;
-    line-clamp:          4;
-    -webkit-box-orient:  vertical;
-    overflow:            hidden;
-}
-
-/* Méta : lieu + montant — mono, petite taille */
-.lp-opp-card__metas {
-    display:     flex;
-    gap:         14px;
-    font-family: var(--mono);
-    font-size:   11px;
-    letter-spacing: .04em;
-    color:       var(--ink-mute);
-    align-items: center;
-}
-
-.lp-opp-card__meta {
-    display:     inline-flex;
-    gap:         5px;
-    align-items: center;
-}
-
-/* Description courte de l'opportunité */
-.lp-opp-card__desc {
-    font-size:   13.5px;
-    line-height: 1.5;
-    color:       var(--ink-mute);
-    margin:      0;
-    flex:        1;
-}
-
-/* Pied de carte : flèche → à droite */
-.lp-opp-card__footer {
-    margin-top:  auto;
-    display:     flex;
-    justify-content: flex-end;
-}
-
-.lp-opp-card__arrow {
-    font-family:  var(--mono);
-    font-size:    18px;
-    color:        var(--ink);
-    text-decoration: none;
-}
-
-
-/* ──────────────────────────────────────────────────────────────────────
-   7. SECTION COMMUNAUTÉ — Aperçu statique
-   Grille 2 colonnes : live fictif (fond --ink) + fils de discussion.
-────────────────────────────────────────────────────────────────────── */
-
-.lp-community {
-    padding-bottom: 48px;
-}
-
-/* Grille 2 colonnes, encadrée (border sur le conteneur) */
-.lp-community__grid {
-    display:               grid;
-    grid-template-columns: 1.4fr 1fr;
-    border-left:           1px solid var(--ink);
-    border-right:          1px solid var(--ink);
-    border-bottom:         1px solid var(--ink);
-}
-
-/* ── Carte gauche de la communauté : photo plein cadre ──────────────────
-   Remplace l'ancien live fictif. L'image est en position:absolute pour
-   remplir la cellule de grille étirée (même hauteur que la colonne des
-   fils de discussion à droite). object-fit:cover -> pas de déformation. */
-.lp-community__photo {
-    position:     relative;
-    overflow:     hidden;
-    border-right: 1px solid var(--ink);
-    background:   var(--ink);
-    min-height:   clamp(280px, 38vw, 480px);
-}
-.lp-community__photo-img {
-    position:   absolute;
-    inset:      0;
-    width:      100%;
-    height:     100%;
-    object-fit: cover;
-    display:    block;
-}
-
-/* Colonne live — fond noir (ancien live fictif, conservé pour référence) */
-.lp-live {
-    background:  var(--ink);
-    color:       var(--bg);
-    padding:     24px;
-    border-right: 1px solid var(--ink);
-    display:     flex;
-    flex-direction: column;
-    gap:         16px;
-}
-
-/* En-tête du live : badge EN DIRECT + bouton */
-.lp-live__header {
-    display:         flex;
-    justify-content: space-between;
-    align-items:     center;
-}
-
-/* Badge "● EN DIRECT" pulsant */
-.lp-live__badge {
-    display:     flex;
-    align-items: center;
-    gap:         10px;
-    font-family: var(--mono);
-    font-size:   11px;
-    letter-spacing: .1em;
-    color:       var(--accent-2); /* orange */
-}
-
-/* Le point rouge/orange pulsant du live.
-   Animation pulse-live est définie dans design-tokens.css */
-.lp-live__dot {
-    width:        8px;
-    height:       8px;
-    background:   var(--accent-2);
-    border-radius: 50%;
-    animation:    pulse-live var(--anim-pulse-speed) ease-in-out infinite;
-}
-
-/* Zone vidéo 16:9 avec SVG de barres de fréquences */
-.lp-live__video {
-    aspect-ratio:   16 / 8;
-    background:     #1A1A1A;
-    position:       relative;
-    overflow:       hidden;
-    border:         1px solid var(--line-soft);
-}
-
-/* SVG de barres (fréquences audio fictives) — pleine largeur/hauteur */
-.lp-live__waveform {
-    width:  100%;
-    height: 100%;
-}
-
-/* Nom de l'artiste fictif en bas du live */
-.lp-live__artist {
-    position: absolute;
-    left:     16px;
-    bottom:   16px;
-    display:  flex;
-    align-items: center;
-    gap:      10px;
-}
-
-/* Avatar initiales — petit cercle coloré */
-.lp-live__avatar {
-    width:           36px;
-    height:          36px;
-    background:      var(--accent-2);
-    color:           var(--ink);
-    border-radius:   50%;
-    display:         flex;
-    align-items:     center;
-    justify-content: center;
-    font-family:     var(--display);
-    font-size:       13px;
-    flex-shrink:     0;
-}
-
-.lp-live__artist-name {
-    font-weight:  700;
-    font-size:    14px;
-    color:        var(--bg);
-}
-
-.lp-live__artist-tag {
-    font-family:    var(--mono);
-    font-size:      10px;
-    letter-spacing: .08em;
-    opacity:        .6;
-    color:          var(--bg);
-}
-
-/* Colonne fils de discussion */
-.lp-threads {
-    display:        flex;
-    flex-direction: column;
-}
-
-/* Thread individuel */
-.lp-thread {
-    padding:      14px 18px;
-    display:      flex;
-    gap:          12px;
-    align-items:  flex-start;
-    border-bottom: 1px solid var(--line-soft);
-}
-
-.lp-thread:last-child {
-    border-bottom: none;
-}
-
-/* Vote count en Archivo Black */
-.lp-thread__votes {
-    font-family:  var(--display);
-    font-size:    20px;
-    color:        var(--ink-mute);
-    width:        44px;
-    flex-shrink:  0;
-    line-height:  1;
-}
-
-.lp-thread__body {
-    flex:     1;
-    min-width: 0;
-}
-
-/* Tag du thread — mono uppercase */
-.lp-thread__tag {
-    font-family:    var(--mono);
-    font-size:      10px;
-    letter-spacing: .08em;
-    color:          var(--ink-mute);
-    text-transform: uppercase;
-    display:        block;
-    margin-bottom:  4px;
-}
-
-/* Titre du thread */
-.lp-thread__title {
-    font-weight:  600;
-    font-size:    14px;
-    line-height:  1.3;
-    color:        var(--ink);
-}
-
-/* Méta du thread (auteur · réponses · temps) */
-.lp-thread__meta {
-    font-family:    var(--mono);
-    font-size:      10px;
-    color:          var(--ink-mute);
-    margin-top:     6px;
-}
-
-
-/* ──────────────────────────────────────────────────────────────────────
-   8. SECTION CTA — INSCRIPTION
-   Fond --accent (lime), texte --ink.
-   Adapté V1 : PAS de pricing — la plateforme est gratuite.
-   Le prototype avait un tableau de prix (9,90€/mois) — on le remplace
-   par un simple formulaire d'inscription email + bouton.
-────────────────────────────────────────────────────────────────────── */
-
-/* ── TÉMOIGNAGES (item 8 de l'audit) ─────────────────────────────────────
-   Grille de 3 cartes, bordures partagées (même esprit "grille d'affiche" que
-   les hubs). Cartes sur fond crème, citation en italique, avatar à initiales. */
-.lp-testimonials__grid {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    border: 1px solid var(--ink);
-}
-.lp-testimonial {
-    display: flex;
-    flex-direction: column;
-    gap: 14px;
-    padding: 28px 24px;
-    background: var(--bg);
-    border-right: 1px solid var(--line-soft);
-}
-.lp-testimonial:last-child { border-right: none; }
-/* Étoiles en jaune doré (accent charte) */
-.lp-testimonial__stars {
-    color: var(--accent);
-    font-size: 14px;
-    letter-spacing: 3px;
-}
-.lp-testimonial__quote {
-    margin: 0;
-    font-size: 15px;
-    line-height: 1.55;
-    font-style: italic;
-    color: var(--ink);
-}
-/* Auteur ancré en bas de carte (margin-top:auto) pour aligner les 3 cartes */
-.lp-testimonial__author {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    margin-top: auto;
-}
-.lp-testimonial__avatar {
-    width: 44px;
-    height: 44px;
-    border-radius: 50%;
-    background: var(--ink);
-    color: var(--accent);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-family: var(--mono);
-    font-weight: 700;
-    font-size: 14px;
-    flex-shrink: 0;
-}
-.lp-testimonial__name { font-weight: 700; font-size: 14px; color: var(--ink); }
-.lp-testimonial__role { font-size: 12px; color: var(--ink-mute); }
-@media (max-width: 768px) {
-    /* Empilement vertical sur mobile : bordures basses au lieu de bordures droites */
-    .lp-testimonials__grid { grid-template-columns: 1fr; }
-    .lp-testimonial { border-right: none; border-bottom: 1px solid var(--line-soft); }
-    .lp-testimonial:last-child { border-bottom: none; }
-}
-
-.lp-cta {
-    background:  var(--accent); /* lime vif */
-    border-top:  1px solid var(--ink);
-    /* Espace au-dessus de la section CTA "Rejoindre gratuitement" (demande Gaëlle).
-       Marge crème qui détache le bloc jaune de la section précédente. */
-    margin-top:  72px;
-}
-
-/* Sur la home, on annule la marge blanche au-dessus du footer : la section CTA
-   jaune se connecte directement au footer (pas d'espace crème entre les deux).
-   La règle globale .lp-footer { margin-top:64px } reste valable pour /resources,
-   /forum, etc. (dont la dernière section n'a pas de padding propre). */
-body.page-home .lp-footer { margin-top: 0; }
-
-.lp-cta__grid {
-    display:               grid;
-    grid-template-columns: 1fr 1fr;
-    gap:                   48px;
-    align-items:           center;
-    padding-block:         64px;
-}
-
-/* H2 géant — Archivo Black */
-.lp-cta__h2 {
-    font-family:    var(--display);
-    font-size:      clamp(56px, 8vw, 96px);
-    line-height:    .9;
-    letter-spacing: -.03em;
-    margin:         12px 0 0;
-    color:          var(--ink);
-}
-
-.lp-cta__eyebrow {
-    /* Dans la section lime, le point de l'eyebrow est noir (sur fond lime) */
-    color: var(--ink);
-}
-
-.lp-cta__eyebrow::before {
-    background: var(--ink);
-}
-
-/* Formulaire inline email + bouton */
-.lp-cta__form {
-    display:        flex;
-    flex-direction: column;
-    gap:            14px;
-}
-
-/* Champ email — bords francs Street */
-.lp-cta__input {
-    width:          100%;
-    height:         48px;
-    padding:        0 14px;
-    background:     var(--bg);
-    border:         1px solid var(--ink);
-    border-radius:  var(--input-radius);  /* 0 dans Street */
-    font-family:    var(--body);
-    font-size:      14px;
-    color:          var(--ink);
-    outline:        none;
-    transition:     border-color var(--transition-fast);
-}
-
-.lp-cta__input:focus {
-    border-width:   2px;
-    border-color:   var(--ink);
-}
-
-.lp-cta__input::placeholder {
-    color: var(--ink-mute);
-}
-
-/* Texte légal discret sous le formulaire */
-.lp-cta__legal {
-    font-family:    var(--mono);
-    font-size:      10px;
-    letter-spacing: .06em;
-    color:          var(--ink-mute);
-    margin:         0;
-}
-
-
-/* ──────────────────────────────────────────────────────────────────────
-   9. FOOTER
-   Les styles .lp-footer* ont ete deplacés dans public/css/footer.css,
-   charge globalement via base.html.twig.
-   On ne les redeclare plus ici pour eviter toute double definition.
-────────────────────────────────────────────────────────────────────── */
-
-
-/* ──────────────────────────────────────────────────────────────────────
-   RESPONSIVE — Mobile first
-   Breakpoints :
-     @media (max-width: 1024px) → tablette paysage
-     @media (max-width: 768px)  → tablette portrait + mobile
-     @media (max-width: 480px)  → petit mobile
-────────────────────────────────────────────────────────────────────── */
-
-@media (max-width: 1024px) {
-    /* SaaS : 1 colonne sur tablette */
-    .lp-saas__grid {
-        grid-template-columns: 1fr;
-    }
-
-    /* CTA : 1 colonne sur tablette */
-    .lp-cta__grid {
-        grid-template-columns: 1fr;
-    }
-
-    /* Footer : responsive geré dans public/css/footer.css */
-}
-
-@media (max-width: 768px) {
-
-    /* ─ Hubs ─ */
-    /* 1 colonne, bordures redéfinies */
-    .lp-hubs__grid {
-        grid-template-columns: 1fr;
-    }
-    /* Chaque hub : border-bottom au lieu de border-right */
-    .lp-hub--bordered {
-        border-right:  none;
-        border-bottom: 1px solid var(--ink);
-    }
-    /* Hub card : retire la hauteur minimale fixe (520px = taille desktop).
-       Sur mobile 1 colonne le contenu dicte la hauteur. Padding réduit. */
-    .lp-hub {
-        min-height: auto;
-        padding:    24px 20px;
-    }
-    /* Nom du hub : plus besoin d'override mobile. Le dimensionnement en cqi
-       (défini plus haut sur .lp-hub__name) s'adapte tout seul à la largeur de
-       la colonne — sur mobile la colonne fait toute la largeur, donc le titre
-       reste grand tout en tenant sur une ligne. */
-
-    /* ─ SaaS ─ */
-    /* 1 colonne, padding réduit, gap réduit */
-    .lp-saas__grid {
-        grid-template-columns: 1fr;
-        padding-block: 40px;
-        gap:           32px;
-    }
-    /* H2 SaaS : clamp(56px, 8vw, 108px) → minimum 56px conservé même sur mobile.
-       Sur 375px avec 16px padding = 343px utiles, 56px est trop grand.
-       On ramène à clamp(32px, 7vw, 56px). */
-    .lp-saas__h2 {
-        font-size: clamp(32px, 7vw, 56px);
-    }
-    /* Feature icon : 48px fixe avec flex-shrink:0, OK sur 1 colonne */
-    .lp-saas__feature {
-        padding: 16px 18px;
-        gap:     14px;
-    }
-
-    /* ─ Opportunités ─ */
-    .lp-opps__grid {
-        grid-template-columns: 1fr;
-    }
-    .lp-opp-card--bordered {
-        border-right:  none;
-        border-bottom: 1px solid var(--ink);
-    }
-
-    /* ─ Communauté ─ */
-    .lp-community__grid {
-        grid-template-columns: 1fr;
-    }
-    .lp-live {
-        border-right: none;
-    }
-
-    /* ─ CTA ─ */
-    .lp-cta__grid {
-        grid-template-columns: 1fr;
-    }
-
-    /* ─ Footer ─ responsive geré dans public/css/footer.css */
-}
-
-/* ──────────────────────────────────────────────────────────────────────
-   RESPONSIVE 640px — Section headers avec bouton "Tout voir"
-   Entre 481px et 640px, le titre et le bouton risquent de se chevaucher
-   car .lp-section-header est en flex-direction:row (justify-content:space-between).
-   On bascule en colonne dès 640px pour éviter cet écrasement.
-────────────────────────────────────────────────────────────────────── */
-@media (max-width: 640px) {
-    /* Empile le titre et l'action (bouton "Tout voir" / "Aller au forum") */
-    .lp-section-header {
-        flex-direction: column;
-        align-items:    flex-start;
-        gap:            16px;
-    }
-
-    /* Le bouton s'aligne à gauche, sous le titre */
-    .lp-section-header__action {
-        align-self: flex-start;
-    }
-
-    /* Titre de section : réduit le clamp pour 640px et moins.
-       La valeur haute passe de 56px à 36px — évite le débordement
-       sur les titres longs comme "La communauté en direct". */
-    .lp-section-header__title {
-        font-size: clamp(24px, 7vw, 36px);
-    }
-}
-
-/* ──────────────────────────────────────────────────────────────────────
-   RESPONSIVE 480px — Très petit mobile (iPhone SE : 375px)
-────────────────────────────────────────────────────────────────────── */
-@media (max-width: 480px) {
-    /* Réduction du padding horizontal : 32px → 16px.
-       Sur 375px de viewport, 32px de padding de chaque côté ne laisserait
-       que 311px utiles — 16px donne 343px, nettement plus confortable. */
-    .lp-container {
-        padding-inline: 16px;
-    }
-
-    /* Section header : déjà en colonne à 640px, on garde la cohérence */
-    .lp-section-header {
-        flex-direction: column;
-        align-items:    flex-start;
-        gap:            12px;
-    }
-
-    /* Hero meta/h1 : geres dans les @media dediees au hero (plus haut). */
-}
-
-
-/* ──────────────────────────────────────────────────────────────────────
-   MODIFICATION D — SECTION VIDÉO
-   Section intercalée entre SAAS PITCH et OPPORTUNITÉS.
-   Sobre et cohérent avec le reste de la vitrine :
-     - fond --bg (sable) comme les sections neutres
-     - bordure --ink (1px) encadrant la vidéo = style "affiche imprimée"
-     - titre de section via les classes existantes lp-section-header*
-
-   La balise <video> est utilisée avec :
-     - controls  : lecteur natif du navigateur (play/pause/volume)
-     - playsinline : évite le mode plein-écran automatique sur iOS
-     - preload="metadata" : le navigateur charge uniquement la durée et
-       les métadonnées, pas la vidéo entière (économie de bande passante)
-     - PAS d'autoplay : l'utilisateur choisit de lire (accessibilité WCAG 2.1)
-────────────────────────────────────────────────────────────────────── */
-
-/* Conteneur de section : hérite du padding-bottom standard des autres sections */
-.lp-video {
-    padding-bottom: 48px;
-    border-bottom:  1px solid var(--ink);
-}
-
-/* Enveloppe de la vidéo — bordure "affiche", largeur contrainte */
-.lp-video__wrapper {
-    /* max-width : on limite à 960px pour que la vidéo reste confortable
-       et ne s'étire pas excessivement sur les très grands écrans.
-       La section .lp-container plafonne déjà à 1440px, mais 960px
-       suffit pour une vidéo de présentation — rendu plus élégant. */
-    max-width:    960px;
-    /* margin : 40px en HAUT pour décoller la vidéo du trait sous le titre de
-       section (border-bottom du lp-section-header), "auto" sur les côtés pour
-       la CENTRER horizontalement, 0 en bas (la section a déjà padding-bottom:48px).
-       → la vidéo est aérée et centrée, plus collée au trait. */
-    margin:       40px auto 0;
-    border:       1px solid var(--ink);
-    /* overflow:hidden pour que la bordure couvre bien les coins
-       si le navigateur ajoute des styles natifs à la <video> */
-    overflow:     hidden;
-}
-
-/* La vidéo occupe toute la largeur de son conteneur, hauteur proportionnelle.
-   display:block retire le petit espace blanc que les navigateurs ajoutent
-   sous les éléments inline (comportement hérité des images en HTML). */
-.lp-video__player {
-    display: block;
-    width:   100%;
-    height:  auto;
-}
-
-/* Texte de repli (affiché uniquement si le navigateur ne supporte pas <video>).
-   Style mono discret, cohérent avec les messages d'état dans la vitrine. */
-.lp-video__fallback {
-    display:        block;
-    padding:        32px 24px;
-    font-family:    var(--mono);
-    font-size:      13px;
-    letter-spacing: .06em;
-    color:          var(--ink-mute);
-    text-align:     center;
-}
-
-/* Responsive : sur mobile ≤480px, on retire le max-width pour que
-   la vidéo profite de toute la largeur disponible (padding déjà réduit
-   par .lp-container @480px → 16px de chaque côté). */
-@media (max-width: 480px) {
-    .lp-video__wrapper {
-        max-width: none;
-    }
-}
-
-
+/* ── 3. SECTION MATCHING (swipe, formulaire, mur de connexion) ─────────── */
 /* ──────────────────────────────────────────────────────────────────────
    MUR DE CONNEXION MATCHING (ADR-0033, volet design)
    Préfixe CSS : .mlw- (matching login wall).
@@ -3058,313 +1813,108 @@ body.page-home .lp-footer { margin-top: 0; }
 }
 
 
-/* ── GRILLE 2 COLONNES TEXTE / VIDÉO ─────────────────────────────────────────
-   Disposition sous l'en-tête de section :
-     colonne gauche  → texte de présentation (1fr)
-     colonne droite  → vidéo, légèrement plus large (1.4fr) pour donner du poids
-                        à l'image par rapport au texte
-
-   align-items:center : le texte (plus court en hauteur que la vidéo) est
-   centré verticalement en face de la vidéo — rendu plus équilibré.
-
-   margin-top:40px : même décollement que l'ancien margin-top:40px du wrapper,
-   pour garder l'espace aéré entre l'en-tête de section et le contenu.
-─────────────────────────────────────────────────────────────────────────────── */
-.lp-video__grid {
-    display:               grid;
-    grid-template-columns: 1fr 1.4fr;
-    gap:                   40px;
-    /* start : le texte s'aligne EN HAUT (au niveau du haut de la vidéo),
-       et non centré verticalement — demandé "en haut à gauche". */
-    align-items:           start;
-    margin-top:            40px;
-}
-
-/* Dans la grille, le wrapper vidéo n'a plus besoin d'être centré ni contraint :
-   il doit simplement remplir sa colonne de droite à 100%.
-   On neutralise le max-width:960px et le margin:40px auto 0 de la règle globale. */
-.lp-video__grid .lp-video__wrapper {
-    max-width: none;
-    margin:    0;
-}
-
-/* ── COLONNE TEXTE ────────────────────────────────────────────────────────────
-   Le conteneur texte est pensé pour être lisible : pas de largeur max rigide,
-   la grille gère déjà la proportionnalité.
-   On laisse un espace vertical entre les deux paragraphes via gap (flex).
-─────────────────────────────────────────────────────────────────────────────── */
-.lp-video__text {
-    display:        flex;
-    flex-direction: column;
-    gap:            20px;   /* espace entre .lp-video__lead et .lp-video__desc */
-}
-
-/* Phrase d'accroche : légèrement plus grande, encre sombre, police de corps.
-   21px est un bon équilibre entre affirmé et sobre sur cette vitrine. */
-.lp-video__lead {
-    font-family:  var(--body);
-    font-size:    21px;
-    line-height:  1.45;
-    font-weight:  600;
-    color:        var(--ink);
-    margin:       0;        /* on gère l'espacement avec gap sur le parent flex */
-}
-
-/* Description longue : plus petite, couleur secondaire, line-height généreux
-   pour la lisibilité des blocs de texte (recommandation WCAG : ≥1.5 pour le corps). */
-.lp-video__desc {
-    font-family:  var(--body);
-    font-size:    15px;
-    line-height:  1.65;
-    color:        var(--ink-mute);
-    margin:       0;
-}
-
-/* ── RESPONSIVE ≤768px : empilement 1 colonne ─────────────────────────────────
-   Sur tablette et mobile, la grille passe en 1 colonne :
-     - texte AU-DESSUS (ordre naturel du DOM)
-     - vidéo EN-DESSOUS
-   Le gap vertical est réduit à 28px pour resserrer le groupe sans étouffer.
-─────────────────────────────────────────────────────────────────────────────── */
-@media (max-width: 768px) {
-    .lp-video__grid {
-        grid-template-columns: 1fr;
-        gap:                   28px;
-    }
-}
-
-/* ════════════════════════════════════════════════════════════════════════════
-   RAFFINEMENT VISUEL HOMEPAGE (CSS additif, scoppé body.page-home)
-   But : "plus de classe" et de la profondeur, par les OMBRES (pas d'arrondis).
-   Aucun contenu modifié. Identité conservée (jaune / noir / rouge, fond crème,
-   angles droits, bordures 1.5px). Transitions courtes et discrètes.
-   Tout est scoppé a body.page-home pour n'impacter QUE l'accueil.
-   ════════════════════════════════════════════════════════════════════════════ */
-body.page-home {
-    /* Tokens d'ombre : profondeur douce et diffuse, sans halo dur */
-    --sh-card:   0 16px 38px -22px rgba(14, 13, 11, .42);
-    --sh-hover:  0 30px 60px -26px rgba(14, 13, 11, .5);
-    --sh-btn:    0 10px 22px -10px rgba(14, 13, 11, .45);
-    --sh-yellow: 0 14px 32px -12px rgba(240, 190, 0, .6);
-    /* Le réchauffement crème (#F3EEE3) et noir (#0E0D0B) est désormais GLOBAL
-       (défini dans public/css/design-tokens.css :root), plus besoin de l'overrider ici. */
-}
-
-/* ── Cartes statiques : profondeur au repos + lift discret au survol ────────── */
-body.page-home .lp-opp-card,
-body.page-home .lp-hub,
-body.page-home .lp-live,
-body.page-home .lp-testimonial {
-    box-shadow: var(--sh-card);
-    transition: transform .16s, box-shadow .16s, background .16s;
-}
-body.page-home .lp-opp-card:hover,
-body.page-home .lp-hub:hover,
-body.page-home .lp-live:hover,
-body.page-home .lp-testimonial:hover {
-    transform:  translateY(-5px);
-    box-shadow: var(--sh-hover);
-}
-/* Carte matching : ombre SEULE. Son transform est piloté par swipe.js (drag),
-   on n'ajoute donc ni translate ni transition sur transform (sinon drag cassé). */
-body.page-home .swipe-card {
-    box-shadow: var(--sh-card);
-}
-
-/* ── Boutons : ombre douce au repos, lift + flèche qui glisse au survol ─────── */
-body.page-home .lp-btn { box-shadow: var(--sh-btn); }
-body.page-home .lp-btn--accent { box-shadow: var(--sh-yellow); }
-body.page-home .lp-btn:hover {
-    transform:  translateY(-3px);
-    box-shadow: var(--sh-hover);
-}
-body.page-home .lp-btn svg { transition: transform .16s; }
-body.page-home .lp-btn:hover svg { transform: translateX(3px); }
-
-/* ── Champs de saisie : anneau jaune au focus + fond legerement plus clair ──── */
-body.page-home .ob-input:focus,
-body.page-home .mf-wrap .ob-input:focus,
-body.page-home .lp-cta__input:focus,
-body.page-home .mf-field__input:focus {
-    outline:    none;
-    box-shadow: 0 0 0 4px rgba(255, 209, 26, .45);
-    background: #FBF8F1;
-}
-
-/* ── Tuiles (disciplines / objectifs / statut) : survol souleve, selection appuyee ──
-   .ob-option-item couvre à la fois lookingFor (checkbox) et legalStatus
-   (radio) — même partial CSS .ob-options pour les deux (cf. plus haut). */
-body.page-home .mf-wrap .ob-disc-item label,
-body.page-home .mf-wrap .ob-option-item label {
-    transition: background .12s, border-color .12s, transform .16s, box-shadow .16s;
-}
-body.page-home .mf-wrap .ob-disc-item label:hover,
-body.page-home .mf-wrap .ob-option-item label:hover {
-    transform:    translateY(-2px);
-    box-shadow:   var(--sh-card);
-    border-color: var(--ink);
-}
-body.page-home .mf-wrap .ob-disc-item input:checked + label,
-body.page-home .mf-wrap .ob-option-item input:checked + label {
-    box-shadow:   var(--sh-card);
-    border-color: var(--ink);
-}
-
-/* ── Cartes "match-card" (wizard) et "mur de connexion" : même profondeur
-   discrète que les autres cartes de la home. ────────────────────────────── */
-body.page-home .match-card,
-body.page-home .mlw-wrap {
-    box-shadow: var(--sh-card);
-}
-
-/* ── Hero : voile de lisibilite plus dense a GAUCHE et en BAS ───────────────── */
-body.page-home .lp-hero__bg::after {
-    background:
-        linear-gradient(to right,
-            rgba(14, 13, 11, .58) 0%,
-            rgba(14, 13, 11, .14) 42%,
-            rgba(14, 13, 11, 0)   72%),
-        linear-gradient(to bottom,
-            rgba(14, 13, 11, .12) 0%,
-            rgba(14, 13, 11, .45) 55%,
-            rgba(14, 13, 11, .74) 100%);
-}
-
-/* ── Rythme typographique : en-tetes de section plus aeres ─────────────────── */
-body.page-home .lp-section-header { padding-block: 44px; }
+/* ── 4. HABILLAGE KIT DU MATCHING ──────────────────────────────────────────
+   Le matching garde son markup et son JavaScript. On aligne seulement sa
+   forme sur le kit : coins ronds, boutons en pilules, aucune ombre. */
+.lp-root { background: transparent; }
+.lp-btn { border-radius: 999px; box-shadow: none !important; }
+.lp-btn:hover, .lp-btn:focus-visible { transform: none; box-shadow: none !important; }
+.lp-chip { border-radius: 999px; }
+.lp-swipe { padding-block: clamp(36px, 6vw, 72px); }
+.lp-swipe *, .lp-swipe *::before, .lp-swipe *::after { box-shadow: none !important; }
+.swipe-card, .swipe-deck, .swipe-paywall, .mlw, .mf-card, #matching-form-wrap, .swipe-empty, .swipe-alert { border-radius: var(--radius-lg); }
+.lp-section-header__title { font-family: var(--display); font-weight: 800; text-transform: uppercase; letter-spacing: -.03em; }
+/* Pas de césure automatique dans les gros titres (« gratuite-ment »). */
+.hm-cta .kit-title, .hm-hero__title { hyphens: manual; }
+.hm-cta .kit-title { font-size: clamp(28px, 4.4vw, 64px); }
 </style>
 {% endblock %}
 
-{# ── CORPS DE LA PAGE ─────────────────────────────────────────────────────── #}
 {% block body %}
-{#
-    .lp-root est le wrapper racine de la page.
-    PAS de data-theme="editorial" ici — on veut les tokens :root Street.
-    (Le thème editorial n'est activé que sur les pages de la vitrine ancienne.)
-#}
 <div class="lp-root">
-
-    {#
-        La navbar est désormais rendue par base.html.twig (le parent commun).
-        Plus besoin de la déclarer ici — elle apparaît automatiquement
-        au-dessus du {% block body %} pour toutes les pages du site.
-    #}
     <main id="main-content">
 
-        {# ════════════════════════════════════════════════════════════════
-           2. HERO — Photo fixe 100vh
+        {# ══════════════════════════════════════════════════════════════════
+           1. ACCROCHE + BENTO DES ESPACES (annexe A de la Vision du site)
+           L'accroche reste sur le fond Papier : la page d'accueil n'appartient
+           à aucun espace, elle les présente tous.
+        ══════════════════════════════════════════════════════════════════ #}
+        <section class="hm-wrap" aria-labelledby="hm-hero-title">
 
-           Architecture (disposition flex centrée verticalement) :
-           - .lp-hero             : section 100vh, photo de fond statique
-           - .lp-hero__sticky     : flex-column, justify-content:center,
-                                    align-items:flex-start — centre le bloc
-                                    [eyebrow/titre/sous-titre/CTAs] verticalement
-                                    dans le hero, aligné à gauche
-           - .lp-hero__bg         : photo hero-bazaart.jpg + voile sombre ::after
-                                    (position:absolute, hors flux flex)
-           - .lp-hero__meta       : coordonnées seules en position:absolute
-                                    haut-droit, hors flux (discret)
-           - .lp-hero__text       : eyebrow + titre H1 + sous-titre (dans le flux)
-           - .lp-hero__ctas-reveal : CTAs (dans le flux, sous le texte)
-
-           Le H1 est animé par title-reveal.js (effet par caractère : fondu
-           + blur + bandes lime). Il se déclenche AU CHARGEMENT de la page
-           (identifié comme hero via la classe .lp-hero__h1).
-
-           Sans JS / prefers-reduced-motion : titre visible normalement,
-           fond photo visible, CTAs cliquables dès le chargement.
-        ════════════════════════════════════════════════════════════════ #}
-        <section class="lp-hero" aria-labelledby="lp-hero-title">
-            {# Conteneur sticky : reste ancré en haut du viewport pendant
-               toute la descente dans la section (position:sticky; top:0). #}
-            <div class="lp-hero__sticky" id="lp-hero-sticky">
-
-                {# Couche 1 : photo de fond hero-bazaart.jpg (parallaxe léger CSS).
-                   Le voile sombre est géré via ::after dans le CSS. #}
-                <div class="lp-hero__bg" aria-hidden="true"></div>
-
-                {# Zone de texte : eyebrow + titre + sous-titre.
-                   Dans le flux flex de .lp-hero__sticky, ce bloc est centré
-                   verticalement dans le hero (justify-content:center sur le parent).
-                   L'eyebrow est désormais ICI, juste au-dessus du titre, et non
-                   plus dans .lp-hero__meta — pour qu'il forme un groupe visuel
-                   cohérent avec le titre (petite marge entre eyebrow et H1). #}
-                <div class="lp-hero__text">
-
-                    {#
-                        Eyebrow — "Association · Plateforme · Fr · 2026"
-                        Placé juste avant .lp-hero__title-row pour être
-                        visuellement collé au titre (espace ~10px via margin-bottom
-                        défini dans .lp-hero .lp-eyebrow).
-                        aria-hidden : purement décoratif, le H1 fournit le contexte.
-                    #}
-                    <span class="lp-eyebrow" aria-hidden="true">
-                        Association &middot; Plateforme &middot; Fr &middot; 2026
-                    </span>
-
-                    {#
-                        H1 — animé par title-reveal.js (effet par caractère).
-                        title-reveal.js découpe ce titre lettre par lettre.
-                        Les spans internes (.lp-hero__h1-orange, .lp-hero__h1-lime)
-                        sont préservés par la découpe récursive : leurs styles
-                        de couleur/fond restent intacts, et les lettres qu'ils
-                        contiennent sont animées au même titre que les autres.
-
-                        Suppression de data-no-reveal="true" : le H1 hero est
-                        maintenant pris en charge par le mécanisme commun.
-                        Il est identifié comme hero (classe .lp-hero__h1) et
-                        déclenche l'animation AU CHARGEMENT (sans scroll).
-
-                        overflow:hidden sur .lp-hero__title-row : toujours
-                        nécessaire pour contenir les bandes translateX des slices.
-                    #}
-                    <div class="lp-hero__title-row">
-                        <h1 class="lp-hero__h1" id="lp-hero-title">
-                            Le bazar qui <span class="lp-hero__h1-orange">te conna&icirc;t</span>
-                        </h1>
-                    </div>
-
-                    {# Sous-titre en Instrument Serif.
-                       N'est plus animé (uniquement le H1 l'est via title-reveal.js).
-                       Visible immédiatement au chargement. #}
-                    <p class="lp-hero__desc">
-                        Ici, les opportunit&eacute;s <em>viennent &agrave; toi</em>.
-                        Financements, r&eacute;sidences, formations, mises en relation.
-                        BazaArt, une plateforme pens&eacute;e pour les artistes.
+            <div class="hm-hero">
+                {# Un seul mot en italique (Instrument Serif), en Piment. #}
+                <h1 class="kit-title kit-title--xl hm-hero__title" id="hm-hero-title">
+                    Le bazar qui<br>te <em>connaît</em>
+                </h1>
+                <div>
+                    <p class="hm-hero__lead">
+                        Ici, les opportunités viennent à toi. Financements, résidences,
+                        formations, mises en relation.
                     </p>
+                    <div class="pill-row">
+                        {% if app.user %}
+                            {# Déjà connecté·e : « Rejoindre » n'a plus de sens, on mène au matching. #}
+                            <a class="pill pill--solid" href="#swipe-section">Voir mon matching</a>
+                        {% else %}
+                            <a class="pill pill--solid" href="{{ path('app_register') }}">Rejoindre gratuitement</a>
+                        {% endif %}
+                        <a class="pill" href="{{ path('app_resource_index') }}">Explorer →</a>
+                    </div>
+                </div>
+            </div>
 
-                </div>{# /.lp-hero__text #}
+            {# Bento : chaque tuile = un espace (data-space donne la couleur et le picto).
+               Sur mobile, toutes les tuiles s'empilent (géré par .bento). #}
+            <div class="bento hm-bento">
 
-                {# CTAs du hero — toujours visibles et cliquables dès le chargement
-                   (Option 1 validée). Aucune animation d'opacité : ni CSS ni JS
-                   ne les masque. Avec ou sans JS, avec ou sans scroll. #}
-                <div class="lp-hero__ctas-reveal">
-                    {# Item 2 + item 9 de l'audit : hiérarchie des CTA inversée.
-                       "Rejoindre gratuitement" devient le bouton PRINCIPAL : placé en
-                       premier (gauche) et en JAUNE DORÉ plein (.lp-btn--accent = fond
-                       --accent #FFCB10 + texte --ink), très visible sur le hero sombre.
-                       Jaune/or = action principale (s'inscrire) selon la charte. #}
-                    <a href="{{ path('app_register') }}" class="lp-btn lp-btn--accent">
-                        Rejoindre gratuitement
-                    </a>
-                    {# "Explorer les opportunités" devient SECONDAIRE : style ghost/outline
-                       (bordure blanche, fond transparent) via .lp-hero .lp-btn--ghost. #}
-                    <a href="{{ path('app_resource_index') }}" class="lp-btn lp-btn--ghost">
-                        Explorer les opportunit&eacute;s
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                            <path d="M5 12h14M13 5l7 7-7 7"/>
-                        </svg>
-                    </a>
-                </div>{# /.lp-hero__ctas-reveal #}
+                {# Tuile photo en bichromie bleue. Jamais de texte posé sur la photo. #}
+                <div class="tile tile--photo duotone duotone--bleu span-3 row-2">
+                    <img src="{{ asset('images/hero-bazaart.jpg') }}" alt="Artistes de la communauté BazaArt" loading="eager" decoding="async">
+                </div>
 
-                {# Nouveauté audit : réassurance "1 mois offert" sous les CTAs du hero.
-                   Point médian "·" (PAS de tiret cadratin, préférence éditoriale). #}
-                <p class="lp-hero__trial">1&nbsp;mois offert &middot; acc&egrave;s complet</p>
+                {# Opportunités / matching (Moutarde, classeur). #}
+                <a class="tile span-6" data-space="opportunites" href="#swipe-section">
+                    <span class="tile__label"><span>Ton matching</span><span>3 étapes · modifiable</span></span>
+                    {% if isArtist is defined and isArtist and swipeCount is defined and swipeCount > 0 %}
+                        {# Nombre RÉEL d'opportunités qui correspondent au profil connecté. #}
+                        <span class="tile__figure">{{ swipeCount }} <em>opportunité{{ swipeCount > 1 ? 's' : '' }}</em></span>
+                        <p class="tile__text">Elles correspondent à ton profil. Fais ton choix.</p>
+                    {% else %}
+                        <span class="tile__figure">Tes <em>opportunités</em></span>
+                        <p class="tile__text">Ton profil, leurs critères, le match. Indexées chaque semaine.</p>
+                    {% endif %}
+                    <span class="pastille pastille--lg" aria-hidden="true"></span>
+                </a>
 
-            </div>{# /.lp-hero__sticky #}
+                {# Forum (Lavande, chaise). #}
+                <a class="tile span-3" data-space="forum" href="{{ path('app_forum_index') }}">
+                    <span class="tile__label">Forum</span>
+                    <span class="tile__title">La commu <em>en direct</em></span>
+                    <span class="pastille" aria-hidden="true"></span>
+                </a>
 
-        </section>{# /.lp-hero #}
+                {# Formations (Vert Bwa, lampe). #}
+                <a class="tile span-3" data-space="formations" href="{{ path('app_course_index') }}">
+                    <span class="tile__label">Formations</span>
+                    <span class="tile__title">Les <em>formations</em> dispo</span>
+                    <span class="pastille" aria-hidden="true"></span>
+                </a>
 
+                {# Média (Piment, marmite) : la signature du média sur l'accueil. #}
+                <a class="tile span-3" data-space="media" href="{{ path('app_article_index') }}">
+                    <span class="tile__label">Média</span>
+                    <span class="tile__title">Ta <em>dose</em></span>
+                    <span class="sticker sticker--moutarde" aria-hidden="true">Lire →</span>
+                </a>
+
+                {# Lives (Prune, vinyle). #}
+                <a class="tile span-3" data-space="lives" href="{{ path('app_live_index') }}">
+                    <span class="tile__label">Lives</span>
+                    <span class="tile__title">Les <em>lives</em></span>
+                    <span class="pastille" aria-hidden="true"></span>
+                </a>
+            </div>
+        </section>
 
         {# ════════════════════════════════════════════════════════════════
            LOT C — SECTION MATCHING / SWIPE (ADR-0021, révisée ADR-0033)
@@ -3896,240 +2446,153 @@ body.page-home .lp-section-header { padding-block: 44px; }
 
         </section>{# /.lp-swipe #}
 
+        {# ══════════════════════════════════════════════════════════════════
+           3. EXTRAIT DU FLUX — lignes d'index (variable opportunities)
+        ══════════════════════════════════════════════════════════════════ #}
+        <section class="hm-wrap hm-section hm-index" aria-labelledby="hm-opps-title">
+            <div class="kit-section-head">
+                <h2 class="kit-title" id="hm-opps-title">Dans le <em>flux</em></h2>
+                <a class="pill" href="{{ path('app_resource_index') }}">Toutes les opportunités →</a>
+            </div>
 
-        {# ── Marquee bande defilante ───────────────────────────────────────
-           Juste apres la section hero (100vh) dans le flux normal.
-           Animation CSS pure, pause au survol, fond --ink, texte --accent.
-        ─────────────────────────────────────────────────────────────────── #}
-        <div class="lp-marquee" aria-hidden="true">
-            <div class="lp-marquee__track">
-                {# Les 6 libellés du bandeau. Le séparateur entre chaque (et en fin de set)
-                   est désormais le SVG marquee-sep.svg, à la place des anciens points. #}
-                {% set marquee_items = ['Ton profil', 'Leurs critères', 'Le match', 'Des opportunités indexées chaque semaine', 'Forum', "Communautés d'artistes"] %}
-                {# 3 répétitions du set : l'animation translate de 0 à -33.333% -> défilement fluide. #}
-                {% for rep in 1..3 %}
-                    {% for item in marquee_items %}
-                        <span class="lp-marquee__item">{{ item }}</span>
-                        <span class="lp-marquee__sep"><img src="{{ asset('images/marquee-sep.svg') }}" alt="" width="28" height="28"></span>
-                    {% endfor %}
+            {% if opportunities is empty %}
+                <p class="kit-label">Aucune opportunité publiée pour le moment.</p>
+            {% else %}
+                <ul class="index-list">
+                {% for resource in opportunities %}
+                    {# daysLeft est remis à null à CHAQUE tour : en Twig, une variable
+                       posée avec set dans une boucle persiste dans les tours suivants. #}
+                    {% set daysLeft = null %}
+                    {% if resource.deadline %}
+                        {% set daysLeft = ((resource.deadline|date('U')) - ('now'|date('U'))) / 86400 %}
+                        {% set daysLeft = daysLeft|round(0, 'floor') %}
+                    {% endif %}
+                    <li>
+                        <a class="index-row" href="{{ path('app_resource_show', { id: resource.id }) }}">
+                            <span class="index-row__type">{{ resource.resourceType ? resource.resourceType.name : 'Opportunité' }}</span>
+                            {% if daysLeft is null %}
+                                <span class="pill pill-deadline" title="Pas de date limite">∞</span>
+                            {% elseif daysLeft < 0 %}
+                                <span class="pill pill-deadline pill-deadline--past">Clos</span>
+                            {% else %}
+                                <span class="pill pill-deadline{{ daysLeft <= 1 ? ' pill-deadline--urgent' : (daysLeft <= 10 ? ' pill-deadline--soon') }}">J-{{ daysLeft }}</span>
+                            {% endif %}
+                            <h3 class="index-row__title">{{ resource.title }}</h3>
+                            <span class="index-row__meta">
+                                {% if resource.deadline %}{{ resource.deadline|date('d/m/Y') }}{% endif %}
+                                {% if resource.deadline and resource.location %} · {% endif %}
+                                {{ resource.location }}
+                            </span>
+                            <span class="index-row__arrow" aria-hidden="true">→</span>
+                        </a>
+                    </li>
                 {% endfor %}
-            </div>
-        </div>
-
-
-        {# ════════════════════════════════════════════════════════════════
-           5. SECTION SAAS PITCH
-           Fond --ink (quasi-noir). Grille 2 colonnes : pitch (60%)
-           + liste de 4 features dans un encadré (40%).
-           Reproduit fidèlement le bloc "SAAS PITCH" du prototype.
-        ════════════════════════════════════════════════════════════════ #}
-        <section class="lp-saas" aria-labelledby="lp-saas-title">
-            <div class="lp-container">
-                <div class="lp-saas__grid">
-
-                    {# ── Colonne gauche : pitch ── #}
-                    <div>
-                        {# Eyebrow — variante "no dot" car fond noir (le point lime passerait mal) #}
-                        <span class="lp-eyebrow lp-eyebrow--nodot" style="color:rgba(242,239,230,.5);">
-                            La plateforme
-                        </span>
-
-                        {#
-                            H2 géant — 3 lignes.
-                            "sans le bruit." en lime (--accent) sur fond noir =
-                            contraste très fort (ratio ~9:1 sur #0D0D0D).
-                        #}
-                        <h2 class="lp-saas__h2" id="lp-saas-title">
-                            On fait le tri.<br>
-                            <span class="lp-saas__h2-accent">Tu fais le choix.</span>
-                        </h2>
-
-                        <p class="lp-saas__desc">
-                            Un seul abonnement. Pas de pub. Pas de revente de tes données.
-                            Tu te connectes, tu vois ce qui te concerne, tu en parles
-                            avec des pairs, tu candidates.
-                        </p>
-                    </div>
-
-                    {# ── Colonne droite : 4 features dans un encadré ── #}
-                    <div class="lp-saas__features" aria-label="Fonctionnalités de la plateforme">
-
-                        {# Feature 1 : Opportunités #}
-                        <a href="{{ path('app_resource_index') }}" class="lp-saas__feature">
-                            {# Icône carré lime 48×48 — lettre "O" d'Opportunités #}
-                            <div class="lp-saas__feature-icon" aria-hidden="true">O</div>
-                            <div class="lp-saas__feature-body">
-                                <div class="lp-saas__feature-title">Opportunités</div>
-                                <p class="lp-saas__feature-desc">
-                                    240+ aides, résidences et appels, indexés et filtrés.
-                                </p>
-                            </div>
-                            <span class="lp-saas__feature-arrow" aria-hidden="true">→</span>
-                        </a>
-
-                        {# Feature 2 : Dashboard artiste
-                           (Modif C : Feature 2 "Forum + Lives" retirée — devient 2e position) #}
-                        <a href="{{ path('app_register') }}" class="lp-saas__feature">
-                            <div class="lp-saas__feature-icon" aria-hidden="true">D</div>
-                            <div class="lp-saas__feature-body">
-                                <div class="lp-saas__feature-title">Dashboard artiste</div>
-                                <p class="lp-saas__feature-desc">
-                                    Profil public, candidatures suivies, agenda.
-                                </p>
-                            </div>
-                            <span class="lp-saas__feature-arrow" aria-hidden="true">→</span>
-                        </a>
-
-                    {# Modif C : Feature 4 "Blog & ressources" retirée.
-                       Il reste donc 2 features : Opportunités + Dashboard artiste. #}
-                    </div>{# /.lp-saas__features #}
-                </div>{# /.lp-saas__grid #}
-            </div>{# /.lp-container #}
+                </ul>
+            {% endif %}
         </section>
 
-
-        {# ════════════════════════════════════════════════════════════════
-           SECTION HUBS — remontée ici (item 7 de l'audit UX).
-           Positionnée juste après la section plateforme (« On fait le tri.
-           Tu fais le choix. ») et avant « En 3 étapes » : les éléments de
-           crédibilité (120 projets, 78% de réussite, 280 artistes, 4,7/5)
-           sont ainsi vus AVANT le CTA d'inscription final.
-        ════════════════════════════════════════════════════════════════ #}
-        <section class="lp-hubs lp-container" aria-labelledby="lp-hubs-title">
-
-            {# Section header avec index, titre, sous-titre #}
-            <div class="lp-section-header">
-                <div class="lp-section-header__left">
-                    <span class="lp-section-header__index" aria-hidden="true">01</span>
-                    <h2 class="lp-section-header__title" id="lp-hubs-title">
-                        Les trois hubs de l'asso
-                    </h2>
-                    <span class="lp-section-header__sub">événement · ingénierie · transmission</span>
-                </div>
+        {# ══════════════════════════════════════════════════════════════════
+           4. LA COMMU — photo + derniers fils du forum (variable recentThreads)
+        ══════════════════════════════════════════════════════════════════ #}
+        <section class="hm-wrap hm-section" aria-labelledby="hm-commu-title">
+            <div class="kit-section-head">
+                <h2 class="kit-title" id="hm-commu-title">La commu <em>en direct</em></h2>
+                <a class="pill" href="{{ path('app_forum_index') }}">Voir le forum →</a>
             </div>
 
-            {# Grille des 3 hubs #}
-            <div class="lp-hubs__grid">
+            <div class="bento">
+                <div class="tile tile--photo duotone duotone--prune span-4">
+                    <img src="{{ asset('images/communaute-bazaart.jpg') }}" alt="Membres de la communauté BazaArt réunis lors d'un événement" loading="lazy" decoding="async">
+                </div>
 
-                {# ── Hub 01 : EVENT ── #}
-                <article class="lp-hub lp-hub--bordered" aria-labelledby="lp-hub-event-title">
-                    <div class="lp-hub__header">
-                        <span class="lp-hub__no">HUB 01</span>
-                        {# Chip lime — couleur prototypée pour EVENT #}
-                        <span class="lp-chip lp-chip--lime">Programmation</span>
-                    </div>
-                    <h3 class="lp-hub__name" id="lp-hub-event-title">EVENT</h3>
-                    <p class="lp-hub__desc">
-                        On produit. Soirées de restitution, vernissages alternatifs,
-                        plateaux mixtes — on met les artistes BazaArt sur scène,
-                        en vrai, devant des gens.
-                    </p>
-                </article>
-
-                {# ── Hub 02 : INGÉNIERIE CULTURELLE ── #}
-                <article class="lp-hub lp-hub--bordered" aria-labelledby="lp-hub-ing-title">
-                    <div class="lp-hub__header">
-                        <span class="lp-hub__no">HUB 02</span>
-                        {# Chip neutre sable — couleur --bg-alt pour ce hub #}
-                        <span class="lp-chip lp-chip--sand">Accompagnement</span>
-                    </div>
-                    {#
-                        "INGÉNIERIE CULTURELLE" — le retour à la ligne entre les
-                        deux mots est géré naturellement par white-space:normal sur
-                        .lp-hub__name (CSS). Le <br> a été retiré car il provoquait
-                        un espace vide au-dessus du texte dans l'animation title-reveal.js
-                        (le bloc droit commençait par une ligne fantôme de hauteur non nulle).
-                        Avec white-space:normal et clamp(20px,9cqi,46px), "INGÉNIERIE"
-                        et "CULTURELLE" passent sur 2 lignes dès que la fonte dépasse
-                        la largeur disponible de la colonne (1fr dans 3 colonnes de grid).
-                    #}
-                    <h3 class="lp-hub__name" id="lp-hub-ing-title">INGÉNIERIE CULTURELLE</h3>
-                    <p class="lp-hub__desc">
-                        On structure. Conseil aux artistes et aux structures sur
-                        le montage de projets, les financements croisés, et la
-                        conduite d'une production de A à Z.
-                    </p>
-                </article>
-
-                {# ── Hub 03 : FORMATION ── #}
-                <article class="lp-hub" aria-labelledby="lp-hub-form-title">
-                    <div class="lp-hub__header">
-                        <span class="lp-hub__no">HUB 03</span>
-                        {# Chip orange — accent-2 pour FORMATION #}
-                        <span class="lp-chip lp-chip--orange">Transmission</span>
-                    </div>
-                    <h3 class="lp-hub__name" id="lp-hub-form-title">FORMATION</h3>
-                    <p class="lp-hub__desc">
-                        On forme. Cycles courts (fiscalité, droit, communication, IA)
-                        animés par des pairs et des experts. Gratuit pour les adhérents,
-                        abordable pour les autres.
-                    </p>
-                </article>
-
-            </div>{# /.lp-hubs__grid #}
+                <div class="span-8 hm-threads">
+                    {% if recentThreads is not empty %}
+                        <ul class="index-list">
+                        {% for thread in recentThreads %}
+                            {# Date de dernière activité, en clair (« il y a 2h »). #}
+                            {% set activityDate = thread.lastReplyAt ?? thread.createdAt %}
+                            {% set diff = ('now'|date('U')) - activityDate.timestamp %}
+                            {% if diff < 60 %}
+                                {% set timeAgo = "à l'instant" %}
+                            {% elseif diff < 3600 %}
+                                {% set timeAgo = 'il y a ' ~ (diff // 60) ~ ' min' %}
+                            {% elseif diff < 86400 %}
+                                {% set timeAgo = 'il y a ' ~ (diff // 3600) ~ ' h' %}
+                            {% elseif diff < 604800 %}
+                                {% set timeAgo = 'il y a ' ~ (diff // 86400) ~ ' j' %}
+                            {% else %}
+                                {% set timeAgo = activityDate|date('d/m/Y') %}
+                            {% endif %}
+                            {% set replyCount = thread.repliesCount %}
+                            <li>
+                                <a class="index-row" href="{{ path('app_forum_thread', { categorySlug: thread.category.slug, threadSlug: thread.slug }) }}">
+                                    <span class="index-row__type"><span class="index-dot" aria-hidden="true"></span>{{ thread.category.name }}</span>
+                                    <h3 class="index-row__title">{{ thread.title }}</h3>
+                                    <span class="index-row__meta">{{ replyCount }} rép. · {{ timeAgo }}</span>
+                                    <span class="index-row__arrow" aria-hidden="true">→</span>
+                                </a>
+                            </li>
+                        {% endfor %}
+                        </ul>
+                    {% else %}
+                        <p class="kit-label">Pas encore de discussion. Lance la première.</p>
+                    {% endif %}
+                </div>
+            </div>
         </section>
 
-        {# ════════════════════════════════════════════════════════════════
-           MODIFICATION D — SECTION VIDÉO DE PRÉSENTATION
-           Intercalée entre SAAS PITCH et OPPORTUNITÉS.
-           Vidéo MP4 locale servie via Symfony Asset (public/uploads/video/).
-           Aucun autoplay sonore : juste `controls` pour respecter les
-           recommandations WCAG 2.1 (pas de lecture automatique imposée).
-        ════════════════════════════════════════════════════════════════ #}
-        <section class="lp-video lp-container" aria-labelledby="lp-video-title">
-
-            {# En-tête de section — réutilise les classes existantes lp-section-header* #}
-            <div class="lp-section-header">
-                <div class="lp-section-header__left">
-                    {# Numéro de section — renumérotation après réorganisation audit (item 7) :
-                       Hubs=01, Vidéo=02, Opportunités=03, Communauté=04, Témoignages=05. #}
-                    <span class="lp-section-header__index" aria-hidden="true">02</span>
-                    <h2 class="lp-section-header__title" id="lp-video-title">
-                        Un outil aux services des artistes
-                    </h2>
-                    <span class="lp-section-header__sub">comment ça marche</span>
-                </div>
+        {# ══════════════════════════════════════════════════════════════════
+           5. LES TROIS HUBS DE L'ASSO — une tuile par hub, à la couleur de
+           l'espace correspondant (Événements, Accompagnement, Formations).
+           Ce sont des tuiles d'information : pas de lien tant que les pages
+           Événements et Accompagnement n'existent pas.
+        ══════════════════════════════════════════════════════════════════ #}
+        <section class="hm-wrap hm-section" aria-labelledby="hm-hubs-title">
+            <div class="kit-section-head">
+                <h2 class="kit-title" id="hm-hubs-title">Les trois hubs <em>de l'asso</em></h2>
+                <span class="kit-label">Événement · ingénierie · transmission</span>
             </div>
 
-            {# ── GRILLE 2 COLONNES : texte à gauche, vidéo à droite ───────────────────
-               La grille est placée SOUS l'en-tête de section (lp-section-header)
-               et DANS la section .lp-video (qui est déjà un .lp-container).
-               Le CSS .lp-video__grid gère la mise en page 2 colonnes et le responsive.
-            ─────────────────────────────────────────────────────────────────────────── #}
-            <div class="lp-video__grid">
+            <div class="bento hm-bento">
+                <article class="tile span-4" data-space="evenements">
+                    <span class="tile__label"><span>Hub 01</span><span>Programmation</span></span>
+                    <h3 class="tile__title">Event</h3>
+                    <p class="tile__text">On produit. Soirées de restitution, vernissages alternatifs, plateaux mixtes : on met les artistes BazaArt sur scène, en vrai, devant des gens.</p>
+                    <span class="pastille" aria-hidden="true"></span>
+                </article>
+                <article class="tile span-4" data-space="accompagnement">
+                    <span class="tile__label"><span>Hub 02</span><span>Accompagnement</span></span>
+                    <h3 class="tile__title">Ingénierie <em>culturelle</em></h3>
+                    <p class="tile__text">On structure. Conseil aux artistes et aux structures sur le montage de projets, les financements croisés, et la conduite d'une production de A à Z.</p>
+                    <span class="pastille" aria-hidden="true"></span>
+                </article>
+                <article class="tile span-4" data-space="formations">
+                    <span class="tile__label"><span>Hub 03</span><span>Transmission</span></span>
+                    <h3 class="tile__title">Formation</h3>
+                    <p class="tile__text">On forme. Cycles courts (fiscalité, droit, communication, IA) animés par des pairs et des experts. Gratuit pour les adhérents, abordable pour les autres.</p>
+                    <span class="pastille" aria-hidden="true"></span>
+                </article>
+            </div>
+        </section>
 
-                {# ── COLONNE GAUCHE : texte de présentation ──────────────────────────────
-                   Texte provisoire — Gaëlle pourra l'ajuster directement ici.
-                   Les classes .lp-video__lead et .lp-video__desc définissent
-                   la typographie (taille, couleur, espacement) via CSS.
-                ─────────────────────────────────────────────────────────────────────────── #}
-                <div class="lp-video__text">
-                    {# Texte « Comment ça marche » en 3 étapes. #}
-                    <p class="lp-video__lead">En 3 étapes.</p>
-                    <p class="lp-video__desc"><strong>Crée ton profil artiste</strong> - discipline, territoire, étape de carrière, objectifs. Plus tu es précis, plus on est pertinent.</p>
-                    <p class="lp-video__desc"><strong>Découvre tes opportunités</strong> - la plateforme sélectionne et t'alerte sur les appels à projets, dispositifs et financements adaptés à ton profil.</p>
-                    <p class="lp-video__desc"><strong>Échange, apprends, avance</strong> - forum, formations, mises en relation. Tout ce dont tu as besoin pour aller plus loin, au même endroit.</p>
-                </div>{# /.lp-video__text #}
-
-                {# ── COLONNE DROITE : vidéo d'ambiance ───────────────────────────────────
-                   Le wrapper vidéo existant est déplacé ici SANS modification :
-                   ses attributs, son contenu, son CSS de base restent identiques.
-                   La règle .lp-video__grid .lp-video__wrapper neutralise le
-                   max-width:960px et le margin:auto qui n'ont plus de sens dans la grille.
-                ─────────────────────────────────────────────────────────────────────────── #}
-                <div class="lp-video__wrapper">
-                    {#
-                        Vidéo d'ambiance : lecture automatique en boucle, SANS lecteur
-                        (pas de barre de contrôle).
-                        - autoplay + loop : démarre seule et tourne en boucle.
-                        - muted : OBLIGATOIRE — les navigateurs bloquent l'autoplay AVEC son.
-                          Donc la vidéo est forcément muette (pas de bande-son).
-                        - playsinline : évite le passage en plein écran forcé sur iOS.
-                        - preload="metadata" : ne charge que les métadonnées légères (durée,
-                          dimensions) au chargement initial. La vidéo étant sous la ligne de
-                          flottaison, le chargement complet est différé jusqu'à l'autoplay.
-                          Economie notable sur mobile (2G/3G). Voir commentaire S-5 ci-dessous.
-                    #}
+        {# ══════════════════════════════════════════════════════════════════
+           6. EN 3 ÉTAPES + VIDÉO
+           Vidéo d'ambiance : autoplay + loop, donc forcément muette (les
+           navigateurs bloquent l'autoplay avec son). preload="metadata" pour
+           ne pas charger le fichier tant qu'il n'est pas à l'écran.
+        ══════════════════════════════════════════════════════════════════ #}
+        <section class="hm-wrap hm-section" aria-labelledby="hm-steps-title">
+            <div class="bento hm-bento">
+                <div class="tile tile--outline span-5">
+                    <span class="tile__label">Comment ça marche</span>
+                    <h2 class="tile__title" id="hm-steps-title">En 3 <em>étapes</em></h2>
+                    <ol class="hm-steps">
+                        <li><span><strong>Crée ton profil artiste.</strong> Discipline, territoire, étape de carrière, objectifs. Plus tu es précis, plus le matching est juste.</span></li>
+                        <li><span><strong>Découvre tes opportunités.</strong> La plateforme sélectionne et t'alerte sur les appels à projets, dispositifs et résidences qui te correspondent.</span></li>
+                        <li><span><strong>Échange, apprends, avance.</strong> Forum, formations, mises en relation : tout ce qu'il faut pour aller plus loin.</span></li>
+                    </ol>
+                </div>
+                <div class="tile tile--photo span-7">
                     <video
                         class="lp-video__player"
                         autoplay
@@ -4168,514 +2631,37 @@ body.page-home .lp-section-header { padding-block: 44px; }
                             </a>
                         </span>
                     </video>
-                </div>{# /.lp-video__wrapper #}
-
-            </div>{# /.lp-video__grid #}
-
-        </section>{# /.lp-video #}
-
-
-        {# ════════════════════════════════════════════════════════════════
-           6. SECTION OPPORTUNITÉS — Flux dynamique depuis la BDD
-           Les cartes affichent les N dernières opportunités publiées.
-           Variable injectée par HomeController : {{ opportunities }} (Resource[]).
-        ════════════════════════════════════════════════════════════════ #}
-        <section class="lp-opps lp-container" aria-labelledby="lp-opps-title">
-
-            <div class="lp-section-header">
-                <div class="lp-section-header__left">
-                    <span class="lp-section-header__index" aria-hidden="true">03</span>
-                    <h2 class="lp-section-header__title" id="lp-opps-title">
-                        Prêt·e à trouver tes opportunités ?
-                    </h2>
-                    <span class="lp-section-header__sub">extrait du flux</span>
-                </div>
-                {# Bouton "Tout voir" à droite du header — pointe vers la liste complète #}
-                <div class="lp-section-header__action">
-                    <a href="{{ path('app_resource_index') }}" class="lp-btn lp-btn--outline" style="font-size:11px;padding:7px 11px;">
-                        Tout voir
-                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                            <path d="M5 12h14M13 5l7 7-7 7"/>
-                        </svg>
-                    </a>
                 </div>
             </div>
-
-            {# ── Cas : aucune opportunité publiée en BDD ─────────────────────────────
-               On affiche un message neutre plutôt que de casser la grille.
-               Ce cas ne devrait être que transitoire (base vide en tout début de vie).
-            ── #}
-            {% if opportunities is empty %}
-                <p class="lp-opps__empty">
-                    Bientôt de nouvelles opportunités — revenez vite&nbsp;!
-                </p>
-            {% else %}
-
-            <div class="lp-opps__grid">
-
-                {# ── Boucle sur les opportunités retournées par HomeController ─────────
-                   opportunities = Resource[] (au plus 3 entrées, triées par date DESC).
-
-                   Convention CSS "bordure partagée" :
-                     Toutes les cartes SAUF la dernière ont la classe `lp-opp-card--bordered`
-                     qui dessine une bordure droite servant de séparateur visuel entre les
-                     colonnes de la grille. La dernière carte n'a pas de bordure à droite.
-                     → loop.last == true  → PAS de modificateur `--bordered`
-                     → loop.last == false → on ajoute `lp-opp-card--bordered`
-                ── #}
-                {% for resource in opportunities %}
-
-                {# ⚠️ Réinitialisation à CHAQUE itération. En Twig, une variable définie
-                   avec {% set %} dans une itération PERSISTE dans les suivantes (pas de
-                   scope par tour de boucle). Sans ce reset, une carte sans deadline
-                   hériterait du daysLeft de la carte précédente. On force null d'abord. #}
-                {% set daysLeft = null %}
-
-                {# ── Calcul du compte à rebours J-X ─────────────────────────────────
-                   On calcule le nombre de jours entre aujourd'hui et la deadline.
-
-                   Étapes :
-                     1. "now"|date("U") retourne le timestamp UNIX de maintenant (secondes).
-                     2. resource.deadline|date("U") retourne le timestamp de la deadline.
-                     3. La différence divisée par 86400 (= 60×60×24) donne des jours.
-                     4. On utilise max(0, ...) pour ne jamais afficher J-(-X).
-
-                   ATTENTION aux types Twig :
-                     - "now"|date("U") retourne une string en Twig, pas un int.
-                     - On doit faire resource.deadline|date("U") - "now"|date("U")
-                       mais Twig convertit les strings numériques en arithmétique.
-                     - La division par 86400 retourne un flottant, donc on floor()
-                       pour obtenir un entier complet (ex: 1.8 jour → 1 jour).
-
-                   Pourquoi Twig et pas PHP ?
-                     Le nombre de jours restants est une donnée de PRÉSENTATION pure
-                     (elle change à chaque chargement de page selon l'heure du visiteur).
-                     Le garder en Twig évite de polluer le contrôleur/service avec
-                     de la logique d'affichage, et c'est suffisamment simple ici.
-                ── #}
-                {% if resource.deadline %}
-                    {# Timestamp de la deadline (en secondes depuis epoch) #}
-                    {% set deadlineTs = resource.deadline|date("U") %}
-                    {# Timestamp actuel #}
-                    {% set nowTs = "now"|date("U") %}
-                    {# Différence en jours, toujours >= 0 (on n'affiche pas de jours négatifs) #}
-                    {% set daysLeft = (deadlineTs - nowTs) / 86400 %}
-                    {% set daysLeft = daysLeft > 0 ? daysLeft|round(0, 'floor') : 0 %}
-                {% endif %}
-
-                <article
-                    class="lp-opp-card{{ not loop.last ? ' lp-opp-card--bordered' : '' }}"
-                    aria-labelledby="lp-opp-{{ resource.id }}-title"
-                >
-                    <div class="lp-opp-card__header">
-                        {# Badge du type de ressource (ex: "Résidence", "Bourse", "Appel à projets") #}
-                        <span class="lp-chip lp-chip--sand">{{ resource.resourceType.name }}</span>
-
-                        {# Compte à rebours : affiché uniquement si une deadline existe ET qu'elle
-                           n'est pas passée (daysLeft > 0). On masque proprement si pas de deadline. #}
-                        {% if resource.deadline and daysLeft is defined and daysLeft > 0 %}
-                            <span class="lp-opp-card__countdown" aria-label="{{ daysLeft }} jours restants">
-                                J-{{ daysLeft }}
-                            </span>
-                        {% endif %}
-                    </div>
-
-                    {# Titre de l'opportunité — lien vers la fiche détail.
-                       Un visiteur non connecté sera redirigé par Symfony vers /login
-                       (comportement par défaut du firewall, la route show est en ROLE_USER).
-                       Décision produit validée : on ne gère pas ce cas ici. #}
-                    <h3 class="lp-opp-card__title" id="lp-opp-{{ resource.id }}-title">
-                        <a href="{{ path('app_resource_show', { id: resource.id }) }}" class="lp-opp-card__title-link">
-                            {{ resource.title }}
-                        </a>
-                    </h3>
-
-                    <div class="lp-opp-card__metas">
-                        {# Localisation — affichée uniquement si le champ est renseigné #}
-                        {% if resource.location %}
-                            <span class="lp-opp-card__meta">
-                                {# Icône pin géolocalisation — SVG inline #}
-                                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                                    <path d="M21 10c0 7-9 13-9 13S3 17 3 10a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/>
-                                </svg>
-                                {{ resource.location }}
-                            </span>
-                        {% endif %}
-
-                        {# Deadline formatée — affichée si elle existe, en complément du J-X #}
-                        {% if resource.deadline %}
-                            <span class="lp-opp-card__meta">
-                                {# Icône calendrier — SVG inline #}
-                                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                                    <rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/>
-                                </svg>
-                                {# Format numérique court "30/09/2026" — clair, sans dépendance
-                                   à une locale/fuseau (le 2e argument de |date est un FUSEAU,
-                                   pas une langue : 'fr' y plantait avec "Unknown timezone"). #}
-                                Clôture&nbsp;: {{ resource.deadline|date('d/m/Y') }}
-                            </span>
-                        {% endif %}
-                    </div>
-
-                    {# Description tronquée à 120 caractères pour rester dans le gabarit de la carte.
-                       Le filtre `slice` de Twig fonctionne sur les chaînes de caractères :
-                         slice(début, longueur) → on prend 120 chars depuis le début.
-                       On ajoute "…" si la description est plus longue que 120 chars.
-                       Pourquoi 120 ? C'est la longueur des descriptions dans les cartes statiques
-                       d'origine — on conserve le même gabarit visuel. #}
-                    {# striptags car la description peut contenir du HTML genere par Mistral.
-                       On affiche toujours du texte brut dans les cartes de la page d'accueil. #}
-                    <p class="lp-opp-card__desc">
-                        {% if resource.description|striptags|length > 120 %}
-                            {{ resource.description|striptags|slice(0, 120) }}…
-                        {% else %}
-                            {{ resource.description|striptags }}
-                        {% endif %}
-                    </p>
-
-                    {# Pied de carte : flèche → purement DÉCORATIVE. Toute la carte est
-                       déjà cliquable via le ::after du titre-lien (stretched link), donc
-                       on ne veut PAS un 2e <a> ici (lien redondant). aria-hidden car le
-                       lien accessible est porté par le titre. #}
-                    <div class="lp-opp-card__footer">
-                        <span class="lp-opp-card__arrow" aria-hidden="true">→</span>
-                    </div>
-                </article>
-
-                {% endfor %}
-
-            </div>{# /.lp-opps__grid #}
-
-            {% endif %}{# /if opportunities is empty #}
-
         </section>
 
-
-        {# ════════════════════════════════════════════════════════════════
-           7. SECTION COMMUNAUTÉ — Aperçu statique
-           Grille 2 colonnes : preview live fictif (fond --ink) + fils de discussion.
-        ════════════════════════════════════════════════════════════════ #}
-        <section class="lp-community lp-container" id="section-community" aria-labelledby="lp-community-title">
-
-            <div class="lp-section-header">
-                <div class="lp-section-header__left">
-                    <span class="lp-section-header__index" aria-hidden="true">04</span>
-                    <h2 class="lp-section-header__title" id="lp-community-title">
-                        La communauté en direct
-                    </h2>
-                    <span class="lp-section-header__sub">forum &amp; lives</span>
+        {# ══════════════════════════════════════════════════════════════════
+           7. INSCRIPTION — tuile Café. Le formulaire envoie l'email en GET à
+           la page d'inscription, qui pré-remplit son champ (parcours plus fluide).
+           Masquée pour une personne déjà connectée.
+        ══════════════════════════════════════════════════════════════════ #}
+        {% if not app.user %}
+        <section class="hm-wrap hm-section" aria-labelledby="hm-cta-title">
+            <div class="tile hm-cta" data-space="cafe">
+                <div>
+                    <span class="tile__label">Gratuit en 2026</span>
+                    <h2 class="kit-title" id="hm-cta-title" style="margin-top:14px;">Rejoindre <em>gratuitement</em></h2>
                 </div>
-                <div class="lp-section-header__action">
-                    {# Le module Forum est livré : on pointe vers la vraie page. #}
-                    <a href="{{ path('app_forum_index') }}" class="lp-btn lp-btn--outline" style="font-size:11px;padding:7px 11px;">
-                        Aller au forum
-                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                            <path d="M5 12h14M13 5l7 7-7 7"/>
-                        </svg>
-                    </a>
+                <div>
+                    <form class="hm-cta__form" action="{{ path('app_register') }}" method="get" aria-label="Formulaire d'inscription rapide">
+                        <label for="hm-email-input" class="sr-only">Ton adresse email</label>
+                        <input type="email" id="hm-email-input" name="email" placeholder="ton@email.fr" autocomplete="email">
+                        <button type="submit" class="pill pill--moutarde pill--lg">Créer mon compte →</button>
+                    </form>
+                    <p class="hm-cta__note">1&nbsp;mois offert · aucune CB requise · <a href="{{ path('app_login') }}">Déjà membre ? Se connecter</a></p>
                 </div>
             </div>
-
-            <div class="lp-community__grid">
-
-                {# ── Colonne gauche : photo de la communauté Bazaart ── #}
-                <div class="lp-community__photo">
-                    <img src="{{ asset('images/communaute-bazaart.jpg') }}"
-                         alt="Des artistes de la communauté Bazaart"
-                         class="lp-community__photo-img"
-                         loading="lazy" decoding="async">
-                </div>
-
-                {# ── Colonne droite : fils de discussion réels tirés de la base ── #}
-                <div class="lp-threads" aria-label="Fils de discussion récents">
-
-                    {#
-                        On itère sur recentThreads (tableau de ForumThread[]) passé par HomeController.
-                        Si le tableau est vide (forum vide ou base vide), on affiche un état de repli
-                        avec un lien vers le forum plutôt qu'une colonne blanche.
-                    #}
-                    {% if recentThreads is not empty %}
-
-                        {% for thread in recentThreads %}
-
-                            {#
-                                Calcul du temps relatif depuis la date d'activité du thread.
-                                On utilise lastReplyAt si dispo (dernière réponse), sinon createdAt.
-                                C'est la date d'activité la plus pertinente pour un visiteur.
-
-                                Convention reprise de templates/post/feed.html.twig :
-                                - diff en secondes = maintenant - timestamp de la date
-                                - Affichage : "À l'instant", "il y a Xmin", "il y a Xh", "il y a Xj", ou date courte
-                                - Limite à 7 jours (604800 s) : au-delà, on affiche d/m/Y
-                            #}
-                            {% set activityDate = thread.lastReplyAt ?? thread.createdAt %}
-                            {% set diff = ("now"|date('U')) - activityDate.timestamp %}
-                            {% if diff < 60 %}
-                                {% set timeAgo = "à l'instant" %}
-                            {% elseif diff < 3600 %}
-                                {% set timeAgo = "il y a " ~ (diff // 60) ~ "min" %}
-                            {% elseif diff < 86400 %}
-                                {% set timeAgo = "il y a " ~ (diff // 3600) ~ "h" %}
-                            {% elseif diff < 604800 %}
-                                {% set timeAgo = "il y a " ~ (diff // 86400) ~ "j" %}
-                            {% else %}
-                                {% set timeAgo = activityDate|date('d/m/Y') %}
-                            {% endif %}
-
-                            {#
-                                Nom d'affichage de l'auteur.
-                                Convention identique aux autres templates du forum (category.html.twig) :
-                                on prend la partie locale de l'email (avant le @).
-                                Ex : "aiche.m@example.com" → "aiche.m"
-                                On tronque à 20 caractères pour ne pas déborder du widget.
-                            #}
-                            {% set authorName = thread.author.email|split('@')|first|slice(0, 20) %}
-
-                            {#
-                                Pluriel de "réponse" selon le compteur dénormalisé repliesCount.
-                                repliesCount est maintenu à jour par ForumService (evite un COUNT(*)).
-                            #}
-                            {% set replyCount = thread.repliesCount %}
-                            {% set replyLabel = replyCount == 1 ? "réponse" : "réponses" %}
-
-                            <div class="lp-thread">
-                                {#
-                                    .lp-thread__votes affiche originellement le nombre de votes.
-                                    Comme le forum n'a pas de votes en V1, on affiche le nombre
-                                    de réponses — c'est l'indicateur d'activité le plus pertinent.
-                                    L'aria-label est mis à jour pour refléter la sémantique réelle.
-                                #}
-                                <div class="lp-thread__votes" aria-label="{{ replyCount }} {{ replyLabel }}">
-                                    {{- replyCount -}}
-                                </div>
-                                <div class="lp-thread__body">
-                                    {#
-                                        Tag = nom de la catégorie du thread.
-                                        category.name est chargé en FETCH JOIN (pas de requête N+1).
-                                        On laisse Twig auto-échapper (mode escape: html par défaut).
-                                    #}
-                                    <span class="lp-thread__tag">{{ thread.category.name }}</span>
-
-                                    {#
-                                        Titre cliquable vers la page du thread.
-                                        Route : app_forum_thread (préfixe app_forum_ + suffixe thread)
-                                        Paramètres : categorySlug (slug de la catégorie) + threadSlug (slug du thread).
-                                        Les deux sont chargés via FETCH JOIN — pas de requête supplémentaire.
-                                        title= pour l'accessibilité (plein titre en survol même si tronqué par CSS).
-                                    #}
-                                    <div class="lp-thread__title">
-                                        <a href="{{ path('app_forum_thread', {
-                                            categorySlug: thread.category.slug,
-                                            threadSlug:   thread.slug
-                                        }) }}"
-                                           title="{{ thread.title }}">
-                                            {{- thread.title -}}
-                                        </a>
-                                    </div>
-
-                                    {#
-                                        Meta : auteur · nombre de réponses · temps relatif.
-                                        Format intentionnellement compact pour la colonne étroite.
-                                    #}
-                                    <div class="lp-thread__meta">
-                                        {{- authorName }} · {{ replyCount }} {{ replyLabel }} · {{ timeAgo -}}
-                                    </div>
-                                </div>
-                            </div>
-
-                        {% endfor %}
-
-                    {% else %}
-
-                        {#
-                            Etat de repli : aucun thread en base (forum vide ou BDD vide en dev).
-                            On affiche un message neutre et un lien vers le forum
-                            plutot qu'une colonne vide sans explication.
-                        #}
-                        <div class="lp-thread lp-thread--empty">
-                            <div class="lp-thread__body" style="padding: 1.5rem 0; text-align: center; color: var(--ink-muted, #666);">
-                                <p style="margin: 0 0 0.75rem; font-size: 0.9rem;">
-                                    Les premiers sujets arrivent bientôt.
-                                </p>
-                                <a href="{{ path('app_forum_index') }}"
-                                   style="font-size: 0.85rem; text-decoration: underline; color: inherit;">
-                                    Aller au forum
-                                </a>
-                            </div>
-                        </div>
-
-                    {% endif %}
-
-                </div>{# /.lp-threads #}
-
-            </div>{# /.lp-community__grid #}
         </section>
-
-
-        {# ════════════════════════════════════════════════════════════════
-           8. SECTION CTA — Inscription gratuite
-           Fond --accent (lime). Adapté V1 : pas de pricing.
-           La plateforme est gratuite en V1 — on propose l'inscription directe.
-
-           POURQUOI ne pas reproduire le pricing du prototype ?
-           → Le CDC V3 (section 4) confirme : "V1 = pas de Stripe, pas de tarifs".
-             Le prototype avait un pricing 9,90€ qui n'est pas V1. On le remplace
-             par un CTA d'inscription simple + formulaire email inline.
-        ════════════════════════════════════════════════════════════════ #}
-        {# ════════════════════════════════════════════════════════════════
-           SECTION TÉMOIGNAGES (item 8 de l'audit UX) — placée juste avant le
-           grand CTA jaune "Rejoindre gratuitement" pour rassurer le visiteur
-           au moment de la conversion.
-           ⚠️ Témoignages FICTIFS : à remplacer par de vrais retours d'artistes.
-        ════════════════════════════════════════════════════════════════ #}
-        {# Section témoignages MASQUÉE temporairement (demande Gaëlle, 2026-06-27).
-           Pour la réactiver : remplacer « {% if false %} » par « {% if true %} ». #}
-        {% if false %}
-        <section class="lp-testimonials lp-container" aria-labelledby="lp-testimonials-title">
-            <div class="lp-section-header">
-                <div class="lp-section-header__left">
-                    <span class="lp-section-header__index" aria-hidden="true">05</span>
-                    <h2 class="lp-section-header__title" id="lp-testimonials-title">
-                        Ils ont trouv&eacute; leur opportunit&eacute;
-                    </h2>
-                    <span class="lp-section-header__sub">ce qu'ils en disent</span>
-                </div>
-            </div>
-
-            <div class="lp-testimonials__grid">
-
-                {# Témoignage 1 #}
-                <article class="lp-testimonial">
-                    <div class="lp-testimonial__stars" aria-hidden="true">&#9733;&#9733;&#9733;&#9733;&#9733;</div>
-                    <p class="lp-testimonial__quote">
-                        &laquo;&nbsp;En trois semaines, j'ai trouv&eacute; une r&eacute;sidence que je n'aurais jamais
-                        rep&eacute;r&eacute;e seule. La s&eacute;lection est vraiment cibl&eacute;e.&nbsp;&raquo;
-                    </p>
-                    <div class="lp-testimonial__author">
-                        <div class="lp-testimonial__avatar" aria-hidden="true">SA</div>
-                        <div>
-                            <div class="lp-testimonial__name">Sarah</div>
-                            <div class="lp-testimonial__role">Photographe</div>
-                        </div>
-                    </div>
-                </article>
-
-                {# Témoignage 2 #}
-                <article class="lp-testimonial">
-                    <div class="lp-testimonial__stars" aria-hidden="true">&#9733;&#9733;&#9733;&#9733;&#9733;</div>
-                    <p class="lp-testimonial__quote">
-                        &laquo;&nbsp;Les alertes m'ont signal&eacute; un appel &agrave; projets parfait pour mon EP.
-                        J'ai candidat&eacute;, j'ai &eacute;t&eacute; retenu.&nbsp;&raquo;
-                    </p>
-                    <div class="lp-testimonial__author">
-                        <div class="lp-testimonial__avatar" aria-hidden="true">KW</div>
-                        <div>
-                            <div class="lp-testimonial__name">Kwame</div>
-                            <div class="lp-testimonial__role">Musicien</div>
-                        </div>
-                    </div>
-                </article>
-
-                {# Témoignage 3 #}
-                <article class="lp-testimonial">
-                    <div class="lp-testimonial__stars" aria-hidden="true">&#9733;&#9733;&#9733;&#9733;&#9733;</div>
-                    <p class="lp-testimonial__quote">
-                        &laquo;&nbsp;Le forum m'a permis de rencontrer d'autres artistes et de monter
-                        un projet collectif. Un vrai point d'ancrage.&nbsp;&raquo;
-                    </p>
-                    <div class="lp-testimonial__author">
-                        <div class="lp-testimonial__avatar" aria-hidden="true">AI</div>
-                        <div>
-                            <div class="lp-testimonial__name">A&iuml;cha</div>
-                            <div class="lp-testimonial__role">Plasticienne</div>
-                        </div>
-                    </div>
-                </article>
-
-            </div>{# /.lp-testimonials__grid #}
-        </section>
-        {% endif %}{# /section témoignages masquée #}
-
-        <section class="lp-cta" id="section-cta" aria-labelledby="lp-cta-title">
-            <div class="lp-container">
-                <div class="lp-cta__grid">
-
-                    {# ── Colonne gauche : titre + message ── #}
-                    <div>
-                        {# Eyebrow adapté — couleur ink sur fond lime #}
-                        <span class="lp-eyebrow lp-cta__eyebrow">
-                            Gratuit en 2026
-                        </span>
-                        {#
-                            H2 géant — message simple et direct.
-                            "Rejoindre gratuitement." = clair sur la gratuité V1.
-                        #}
-                        <h2 class="lp-cta__h2" id="lp-cta-title">
-                            Rejoindre<br>
-                            gratuitement
-                        </h2>
-                    </div>
-
-                    {# ── Colonne droite : formulaire email + bouton ── #}
-                    <div>
-                        {#
-                            Formulaire : action → page d'inscription (app_register).
-                            Le formulaire Symfony complet est sur cette page.
-                            Ici on pré-remplit juste l'email pour fluidifier le parcours.
-                            BACK : le contrôleur app_register peut récupérer le param
-                            "email" en GET pour pré-remplir le champ email du formulaire.
-                        #}
-                        <form class="lp-cta__form" action="{{ path('app_register') }}" method="get" aria-label="Formulaire d'inscription rapide">
-                            <label for="lp-email-input" class="sr-only">Votre adresse email</label>
-                            <input
-                                type="email"
-                                id="lp-email-input"
-                                name="email"
-                                class="lp-cta__input"
-                                placeholder="ton@email.fr"
-                                autocomplete="email"
-                            >
-                            <button type="submit" class="lp-btn lp-btn--dark" style="width:100%;justify-content:center;font-size:13px;padding:14px 20px;">
-                                Créer mon compte
-                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                                    <path d="M5 12h14M13 5l7 7-7 7"/>
-                                </svg>
-                            </button>
-                        </form>
-                        {# Nouveauté audit (A2) : réassurance sous le champ email.
-                           Point médian "·", PAS de tiret cadratin. #}
-                        <p class="lp-cta__legal" style="margin-top:10px;font-weight:700;">
-                            1&nbsp;mois offert &middot; Aucune CB requise
-                        </p>
-                        {# Lien "Déjà membre" discret #}
-                        <p class="lp-cta__legal" style="margin-top:12px;">
-                            Déjà membre ?
-                            <a href="{{ path('app_login') }}" style="color:var(--ink);text-decoration:underline;text-underline-offset:3px;">
-                                Se connecter
-                            </a>
-                            · Aucun paiement requis.
-                        </p>
-                    </div>
-
-                </div>{# /.lp-cta__grid #}
-            </div>{# /.lp-container #}
-        </section>
-
-
+        {% endif %}
 
     </main>
-
-
-    {#
-       9. FOOTER — rendu par le partial partagé _footer.html.twig
-       Le footer est desormais inclus via base.html.twig ({% block footer %})
-       et s'affiche automatiquement sur toutes les pages publiques.
-       On ne redeclare plus le markup ici pour eviter le doublon.
-       Le <footer> est bien inclus une seule fois : via base.html.twig.
-       RIEN a faire ici — le footer est en dehors du {% block body %}.
-    #}
-
 </div>{# /.lp-root #}
+
 
 {#
     Script swipe.js — chargé uniquement si la section swipe est presente.

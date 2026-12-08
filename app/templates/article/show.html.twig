@@ -1,19 +1,27 @@
 {% extends 'base_app.html.twig' %}
 
 {#
- # article/show.html.twig — Lecture d'un article (thème Street / design ArticleView)
+ # article/show.html.twig — Lecture d'un article du média
+ #
+ # Design : kit du site, annexe F « Média — un portrait » de la vision du site
+ #   (« le texte et les photos se répondent, sans se superposer ») :
+ #   01 En-tête en deux tuiles (.duo-head) : le titre sur aplat Bleu Caraïbe à
+ #      gauche, la photo de couverture en bichromie à droite.
+ #   02 Fiche en mono (.kit-sheet) dans la colonne de gauche.
+ #   03 Texte en colonne centrale étroite sur Papier, lettrine en serif italique.
+ #   04 Citations (<blockquote>) entre deux filets, en capitales.
+ #   05 Bloc Brun « Sur BazaArt » : l'article renvoie vers les opportunités
+ #      (règle « le média nourrit la plateforme »).
+ #
+ # Écarts assumés avec la maquette (données absentes en V1, rien n'est inventé) :
+ #   - pas de rubrique ni de numéro (« Portrait · Peinture », « N°21 ») : l'entité
+ #     Article n'a ni catégorie ni numérotation → on affiche la date ;
+ #   - la « fiche artiste » devient une fiche de l'article (auteur·e, dates, durée) ;
+ #   - le titre vient de la base : impossible d'y glisser un mot en italique.
  #
  # Variables transmises par ArticleController::show() :
- #   - article   : Article — l'article a afficher (publie ou brouillon si auteur/admin)
+ #   - article   : Article — l'article à afficher (publié, ou brouillon si auteur/admin)
  #   - isPreview : bool — true si l'auteur visualise son propre brouillon
- #
- # Structure :
- #   - Bandeau brouillon si isPreview = true
- #   - Breadcrumb "← Articles"
- #   - En-tete : eyebrow mono + H1 Archivo Black geant + excerpt serif italic
- #   - Image de couverture pleine largeur (ratio 16/9)
- #   - Corps de l'article avec dropcap CSS sur le premier paragraphe
- #   - Actions admin (Modifier / Supprimer)
  #}
 
 {% block title %}{{ article.title }} — Articles — BazaArt{% endblock %}
@@ -88,380 +96,252 @@
 
 {% block stylesheets %}
 {{ parent() }}
-{# Styles prefixes .art- pour eviter les collisions avec les autres pages #}
+{# Styles préfixés .art- pour éviter les collisions avec les autres pages.
+   Les briques (.duo-head, .tile, .kit-sheet, .for-you, .pill…) viennent de bazaart-kit.css. #}
 <style>
+    /* ── Barre du haut : retour + actions admin ─────────────────────────────── */
+    .art-topbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 14px; }
+    .art-topbar form { display: inline-flex; margin: 0; }
 
-    /* ── Bandeau brouillon ──────────────────────────────────────────────────── */
-
-    /*
-     * .art-draft-banner : avertissement visible uniquement en mode apercu.
-     * Fond encre (--ink) + texte lime (--accent) = contraste maximal,
-     * impossible a rater avant de partager un lien.
-     */
+    /* ── Bandeau brouillon ───────────────────────────────────────────────────
+       Visible uniquement en aperçu. Aplat Moutarde + encre Café : impossible à
+       rater avant de partager un lien, sans sortir de la palette du kit. */
     .art-draft-banner {
-        background: var(--ink);
-        color: var(--accent);
-        border-bottom: 1px solid var(--ink);
-        padding: 10px 16px;
-        display: flex;
+        display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px;
+        padding: 10px 18px; margin-bottom: 14px;
+        border-radius: var(--radius-md);
+        background: var(--moutarde); color: var(--cafe);
+    }
+
+    /* ── En-tête en deux tuiles ──────────────────────────────────────────────
+       .duo-head__title du kit est prévu pour un NOM d'espace court (« FORMATIONS »).
+       Un titre d'article fait souvent 8 à 12 mots : on réduit le corps pour qu'il
+       tienne dans la tuile sans la faire déborder. */
+    .art-head__title {
+        font-size: clamp(32px, 4.3vw, 68px);
+        line-height: .92;
+        letter-spacing: -.04em;
+        overflow-wrap: break-word;
+        hyphens: manual; -webkit-hyphens: manual; /* pas de césure automatique dans un titre */
+    }
+    .art-head__labels { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 16px; }
+    /* Sans photo de couverture : une seule tuile, sur toute la largeur. */
+    .art-head--solo { grid-template-columns: minmax(0, 1fr); }
+    .art-head--solo .duo-head__tile { min-height: clamp(220px, 22vw, 320px); }
+
+    /* ── Mise en page : fiche | texte | « Sur BazaArt » ──────────────────────
+       La colonne centrale est limitée à 62 caractères (unité ch) : au-delà,
+       l'œil perd le début de la ligne suivante. Les deux colonnes latérales
+       restent collées en haut pendant la lecture (position: sticky). */
+    .art-layout {
+        display: grid;
+        grid-template-columns: 230px minmax(0, 62ch) 270px;
         justify-content: space-between;
-        align-items: center;
-        flex-wrap: wrap;
-        gap: 8px;
-        margin-bottom: 20px;
-        font-family: var(--mono);
-        font-size: 11px;
-        font-weight: 700;
-        letter-spacing: .1em;
-        text-transform: uppercase;
+        gap: 32px 48px;
+        align-items: start;
+        padding-bottom: 32px;
     }
+    .art-side { position: sticky; top: 84px; }
 
-    .art-draft-banner a {
-        color: var(--accent);
-        text-decoration: underline;
-        font-size: 11px;
-    }
+    /* Fiche : l'intitulé en Café adouci, la valeur en Café plein. */
+    .art-sheet__key { color: var(--ink-mute); }
 
-    /* ── Conteneur principal centré ─────────────────────────────────────────── */
+    /* ── Corps de l'article (HTML saisi dans l'éditeur admin) ─────────────── */
+    .art-content { font-size: 18px; line-height: 1.6; color: var(--cafe); }
+    .art-content > * + * { margin-top: 18px; }
+    .art-content p { margin-bottom: 0; }
 
-    /*
-     * .art-container : max-width 880px, centre horizontalement.
-     * Padding vertical genereux pour aerer la lecture.
-     * Les articles longs se lisent mieux sur une colonne etroite.
-     */
-    .art-container {
-        max-width: 880px;
-        margin: 0 auto;
-        padding-top: 32px;
-        padding-bottom: 64px;
-    }
-
-    /* ── Breadcrumb ──────────────────────────────────────────────────────────── */
-
-    /*
-     * Bouton "← Articles" style ghost (btn btn-sm btn-ghost du systeme design).
-     * Utilise les classes utilitaires existantes plutot que de creer un style sur mesure.
-     */
-
-    /* ── Section identite de l'article ─────────────────────────────────────── */
-
-    /*
-     * .art-identity : espace entre le breadcrumb et le corps.
-     * margin-top 32px pour respirer apres le lien retour.
-     */
-    .art-identity {
-        margin-top: 32px;
-    }
-
-    /* Eyebrow : categorie + temps + date en mono discret */
-    .art-identity__eyebrow {
-        font-family: var(--mono);
-        font-size: 11px;
-        font-weight: 700;
-        letter-spacing: .12em;
-        text-transform: uppercase;
-        color: var(--ink-mute);
-        margin: 0 0 0;
-    }
-
-    /*
-     * Titre H1 : Archivo Black, tres grand, effet affiche.
-     * clamp() : 48px sur mobile, 8vw sur tablette, 80px max sur ecran large.
-     * line-height 0.92 : les lignes se serrent pour un bloc typographique fort.
-     * margin 16px 0 24px : espace sous l'eyebrow, espace avant l'excerpt.
-     */
-    .art-identity__title {
-        font-family: var(--display);
-        font-size: clamp(48px, 8vw, 80px);
-        line-height: 0.92;
-        letter-spacing: -.02em;
-        text-transform: uppercase;
-        color: var(--ink);
-        margin: 16px 0 24px;
-    }
-
-    /* Excerpt / chapeau en Instrument Serif italic */
-    .art-identity__excerpt {
-        font-family: var(--serif, Georgia, serif);
-        font-size: 24px;
-        font-style: italic;
-        color: var(--ink-mute);
-        line-height: 1.4;
-        margin: 0;
-    }
-
-    /* ── Image de couverture ─────────────────────────────────────────────────── */
-
-    /*
-     * .art-cover : image pleine largeur, ratio 16/9 preserve via padding-bottom.
-     * position:relative sur le conteneur, position:absolute sur l'image
-     * = technique CSS classique pour forcer un ratio sans JS.
-     */
-    .art-cover {
-        position: relative;
-        width: 100%;
-        padding-bottom: 56.25%; /* ratio 16:9 = 9/16 = 56.25% */
-        overflow: hidden;
-        margin-top: 32px;
-        background: #e0e0e0;
-    }
-
-    .art-cover img {
-        position: absolute;
-        top: 0; left: 0;
-        width: 100%; height: 100%;
-        object-fit: cover;
-        display: block;
-    }
-
-    /* Placeholder si pas d'image de couverture (meme ratio 16/9) */
-    .art-cover__placeholder {
-        position: absolute;
-        top: 0; left: 0;
-        width: 100%; height: 100%;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        font-family: var(--mono);
-        font-size: 11px;
-        letter-spacing: .08em;
-        text-transform: uppercase;
-        color: #999;
-    }
-
-    /* ── Corps de l'article ─────────────────────────────────────────────────── */
-
-    /*
-     * .art-content : typographie pour la lecture longue.
-     * font-size 17px + line-height 1.65 = standard editorial confortable.
-     * Les regles CSS specifiques ci-dessous gèrent :
-     *   - dropcap sur le premier paragraphe (::first-letter)
-     *   - taille agrandie du premier para
-     *   - titres H2/H3 en Archivo Black
-     *   - espacement des paragraphes
-     *   - gras et italic
-     */
-    .art-content {
-        margin-top: 32px;
-        font-size: 17px;
-        line-height: 1.65;
-        color: var(--ink);
-    }
-
-    /*
-     * Dropcap : premiere lettre du premier paragraphe agrandie, flottante a gauche.
-     * Technique CSS pure — pas de JS. Le float + line-height 0.85 + margin-top negatif
-     * centrent visuellement la lettre sur la hauteur des 2-3 premieres lignes.
-     * Archivo Black (--display) : corps typographique ideal pour un dropcap fort.
-     */
-    .art-content > p:first-child::first-letter {
+    /* Lettrine : première lettre du premier paragraphe, en serif italique.
+       Mêmes valeurs que .kit-dropcap du kit, mais ciblées en CSS car le HTML
+       de l'article vient de la base (on ne peut pas y poser de classe). */
+    .art-content > p:first-of-type::first-letter {
         float: left;
-        font-family: var(--display);
-        font-size: 88px;
-        line-height: 0.85;
-        margin-right: 8px;
-        margin-top: -4px;
-        /* Pas de color specifique : herite de var(--ink) du parent */
+        font-family: var(--serif);
+        font-style: italic;
+        font-weight: 400;
+        font-size: 3.4em;
+        line-height: .8;
+        padding: .08em .12em 0 0;
     }
 
-    /* Premier paragraphe legerement plus grand pour l'entree en lecture */
-    .art-content > p:first-child {
-        font-size: 22px;
-        line-height: 1.5;
-    }
-
-    /* Titres de section dans le corps : Archivo Black, 36px */
+    /* Intertitres du kit : capitales grasses serrées. */
     .art-content h2,
-    .art-content h3 {
+    .art-content h3,
+    .art-content h4 {
         font-family: var(--display);
-        font-size: 36px;
-        line-height: 1;
-        letter-spacing: -.01em;
+        font-weight: 800;
         text-transform: uppercase;
-        margin-top: 32px;
-        margin-bottom: 12px;
-        color: var(--ink);
+        letter-spacing: -.03em;
+        line-height: 1;
+        margin: 40px 0 0;
+        hyphens: manual; -webkit-hyphens: manual;
     }
+    .art-content h2 { font-size: clamp(24px, 2.4vw, 32px); }
+    .art-content h3 { font-size: clamp(20px, 1.9vw, 24px); }
+    .art-content h4 { font-size: 18px; }
 
-    /* H3 legerement plus petit que H2 */
-    .art-content h3 { font-size: 28px; }
+    /* Citation : entre deux filets, capitales (comme .kit-quote). */
+    .art-content blockquote {
+        margin: 32px 0; padding: 22px 0;
+        border-top: 1.5px solid var(--cafe); border-bottom: 1.5px solid var(--cafe);
+        font-family: var(--display); font-weight: 800; text-transform: uppercase;
+        font-size: clamp(22px, 2.4vw, 32px); line-height: 1.02; letter-spacing: -.03em;
+    }
+    .art-content blockquote p { margin: 0; }
+    .art-content blockquote em { font-family: var(--serif); font-style: italic; font-weight: 400; text-transform: none; }
 
-    /* Espacement entre les paragraphes */
-    .art-content p { margin-bottom: 16px; }
-
-    /* Gras et italic : simples, pas de decoration supplementaire */
     .art-content strong { font-weight: 700; }
     .art-content em { font-style: italic; }
+    .art-content a { text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: 3px; }
+    .art-content a:hover { color: var(--piment); }
+    .art-content ul, .art-content ol { padding-left: 1.3em; }
+    .art-content li + li { margin-top: 6px; }
+    /* Les photos du texte arrivent en tuiles arrondies, jamais plus larges que la colonne. */
+    .art-content img { display: block; max-width: 100%; height: auto; border-radius: var(--radius-lg); }
+    .art-content figure { margin-inline: 0; }
+    .art-content figcaption { margin-top: 8px; font-family: var(--mono); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-mute); }
+    .art-content hr { border: 0; border-top: 1.5px solid var(--cafe); margin: 32px 0; }
 
-    /* ── Actions admin (Modifier / Supprimer) ────────────────────────────────── */
-
-    /*
-     * Affichees au-dessus du titre pour que l'admin les voie immediatement.
-     * Margin-bottom separe les actions de la zone identite.
-     */
-    .art-actions {
-        display: flex;
-        gap: 8px;
-        flex-wrap: wrap;
-        margin-bottom: 24px;
-        padding-bottom: 16px;
-        border-bottom: 1px solid var(--line-soft);
+    /* ── Responsive ──────────────────────────────────────────────────────────
+       Sous 1100 px : la fiche et le bloc Brun ne tiennent plus à côté du texte.
+       La fiche passe au-dessus, le texte au centre, le bloc Brun en fin d'article. */
+    @media (max-width: 1099px) {
+        .art-layout { grid-template-columns: minmax(0, 62ch); justify-content: center; gap: 28px; }
+        .art-side { position: static; }
     }
-
-    /* Bouton "Modifier" : ghost avec bordure encre */
-    .art-btn-edit {
-        display: inline-flex;
-        align-items: center;
-        height: 32px;
-        padding: 0 14px;
-        border: 1px solid var(--ink);
-        background: transparent;
-        font-family: var(--mono);
-        font-size: 11px;
-        font-weight: 700;
-        letter-spacing: .08em;
-        text-transform: uppercase;
-        color: var(--ink);
-        text-decoration: none;
-        transition: background var(--transition-fast, .15s), color var(--transition-fast, .15s);
-    }
-    .art-btn-edit:hover {
-        background: var(--ink);
-        color: var(--accent);
-    }
-
-    /* Bouton "Supprimer" : accent-2 (orange) comme signal de danger */
-    .art-btn-delete {
-        display: inline-flex;
-        align-items: center;
-        height: 32px;
-        padding: 0 14px;
-        border: 1px solid var(--ink);
-        background: var(--accent-2);
-        color: var(--ink);
-        font-family: var(--mono);
-        font-size: 11px;
-        font-weight: 700;
-        letter-spacing: .08em;
-        text-transform: uppercase;
-        cursor: pointer;
-        transition: background var(--transition-fast, .15s);
-    }
-    .art-btn-delete:hover { background: var(--ink); color: var(--accent-2); }
-
-    /* ── Responsive ─────────────────────────────────────────────────────────── */
-
-    @media (max-width: 600px) {
-        .art-identity__title { font-size: 42px; }
-        .art-identity__excerpt { font-size: 18px; }
-        .art-content { font-size: 16px; }
-        .art-content > p:first-child { font-size: 18px; }
-        .art-content > p:first-child::first-letter { font-size: 64px; }
+    @media (max-width: 767px) {
+        .art-content { font-size: 17px; }
     }
 </style>
 {% endblock %}
 
 {% block content %}
 
+{# Durée de lecture estimée : nombre de mots du texte (balises HTML retirées)
+   divisé par 200 mots/minute, arrondi au supérieur, 1 minute au minimum.
+   C'est un simple calcul d'affichage : rien n'est stocké en base. #}
+{% set wordCount   = article.content|striptags|split(' ')|filter(w => w|trim != '')|length %}
+{% set readingTime = max(1, (wordCount / 200)|round(0, 'ceil')) %}
+
+{# Nom affiché de l'auteur·e : nom d'artiste s'il existe, sinon prénom + nom.
+   Peut rester vide (anciens comptes sans prénom) : la ligne est alors masquée. #}
+{% set authorName = article.author.artistProfile ? article.author.artistProfile.displayName : article.author.fullName %}
+
 {#
- # Banniere brouillon : visible uniquement si l'auteur previsualise son brouillon.
- # isPreview est passe par ArticleController::show() quand l'article n'est pas publie.
+ # Bandeau brouillon : visible uniquement si l'auteur prévisualise son brouillon.
+ # isPreview est passé par ArticleController::show() quand l'article n'est pas publié.
  #}
 {% if isPreview %}
-    <div class="art-draft-banner" role="alert">
-        <span>APERCU - Cet article est en brouillon. Non visible par les autres membres.</span>
-        <a href="{{ path('app_article_edit', {id: article.id}) }}">Modifier</a>
+    <div class="art-draft-banner kit-label" role="alert">
+        <span><strong>Aperçu</strong> · Cet article est en brouillon, non visible par les autres membres.</span>
+        <a href="{{ path('app_article_edit', {id: article.id}) }}" class="pill">Modifier</a>
     </div>
 {% endif %}
 
-{# Conteneur principal : max-width 880px, centre horizontalement #}
-<div class="art-container">
+{# ── Barre du haut : retour à la liste + actions admin ───────────────────────
+   Publication réservée aux ROLE_ADMIN en V1. is_granted() est sûr même sans
+   utilisateur connecté (retourne false). #}
+<div class="art-topbar">
+    <a href="{{ path('app_article_index') }}" class="pill">&larr; Articles</a>
 
-    {# ── Breadcrumb "← Articles" ─────────────────────────────────────────── #}
-    {#
-        Lien retour vers la liste, style ghost compact.
-        Les classes btn/btn-sm/btn-ghost utilisent le systeme design existant.
-    #}
-    <a href="{{ path('app_article_index') }}" class="btn btn-sm btn-ghost">
-        &larr; Articles
-    </a>
-
-    {# ── Actions admin (au-dessus du titre pour visibilite immediate) ───────── #}
-    {#
-        Decidisions produit V1 : publication reservee aux ROLE_ADMIN uniquement.
-        is_granted() est sur meme sans utilisateur connecte (retourne false).
-    #}
     {% if is_granted('ROLE_ADMIN') %}
-        <div class="art-actions" style="margin-top: 24px;">
-
-            <a href="{{ path('app_article_edit', {id: article.id}) }}"
-               class="art-btn-edit">
-                Modifier
-            </a>
+        <div class="pill-row">
+            <a href="{{ path('app_article_edit', {id: article.id}) }}" class="pill">Modifier</a>
 
             {#
-             # Formulaire de suppression en POST (semantique HTTP + protection CSRF).
-             # Le token 'article_delete_{id}' est verifie dans ArticleController::delete().
+             # Formulaire de suppression en POST (sémantique HTTP + protection CSRF).
+             # Le jeton 'article_delete_{id}' est vérifié dans ArticleController::delete().
             #}
             <form method="post"
                   action="{{ path('app_article_delete', {id: article.id}) }}"
                   onsubmit="return confirm('Supprimer definitivement cet article ?')">
                 <input type="hidden" name="_token"
                        value="{{ csrf_token('article_delete_' ~ article.id) }}">
-                <button type="submit" class="art-btn-delete">
-                    Supprimer
-                </button>
+                <button type="submit" class="pill pill--piment">Supprimer</button>
             </form>
-
         </div>
     {% endif %}
-
-    {# ── Section identite : eyebrow + H1 + excerpt ───────────────────────── #}
-    <div class="art-identity">
-
-        {# Eyebrow mono : date de publication. #}
-        {# category et readingTime absents de l'entité Article en V1 (prévus V2) #}
-        <p class="art-identity__eyebrow">
-            {{- article.publishedAt|date("d M Y")|upper -}}
-        </p>
-
-        {# H1 en Archivo Black, tres grand, effet affiche #}
-        <h1 class="art-identity__title">{{ article.title }}</h1>
-
-        {# Excerpt / chapeau en Instrument Serif italic, si disponible #}
-        {% if article.excerpt %}
-            <p class="art-identity__excerpt">{{ article.excerpt }}</p>
-        {% endif %}
-
-    </div>
-
-    {# ── Image de couverture ─────────────────────────────────────────────── #}
-    {#
-        Ratio 16/9 impose via padding-bottom:56.25% (technique CSS pure).
-        object-fit:cover garantit que l'image remplit le cadre sans deformation.
-    #}
-    <div class="art-cover">
-        {% if article.coverImagePath %}
-            <img src="{{ asset(article.coverImagePath) }}"
-                 alt="{{ article.title }}">
-        {% else %}
-            {# Placeholder creme si pas d'image de couverture #}
-            <div class="art-cover__placeholder">Image de couverture</div>
-        {% endif %}
-    </div>
-
-    {# ── Corps de l'article ──────────────────────────────────────────────── #}
-    {#
-        |raw : le contenu est du HTML genere par l'editeur admin.
-        Securite : la publication est reservee aux ROLE_ADMIN (confiance implicite).
-        Si la publication s'ouvrait aux utilisateurs, passer par HTMLPurifier avant |raw.
-        Le dropcap sur le premier paragraphe est gere integralement en CSS
-        via .art-content > p:first-child::first-letter.
-    #}
-    <div class="art-content">
-        {{ article.content|raw }}
-    </div>
-
 </div>
+
+<article>
+
+    {# ── 01 · EN-TÊTE EN DEUX TUILES ─────────────────────────────────────────
+       À gauche, le titre sur aplat Bleu Caraïbe, encre Marine (data-space=
+       "evenements" donne ces deux couleurs à la tuile). À droite, la photo de
+       couverture en bichromie bleue. Aucun texte n'est posé sur la photo.
+       Sans photo : une seule tuile pleine largeur (classe .art-head--solo). #}
+    <header class="duo-head{{ article.coverImagePath ? '' : ' art-head--solo' }}">
+
+        <div class="tile duo-head__tile" data-space="evenements">
+            <p class="kit-label art-head__labels">
+                {# publishedAt est null pour un brouillon jamais publié : on le dit. #}
+                {% if article.publishedAt %}
+                    <time datetime="{{ article.publishedAt|date('Y-m-d') }}">{{ article.publishedAt|date('d.m.Y') }}</time>
+                {% else %}
+                    <span>Brouillon</span>
+                {% endif %}
+                <span>{{ readingTime }} min de lecture</span>
+            </p>
+
+            <h1 class="duo-head__title art-head__title">{{ article.title }}</h1>
+
+            {# Chapô, si renseigné. #}
+            {% if article.excerpt %}
+                <p class="duo-head__lead">{{ article.excerpt }}</p>
+            {% endif %}
+        </div>
+
+        {% if article.coverImagePath %}
+            {# alt vide : la photo illustre, le titre voisin porte déjà l'information. #}
+            <div class="tile tile--photo duo-head__tile duotone duotone--bleu">
+                <img src="{{ asset(article.coverImagePath) }}" alt="">
+            </div>
+        {% endif %}
+
+    </header>
+
+    <div class="art-layout">
+
+        {# ── 02 · FICHE EN MONO (colonne de gauche) ──────────────────────────── #}
+        <aside class="art-side" aria-label="À propos de cet article">
+            <ul class="kit-sheet">
+                {% if authorName %}
+                    <li><span class="art-sheet__key">Par :</span> {{ authorName }}</li>
+                {% endif %}
+                {% if article.publishedAt %}
+                    <li><span class="art-sheet__key">Publié le :</span> {{ article.publishedAt|date('d.m.Y') }}</li>
+                {% endif %}
+                {# « Mis à jour » seulement si la date diffère du jour de publication. #}
+                {% if article.publishedAt and article.updatedAt|date('Y-m-d') > article.publishedAt|date('Y-m-d') %}
+                    <li><span class="art-sheet__key">Mis à jour le :</span> {{ article.updatedAt|date('d.m.Y') }}</li>
+                {% endif %}
+                <li><span class="art-sheet__key">Lecture :</span> {{ readingTime }} min</li>
+            </ul>
+        </aside>
+
+        {# ── 03 · CORPS DE L'ARTICLE ─────────────────────────────────────────
+            |raw : le contenu est du HTML généré par l'éditeur admin.
+            Sécurité : la publication est réservée aux ROLE_ADMIN (confiance implicite).
+            Si la publication s'ouvrait aux membres, passer par HTMLPurifier avant |raw.
+            Lettrine, intertitres et citations sont entièrement gérés en CSS (.art-content). #}
+        <div class="art-content">
+            {{ article.content|raw }}
+        </div>
+
+        {# ── 05 · BLOC BRUN « SUR BAZAART » ──────────────────────────────────
+            « Le média nourrit la plateforme » : après la lecture, on renvoie vers
+            les opportunités. À droite du texte sur grand écran, en fin d'article
+            sur mobile (c'est le dernier élément de la grille). #}
+        <aside class="art-side" aria-label="Sur BazaArt">
+            <a class="for-you" href="{{ path('app_resource_index') }}">
+                <span class="for-you__label">Sur BazaArt</span>
+                <p class="kit-title kit-title--sm" style="margin:10px 0 6px;">Voir les <em>opportunités</em> →</p>
+                <p class="for-you__text">Appels, aides, résidences et financements.</p>
+            </a>
+        </aside>
+
+    </div>
+
+</article>
 
 {% endblock %}

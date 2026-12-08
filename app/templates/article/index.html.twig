@@ -1,16 +1,24 @@
 {% extends 'base_app.html.twig' %}
 
 {#
- # article/index.html.twig — Catalogue des articles (thème Street / design ScreenBlog)
+ # article/index.html.twig — Le média : la liste des articles publiés
+ #
+ # Design : kit du site, annexe E « Média » de la vision du site.
+ #   01 Le menu du site reste en haut : le média est un espace de BazaArt.
+ #   02 En-tête plein Piment, nom en très grand (_page_hero.html.twig).
+ #   03 Les 4 derniers articles avec photo (tuiles photo, SANS texte dessus),
+ #      puis les archives en index texte : « le bento pour respirer, l'index
+ #      pour lire ».
+ #
+ # Ce que la maquette montre et que les données n'ont PAS encore :
+ #   - les rubriques (Ta dose, Portraits, Agenda…) et les filtres par discipline :
+ #     l'entité Article n'a ni catégorie ni tag en V1 → on ne les invente pas ;
+ #   - la numérotation « fanzine » (#01, #02…) : pas de numéro en base.
+ #   L'étiquette mono au-dessus de chaque titre affiche donc la DATE de publication.
  #
  # Variables transmises par ArticleController::index() :
- #   - articles : Article[] — liste des articles publiés (findPublished(), triés par date desc)
- #
- # Mise en page "ScreenBlog" :
- #   - En-tête impactant avec slogan sur deux lignes en Archivo Black géant
- #   - 1er article en format "à la une" : grille 2 colonnes (texte encré / image)
- #   - Articles suivants en grille 3 colonnes avec séparateurs bord à bord
- #   - Aucune ombre, border-radius 0, palette Street (crème / encre / lime)
+ #   - articles : Article[] — articles publiés (findPublished(), du plus récent au plus ancien)
+ #     Chaque article expose : .slug, .title, .excerpt, .coverImagePath, .publishedAt
  #}
 
 {% block title %}Articles — BazaArt{% endblock %}
@@ -18,458 +26,163 @@
 
 {% block stylesheets %}
 {{ parent() }}
-{# Styles préfixés .art- pour éviter les collisions avec les autres pages #}
+{# Styles préfixés .art- pour éviter les collisions avec les autres pages.
+   Les briques (.tile, .kit-label, .index-head, .pill…) viennent de bazaart-kit.css. #}
 <style>
-
-    /* ── Article à la UNE ───────────────────────────────────────────────────── */
-
-    /*
-     * .art-une : grille 2 colonnes asymétrique (texte légèrement plus large).
-     * La bordure entourant les deux cellules crée l'encadré "affiche de presse".
-     * margin-top 32px : séparation claire avec le header.
-     */
-    .art-une {
-        display: grid;
-        grid-template-columns: 1.1fr 0.9fr;
-        border: 1px solid var(--ink);
-        margin-top: 32px;
-        text-decoration: none;
-    }
-
-    /*
-     * Cellule gauche : fond encre (--ink), texte crème (--bg).
-     * C'est le cœur éditorial de la UNE — fort contraste, beaucoup d'espace.
-     * display:flex + flex-direction:column + justify-content:space-between
-     * → le badge reste en haut, la méta reste en bas.
-     */
-    .art-une__body {
-        background: var(--ink);
-        color: var(--bg);
-        padding: 40px 36px;
-        min-height: 480px;
-        display: flex;
-        flex-direction: column;
-        justify-content: space-between;
-        text-decoration: none;
-    }
-
-    /* Zone haute de la colonne texte : badge + titre + excerpt */
-    .art-une__top {}
-
-    /* Badge "À LA UNE" : fond lime (--accent) + texte encre → signature Street */
-    .art-une__badge {
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
-        background: var(--accent);
-        color: var(--ink);
-        font-family: var(--mono);
-        font-size: 10px;
-        font-weight: 700;
-        letter-spacing: .12em;
-        text-transform: uppercase;
-        padding: 4px 10px;
-    }
-
-    /*
-     * Titre de la UNE : très grand, Archivo Black.
-     * 64px fixe (pas de clamp) car la colonne est elle-même fluide.
-     * line-height 0.92 pour l'effet "bloc typographique".
-     */
-    .art-une__title {
-        font-family: var(--display);
-        font-size: 64px;
-        line-height: 0.92;
-        color: var(--bg);
-        margin: 24px 0 0;
-        text-transform: uppercase;
-        letter-spacing: -.02em;
-    }
-
-    /* Excerpt / chapeau en Instrument Serif italic — corps éditorial de la UNE */
-    .art-une__excerpt {
-        font-family: var(--serif, Georgia, serif);
-        font-size: 22px;
-        font-style: italic;
-        color: rgba(242, 239, 230, 0.8); /* var(--bg) à 80% d'opacité */
-        margin-top: 20px;
-        line-height: 1.4;
-    }
-
-    /* Zone basse : date + catégorie + temps de lecture en mono discret */
-    .art-une__meta {
-        font-family: var(--mono);
-        font-size: 11px;
-        letter-spacing: .08em;
-        text-transform: uppercase;
-        color: rgba(242, 239, 230, 0.7);
-        margin-top: 32px;
-    }
-
-    /* Cellule droite : image de couverture pleine cellule */
-    .art-une__cover img {
-        width: 100%;
-        height: 100%;
-        object-fit: cover;
-        display: block;
-        min-height: 480px;
-    }
-
-    /* Placeholder si pas d'image de couverture */
-    .art-une__placeholder {
-        background: var(--line-soft, #e0e0e0);
-        min-height: 480px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        font-family: var(--mono);
-        font-size: 11px;
-        color: var(--ink-mute, #999);
-        letter-spacing: .06em;
-        text-transform: uppercase;
-    }
-
-    /* ── Grille 3 colonnes — articles suivants ──────────────────────────────── */
-
-    /*
-     * .art-grid : grille 3 colonnes sans gap (les bordures font office de séparateurs).
-     * Bordure gauche, droite et basse sur le conteneur.
-     * Chaque carte gère ses propres bordures top/right selon sa position.
-     */
+    /* Grille de 4 colonnes, commune aux tuiles photo et à l'index texte : les
+       colonnes des archives tombent ainsi pile sous celles des photos.
+       minmax(0, 1fr) : une colonne ne s'élargit jamais à cause d'un titre long. */
     .art-grid {
         display: grid;
-        grid-template-columns: 1fr 1fr 1fr;
-        border-left: 1px solid var(--ink);
-        border-right: 1px solid var(--ink);
-        border-bottom: 1px solid var(--ink);
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 28px 18px;
+        list-style: none;
+        margin: 0;
+        padding: 0;
     }
+    .art-grid + .art-grid { margin-top: 36px; }
 
-    /*
-     * .art-card : lien cliquable — toute la carte est le lien.
-     * display:flex + flex-direction:column pour pousser la date en bas.
-     */
-    .art-card {
-        padding: 28px 22px;
+    /* Une entrée = un lien entier (grande zone cliquable), en colonne. */
+    .art-item {
         display: flex;
         flex-direction: column;
-        gap: 14px;
+        height: 100%;
+        color: var(--cafe);
         text-decoration: none;
-        color: var(--ink);
-        background: var(--bg);
     }
 
-    /* Miniature de couverture : ratio 3/2 via padding-bottom */
-    .art-card__thumb {
-        position: relative;
-        width: 100%;
-        padding-bottom: 66.66%; /* ratio 3:2 */
-        overflow: hidden;
-        background: var(--line-soft, #e0e0e0);
+    /* La tuile photo : format 4/3 imposé pour que les quatre tuiles soient
+       identiques quelle que soit la photo envoyée. On annule la hauteur mini
+       de .tile--photo (pensée pour le bento) : ici c'est le ratio qui décide. */
+    .art-item__photo {
+        aspect-ratio: 4 / 3;
+        min-height: 0;
+        margin-bottom: 12px;
+        transition: transform .18s ease;
+    }
+    .art-item:hover .art-item__photo { transform: translateY(-3px); }
+    @media (prefers-reduced-motion: reduce) {
+        .art-item__photo { transition: none; }
+        .art-item:hover .art-item__photo { transform: none; }
     }
 
-    .art-card__thumb img {
-        position: absolute;
-        top: 0; left: 0;
-        width: 100%; height: 100%;
-        object-fit: cover;
-        display: block;
-    }
-
-    /* Placeholder image dans les cards */
-    .art-card__thumb-placeholder {
-        position: absolute;
-        top: 0; left: 0;
-        width: 100%; height: 100%;
+    /* Sous la photo : un filet, l'étiquette mono, puis le titre en capitales. */
+    .art-item__label {
         display: flex;
-        align-items: center;
-        justify-content: center;
-        font-family: var(--mono);
-        font-size: 10px;
-        color: var(--ink-mute, #999);
-        letter-spacing: .06em;
-        text-transform: uppercase;
+        justify-content: space-between;
+        gap: 10px;
+        padding-top: 9px;
+        border-top: 1.5px solid var(--cafe);
+        margin-bottom: 8px;
     }
-
-    /* Catégorie + temps de lecture en mono discret */
-    .art-card__meta {
-        font-family: var(--mono);
-        font-size: 10px;
-        letter-spacing: .08em;
-        text-transform: uppercase;
-        color: var(--ink-mute);
-        margin: 0;
-    }
-
-    /* Titre de la carte en Archivo Black 24px */
-    .art-card__title {
+    .art-item__title {
         font-family: var(--display);
-        font-size: 24px;
-        line-height: 1;
-        letter-spacing: -.01em;
+        font-weight: 800;
+        font-size: clamp(17px, 1.5vw, 21px);
+        line-height: 1.05;
+        letter-spacing: -.02em;
         text-transform: uppercase;
-        color: var(--ink);
         margin: 0;
+        overflow-wrap: break-word;
+        hyphens: manual; -webkit-hyphens: manual; /* pas de césure automatique dans un titre */
     }
+    .art-item:hover .art-item__title { text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: 3px; }
+    /* Chapô : seulement sous les 4 articles avec photo, en texte courant discret. */
+    .art-item__excerpt { font-size: 15px; line-height: 1.4; color: var(--ink-mute); margin: 8px 0 0; }
 
-    /* Extrait court en mono */
-    .art-card__excerpt {
-        font-family: var(--mono);
-        font-size: 13px;
-        line-height: 1.5;
-        color: var(--ink-mute);
-        margin: 0;
-    }
+    /* État vide : une tuile en contour, centrée. */
+    .art-empty { border: 1px solid var(--cafe); border-radius: var(--radius-lg); padding: 48px 28px; text-align: center; }
+    .art-empty p { max-width: 46ch; margin: 12px auto 18px; color: var(--ink-mute); }
 
-    /* Date de publication poussée vers le bas (margin-top:auto) */
-    .art-card__date {
-        font-family: var(--mono);
-        font-size: 10px;
-        letter-spacing: .06em;
-        text-transform: uppercase;
-        color: var(--ink-mute);
-        margin-top: auto;
-    }
-
-    /* ── État vide ───────────────────────────────────────────────────────────── */
-
-    .art-empty {
-        border: 1px solid var(--ink);
-        padding: 64px 48px;
-        text-align: center;
-        margin-top: 32px;
-    }
-
-    .art-empty__title {
-        font-family: var(--display);
-        font-size: 28px;
-        text-transform: uppercase;
-        color: var(--ink);
-        margin: 0 0 12px;
-    }
-
-    .art-empty__sub {
-        font-family: var(--mono);
-        font-size: 12px;
-        letter-spacing: .08em;
-        color: var(--ink-mute);
-        margin: 0 0 24px;
-    }
-
-    /* ── Bouton admin ────────────────────────────────────────────────────────── */
-
-    .art-btn-new {
-        display: inline-flex;
-        align-items: center;
-        gap: 8px;
-        padding: var(--btn-padding, 10px 18px);
-        background: var(--btn-primary-bg, var(--accent));
-        color: var(--btn-primary-color, var(--ink));
-        border: 1px solid var(--ink);
-        font-family: var(--mono);
-        font-size: var(--btn-font-size, 11px);
-        font-weight: 700;
-        letter-spacing: .1em;
-        text-transform: uppercase;
-        text-decoration: none;
-        border-radius: 0;
-        transition: background var(--transition-fast, .15s), color var(--transition-fast, .15s);
-    }
-    .art-btn-new:hover {
-        background: var(--ink);
-        color: var(--accent);
-    }
-
-    /* ── Responsive ─────────────────────────────────────────────────────────── */
-
-    @media (max-width: 900px) {
-        /* La UNE passe en colonne unique : image au-dessus, texte en dessous */
-        .art-une {
-            grid-template-columns: 1fr;
-        }
-        .art-une__cover { order: -1; }
-        .art-une__cover img,
-        .art-une__placeholder { min-height: 240px; }
-
-        /* Grille 3 colonnes -> 2 colonnes sur tablette */
-        .art-grid { grid-template-columns: 1fr 1fr; }
-    }
-
-    @media (max-width: 600px) {
-        /* .art-header__title supprime (remplace par le hero photo) */
-
-        /* Grille 2 -> 1 colonne sur mobile */
-        .art-grid { grid-template-columns: 1fr; }
-
-        .art-une__title { font-size: 40px; }
-        .art-une__excerpt { font-size: 18px; }
-    }
+    /* Tablette : 2 colonnes. Mobile : tout s'empile. */
+    @media (max-width: 1023px) { .art-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (max-width: 599px)  { .art-grid { grid-template-columns: minmax(0, 1fr); gap: 24px; } }
 </style>
 {% endblock %}
 
 {% block content %}
 
-{#
-   ── HERO PHOTO ─────────────────────────────────────────────────────────────
-   Remplace l'ancien <header class="art-header"> (eyebrow + titre deux lignes
-   + bouton admin).
-   Le titre "ON ECRIT. VOUS LISEZ." reprend le contenu existant ("On écrit.
-   Vous lisez.") en majuscules (le CSS .page-hero__title force text-transform:
-   uppercase, donc la casse de la source n'importe pas).
-   Le sous-titre reprend l'eyebrow "Le journal de Bazaart" augmente d'un
-   complement descriptif.
-   Le bouton admin "Ecrire un article" est repositionne juste apres le hero.
-#}
-{% include '_page_hero.html.twig' with {
-    image:    'images/hero-blog.jpg',
-    title:    'Blog',
-    subtitle: 'Le journal de Bazaart : actualités, portraits et textes de la diaspora afro-atlantique.'
-} only %}
-
-{#
-   Bouton "Ecrire un article +" : visible uniquement pour les admins.
-   Repositionne sous le hero, aligne a droite.
-   La publication est admin-only en V1 (decision produit).
-#}
+{# ── EN-TÊTE PLEIN PIMENT ─────────────────────────────────────────────────────
+   Le bouton « Écrire un article » n'existe que pour les admins (la publication
+   est réservée aux admins en V1) : il passe dans le paramètre `actions` de
+   l'en-tête, en pilule pleine. Pour les autres, le tableau reste vide. #}
+{% set heroActions = [] %}
 {% if is_granted('ROLE_ADMIN') %}
-    {# Barre d'action sous le hero : CTA aligné à droite via .hero-action-bar (page-hero.css) #}
-    <div class="hero-action-bar">
-        <a href="{{ path('app_article_new') }}" class="art-btn-new">
-            + Écrire un article
-        </a>
-    </div>
+    {% set heroActions = [{ label: '+ Écrire un article', url: path('app_article_new'), solid: true }] %}
 {% endif %}
-
-{# ── Contenu ─────────────────────────────────────────────────────────────────── #}
+{% include '_page_hero.html.twig' with {
+    title_html: 'LE <em>média</em>',
+    eyebrow:    'Le journal de BazaArt',
+    subtitle:   'Actualités, portraits et textes de la diaspora afro-atlantique.',
+    actions:    heroActions
+} only %}
 
 {% if articles|length > 0 %}
 
-    {# ─ Article à la UNE ─────────────────────────────────────────────────────── #}
-    {#
-        Premier article en format "affiche de presse" :
-        grille 2 colonnes avec fond encre à gauche et image à droite.
-        Toute la zone gauche est un lien cliquable vers l'article.
-    #}
-    <div class="art-une">
-
-        {# Colonne gauche : corps éditorial, fond encre #}
-        <a href="{{ path('app_article_show', {slug: articles[0].slug}) }}" class="art-une__body">
-
-            {# Partie haute : badge + titre + excerpt #}
-            <div class="art-une__top">
-
-                {# Badge "A LA UNE" en lime #}
-                <span class="art-une__badge">
-                    <span aria-hidden="true">&#9733;</span> {# ★ étoile unicode #}
-                    A la une
-                </span>
-
-                {# Titre en Archivo Black 64px #}
-                <h2 class="art-une__title">{{ articles[0].title }}</h2>
-
-                {# Excerpt (accroche) en Instrument Serif italic, si disponible #}
-                {% if articles[0].excerpt|default('') != '' %}
-                    <p class="art-une__excerpt">{{ articles[0].excerpt }}</p>
-                {% endif %}
-
-            </div>
-
-            {# Partie basse : date de publication #}
-            {# readingTime et category absents de l'entité Article en V1 - prévu V2 #}
-            <p class="art-une__meta">
-                {{ articles[0].publishedAt|date("d M Y")|upper }}
-            </p>
-
-        </a>
-
-        {# Colonne droite : image de couverture pleine cellule #}
-        <div class="art-une__cover">
-            {% if articles[0].coverImagePath %}
-                <img src="{{ asset(articles[0].coverImagePath) }}"
-                     alt="{{ articles[0].title }}">
-            {% else %}
-                {# Placeholder hachuré si pas d'image #}
-                <div class="art-une__placeholder">
-                    Image de couverture
-                </div>
-            {% endif %}
-        </div>
-
+    {# Compteur visible, en mono (comme « 42 doses » sur la maquette). #}
+    <div class="index-head">
+        <span>Les derniers articles</span>
+        <span>{{ articles|length }} article{{ articles|length > 1 ? 's' : '' }}</span>
     </div>
 
-    {# ─ Grille 3 colonnes — articles suivants ────────────────────────────────── #}
-    {#
-        On saute le premier article (déjà affiché en UNE) avec |slice(1).
-        Chaque carte est un lien <a> complet pour maximiser la zone cliquable.
-    #}
-    {% if articles|slice(1)|length > 0 %}
-        <div class="art-grid" role="list" aria-label="Autres articles">
+    {# ── LES 4 DERNIERS ARTICLES : une tuile photo + filet, date, titre ─────────
+       Règle du kit : jamais de texte posé sur la photo, le titre est DESSOUS.
+       Sans image de couverture, la tuile est un aplat d'une couleur du kit ;
+       on fait tourner 4 couleurs avec cycle() pour que la rangée reste vivante. #}
+    {% set fallbackSpaces = ['evenements', 'opportunites', 'forum', 'accompagnement'] %}
+    <ul class="art-grid" aria-label="Derniers articles">
+        {% for article in articles|slice(0, 4) %}
+            <li>
+                <a href="{{ path('app_article_show', {slug: article.slug}) }}" class="art-item">
+                    {% if article.coverImagePath %}
+                        {# alt vide : la photo est décorative ici, le titre juste
+                           dessous nomme déjà le lien (évite la répétition au lecteur d'écran). #}
+                        <div class="tile tile--photo art-item__photo">
+                            <img src="{{ asset(article.coverImagePath) }}" alt="" loading="lazy">
+                        </div>
+                    {% else %}
+                        <div class="tile art-item__photo" data-space="{{ cycle(fallbackSpaces, loop.index0) }}" aria-hidden="true"></div>
+                    {% endif %}
 
-            {% for article in articles|slice(1) %}
-                {#
-                    i = index 0-based à l'intérieur de la grille 3 colonnes.
-                    Utilisé pour calculer :
-                      - border-right : présente si ce n'est pas la dernière colonne (i % 3 < 2)
-                      - border-top : présente à partir de la 2e rangée (i >= 3)
-                #}
-                {% set i = loop.index0 %}
-
-                <a href="{{ path('app_article_show', {slug: article.slug}) }}"
-                   class="art-card"
-                   role="listitem"
-                   style="
-                       {% if (i % 3) < 2 %}border-right: 1px solid var(--ink);{% endif %}
-                       {% if i >= 3 %}border-top: 1px solid var(--ink);{% endif %}
-                   ">
-
-                    {# Miniature : ratio 3/2 via padding-bottom, position relative #}
-                    <div class="art-card__thumb">
-                        {% if article.coverImagePath %}
-                            <img src="{{ asset(article.coverImagePath) }}"
-                                 alt="{{ article.title }}">
-                        {% else %}
-                            <div class="art-card__thumb-placeholder">
-                                Image
-                            </div>
-                        {% endif %}
-                    </div>
-
-                    {# Date de publication en mono (readingTime et category absents de l'entité V1) #}
-                    <p class="art-card__meta">
-                        {{ article.publishedAt|date("d M Y")|upper }}
-                    </p>
-
-                    {# Titre en Archivo Black 24px #}
-                    <h3 class="art-card__title">{{ article.title }}</h3>
-
-                    {# Excerpt tronqué à 100 caractères en mono #}
-                    <p class="art-card__excerpt">
-                        {{- article.excerpt|default('')|slice(0, 100) -}}
-                        {%- if article.excerpt|default('')|length > 100 %}...{% endif %}
-                    </p>
-
-                    {# Date de publication poussée vers le bas #}
-                    <time class="art-card__date"
-                          datetime="{{ article.publishedAt|date('Y-m-d') }}">
-                        {{ article.publishedAt|date("d M Y") }}
-                    </time>
-
+                    <span class="kit-label art-item__label">
+                        <time datetime="{{ article.publishedAt|date('Y-m-d') }}">{{ article.publishedAt|date('d.m.Y') }}</time>
+                    </span>
+                    <h2 class="art-item__title">{{ article.title }}</h2>
+                    {% if article.excerpt|default('') != '' %}
+                        <p class="art-item__excerpt">
+                            {{- article.excerpt|slice(0, 110) -}}
+                            {%- if article.excerpt|length > 110 %}…{% endif -%}
+                        </p>
+                    {% endif %}
                 </a>
+            </li>
+        {% endfor %}
+    </ul>
 
+    {# ── LES ARCHIVES : index texte (filet, date mono, titre), sans photo ─────── #}
+    {% if articles|slice(4)|length > 0 %}
+        <ul class="art-grid" aria-label="Articles précédents">
+            {% for article in articles|slice(4) %}
+                <li>
+                    <a href="{{ path('app_article_show', {slug: article.slug}) }}" class="art-item">
+                        <span class="kit-label art-item__label">
+                            <time datetime="{{ article.publishedAt|date('Y-m-d') }}">{{ article.publishedAt|date('d.m.Y') }}</time>
+                        </span>
+                        <h2 class="art-item__title">{{ article.title }}</h2>
+                    </a>
+                </li>
             {% endfor %}
-
-        </div>
+        </ul>
     {% endif %}
 
 {% else %}
 
-    {# ─ État vide : aucun article publié ─────────────────────────────────────── #}
+    {# ── ÉTAT VIDE : aucun article publié ────────────────────────────────────── #}
     <div class="art-empty">
-        <p class="art-empty__title">Aucun article pour l'instant</p>
-        <p class="art-empty__sub">Les analyses et ressources arrivent bientot</p>
+        <h2 class="kit-title kit-title--sm">Aucun article <em>pour l'instant</em></h2>
+        <p>Les analyses et ressources arrivent bientôt.</p>
         {% if is_granted('ROLE_ADMIN') %}
-            <a href="{{ path('app_article_new') }}" class="art-btn-new">
-                Ecrire le premier article
-            </a>
+            <a href="{{ path('app_article_new') }}" class="pill pill--solid pill--lg">Écrire le premier article</a>
         {% endif %}
     </div>
 

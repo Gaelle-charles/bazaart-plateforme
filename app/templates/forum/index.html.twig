@@ -1,791 +1,289 @@
 {% extends 'base_app.html.twig' %}
 
+{#
+ # forum/index.html.twig — Accueil du forum
+ #
+ # Design : kit du site, annexe C « Forum & Lives » de la vision du site
+ #   (« bento pour les catégories, index pour les discussions ») :
+ #   01 En-tête plein Lavande, encre Prune, picto chaise (_page_hero)
+ #   02 « + Nouveau sujet » en pilule pleine Prune, DANS l'en-tête
+ #   03 Catégories en bento : une tuile par catégorie, chacune une couleur du kit
+ #   04 (Le prochain live en tuile Prune : NON affiché ici, le contrôleur ne
+ #       transmet pas de live à ce gabarit. On n'invente pas de donnée.)
+ #   05 « Derniers sujets » en lignes d'index : catégorie, titre, réponses, date
+ #
+ # Variables (ForumController::index) : categories, threads (20 plus récents).
+ # Convention de nommage : préfixe « .fi- » (forum-index) pour le CSS propre à la page.
+ # Toutes les briques (.tile, .bento, .pill, .index-row…) viennent de bazaart-kit.css.
+ #}
+
 {% block title %}Forum de la communauté — BazaArt{% endblock %}
 {% block page_title %}Forum{% endblock %}
 
 {% block stylesheets %}
 {{ parent() }}
-{#
-    Styles spécifiques à la page index du forum.
-    Convention de nommage : préfixe ".fi-" (forum-index) pour éviter
-    toute collision avec les classes d'autres pages du module forum.
-
-    Thème Street :
-    - Fond principal  : var(--bg)      = #F2EFE6
-    - Fond alternatif : var(--bg-alt)  (légèrement plus sombre)
-    - Encre           : var(--ink)     = #0D0D0D
-    - Encre atténuée  : var(--ink-mute)
-    - Séparateur doux : var(--line-soft)
-    - Accent lime     : var(--accent)  = #FFCB10
-    - Accent orange   : var(--accent-2) = #F62B1C
-    - Display         : var(--display) = "Archivo Black"
-    - Corps           : var(--body)    = "Space Grotesk"
-    - Monospace       : var(--mono)    = "JetBrains Mono"
-    - Border-radius   : 0 partout (style affiche / street art)
-    - Pas d'ombres
-#}
 <style>
-
-    /* ══════════════════════════════════════════════════════════════
-       RESET CRITIQUE — attribut HTML `hidden`
-       Sans cette règle, `.fi-composer__form-area { display: flex }`
-       écrase l'attribut `hidden` (priorité CSS > user-agent stylesheet).
-       Résultat sans fix : le formulaire et les boutons "open-only"
-       sont toujours visibles, le JS de toggle ne peut pas les cacher.
-       `!important` ici est intentionnel et justifié : c'est un reset
-       de comportement natif HTML, pas un raccourci.
-    ══════════════════════════════════════════════════════════════ */
+    /* RESET CRITIQUE — attribut HTML `hidden`.
+       Sans cette règle, `.fi-composer__form-area { display: flex }` écrase l'attribut
+       `hidden` (une règle d'auteur passe avant la feuille du navigateur) : le
+       formulaire resterait visible et le JS ne pourrait plus le replier.
+       `!important` est ici voulu : on rétablit un comportement natif du HTML. */
     [hidden] { display: none !important; }
 
-    /* ══════════════════════════════════════════════════════════════
-       RESET ET BASE
-       Appliqués à tous les éléments du module .fi-*
-    ══════════════════════════════════════════════════════════════ */
-
-    .fi-wrapper {
-        /* Conteneur global — pas de padding propre, géré par le layout parent */
-        width: 100%;
-    }
-
-    /* ══════════════════════════════════════════════════════════════
-       TAB BAR
-       Flex horizontal collé, fond --bg-alt, séparateurs fins.
-       Le JS vanilla gère uniquement le style de l'onglet actif.
-       En V1 : pas de filtrage de contenu, juste un feedback visuel.
-    ══════════════════════════════════════════════════════════════ */
-
-    .fi-tabs {
-        border-bottom: 1px solid var(--ink);
-        background: var(--bg-alt);
-        display: flex;
-        overflow-x: auto; /* défilement horizontal sur petits écrans */
-        scrollbar-width: none; /* Firefox */
-        margin-bottom: 0;
-    }
-    .fi-tabs::-webkit-scrollbar {
-        display: none; /* Chrome/Safari */
-    }
-
-    /* Chaque onglet : bouton plat sans fond par défaut */
-    .fi-tab {
-        padding: 14px 18px;
-        border: none;
-        border-right: 1px solid var(--line-soft);
-        background: transparent;
-        color: var(--ink);
-        font-family: var(--body);
-        font-size: 12px;
-        font-weight: 700;
-        letter-spacing: .04em;
-        text-transform: uppercase;
-        cursor: pointer;
-        white-space: nowrap;
-        flex-shrink: 0;
-        transition: background var(--transition-fast), color var(--transition-fast);
-    }
-    .fi-tab:last-child {
-        border-right: none;
-    }
-    .fi-tab:hover:not(.fi-tab--active) {
-        background: var(--ink);
-        color: var(--bg);
-    }
-
-    /* Onglet actif : fond encre, texte accent lime */
-    .fi-tab--active {
-        background: var(--ink);
-        color: var(--accent);
-    }
-
-    /* ══════════════════════════════════════════════════════════════
-       GRILLE 3 COLONNES
-       .85fr (catégories) | 2.2fr (feed) | .95fr (sidebar)
-       Passage en colonne unique sous 900px.
-    ══════════════════════════════════════════════════════════════ */
-
-    .fi-grid {
+    /* ── 03 · BENTO DES CATÉGORIES ────────────────────────────────────────────
+       auto-fit : la grille calcule seule le nombre de colonnes selon le nombre
+       de catégories réelles (5 aujourd'hui → 5 tuiles sur une rangée en grand
+       écran, 2 par rangée sur tablette, 1 sur mobile). Pas de « trou » si une
+       catégorie est ajoutée ou retirée par l'admin. */
+    .fi-bento {
         display: grid;
-        grid-template-columns: .85fr 2.2fr .95fr;
-        gap: 24px;
-        padding-top: 24px;
-        padding-bottom: 64px;
-        align-items: start; /* les colonnes ne s'étirent pas mutuellement */
-    }
-
-    /* ══════════════════════════════════════════════════════════════
-       COLONNE GAUCHE — CATEGORIES
-       Sticky pour rester visible au scroll.
-    ══════════════════════════════════════════════════════════════ */
-
-    .fi-col-cats {
-        position: sticky;
-        top: 80px;
-    }
-
-    /* Boite catégories : bord encre, pas de rayon */
-    .fi-cats-box {
-        border: 1px solid var(--ink);
-        overflow: hidden; /* le header interne sort dans les bords */
-    }
-
-    /* En-tête de la boite catégories : fond encre, texte accent mono */
-    .fi-cats-box__header {
-        padding: 14px 16px;
-        background: var(--ink);
-        color: var(--accent);
-        font-family: var(--mono);
-        font-size: 10px;
-        font-weight: 700;
-        letter-spacing: .12em;
-        text-transform: uppercase;
-    }
-
-    /* Chaque lien de catégorie : flex, séparateur bas, hover fond alt */
-    .fi-cat-link {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        padding: 10px 16px;
-        border-bottom: 1px solid var(--line-soft);
-        background: transparent;
-        color: var(--ink);
-        text-decoration: none;
-        font-size: 13px;
-        font-family: var(--body);
-        transition: background var(--transition-fast);
-    }
-    .fi-cat-link:last-child {
-        border-bottom: none;
-    }
-    .fi-cat-link:hover {
-        background: var(--bg-alt);
-    }
-
-    /* Compteur de threads en mono discret */
-    .fi-cat-link__count {
-        font-family: var(--mono);
-        font-size: 11px;
-        color: var(--ink-mute);
-        flex-shrink: 0;
-        margin-left: 8px;
-    }
-
-    /* ══════════════════════════════════════════════════════════════
-       COLONNE CENTRALE — FEED DE THREADS
-    ══════════════════════════════════════════════════════════════ */
-
-    /* Avatar initiales : carré lime, texte encre, mono gras */
-    .fi-composer__avatar {
-        width: 36px;
-        height: 36px;
-        min-width: 36px;
-        background: var(--accent);
-        color: var(--ink);
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        font-family: var(--mono);
-        font-size: 14px;
-        font-weight: 700;
-    }
-
-    /* Placeholder textuel grisé */
-    .fi-composer__placeholder {
-        flex: 1;
-        font-family: var(--body);
-        font-size: 14px;
-        color: var(--ink-mute);
-    }
-
-    /* Groupe de boutons du compositeur */
-    .fi-composer__actions {
-        display: flex;
-        gap: 8px;
-        flex-shrink: 0;
-    }
-
-    /* Liste des threads : pas d'espacement entre les cartes */
-    .fi-thread-list {
-        display: flex;
-        flex-direction: column;
-    }
-
-    /* Carte thread : lien cliquable, grille 2 colonnes */
-    .fi-thread-card {
-        display: grid;
-        grid-template-columns: 56px 1fr;
-        border: 1px solid var(--ink);
-        /* On écrase la border-top pour les cartes qui ne sont pas les premières
-           → gérée par .fi-thread-card--first en Twig (loop.first) */
-        border-top: 0;
-        text-decoration: none;
-        color: var(--ink);
-        transition: background var(--transition-fast);
-    }
-    /* La première carte garde sa border-top pour fermer le bloc en haut */
-    .fi-thread-card--first {
-        border-top: 1px solid var(--ink);
-    }
-
-    /* Rail de vote à gauche : fond alt, flèches + compteur */
-    .fi-thread-card__vote {
-        background: var(--bg-alt);
-        border-right: 1px solid var(--line-soft);
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        justify-content: center;
-        padding: 14px 0;
-        gap: 4px;
-    }
-
-    /* Flèches de vote — caractères Unicode */
-    .fi-vote-arrow {
-        font-size: 12px;
-        color: var(--ink-mute);
-        line-height: 1;
-        user-select: none;
-    }
-    .fi-vote-arrow--down {
-        opacity: .3;
-    }
-
-    /* Compteur numérique en Archivo Black */
-    .fi-vote-count {
-        font-family: var(--display);
-        font-size: 18px;
-        line-height: 1;
-        color: var(--ink);
-    }
-
-    /* Contenu principal du thread : méta + titre + extrait */
-    .fi-thread-card__body {
-        padding: 14px 18px;
-        transition: background var(--transition-fast);
-    }
-    .fi-thread-card:hover .fi-thread-card__body {
-        /* Hover uniquement sur la partie textuelle, le rail reste neutre */
-        background: var(--bg-alt);
-    }
-
-    /* Ligne de méta : auteur, date, badge catégorie — mono discret */
-    .fi-thread-card__meta {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        margin-bottom: 6px;
-        flex-wrap: wrap;
-    }
-    .fi-thread-card__meta-item {
-        font-family: var(--mono);
-        font-size: 10px;
-        color: var(--ink-mute);
-        letter-spacing: .04em;
-    }
-
-    /* Badge catégorie : chip bord encre, mono 9px */
-    .fi-cat-chip {
-        display: inline-block;
-        padding: 2px 7px;
-        border: 1px solid var(--ink);
-        font-family: var(--mono);
-        font-size: 9px;
-        font-weight: 700;
-        letter-spacing: .06em;
-        text-transform: uppercase;
-        color: var(--ink);
-        line-height: 1.6;
-    }
-
-    /* Titre du thread en Archivo Black */
-    .fi-thread-card__title {
-        font-family: var(--display);
-        font-size: clamp(17px, 4vw, 22px); /* adaptatif sur mobile */
-        line-height: 1.1;
-        margin: 0 0 6px;
-        text-transform: none;
-        color: var(--ink);
-        word-break: break-word;       /* casse les mots sans espaces (URLs, hashtags) */
-        overflow-wrap: break-word;
-    }
-
-    /* Extrait du contenu : mono discret, tronqué */
-    .fi-thread-card__excerpt {
-        font-family: var(--mono);
-        font-size: 13.5px;
-        color: var(--ink-mute);
-        margin: 0 0 8px;
-        line-height: 1.5;
-    }
-
-    /* Vignette d'image jointe dans le feed — petite, bords francs */
-    .fi-thread-card__thumb {
-        margin: 0 0 10px;
-    }
-    .fi-thread-card__thumb img {
-        display: block;
-        max-width: min(220px, 100%); /* ne dépasse jamais la largeur du conteneur sur mobile */
-        max-height: 140px;
-        width: auto;
-        height: auto;
-        object-fit: cover;
-        border: 1px solid var(--ink);
-    }
-
-    /* Ligne méta basse : nb réponses, vues */
-    .fi-thread-card__stats {
-        font-family: var(--mono);
-        font-size: 11px;
-        color: var(--ink-mute);
-    }
-
-    /* Message "état vide" si aucun thread n'est disponible dans aucune catégorie */
-    .fi-feed-empty {
-        padding: 60px 24px;
-        text-align: center;
-        border: 1px dashed var(--ink);
-        font-family: var(--display);
-        font-size: 24px;
-        text-transform: uppercase;
-        color: var(--ink-mute);
-    }
-
-    /* ══════════════════════════════════════════════════════════════
-       COLONNE DROITE — SIDEBAR
-       Sticky, même offset que la colonne catégories.
-    ══════════════════════════════════════════════════════════════ */
-
-    .fi-col-sidebar {
-        position: sticky;
-        top: 80px;
-        display: flex;
-        flex-direction: column;
-        gap: 16px;
-    }
-
-    /* Bloc "Règle de base" : fond accent lime */
-    .fi-sidebar-rule {
-        background: var(--accent);
-        border: 1px solid var(--ink);
-        padding: 16px;
-    }
-    .fi-sidebar-rule__label {
-        font-family: var(--mono);
-        font-size: 10px;
-        font-weight: 700;
-        letter-spacing: .12em;
-        text-transform: uppercase;
-        color: var(--ink);
-        margin-bottom: 8px;
-    }
-    .fi-sidebar-rule__text {
-        font-size: 18px;
-        font-style: italic;
-        color: var(--ink);
-        line-height: 1.4;
-        margin: 0;
-    }
-
-    /* Bloc "Hot du jour" et "Lives à venir" : structure identique */
-    .fi-sidebar-block {
-        border: 1px solid var(--ink);
-        overflow: hidden;
-    }
-    .fi-sidebar-block__header {
-        padding: 12px 16px;
-        border-bottom: 1px solid var(--ink);
-        font-family: var(--mono);
-        font-size: 10px;
-        font-weight: 700;
-        letter-spacing: .12em;
-        text-transform: uppercase;
-        color: var(--ink);
-    }
-
-    /* Chaque item "hot" : lien vers le thread */
-    .fi-hot-item {
-        display: block;
-        padding: 12px 16px;
-        border-bottom: 1px solid var(--line-soft);
-        text-decoration: none;
-        color: var(--ink);
-        transition: background var(--transition-fast);
-    }
-    .fi-hot-item:last-child {
-        border-bottom: none;
-    }
-    .fi-hot-item:hover {
-        background: var(--bg-alt);
-    }
-    .fi-hot-item__title {
-        font-family: var(--body);
-        font-size: 13px;
-        font-weight: 600;
-        margin-bottom: 4px;
-        line-height: 1.3;
-    }
-    .fi-hot-item__meta {
-        font-family: var(--mono);
-        font-size: 10px;
-        color: var(--ink-mute);
-    }
-
-    /* Placeholder "aucun live" */
-    .fi-sidebar-empty {
-        padding: 16px;
-        font-family: var(--mono);
-        font-size: 11px;
-        color: var(--ink-mute);
-        letter-spacing: .04em;
-    }
-
-    /* ══════════════════════════════════════════════════════════════
-       COMPOSITEUR — ELEMENTS PARTAGÉS REPLIÉ / ÉTENDU
-       .fi-composer__select : select de catégorie dans la barre repliée
-       (état replié — la version étendue utilise .fi-composer__cat-select).
-    ══════════════════════════════════════════════════════════════ */
-
-    /* Select de catégorie dans la barre repliée */
-    .fi-composer__select {
-        padding: 6px 10px;
-        border: 1px solid var(--ink);
-        border-radius: 0;
-        background: var(--bg);
-        color: var(--ink);
-        font-family: var(--mono);
-        font-size: 11px;
-        cursor: pointer;
-        appearance: none;
-        -webkit-appearance: none;
-    }
-
-    /* ══════════════════════════════════════════════════════════════
-       COMPOSITEUR — BARRE SUPERIEURE
-       La barre top-bar est toujours visible : avatar + éléments
-       qui changent selon l'état replié/étendu du compositeur.
-    ══════════════════════════════════════════════════════════════ */
-
-    /*
-     * On remplace display:flex sur .fi-composer par un display:block,
-     * et on met le flex sur .fi-composer__top-bar pour garder la
-     * mise en page en ligne dans l'état replié.
-     */
-    .fi-composer {
-        display: block;    /* override du flex précédent */
-        padding: 14px 16px;
-        background: var(--bg-alt);
-        border: 1px solid var(--ink);
-        margin-bottom: 16px;
-    }
-
-    /* Ligne horizontale : avatar + placeholder/label + actions */
-    .fi-composer__top-bar {
-        display: flex;
-        align-items: center;
+        grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
         gap: 14px;
+        margin-bottom: 44px;
     }
+    .fi-bento .tile { min-height: 150px; justify-content: space-between; }
+    /* Le titre de tuile du kit est prévu pour de grandes tuiles : on le réduit un
+       peu, sinon « COLLABORATIONS » déborderait d'une tuile étroite. */
+    .fi-bento .tile__title { font-size: clamp(20px, 1.75vw, 26px); line-height: 1; overflow-wrap: anywhere; }
+    .fi-bento .tile__title em { display: block; font-size: 1.12em; }
 
-    /* Label affiché en mode étendu à la place du placeholder */
-    .fi-composer__open-label {
-        flex: 1;
-        font-family: var(--mono);
-        font-size: 11px;
-        letter-spacing: .08em;
-        text-transform: uppercase;
-        color: var(--ink-mute);
+    /* ── MISE EN PAGE : la liste des sujets + une colonne d'à-côtés ────────── */
+    .fi-layout {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 300px;
+        gap: 40px;
+        align-items: start;
+        padding-bottom: 32px;
     }
+    .fi-aside { display: flex; flex-direction: column; gap: 14px; position: sticky; top: 84px; }
 
-    /* ══════════════════════════════════════════════════════════════
-       COMPOSITEUR — ZONE FORMULAIRE (etat etendu)
-       Cachée par défaut via l'attribut HTML `hidden`.
-       Quand JS retire `hidden`, le display CSS reprend la main.
-    ══════════════════════════════════════════════════════════════ */
+    /* ── FILTRES EN PILULES ───────────────────────────────────────────────────
+       Le script en bas de page ajoute/retire .fi-tab--active : on lui donne
+       l'apparence de la pilule pleine du kit. */
+    .fi-tabs { display: flex; flex-wrap: wrap; gap: 6px; }
+    .fi-tab--active, .fi-tab--active:hover { background: var(--cafe); border-color: var(--cafe); color: var(--papier); }
 
-    /* Conteneur flex colonne du formulaire étendu */
-    .fi-composer__form-area {
-        display: flex;          /* actif uniquement quand `hidden` est absent */
-        flex-direction: column;
-        gap: 10px;
-        margin-top: 12px;
-        padding-top: 12px;
-        border-top: 1px solid var(--line-soft);
+    /* ── COMPOSITEUR RAPIDE ───────────────────────────────────────────────────
+       Une carte Papier foncé (pas de blanc pur), coins 16 px. */
+    .fi-composer {
+        padding: 14px 16px;
+        background: var(--papier-2);
+        border-radius: var(--radius-md);
+        margin-bottom: 22px;
     }
+    .fi-composer__top-bar { display: flex; align-items: center; gap: 14px; }
+    /* Avatar : rond aux couleurs de l'espace (Lavande / encre Prune). */
+    .fi-composer__avatar {
+        width: 38px; height: 38px; flex-shrink: 0;
+        border-radius: 50%;
+        background: var(--lavande); color: var(--prune);
+        display: grid; place-items: center;
+        font-family: var(--mono); font-size: 13px; font-weight: 700;
+    }
+    /* Le « faux champ » cliquable : c'est un <button>, on retire son habillage natif. */
+    .fi-composer__placeholder {
+        flex: 1; min-width: 0;
+        padding: 0; border: 0; background: none;
+        text-align: left; cursor: pointer;
+        font-family: var(--body); font-size: 16px; color: var(--ink-mute);
+    }
+    .fi-composer__open-label { flex: 1; font-family: var(--mono); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-mute); }
 
-    /* Ligne catégorie + bouton Publier */
-    .fi-composer__form-top {
-        display: flex;
-        align-items: center;
-        gap: 10px;
-    }
-
-    /* Select catégorie dans le formulaire étendu */
-    .fi-composer__cat-select {
-        flex: 1;
-        padding: 8px 10px;
-        border: 1px solid var(--ink);
-        border-radius: 0;
-        background: #fff;   /* blanc pour se distinguer du fond beige var(--bg) */
-        color: var(--ink);
-        font-family: var(--mono);
-        font-size: 11px;
-        appearance: none;
-        -webkit-appearance: none;
-        cursor: pointer;
-    }
-    .fi-composer__cat-select:focus {
-        outline: 2px solid var(--accent);
-        outline-offset: -2px;
-    }
-    /* Couleur atténuée pour l'option placeholder "Choisissez votre categorie" */
-    .fi-composer__cat-select option[value=""] {
-        color: var(--ink-mute);
-    }
-
-    /* Champ titre — gras, texte encre, fond blanc */
-    .fi-composer__input {
-        width: 100%;
-        padding: 10px 12px;
-        border: 1px solid var(--ink);
-        border-radius: 0;
-        background: #fff;   /* blanc pour se distinguer du fond beige */
-        color: var(--ink);
-        font-family: var(--body);
-        font-size: 15px;
-        font-weight: 600;
-        box-sizing: border-box;
-    }
-    .fi-composer__input::placeholder {
-        color: var(--ink-mute);
-        font-weight: 400;
-    }
-    .fi-composer__input:focus {
-        outline: 2px solid var(--accent);
-        outline-offset: -2px;
-    }
-
-    /* Zone de texte contenu — fond blanc */
-    .fi-composer__textarea {
-        width: 100%;
-        min-height: 110px;
-        padding: 10px 12px;
-        border: 1px solid var(--ink);
-        border-radius: 0;
-        background: #fff;   /* blanc pour se distinguer du fond beige */
-        color: var(--ink);
-        font-family: var(--body);
-        font-size: 14px;
-        resize: vertical;
-        box-sizing: border-box;
-        line-height: 1.6;
-    }
-    .fi-composer__textarea::placeholder {
-        color: var(--ink-mute);
-    }
-    .fi-composer__textarea:focus {
-        outline: 2px solid var(--accent);
-        outline-offset: -2px;
-    }
-
-    /* Champ image optionnel du compositeur — discret, cohérent avec le thème Street */
-    .fi-composer__file-label {
-        display: block;
-        margin-top: 10px;
-        margin-bottom: 6px;
-        font-family: var(--mono);
-        font-size: 10px;
-        letter-spacing: .04em;
-        text-transform: uppercase;
-        color: var(--ink-mute);
-    }
+    /* Zone formulaire (état étendu) : `hidden` par défaut, le JS le retire. */
+    .fi-composer__form-area { display: flex; flex-direction: column; gap: 10px; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line-soft); }
+    .fi-composer__form-area form { display: flex; flex-direction: column; gap: 10px; }
+    .fi-composer__form-top { display: flex; align-items: center; gap: 10px; }
+    .fi-composer__cat-select,
+    .fi-composer__input,
+    .fi-composer__textarea,
     .fi-composer__file {
-        display: block;
-        width: 100%;
-        font-family: var(--mono);
-        font-size: 12px;
-        color: var(--ink);
-        background: #fff;
-        border: 1px solid var(--ink);
-        padding: 8px;
-        box-sizing: border-box;
-        cursor: pointer;
+        width: 100%; box-sizing: border-box;
+        padding: 10px 14px;
+        border: 1px solid var(--cafe); border-radius: var(--radius-sm);
+        background: var(--color-input-bg); color: var(--cafe);
+        font-family: var(--body); font-size: 16px;
     }
+    .fi-composer__cat-select { flex: 1; cursor: pointer; }
+    .fi-composer__input { font-weight: 600; }
+    .fi-composer__input::placeholder { font-weight: 400; color: var(--ink-mute); }
+    .fi-composer__textarea { min-height: 110px; resize: vertical; line-height: 1.5; }
+    .fi-composer__textarea::placeholder { color: var(--ink-mute); }
+    .fi-composer__file-label { margin-top: 4px; font-family: var(--mono); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-mute); }
+    .fi-composer__file { font-family: var(--mono); font-size: 12px; cursor: pointer; }
+    /* Le bouton natif « Choisir un fichier » : en pilule lui aussi. */
     .fi-composer__file::file-selector-button {
-        font-family: var(--body);
-        font-size: 11px;
-        font-weight: 700;
-        letter-spacing: .06em;
-        text-transform: uppercase;
-        color: var(--ink);
-        background: var(--accent);
-        border: 1px solid var(--ink);
-        padding: 6px 12px;
-        margin-right: 12px;
+        margin-right: 12px; padding: 6px 12px;
+        border: 1px solid var(--cafe); border-radius: 999px;
+        background: transparent; color: var(--cafe);
+        font-family: var(--mono); font-size: 11px; letter-spacing: .06em; text-transform: uppercase;
         cursor: pointer;
-        border-radius: 0;
-    }
-    .fi-composer__file:focus-visible {
-        outline: 2px solid var(--accent);
-        outline-offset: 2px;
     }
 
-    /* ══════════════════════════════════════════════════════════════
-       RESPONSIVE
-       Passage en colonne unique sous 900px, 2 colonnes entre 640-900px.
-    ══════════════════════════════════════════════════════════════ */
+    /* ── 05 · LIGNES D'INDEX DES SUJETS ───────────────────────────────────────
+       On part de .index-row (kit) et on fixe nos colonnes :
+       catégorie | titre + extrait | activité | date. */
+    .fi-row { --index-cols: 190px minmax(0, 1fr) 124px 86px; align-items: start; }
+    .fi-row .index-row__type { padding-top: 3px; }
+    .fi-row .index-row__meta { padding-top: 3px; white-space: nowrap; }
+    /* La pastille de couleur reprend l'aplat de l'espace posé en data-space. */
+    .fi-dot { background: var(--space-bg); }
+    .fi-row__title { overflow-wrap: anywhere; }
+    .fi-row__sub { margin: 6px 0 0; font-size: 14px; line-height: 1.4; color: var(--ink-mute); max-width: 68ch; }
+    .fi-row__by { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-top: 8px; font-family: var(--mono); font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-mute); }
+    .fi-row__by .pill { padding: 2px 8px; font-size: 10px; cursor: inherit; }
+    .fi-row__thumb { margin-top: 10px; }
+    .fi-row__thumb img { display: block; max-width: min(200px, 100%); max-height: 130px; width: auto; height: auto; object-fit: cover; border-radius: var(--radius-sm); }
+    /* Mini « vote » : flèche + compteur (en V1 le compteur = nombre de réponses). */
+    .fi-vote-arrow { font-size: 9px; margin-right: 3px; }
+    .fi-vote-count { font-weight: 700; }
 
-    @media (max-width: 900px) {
-        .fi-grid {
-            /* Catégories | Feed (on masque la sidebar) */
-            grid-template-columns: .9fr 2fr;
-        }
-        .fi-col-sidebar {
-            display: none;
-        }
+    .fi-feed-empty { border: 1px solid var(--cafe); border-radius: var(--radius-lg); padding: 44px 24px; text-align: center; }
+
+    /* ── COLONNE D'À-CÔTÉS : règle de base + « hot du jour » ───────────────── */
+    .fi-rule { min-height: 0; padding: 18px 20px; border-radius: var(--radius-md); }
+    .fi-rule__text { font-family: var(--serif); font-style: italic; font-size: 24px; line-height: 1.12; margin: 0; }
+    .fi-hot { border: 1px solid var(--cafe); border-radius: var(--radius-md); padding: 16px 18px 6px; }
+    .fi-hot__list { list-style: none; margin: 10px 0 0; padding: 0; }
+    .fi-hot-item { display: block; padding: 11px 0; border-top: 1px solid var(--line-soft); text-decoration: none; color: var(--cafe); }
+    .fi-hot-item:hover .fi-hot-item__title { text-decoration: underline; text-underline-offset: 3px; }
+    .fi-hot-item__title { font-size: 15px; font-weight: 600; line-height: 1.25; margin-bottom: 4px; }
+    .fi-hot-item__meta, .fi-sidebar-empty { font-family: var(--mono); font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-mute); }
+    .fi-sidebar-empty { padding: 8px 0 12px; }
+
+    /* ── RESPONSIVE ───────────────────────────────────────────────────────── */
+    @media (max-width: 1099px) {
+        /* La colonne d'à-côtés passe SOUS la liste, sur deux colonnes. */
+        .fi-layout { grid-template-columns: minmax(0, 1fr); gap: 32px; }
+        .fi-aside { position: static; display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); align-items: start; }
     }
-
-    @media (max-width: 640px) {
-        /* .fi-header et .fi-title supprimes (remplaces par le hero photo) */
-        .fi-grid {
-            grid-template-columns: 1fr;
-        }
-        .fi-col-cats {
-            position: static; /* annule le sticky sur mobile */
-        }
+    @media (max-width: 767px) {
+        .fi-bento { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-bottom: 32px; }
+        .fi-bento .tile { min-height: 128px; padding: 14px; }
+        .fi-bento .tile__title { font-size: 17px; }
+        /* Ligne d'index repliée : catégorie + date sur le premier étage, puis le
+           titre, puis l'activité. On remet tout sur une seule colonne « large ». */
+        .fi-row { grid-template-columns: minmax(0, 1fr) auto; }
+        .fi-row__main { grid-column: 1 / -1; order: 3; }
+        .fi-row .fi-row__date { grid-column: 2; grid-row: 1; order: 0; text-align: right; }
+        .fi-composer__top-bar { gap: 10px; }
+        .fi-composer__form-top { flex-wrap: wrap; }
     }
-
+    @media (max-width: 420px) {
+        /* Sous 420 px, une seule tuile par rangée : les noms longs respirent. */
+        .fi-bento { grid-template-columns: minmax(0, 1fr); }
+        .fi-bento .tile { min-height: 0; gap: 18px; }
+    }
 </style>
 {% endblock %}
 
 {% block content %}
 
-<div class="fi-wrapper">
-
 {#
-   ── HERO PHOTO ─────────────────────────────────────────────────────────────
-   Remplace l'ancien .fi-header (eyebrow + titre geant + boutons CTA en ligne).
-   Le titre "ON SE PARLE." est conserve tel quel (texte existant).
-   Le sous-titre resume en une phrase l'espace communautaire du forum.
-   Le bouton "Nouveau post" est repositionne juste apres le hero.
+    COULEUR DE CHAQUE CATÉGORIE
+    « Catégories en bento, chacune avec une couleur du kit. » On pioche dans les
+    aplats du kit selon la position de la catégorie (orderPosition, réglée par
+    l'admin) : la même catégorie garde ainsi la même couleur sur l'index, sur sa
+    page et sur ses sujets. Le Lavande (forum) et le Prune (lives) sont réservés
+    à l'en-tête et au direct, on ne les réutilise pas ici.
 #}
-{% include '_page_hero.html.twig' with {
-    image:    'images/hero-forum.jpg',
-    title:    'Forum',
-    subtitle: 'Le forum de la communauté Bazaart : questions, annonces, inspirations et discussions entre artistes.'
-} only %}
+{% set catSpaces = ['formations', 'evenements', 'accompagnement', 'opportunites', 'media'] %}
 
-{# ── Bouton "Nouveau post" (anciennement dans .fi-header__ctas) ────────────
-   Repositionne sous le hero, aligne a droite pour rester un CTA visible.
-   Condition : uniquement si au moins une categorie est configuree en base.
-#}
+{# ── 01 & 02 · EN-TÊTE PLEIN LAVANDE + « NOUVEAU SUJET » EN PILULE PLEINE ─────
+   Le bouton n'existe que si au moins une catégorie est configurée (la route de
+   création a besoin d'un slug de catégorie). La charte (éditable par les admins
+   dans /admin/settings, clé « forum_charter ») le suit en pilule contour. #}
+{% set heroActions = [] %}
 {% if categories is not empty %}
     {% set firstCategory = categories|first %}
-    {# Barre d'action sous le hero : CTA aligné à droite via .hero-action-bar (page-hero.css) #}
-    <div class="hero-action-bar">
-        <a href="{{ path('app_forum_new_thread', { categorySlug: firstCategory.slug }) }}"
-           class="btn btn-primary">
-            Nouveau post
-        </a>
-    </div>
+    {% set heroActions = heroActions|merge([{
+        label: '+ Nouveau sujet',
+        url:   path('app_forum_new_thread', { categorySlug: firstCategory.slug }),
+        solid: true
+    }]) %}
 {% endif %}
+{% set heroActions = heroActions|merge([{ label: 'Charte du forum', url: path('app_forum_charter') }]) %}
 
-{# ── Lien discret vers la charte du forum ────────────────────────────────
-   La charte est éditable par les admins depuis /admin/settings (clé
-   'forum_charter') et affichée aux membres sur /forum/charte.
-   Placé juste sous le hero, aligné à droite, sobre pour ne pas concurrencer
-   le CTA "Nouveau post".
-#}
-<div style="text-align: right; margin: -8px 0 16px;">
-    <a href="{{ path('app_forum_charter') }}"
-       style="font-family: var(--mono); font-size: 11px; letter-spacing: .04em;
-              color: var(--ink-mute); text-decoration: underline;">
-        <span aria-hidden="true">&#128203;</span> Charte du forum
-    </a>
-</div>
+{% include '_page_hero.html.twig' with {
+    title_html: 'FO<em>rum</em>',
+    eyebrow:    'La communauté en direct',
+    actions:    heroActions
+} only %}
 
-{# ── TAB BAR ──────────────────────────────────────────────────────────────────
-   Barre de filtres horizontale.
-   En V1 : le JS active/désactive le style de l'onglet courant,
-   mais aucun filtrage de contenu n'est opéré (données statiques).
-   L'attribut data-tab permettra d'accrocher du filtrage côté client en V2.
-#}
-<nav class="fi-tabs" role="tablist" aria-label="Filtres du forum">
-    <button class="fi-tab fi-tab--active" role="tab" data-tab="all" aria-selected="true">
-        Tout
-    </button>
-    <button class="fi-tab" role="tab" data-tab="hot" aria-selected="false">
-        Hot
-    </button>
-    <button class="fi-tab" role="tab" data-tab="questions" aria-selected="false">
-        Questions
-    </button>
-    {#
-        NOTE V1 : les onglets "Lives en cours" et "Lives programmes" ont été retirés.
-        La fonctionnalité Lives est reportée en V2 (cf. CDC V3 section 4).
-    #}
-    <button class="fi-tab" role="tab" data-tab="discussions" aria-selected="false">
-        Discussions
-    </button>
+{# ── 03 · CATÉGORIES EN BENTO ─────────────────────────────────────────────────
+   Une tuile = une catégorie réelle : nombre de sujets en étiquette mono, nom en
+   capitales avec la fin en italique (« ENTRAIDE & soutien »). #}
+<nav class="fi-bento" aria-label="Catégories du forum">
+    {% if categories is empty %}
+        {# Cas vide : aucune catégorie configurée par l'admin #}
+        <div class="tile tile--outline">
+            <span class="tile__label">Catégories</span>
+            <p class="tile__text">Aucune categorie disponible.</p>
+        </div>
+    {% else %}
+        {% for cat in categories %}
+            {#
+                Découpe du nom pour la typographie (aucune donnée modifiée) :
+                - « A & B »      → A en capitales, « & B » en italique ;
+                - « Mot1 Mot2 »  → le dernier mot en italique ;
+                - un seul mot    → tout en capitales.
+                Twig échappe {{ … }} automatiquement : pas de |raw ici.
+            #}
+            {% set parts = cat.name|split(' & ', 2) %}
+            {% set words = cat.name|split(' ') %}
+            <a href="{{ path('app_forum_category', { categorySlug: cat.slug }) }}"
+               class="tile"
+               data-space="{{ catSpaces[cat.orderPosition % (catSpaces|length)] }}"
+               aria-label="{{ cat.name }}, {{ cat.threadsCount }} sujet{{ cat.threadsCount > 1 ? 's' : '' }}">
+                {# cat.threadsCount → getThreadsCount() de ForumCategory #}
+                <span class="tile__label">{{ cat.threadsCount }} sujet{{ cat.threadsCount > 1 ? 's' : '' }}</span>
+                <span class="tile__title">
+                    {%- if parts|length == 2 -%}
+                        {{ parts[0] }} <em>&amp; {{ parts[1]|lower }}</em>
+                    {%- elseif words|length > 1 -%}
+                        {{ words|slice(0, words|length - 1)|join(' ') }} <em>{{ words|last|lower }}</em>
+                    {%- else -%}
+                        {{ cat.name }}
+                    {%- endif -%}
+                </span>
+            </a>
+        {% endfor %}
+    {% endif %}
 </nav>
 
-{# ── GRILLE 3 COLONNES ────────────────────────────────────────────────────────
-   .85fr catégories | 2.2fr feed | .95fr sidebar
-   Les trois colonnes sont sticky à top: 80px sauf le feed central.
-#}
-<div class="fi-grid">
+<div class="fi-layout">
 
     {# ════════════════════════════════════════════════════════════════════════
-       COLONNE GAUCHE — LISTE DES CATEGORIES
-       Affiche toutes les catégories actives avec leur compteur de threads.
-       La liste est sticky pour rester visible lors du scroll du feed.
+       COLONNE PRINCIPALE — « DERNIERS sujets »
     ════════════════════════════════════════════════════════════════════════ #}
-    <div class="fi-col-cats">
-        <div class="fi-cats-box">
+    <div class="fi-main">
 
-            {# En-tête de la boite : fond encre, texte lime #}
-            <div class="fi-cats-box__header">CATEGORIES</div>
+        <div class="kit-section-head">
+            <h2 class="kit-title">Derniers <em>sujets</em></h2>
 
-            {# Cas vide : aucune catégorie configurée par l'admin #}
-            {% if categories is empty %}
-                <div class="fi-sidebar-empty">
-                    Aucune categorie disponible.
-                </div>
-            {% else %}
-                {#
-                    Boucle sur toutes les catégories actives.
-                    cat.threadsCount → méthode getThreadsCount() de ForumCategory,
-                    qui compte les threads via la collection Doctrine (sans requête
-                    supplémentaire si la collection est déjà chargée).
-                #}
-                {% for cat in categories %}
-                    <a href="{{ path('app_forum_category', { categorySlug: cat.slug }) }}"
-                       class="fi-cat-link"
-                       aria-label="{{ cat.name }}, {{ cat.threadsCount }} sujet{{ cat.threadsCount > 1 ? 's' : '' }}">
-                        <span class="fi-cat-link__name">{{ cat.name }}</span>
-                        <span class="fi-cat-link__count">{{ cat.threadsCount }}</span>
-                    </a>
-                {% endfor %}
-            {% endif %}
-
+            {# Filtres en pilules. En V1 : le JS (bas de page) ne fait que marquer
+               la pilule active, aucun filtrage de contenu. data-tab servira à
+               brancher le filtrage en V2. (Les onglets « Lives » sont reportés en V2.) #}
+            <nav class="fi-tabs" role="tablist" aria-label="Filtres du forum">
+                <button class="pill fi-tab fi-tab--active" role="tab" data-tab="all" aria-selected="true">
+                    Tout
+                </button>
+                <button class="pill fi-tab" role="tab" data-tab="hot" aria-selected="false">
+                    Hot
+                </button>
+                <button class="pill fi-tab" role="tab" data-tab="questions" aria-selected="false">
+                    Questions
+                </button>
+                <button class="pill fi-tab" role="tab" data-tab="discussions" aria-selected="false">
+                    Discussions
+                </button>
+            </nav>
         </div>
-    </div>{# fin fi-col-cats #}
-
-    {# ════════════════════════════════════════════════════════════════════════
-       COLONNE CENTRALE — FEED DE THREADS
-       Compositeur en haut (appel à l'action), puis liste des threads récents.
-
-       Source des données :
-       Le controller passe `latestThreadsByCategory` (tableau indexé par id
-       de catégorie → [threads...]). On "aplatit" (flatten) ici en Twig pour
-       obtenir une liste chronologique unifiée.
-       La dénomination `flatThreads` est une variable locale Twig.
-    ════════════════════════════════════════════════════════════════════════ #}
-    <div class="fi-col-feed">
 
         {# ── Zone compositeur inline ────────────────────────────────────────────
            Deux états gérés par JS vanilla :
 
            ETAT REPLIÉ (défaut) :
-             [Avatar] [Une question, un appel, un partage...]  [Catégorie ▼] [Écrire]
+             [Avatar] [Une question, un appel, un partage...]            [Écrire]
              Les éléments marqués data-hide-when-open sont visibles.
 
            ETAT ETENDU (après clic) :
@@ -794,12 +292,6 @@
              [Catégorie ▼]               [Publier]
              [Titre de votre post        ]
              [Développez votre idée...   ]
-
-           Fonctionnement :
-             fiComposerOpen()  : ajoute hidden sur les éléments data-hide-when-open,
-                                 retire hidden sur les éléments data-show-when-open,
-                                 synchronise le select catégorie, met le focus sur titre.
-             fiComposerClose() : inverse, reset du formulaire.
 
            CSRF : même token que newThread() (forum_new_thread).
            Route : POST /forum/nouveau (app_forum_quick_post, sans categorySlug).
@@ -811,7 +303,7 @@
                 {# ── Barre horizontale (toujours visible) ──────────────────── #}
                 <div class="fi-composer__top-bar">
 
-                    {# Avatar initiales : carré lime, lettre de l'email #}
+                    {# Avatar initiales : rond Lavande (couleur de l'espace), lettre de l'email #}
                     <div class="fi-composer__avatar" aria-hidden="true">
                         {% if app.user %}
                             {#
@@ -837,14 +329,13 @@
                             class="fi-composer__placeholder"
                             data-hide-when-open
                             onclick="fiComposerOpen()"
-                            aria-label="Ouvrir le formulaire de creation de post"
-                            style="background:none;border:none;text-align:left;padding:0;cursor:pointer;flex:1;">
+                            aria-label="Ouvrir le formulaire de creation de post">
                         Une question, un appel, un partage...
                     </button>
 
                     {# Bouton "Écrire" — CTA principal visible en état replié #}
                     <button type="button"
-                            class="btn btn-primary btn-sm"
+                            class="pill pill--lg pill--solid pill--bold"
                             data-hide-when-open
                             onclick="fiComposerOpen()">
                         Ecrire
@@ -858,7 +349,7 @@
                         Nouveau post...
                     </span>
                     <button type="button"
-                            class="btn btn-ghost btn-sm"
+                            class="pill pill--lg"
                             data-show-when-open
                             onclick="fiComposerClose()"
                             hidden
@@ -919,7 +410,7 @@
                                 {% endfor %}
                             </select>
 
-                            <button type="submit" class="btn btn-primary btn-sm">
+                            <button type="submit" class="pill pill--lg pill--solid pill--bold">
                                 Publier
                             </button>
 
@@ -1053,108 +544,46 @@
 
         </div>{# fin fi-composer #}
 
-        {# Liste des threads #}
-        <div class="fi-thread-list" role="list">
+        {# ── 05 · Les sujets en lignes d'index ──────────────────────────────────
+           `threads` : liste plate des 20 sujets les plus récents, toutes
+           catégories confondues, triée côté BDD (updatedAt DESC).
+           Si la variable n'est pas définie (test sans contrôleur), tableau vide. #}
+        {% set allThreads = threads is defined ? threads : [] %}
 
-            {#
-                `threads` est passé par ForumController::index() — liste plate des 20
-                threads les plus récents, toutes catégories confondues, triés par
-                updatedAt DESC (activité récente en tête).
+        {% if allThreads is empty %}
 
-                On l'utilise directement sans reconstruire via `merge` catégorie par
-                catégorie. Le tri est désormais garanti par la BDD (ORDER BY updatedAt DESC),
-                non plus par l'ordre de parcours des catégories dans la boucle PHP.
+            {# Etat vide : aucun thread dans aucune catégorie #}
+            <div class="fi-feed-empty" role="status">
+                <p class="kit-title kit-title--sm">Pas encore de discussion. <em>Soyez le premier !</em></p>
+            </div>
 
-                Rétro-compatibilité : si `threads` n'est pas défini (appel legacy ou
-                test unitaire sans le controller), on repasse sur un tableau vide.
-            #}
-            {% set allThreads = threads is defined ? threads : [] %}
+        {% else %}
 
-            {% if allThreads is empty %}
-
-                {# Etat vide : aucun thread dans aucune catégorie #}
-                <div class="fi-feed-empty" role="status">
-                    Pas encore de discussion. Soyez le premier !
-                </div>
-
-            {% else %}
-
+            <div class="index-list fi-thread-list" role="list">
                 {% for thread in allThreads %}
 
-                    {#
-                        Chaque carte est un <a> complet cliquable.
-                        La grille 2 colonnes (rail de vote | contenu) est gérée par CSS.
-                        La border-top n'est ajoutée que sur la toute première carte
-                        via la variable Twig `loop.first`.
-                    #}
+                    {# Chaque ligne est un <a> entièrement cliquable. #}
                     <a href="{{ path('app_forum_thread', { categorySlug: thread.category.slug, threadSlug: thread.slug }) }}"
-                       class="fi-thread-card{% if loop.first %} fi-thread-card--first{% endif %}"
+                       class="index-row fi-row"
                        role="listitem"
                        aria-label="{{ thread.title }}">
 
-                        {# Rail gauche : compteur dénormalisé (repliesCount en V1 = activité) #}
-                        <div class="fi-thread-card__vote" aria-hidden="true">
-                            <span class="fi-vote-arrow">&#9650;</span>
-                            <span class="fi-vote-count">{{ thread.repliesCount }}</span>
-                            <span class="fi-vote-arrow fi-vote-arrow--down">&#9660;</span>
-                        </div>
+                        {# Colonne 1 : point de couleur + catégorie en mono #}
+                        <span class="index-row__type">
+                            <span class="index-dot fi-dot" data-space="{{ catSpaces[thread.category.orderPosition % (catSpaces|length)] }}" aria-hidden="true"></span>{{ thread.category.name }}
+                        </span>
 
-                        {# Contenu principal du thread #}
-                        <div class="fi-thread-card__body">
-
-                            {# Ligne de méta : auteur, date, badge catégorie #}
-                            <div class="fi-thread-card__meta">
-                                {#
-                                    Nom d'affichage : partie locale de l'email (avant @).
-                                    Ex : "gaelle@bazaart.fr" → "gaelle"
-                                    En V1, les profils n'ont pas forcément de username distinct.
-                                #}
-                                <span class="fi-thread-card__meta-item">
-                                    {{ thread.author.email|split('@')|first }}
-                                </span>
-
-                                {# Séparateur visuel #}
-                                <span class="fi-thread-card__meta-item" aria-hidden="true">·</span>
-
-                                {# Date de création du thread #}
-                                <span class="fi-thread-card__meta-item">
-                                    {{ thread.createdAt|date('d M Y') }}
-                                </span>
-
-                                {# Badge catégorie : chip bord encre #}
-                                <span class="fi-cat-chip">{{ thread.category.name }}</span>
-
-                                {# Indicateur épinglé si applicable #}
-                                {% if thread.isPinned %}
-                                    <span class="fi-cat-chip" title="Epingle" aria-label="Epingle">
-                                        EPINGLE
-                                    </span>
-                                {% endif %}
-
-                                {# Indicateur verrouillé si applicable #}
-                                {% if thread.isLocked %}
-                                    <span class="fi-cat-chip" title="Verrouille" aria-label="Verrouille">
-                                        FERME
-                                    </span>
-                                {% endif %}
-                            </div>
-
-                            {# Titre en Archivo Black #}
-                            <h2 class="fi-thread-card__title">{{ thread.title }}</h2>
+                        {# Colonne 2 : titre, extrait, auteur, états #}
+                        <div class="fi-row__main">
+                            <h3 class="index-row__title fi-row__title">{{ thread.title }}</h3>
 
                             {#
-                                Extrait du contenu tronqué à 120 caractères.
-                                thread.content → getContent() de ForumThread (champ 'content', type text).
-                                On utilise le filtre Twig |slice pour tronquer proprement.
+                                Extrait tronqué à 120 caractères.
+                                |striptags AVANT |slice : si le contenu contient du HTML,
+                                couper au milieu d'une balise casserait le balisage.
                             #}
                             {% if thread.content %}
-                                {#
-                                    |striptags avant |slice : si le contenu contient du HTML
-                                    (éditeur riche), tronquer à 120 caractères sans enlever les tags
-                                    risque de couper en milieu de balise → markup malformé.
-                                    striptags produit du texte brut propre avant la troncature.
-                                #}
-                                <p class="fi-thread-card__excerpt">
+                                <p class="fi-row__sub">
                                     {{- thread.content|striptags|slice(0, 120) -}}
                                     {%- if thread.content|striptags|length > 120 %}...{% endif %}
                                 </p>
@@ -1162,63 +591,68 @@
 
                             {# Vignette si le sujet a une image jointe (servie par PHP, cf. ADR-0011) #}
                             {% if thread.imagePath %}
-                                <div class="fi-thread-card__thumb">
+                                <div class="fi-row__thumb">
                                     <img src="{{ path('app_forum_image', {type: 'thread', id: thread.id}) }}"
                                          alt="" loading="lazy">
                                 </div>
                             {% endif %}
 
-                            {# Méta basse : réponses et vues #}
-                            <div class="fi-thread-card__stats">
-                                {{ thread.repliesCount }} reponse{{ thread.repliesCount > 1 ? 's' : '' }}
-                                ·
-                                {{ thread.viewsCount }} vue{{ thread.viewsCount > 1 ? 's' : '' }}
+                            <div class="fi-row__by">
+                                {# Nom d'affichage : partie locale de l'email (avant @). #}
+                                <span>{{ thread.author.email|split('@')|first }}</span>
+                                <span aria-hidden="true">·</span>
+                                <span>{{ thread.viewsCount }} vue{{ thread.viewsCount > 1 ? 's' : '' }}</span>
+                                {% if thread.isPinned %}
+                                    <span class="pill pill--moutarde" title="Epingle" aria-label="Epingle">Epingle</span>
+                                {% endif %}
+                                {% if thread.isLocked %}
+                                    <span class="pill" title="Verrouille" aria-label="Verrouille">Ferme</span>
+                                {% endif %}
                             </div>
+                        </div>
 
-                        </div>{# fin fi-thread-card__body #}
+                        {# Colonne 3 : activité (flèche + compteur de réponses) #}
+                        <span class="index-row__meta fi-row__stats">
+                            <span class="fi-vote-arrow" aria-hidden="true">&#9650;</span><span class="fi-vote-count">{{ thread.repliesCount }}</span>
+                            reponse{{ thread.repliesCount > 1 ? 's' : '' }}
+                        </span>
 
-                    </a>{# fin fi-thread-card #}
+                        {# Colonne 4 : date de création #}
+                        <span class="index-row__meta fi-row__date">{{ thread.createdAt|date('d/m/Y') }}</span>
 
-                {% endfor %}{# fin for thread in allThreads #}
+                    </a>
 
-            {% endif %}
+                {% endfor %}
+            </div>{# fin fi-thread-list #}
 
-        </div>{# fin fi-thread-list #}
+        {% endif %}
 
-    </div>{# fin fi-col-feed #}
+    </div>{# fin fi-main #}
 
     {# ════════════════════════════════════════════════════════════════════════
-       COLONNE DROITE — SIDEBAR
-       1. Regle de base (fond accent lime)
-       2. Hot du jour (4 premiers threads du feed)
-       3. Lives a venir (si la variable upcomingLives est définie)
+       COLONNE D'À-CÔTÉS
+       1. Règle de base (tuile Moutarde)
+       2. Hot du jour (4 premiers sujets du fil)
+       (Le bloc « Lives à venir » est reporté en V2, cf. CDC V3 section 4.)
     ════════════════════════════════════════════════════════════════════════ #}
-    <div class="fi-col-sidebar">
+    <aside class="fi-aside" aria-label="Règle du forum et sujets du moment">
 
         {# ── 1. Règle de base ── #}
-        <div class="fi-sidebar-rule">
-            <div class="fi-sidebar-rule__label">REGLE DE BASE</div>
-            <p class="fi-sidebar-rule__text">
+        <div class="tile fi-rule" data-space="opportunites">
+            <div class="kit-label">Regle de base</div>
+            <p class="fi-rule__text">
                 Pas de pub deguisee. Pas de spam. On reste entre nous.
             </p>
         </div>
 
-        {# ── 2. Hot du jour ── #}
-        <div class="fi-sidebar-block">
-            <div class="fi-sidebar-block__header">HOT DU JOUR</div>
+        {# ── 2. Hot du jour ──
+           « Hot » en V1 = les 4 premiers sujets chargés (tri par activité fait par
+           le repository). Pas de score de « hotness » distinct pour l'instant. #}
+        <div class="fi-hot">
+            <div class="kit-label">Hot du jour</div>
 
-            {#
-                On affiche les 4 premiers threads toutes catégories confondues.
-                "Hot" en V1 = les premiers chargés (tri par date/activité géré
-                par le repository). Pas de score de "hotness" distinct en V1.
-                En V2 : ajouter un champ `hotScore` ou trier par
-                (repliesCount * 2 + viewsCount) sur 24h.
-
-                On réutilise `allThreads` construit dans la colonne centrale
-                (variable Twig disponible dans le même block {% content %}).
-                |slice(0, 4) extrait les 4 premiers éléments.
-            #}
             {% if allThreads is defined and allThreads is not empty %}
+                <div class="fi-hot__list">
                 {% for thread in allThreads|slice(0, 4) %}
                     <a href="{{ path('app_forum_thread', { categorySlug: thread.category.slug, threadSlug: thread.slug }) }}"
                        class="fi-hot-item">
@@ -1228,28 +662,20 @@
                         </div>
                     </a>
                 {% endfor %}
+                </div>
             {% else %}
                 <div class="fi-sidebar-empty">
                     Aucune discussion pour l'instant.
                 </div>
             {% endif %}
+        </div>
 
-        </div>{# fin fi-sidebar-block hot #}
+    </aside>{# fin fi-aside #}
 
-        {#
-            NOTE V1 : le bloc "LIVES A VENIR" a été retiré de la sidebar.
-            La fonctionnalité Lives est reportée en V2 (cf. CDC V3 section 4).
-        #}
-
-    </div>{# fin fi-col-sidebar #}
-
-</div>{# fin fi-grid #}
-
-</div>{# fin fi-wrapper #}
+</div>{# fin fi-layout #}
 
 {# ── JS VANILLA — GESTION DES ONGLETS ─────────────────────────────────────────
-   Comportement : cliquer sur un onglet le marque comme actif (fond encre,
-   texte accent) et retire la classe active des autres.
+   Comportement : cliquer sur un onglet le marque comme actif (pilule pleine) et retire la classe active des autres.
    En V1 : aucun filtrage de contenu — uniquement le feedback visuel.
    En V2 : brancher du filtrage AJAX ou Turbo Frames ici.
 #}

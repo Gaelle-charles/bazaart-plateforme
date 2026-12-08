@@ -3,7 +3,7 @@
 {#
  # admin/users.html.twig — Gestion des utilisateurs
  #
- # Thème : Street
+ # Thème : kit du site
  # Layout parent : base_admin.html.twig
  #
  # Variables disponibles (AdminController::users()) :
@@ -66,14 +66,15 @@
         color: var(--ink-mute);
         letter-spacing: .06em;
         margin-left: 12px;
+        border-radius: var(--radius-full);
     }
 
-    /* Bouton "Ajouter" — style bouton primaire Street */
+    /* Bouton "Ajouter" — style bouton primaire (pilule) */
     .adm-btn-create {
         height: 36px;
         padding: 0 18px;
         background: var(--ink);
-        color: var(--accent);
+        color: var(--papier);
         border: 2px solid var(--ink);
         font-family: var(--mono);
         font-size: 11px;
@@ -81,15 +82,16 @@
         letter-spacing: .08em;
         text-transform: uppercase;
         cursor: pointer;
-        transition: box-shadow var(--transition-fast);
+        transition: opacity var(--transition-fast), background var(--transition-fast);
         display: inline-flex;
         align-items: center;
         gap: 6px;
+        border-radius: var(--radius-full);
     }
     .adm-btn-create:hover {
         background: var(--accent);
         color: var(--ink);
-        box-shadow: var(--shadow-offset-sm);
+        opacity: .82;
     }
 
     /* ── Panneau de création d'utilisateur (masqué par défaut, toggle JS) ────── */
@@ -98,6 +100,7 @@
         background: var(--bg);
         margin-bottom: 24px;
         /* display:none par défaut — affiché via toggleCreatePanel() */
+        border-radius: var(--radius-md); overflow: hidden;
     }
     .adm-create-panel__head {
         padding: 12px 18px;
@@ -126,7 +129,7 @@
         .adm-form-grid { grid-template-columns: 1fr; }
     }
 
-    /* Label de formulaire — style Street */
+    /* Label de formulaire — style du kit */
     .adm-label {
         display: block;
         font-family: var(--mono);
@@ -149,6 +152,7 @@
         color: var(--ink);
         box-sizing: border-box;
         transition: border-color var(--transition-fast);
+        border-radius: var(--radius-sm);
     }
     .adm-input:focus {
         outline: none;
@@ -189,9 +193,10 @@
         letter-spacing: .06em;
         text-transform: uppercase;
         cursor: pointer;
-        transition: box-shadow var(--transition-fast);
+        transition: opacity var(--transition-fast), background var(--transition-fast);
+        border-radius: var(--radius-full);
     }
-    .adm-btn-submit:hover { box-shadow: var(--shadow-offset-sm); }
+    .adm-btn-submit:hover { opacity: .82; }
 
     /* Bouton annuler */
     .adm-btn-cancel {
@@ -206,15 +211,17 @@
         letter-spacing: .06em;
         text-transform: uppercase;
         cursor: pointer;
+        border-radius: var(--radius-full);
     }
     .adm-btn-cancel:hover { color: var(--ink); border-color: var(--ink); }
 
-    /* ── Tableau des utilisateurs — style Street ─────────────────────────────── */
+    /* ── Tableau des utilisateurs — style du kit ─────────────────────────────── */
     .adm-table-wrap {
         border: 1px solid var(--ink);
         background: var(--bg);
         overflow-x: auto;
         -webkit-overflow-scrolling: touch;
+        border-radius: var(--radius-md);
     }
     .adm-table {
         width: 100%;
@@ -231,7 +238,7 @@
         letter-spacing: .1em;
         text-transform: uppercase;
         color: var(--accent);
-        border-right: 1px solid rgba(255, 203, 16,.15);
+        border-right: 1px solid color-mix(in srgb, var(--moutarde) 15%, transparent);
         white-space: nowrap;
     }
     .adm-table th:last-child { border-right: none; text-align: center; }
@@ -245,21 +252,21 @@
     .adm-table tbody tr:last-child td { border-bottom: none; }
     /* Zébrage */
     .adm-table tbody tr:nth-child(even) { background: var(--bg-alt); }
-    .adm-table tbody tr:hover { background: rgba(13,13,13,.04); }
+    .adm-table tbody tr:hover { background: color-mix(in srgb, var(--cafe) 4%, transparent); }
     /* Ligne surlignée pour le compte de l'admin connecté */
     .adm-table tbody tr.adm-row--self {
-        background: rgba(255, 203, 16,.08);   /* teinte vert acide très légère */
+        background: color-mix(in srgb, var(--moutarde) 8%, transparent);   /* teinte Moutarde très légère */
     }
     .adm-table tbody tr.adm-row--self:hover {
-        background: rgba(255, 203, 16,.14);
+        background: color-mix(in srgb, var(--moutarde) 14%, transparent);
     }
 
     /* ── Chips de rôles — codés par couleur ──────────────────────────────────── */
     /*
       Convention de couleurs :
-        ADMIN     → fond noir, texte vert acide (pouvoir maximal)
-        STRUCTURE → fond vert acide (partenaire commercial)
-        ARTIST    → fond orange tangerine (profil créatif)
+        ADMIN     → fond noir, texte Moutarde (pouvoir maximal)
+        STRUCTURE → fond Moutarde (partenaire commercial)
+        ARTIST    → fond Piment (profil créatif)
         USER      → fond bg-alt (base)
     */
     .adm-role-chip {
@@ -274,10 +281,11 @@
         white-space: nowrap;
         margin-right: 3px;
         margin-bottom: 2px;
+        border-radius: var(--radius-full);
     }
     .adm-role-chip--admin     { background: var(--ink);     color: var(--accent); }
     .adm-role-chip--structure { background: var(--accent);  color: var(--ink);    }
-    .adm-role-chip--artist    { background: var(--accent-2);color: var(--ink);    }
+    .adm-role-chip--artist    { background: var(--moutarde);color: var(--cafe);    }
     .adm-role-chip--user      { background: var(--bg-alt);  color: var(--ink-mute); border: 1px solid var(--line-soft); }
 
     /* ── Badge email : soi-même ─────────────────────────────────────────────── */
@@ -289,6 +297,7 @@
         letter-spacing: .06em;
         margin-left: 6px;
         text-transform: uppercase;
+        border-radius: var(--radius-full);
     }
 
     /* ── Badge org vérifiée / bouton vérifier ───────────────────────────────── */
@@ -301,8 +310,10 @@
         font-weight: 700;
         letter-spacing: .06em;
         text-transform: uppercase;
-        background: var(--accent);
-        color: var(--ink);
+        background: var(--sauge);
+        color: var(--marine);
+        border-radius: var(--radius-full);
+        border-color: var(--marine);
     }
     /* Bouton vérifier (petite taille, inline dans la cellule) */
     .adm-btn-verify-org {
@@ -318,6 +329,7 @@
         text-transform: uppercase;
         cursor: pointer;
         transition: background var(--transition-fast);
+        border-radius: var(--radius-full);
     }
     .adm-btn-verify-org:hover {
         background: var(--accent);
@@ -343,10 +355,11 @@
         border: 1px solid var(--ink);
         cursor: pointer;
         white-space: nowrap;
-        transition: box-shadow var(--transition-fast);
+        transition: opacity var(--transition-fast), background var(--transition-fast);
+        border-radius: var(--radius-full);
     }
-    .adm-action-btn:hover { box-shadow: var(--shadow-offset-sm); }
-    /* Promouvoir admin : fond vert acide */
+    .adm-action-btn:hover { opacity: .82; }
+    /* Promouvoir admin : fond Moutarde */
     .adm-action-btn--promote { background: var(--accent); color: var(--ink); }
     /* Rétrograder : fond bg-alt avec texte orange */
     .adm-action-btn--demote  { background: var(--bg-alt); color: var(--ink-mute); border-color: var(--line-soft); }
@@ -354,10 +367,10 @@
     /* Supprimer : fond danger, action irréversible */
     .adm-action-btn--delete {
         background: var(--danger);
-        color: #fff;
+        color: var(--papier);
         border-color: var(--danger);
     }
-    .adm-action-btn--delete:hover { box-shadow: 4px 4px 0 var(--danger); }
+    .adm-action-btn--delete:hover { opacity: .82; }
 
     /* ── Note de bas de page ────────────────────────────────────────────────── */
     .adm-footnote {

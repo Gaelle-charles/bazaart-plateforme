@@ -13,6 +13,7 @@
     }
     .cpa-card {
         border: 1px solid var(--ink); background: var(--bg); margin-bottom: 18px;
+        border-radius: var(--radius-md); overflow: hidden;
     }
     .cpa-card__head {
         display: flex; align-items: flex-start; justify-content: space-between; gap: 12px;
@@ -30,29 +31,32 @@
     .cpa-chip {
         display: inline-block; font-family: var(--mono); font-size: 10px; font-weight: 700;
         letter-spacing: .08em; text-transform: uppercase; padding: 3px 8px; border: 1px solid var(--ink);
+        border-radius: var(--radius-full);
     }
-    .cpa-chip--warn   { background: var(--accent-2); color: var(--ink); }
-    .cpa-chip--ok     { background: var(--ok, #1F8A5B); color: #fff; border-color: var(--ok, #1F8A5B); }
-    .cpa-chip--danger { background: var(--danger, #E5484D); color: #fff; border-color: var(--danger, #E5484D); }
+    .cpa-chip--warn   { background: var(--moutarde); color: var(--cafe); }
+    .cpa-chip--ok     { background: var(--sauge); color: var(--marine); border-color: var(--marine); }
+    .cpa-chip--danger { background: var(--danger, var(--piment)); color: var(--papier); border-color: var(--danger, var(--piment)); }
     .cpa-review {
         padding: 14px 20px; border-top: 1px solid var(--line-soft); background: var(--bg-alt);
+        border-radius: var(--radius-md); overflow: hidden;
     }
     .cpa-note {
         width: 100%; min-height: 70px; padding: 10px 12px; border: 1px solid var(--line);
-        font-family: var(--body); font-size: 13px; color: var(--ink); background: #fff;
+        font-family: var(--body); font-size: 13px; color: var(--ink); background: var(--color-white);
         box-sizing: border-box; resize: vertical; margin-bottom: 10px;
+        border-radius: var(--radius-md); overflow: hidden;
     }
     .cpa-actions { display: flex; gap: 10px; flex-wrap: wrap; }
     .cpa-btn {
         display: inline-flex; align-items: center; gap: 6px; padding: 9px 16px;
         border: 1px solid var(--ink); font-family: var(--body); font-size: 12px; font-weight: 700;
-        letter-spacing: .06em; text-transform: uppercase; cursor: pointer; border-radius: 0;
+        letter-spacing: .06em; text-transform: uppercase; cursor: pointer; border-radius: var(--radius-full);
     }
     .cpa-btn--accept { background: var(--accent); color: var(--ink); }
-    .cpa-btn--accept:hover { background: var(--ink); color: var(--accent); }
+    .cpa-btn--accept:hover { background: var(--ink); color: var(--papier); }
     .cpa-btn--reject { background: transparent; color: var(--ink); }
-    .cpa-btn--reject:hover { background: var(--accent-2); color: var(--ink); border-color: var(--accent-2); }
-    .cpa-empty { font-family: var(--mono); font-size: 12px; color: var(--ink-mute); padding: 20px; border: 1px solid var(--line-soft); }
+    .cpa-btn--reject:hover { background: var(--accent-2); color: var(--papier); border-color: var(--accent-2); }
+    .cpa-empty { font-family: var(--mono); font-size: 12px; color: var(--ink-mute); padding: 20px; border: 1px solid var(--line-soft); border-radius: var(--radius-md); overflow: hidden; }
     .cpa-link { color: var(--ink); }
     .cpa-reviewed-row {
         display: flex; align-items: center; gap: 12px; flex-wrap: wrap;

@@ -1,15 +1,27 @@
 {% extends 'base_app.html.twig' %}
 
 {#
- # course/index.html.twig — Catalogue des formations (design Street, d'après le prototype).
+ # course/index.html.twig — Catalogue des formations
+ #
+ # Design : kit du site, annexe D « Formations » de la vision du site
+ #   (« Hub 03 Transmission — deux tuiles en tête, catalogue en index ») :
+ #   01 En-tête en DEUX TUILES (.duo-head) : le hub en Vert Bwa à gauche, la photo
+ #      à droite. Pas d'en-tête plein ici : « le texte et les photos se répondent,
+ #      sans se superposer ».
+ #   02 Catalogue en index : niveau et prix en pilules, titre en capitales grasses,
+ #      durée · modules et intervenant·e en mono.
+ #   03 Pastille Piment « GRATUIT » sur les formations gratuites.
  #
  # Variables : courses (Course[] publiées), totalCourses (int).
- # Préfixe CSS : .cf- (course-formation). border-radius: 0 partout (règle Street).
+ # Préfixe CSS local : .cf- (course-formation). Tout le reste vient de bazaart-kit.css.
  #
- # Choix de cadrage V1 :
- #   - Pas de barre de filtres par catégorie (les formations n'ont pas de catégories en base).
- #   - Pas de « places restantes / 40 » (pas de capacité en base).
- #   On affiche uniquement ce dont on dispose réellement (durée, modules, niveau, prix, formateur).
+ # Ce qu'on n'affiche PAS (pas de contenu inventé) :
+ #   - Pas de filtres en pilules : le contrôleur renvoie toutes les formations
+ #     publiées, sans paramètre de filtre. Des pilules qui ne filtrent rien
+ #     seraient une fausse promesse.
+ #   - Pas de mention « Gratuit pour les adhérents » : l'abonnement ne donne pas
+ #     accès aux formations payantes (cf. subscription/pricing.html.twig).
+ #   - Pas de tuile « Bientôt » : aucune formation « à venir » n'existe en base.
  #}
 
 {% block page_title %}Formations{% endblock %}
@@ -17,182 +29,127 @@
 {% block stylesheets %}
 {{ parent() }}
 <style>
-    /* Bouton signature (effet d'ombre décalée du prototype) */
-    .cf-btn {
-        display: inline-flex; align-items: center; gap: 8px;
-        padding: 12px 18px; border: 1px solid var(--ink);
-        font-family: var(--body); font-size: 12px; font-weight: 700;
-        letter-spacing: .06em; text-transform: uppercase; text-decoration: none;
-        cursor: pointer; border-radius: 0;
-        transition: transform .12s, box-shadow .12s, background .12s, color .12s;
+    /* ── EN-TÊTE EN DEUX TUILES ─────────────────────────────────────────────
+       Le kit fournit .duo-head ; on ajuste seulement deux détails locaux. */
+    /* La pastille (picto lampe) se pose en haut à droite de la tuile, comme sur
+       la maquette, au lieu du coin bas-droit par défaut des tuiles du bento.
+       Elle chevauche légèrement la fin du titre : c'est voulu (effet sticker). */
+    .cf-head .pastille { top: 56px; right: 22px; bottom: auto; --pastille-size: clamp(64px, 7.4vw, 104px); }
+    /* Le titre passe AU-DESSUS de la pastille (z-index) pour rester lisible
+       si les deux se touchent sur un écran étroit. */
+    .cf-head .duo-head__title { position: relative; z-index: 1; padding-top: 24px; }
+    .cf-head .duo-head__lead  { margin-top: 18px; }
+    @media (max-width: 767px) {
+        .cf-head .pastille { top: 48px; right: 16px; --pastille-size: 56px; }
+        /* 390 px : « FORMAtions » doit tenir sur une seule ligne dans la tuile. */
+        .cf-head .duo-head__title { font-size: clamp(40px, 15.5vw, 72px); padding-top: 64px; }
+        .cf-head .duo-head__lead  { font-size: 16px; }
     }
-    .cf-btn--primary { background: var(--accent); color: var(--ink); }
-    .cf-btn--primary:hover { transform: translate(-2px,-2px); box-shadow: 4px 4px 0 var(--ink); }
-    .cf-btn--light { background: var(--accent); color: var(--ink); }
-    .cf-btn--light:hover { background: var(--bg); color: var(--ink); transform: translate(-2px,-2px); box-shadow: 4px 4px 0 var(--accent); }
 
-    /* ── CATALOGUE ──────────────────────────────────────────────────────────── */
-    .cf-catalogue-head {
-        display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap;
-        margin: 32px 0 16px;
-    }
-    .cf-catalogue-title { font-family: var(--display); font-size: clamp(1.6rem, 4vw, 2.4rem); text-transform: uppercase; margin: 0; }
-    .cf-catalogue-count { font-family: var(--mono); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-mute); }
-
+    /* ── CATALOGUE EN INDEX ─────────────────────────────────────────────────
+       Des cartes SANS boîte : juste un filet Café en haut (comme une ligne
+       d'index), puis le contenu posé directement sur le Papier. */
+    .cf-catalogue-head { align-items: baseline; justify-content: flex-start; }
     .cf-grid {
-        display: grid; grid-template-columns: repeat(3, 1fr);
-        gap: 1px; background: var(--ink); border: 1px solid var(--ink);
+        display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 28px 20px; list-style: none; margin: 0; padding: 0;
     }
-    @media (max-width: 960px) { .cf-grid { grid-template-columns: repeat(2, 1fr); } }
-    @media (max-width: 620px) { .cf-grid { grid-template-columns: 1fr; } }
+    @media (max-width: 960px) { .cf-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (max-width: 620px) { .cf-grid { grid-template-columns: minmax(0, 1fr); } }
 
     .cf-card {
-        background: var(--bg); display: flex; flex-direction: column;
-        text-decoration: none; color: var(--ink); padding: 16px 18px 14px;
-        transition: background .12s;
+        position: relative;                 /* repère de la pastille « GRATUIT » */
+        display: flex; flex-direction: column; height: 100%;
+        padding-top: 12px; border-top: 1.5px solid var(--cafe);
+        color: var(--cafe); text-decoration: none;
     }
-    .cf-card:hover { background: var(--bg-alt); }
+    /* Survol / focus : seul le titre réagit (pas de boîte à colorer). */
+    .cf-card:hover .cf-card__title,
+    .cf-card:focus-visible .cf-card__title { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; }
 
-    .cf-chips { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
-    .cf-chip {
-        font-family: var(--mono); font-size: 9px; font-weight: 700; letter-spacing: .1em;
-        text-transform: uppercase; padding: 3px 7px; border: 1px solid var(--ink); white-space: nowrap;
-    }
-    .cf-chip--free  { background: var(--accent); }
-    .cf-chip--paid  { background: var(--bg); }
-    .cf-chip--level { background: var(--ink); color: var(--bg); }
+    /* Les pilules laissent la place de la pastille à droite quand il y en a une. */
+    .cf-card--free .pill-row { padding-right: 60px; }
+    .cf-card .sticker { position: absolute; top: -10px; right: 0; --sticker-size: 52px; font-size: 8px; }
 
     .cf-card__title {
-        font-family: var(--display); font-size: 17px; line-height: 1.1; text-transform: uppercase;
-        margin: 0 0 12px; letter-spacing: -.01em;
+        font-family: var(--display); font-weight: 800; text-transform: uppercase;
+        font-size: clamp(18px, 1.6vw, 22px); line-height: 1.06; letter-spacing: -.02em;
+        margin: 14px 0 10px;
     }
+    .cf-card__desc { font-size: 15px; line-height: 1.4; margin: 0 0 14px; }
 
-    /* Ligne formateur : avatar carré + nom */
-    .cf-instructor { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
-    .cf-instructor__avatar {
-        width: 26px; height: 26px; flex-shrink: 0; border: 1px solid var(--ink);
-        background: var(--ink); color: var(--accent); object-fit: cover;
-        display: flex; align-items: center; justify-content: center;
-        font-family: var(--mono); font-size: 9px; font-weight: 700;
-    }
-    .cf-instructor__name { font-family: var(--mono); font-size: 11px; color: var(--ink-mute); letter-spacing: .03em; }
-
-    .cf-card__desc {
-        font-family: var(--body); font-size: 13px; color: var(--ink-mute);
-        line-height: 1.5; margin: 0 0 12px;
-    }
-
+    /* Pied de carte : durée · modules à gauche, intervenant·e à droite, en mono.
+       margin-top:auto le colle en bas → les pieds s'alignent d'une carte à l'autre. */
     .cf-card__meta {
-        display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
-        margin-top: auto; padding-top: 10px; border-top: 1px solid var(--line-soft);
-        font-family: var(--mono); font-size: 10px; letter-spacing: .04em; color: var(--ink-mute);
-        text-transform: uppercase;
+        margin-top: auto; padding-top: 10px; border-top: 1px solid var(--cafe);
+        display: flex; justify-content: space-between; gap: 6px 16px; flex-wrap: wrap;
     }
-    .cf-card__price { margin-left: auto; font-weight: 700; color: var(--ink); }
 
     /* ── État vide ──────────────────────────────────────────────────────────── */
-    .cf-empty {
-        padding: 50px 24px; text-align: center; border: 1px solid var(--line-soft);
-        font-family: var(--mono); font-size: 12px; color: var(--ink-mute); text-transform: uppercase; letter-spacing: .06em;
-    }
-
-    /* ── BANDE FINALE « TON SAVOIR A DE LA VALEUR. » ────────────────────────── */
-    .cf-cta {
-        background: var(--ink); color: var(--bg);
-        margin: 44px 0 8px;              /* largeur de contenu (pas de débordement → zéro risque de scroll horizontal) */
-        padding: 48px 36px;
-        border: 1px solid var(--ink);
-    }
-    @media (max-width: 700px) { .cf-cta { padding: 32px 20px; } }
-    .cf-cta__inner { display: grid; grid-template-columns: 1.1fr 1fr; gap: 40px; align-items: start; }
-    @media (max-width: 820px) { .cf-cta__inner { grid-template-columns: 1fr; gap: 28px; } }
-    .cf-cta__eyebrow {
-        display: inline-flex; align-items: center; gap: 8px;
-        font-family: var(--mono); font-size: 10px; font-weight: 700; letter-spacing: .12em;
-        text-transform: uppercase; color: rgba(242,239,230,.6); margin-bottom: 16px;
-    }
-    .cf-cta__eyebrow::before { content: ""; width: 8px; height: 8px; background: var(--accent); display: block; }
-    .cf-cta__title {
-        font-family: var(--display); font-size: clamp(2rem, 5vw, 3.4rem); line-height: .92;
-        text-transform: uppercase; letter-spacing: -.02em; margin: 0 0 18px;
-    }
-    .cf-cta__title .accent { color: var(--accent-2); display: block; }
-    .cf-cta__text { font-family: var(--mono); font-size: 13px; line-height: 1.6; color: rgba(242,239,230,.7); max-width: 460px; margin: 0 0 22px; }
-
-    .cf-points { display: grid; grid-template-columns: 1fr 1fr; gap: 22px 24px; }
-    @media (max-width: 480px) { .cf-points { grid-template-columns: 1fr; } }
-    .cf-point__title {
-        font-family: var(--body); font-size: 12px; font-weight: 700; letter-spacing: .08em;
-        text-transform: uppercase; color: var(--accent); margin: 0 0 6px;
-        display: flex; align-items: center; gap: 7px;
-    }
-    .cf-point__title::before { content: ""; width: 7px; height: 7px; background: var(--accent); display: block; }
-    .cf-point__text { font-family: var(--mono); font-size: 11px; line-height: 1.5; color: rgba(242,239,230,.65); margin: 0; }
+    .cf-empty { border: 1px solid var(--cafe); border-radius: var(--radius-lg); padding: 40px 28px; text-align: center; }
 </style>
 {% endblock %}
 
 {% block content %}
 
-{#
-   ── HERO PHOTO ─────────────────────────────────────────────────────────────
-   Remplace l'ancien <section class="cf-hero"> (eyebrow + titre + sous-titre
-   en texte simple sur fond sable).
-   Le titre conserve "SE FORMER. TRANSMETTRE." (contenu existant adapte en
-   uppercase : la casse est geree par le CSS .page-hero__title).
-   Note : le <span class="accent"> du titre original (Transmettre. en orange)
-   est simplifie en texte plat car le partial ne supporte que du texte simple
-   (pas de HTML arbitraire). Si on veut retrouver la couleur accent sur
-   "TRANSMETTRE.", il faudra etendre le partial pour accepter du Twig raw.
-   Voir Open Questions.
-   Le sous-titre est identique au texte existant.
+{# ── 01 · EN-TÊTE EN DEUX TUILES ──────────────────────────────────────────────
+    À gauche : la tuile du hub, en Vert Bwa (data-space="formations" donne à la
+    tuile sa couleur, son encre Papier et son picto lampe).
+    À droite : la photo, passée en bichromie verte par le CSS (.duotone--vert),
+    sans retoucher le fichier. Aucun texte posé dessus, seulement une légende. #}
+<header class="duo-head cf-head">
+    <div class="tile duo-head__tile" data-space="formations">
+        <p class="tile__label"><span>Hub 03 · Transmission</span></p>
+        {# Picto décoratif → masqué aux lecteurs d'écran. #}
+        <span class="pastille" aria-hidden="true"></span>
+        <h1 class="duo-head__title">FORMA<em>tions</em></h1>
+        <p class="duo-head__lead">Des formations et ateliers conçus par l'équipe BazaArt pour les artistes de la communauté afro-atlantique.</p>
+    </div>
+    <figure class="tile tile--photo duotone duotone--vert duo-head__tile" style="margin:0;">
+        {# alt vide : la photo est une ambiance, la légende dit l'essentiel. #}
+        <img src="{{ asset('images/hero-formations.jpg') }}" alt="" loading="eager">
+        <figcaption class="tile__caption">Photo · Formations BazaArt</figcaption>
+    </figure>
+</header>
 
-   Bouton "Proposer un atelier" : retire precedemment (ADR-0012 revise), pas
-   de CTA a repositionner ici.
-#}
-{% include '_page_hero.html.twig' with {
-    image:    'images/hero-formations.jpg',
-    title: 'Formations',
-    subtitle: 'Des formations et ateliers conçus par l\'équipe Bazaart pour les artistes de la communauté afro-atlantique.'
-} only %}
-
-{# ── CATALOGUE ────────────────────────────────────────────────────────────── #}
-<div class="cf-catalogue-head">
-    <h2 class="cf-catalogue-title">Catalogue</h2>
-    <span class="cf-catalogue-count">
+{# ── 02 · CATALOGUE ───────────────────────────────────────────────────────── #}
+<div class="kit-section-head cf-catalogue-head">
+    <h2 class="kit-title">CATA<em>logue</em></h2>
+    <span class="kit-label">
         {{ totalCourses }} formation{{ totalCourses > 1 ? 's' : '' }} disponible{{ totalCourses > 1 ? 's' : '' }}
     </span>
 </div>
 
 {% if courses is empty %}
-    <div class="cf-empty">Aucune formation disponible pour le moment. Reviens bientôt !</div>
+    <div class="cf-empty">
+        <p class="kit-label">Aucune formation disponible pour le moment. Reviens bientôt !</p>
+    </div>
 {% else %}
-    <div class="cf-grid" role="list">
+    <ul class="cf-grid" role="list">
         {% for course in courses %}
-            <a href="{{ path('app_course_show', {slug: course.slug}) }}" class="cf-card" role="listitem"
+            {# isFree : même test qu'avant (prix absent ou nul). Calculé une fois, utilisé trois fois. #}
+            {% set isFree = course.priceInCents is null or course.priceInCents == 0 %}
+            <li>
+            <a href="{{ path('app_course_show', {slug: course.slug}) }}" class="cf-card{{ isFree ? ' cf-card--free' }}"
                aria-label="Voir la formation : {{ course.title|e }}">
 
-                {# Chips : niveau + gratuit/payant #}
-                <div class="cf-chips">
-                    <span class="cf-chip cf-chip--level">{{ course.level.label() }}</span>
-                    {% if course.priceInCents is null or course.priceInCents == 0 %}
-                        <span class="cf-chip cf-chip--free">Gratuit</span>
+                {# Niveau (pilule pleine) + prix (contour) ou « Gratuit » (Moutarde). #}
+                <div class="pill-row">
+                    <span class="pill pill--solid pill--static">{{ course.level.label() }}</span>
+                    {% if isFree %}
+                        <span class="pill pill--moutarde pill--static">Gratuit</span>
                     {% else %}
-                        <span class="cf-chip cf-chip--paid">{{ course.formattedPrice }}</span>
+                        <span class="pill pill--static">{{ course.formattedPrice }}</span>
                     {% endif %}
                 </div>
 
-                <h3 class="cf-card__title">{{ course.title|e }}</h3>
-
-                {% if course.instructorName is not null %}
-                    <div class="cf-instructor">
-                        {% if course.instructorAvatar is not null %}
-                            <img class="cf-instructor__avatar" src="{{ asset(course.instructorAvatar|e) }}" alt="">
-                        {% else %}
-                            <span class="cf-instructor__avatar" aria-hidden="true">{{ course.instructorName|slice(0, 2)|upper }}</span>
-                        {% endif %}
-                        <span class="cf-instructor__name">{{ course.instructorName|e }}</span>
-                    </div>
+                {# ── 03 · Pastille Piment sur les formations gratuites.
+                    aria-hidden : l'information est déjà dite par la pilule « Gratuit ». #}
+                {% if isFree %}
+                    <span class="sticker" aria-hidden="true">Gratuit</span>
                 {% endif %}
+
+                <h3 class="cf-card__title">{{ course.title|e }}</h3>
 
                 {% if course.subtitle is not null %}
                     <p class="cf-card__desc">{{ course.subtitle|e }}</p>
@@ -200,25 +157,26 @@
                     <p class="cf-card__desc">{{ course.description|striptags|slice(0, 110)|e }}{% if course.description|striptags|length > 110 %}…{% endif %}</p>
                 {% endif %}
 
-                <div class="cf-card__meta">
-                    {% if course.durationMinutesTotal is not null %}
-                        <span>◷ {{ course.durationMinutesTotal }} min</span>
+                <div class="cf-card__meta kit-label">
+                    <span>
+                        {% if course.durationMinutesTotal is not null %}◷ {{ course.durationMinutesTotal }} min{% endif %}
+                        {% if course.durationMinutesTotal is not null and course.modules|length > 0 %} · {% endif %}
+                        {% if course.modules|length > 0 %}{{ course.modules|length }} module{{ course.modules|length > 1 ? 's' : '' }}{% endif %}
+                    </span>
+                    {% if course.instructorName is not null %}
+                        <span>{{ course.instructorName|e }}</span>
                     {% endif %}
-                    {% if course.modules|length > 0 %}
-                        <span>▤ {{ course.modules|length }} module{{ course.modules|length > 1 ? 's' : '' }}</span>
-                    {% endif %}
-                    <span class="cf-card__price">{{ course.formattedPrice }}</span>
                 </div>
 
             </a>
+            </li>
         {% endfor %}
-    </div>
+    </ul>
 {% endif %}
 
 {#
- # Bande CTA « Proposer un atelier » supprimée (ADR-0012 révisé, juin 2026).
- # La création de formations est désormais gérée directement par l'équipe Bazaart.
- # Si un artiste souhaite proposer un contenu, il peut contacter l'équipe par email.
+ # Bande « Proposer un atelier » supprimée (ADR-0012 révisé, juin 2026) : la
+ # création de formations est gérée directement par l'équipe BazaArt.
  #}
 
 {% endblock %}

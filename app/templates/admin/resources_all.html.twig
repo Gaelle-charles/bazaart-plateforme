@@ -3,7 +3,7 @@
 {#
  # admin/resources_all.html.twig — Toutes les ressources (tous statuts)
  #
- # Thème : Street
+ # Thème : kit du site
  # Layout parent : base_admin.html.twig
  #
  # Variables disponibles (AdminController::resourcesAll()) :
@@ -54,7 +54,7 @@
         margin-bottom: 16px;
     }
     .adm-section-title {
-        font-family: var(--display);   /* Archivo Black */
+        font-family: var(--display);   /* Bricolage ExtraBold */
         font-size: 24px;
         text-transform: uppercase;
         letter-spacing: -.01em;
@@ -65,9 +65,10 @@
         font-size: 11px;
         color: var(--ink-mute);
         letter-spacing: .06em;
+        border-radius: var(--radius-full);
     }
 
-    /* ── Onglets de filtre — style chips Street (bords francs, uppercase mono) ── */
+    /* ── Onglets de filtre — pilules mono capitales ── */
     .adm-filter-tabs {
         display: flex;
         gap: 0;
@@ -92,30 +93,32 @@
         background: var(--bg);
         border-right: 1px solid var(--ink);
         transition: background var(--transition-fast);
+        border-radius: var(--radius-full);
     }
     .adm-filter-tab:last-child { border-right: none; }
     .adm-filter-tab:hover { background: var(--bg-alt); }
     /* Onglet actif : fond ink, texte accent */
     .adm-filter-tab--active {
         background: var(--ink);
-        color: var(--accent);
+        color: var(--papier);
     }
     .adm-filter-tab--active:hover { background: var(--ink); opacity: .9; }
 
-    /* ── Tableau Street : header fond ink + texte accent ────────────────────── */
+    /* ── Tableau : header fond ink + texte accent ────────────────────── */
     /* Conteneur avec scroll horizontal sur mobile */
     .adm-table-wrap {
         border: 1px solid var(--ink);
         background: var(--bg);
         overflow-x: auto;             /* scroll horizontal si écran étroit */
         -webkit-overflow-scrolling: touch;
+        border-radius: var(--radius-md);
     }
     .adm-table {
         width: 100%;
         border-collapse: collapse;
         min-width: 700px;             /* largeur minimale avant scroll */
     }
-    /* En-tête : fond quasi-noir, texte vert acide */
+    /* En-tête : fond Café, texte Moutarde */
     .adm-table thead tr {
         background: var(--ink);
     }
@@ -128,7 +131,7 @@
         letter-spacing: .1em;
         text-transform: uppercase;
         color: var(--accent);
-        border-right: 1px solid rgba(255, 203, 16,.15);  /* séparateur léger sur fond noir */
+        border-right: 1px solid color-mix(in srgb, var(--moutarde) 15%, transparent);  /* séparateur léger sur fond noir */
         white-space: nowrap;
     }
     .adm-table th:last-child { border-right: none; }
@@ -143,10 +146,10 @@
     .adm-table tbody tr:last-child td { border-bottom: none; }
     /* Alternance de fond (zébrage discret) */
     .adm-table tbody tr:nth-child(even) { background: var(--bg-alt); }
-    .adm-table tbody tr:hover { background: rgba(13,13,13,.04); }
+    .adm-table tbody tr:hover { background: color-mix(in srgb, var(--cafe) 4%, transparent); }
     /* Ligne surlignée pour les ressources en attente */
-    .adm-table tbody tr.adm-row--pending { background: rgba(255,107,44,.06); }
-    .adm-table tbody tr.adm-row--pending:hover { background: rgba(255,107,44,.1); }
+    .adm-table tbody tr.adm-row--pending { background: color-mix(in srgb, var(--piment) 6%, transparent); }
+    .adm-table tbody tr.adm-row--pending:hover { background: color-mix(in srgb, var(--piment) 10%, transparent); }
 
     /* ── Cellule ID — monospace discret ─────────────────────────────────────── */
     .adm-cell-id {
@@ -162,7 +165,7 @@
         max-width: 260px;
     }
 
-    /* ── Badges de statut — style Street (bords francs, mono) ───────────────── */
+    /* ── Badges de statut — style du kit (bords francs, mono) ───────────────── */
     .adm-badge {
         display: inline-flex;
         align-items: center;
@@ -173,22 +176,24 @@
         letter-spacing: .06em;
         text-transform: uppercase;
         white-space: nowrap;
-        /* Pas de border-radius dans Street */
+        border-radius: var(--radius-full);
     }
-    /* Pending : fond orange tangerine */
+    /* Pending : fond Piment */
     .adm-badge--pending {
-        background: var(--accent-2);
-        color: var(--ink);
+        background: var(--moutarde);
+        color: var(--cafe);
     }
-    /* Published : fond vert acide */
+    /* Published : fond Moutarde */
     .adm-badge--published {
-        background: var(--accent);
-        color: var(--ink);
+        background: var(--sauge);
+        color: var(--marine);
+        border-color: var(--marine);
     }
     /* Rejected : fond danger rouge */
     .adm-badge--rejected {
-        background: var(--danger);
-        color: #fff;
+        background: var(--piment);
+        color: var(--papier);
+        border-color: var(--piment);
     }
 
     /* ── Boutons d'action inline — petits, bords francs ─────────────────────── */
@@ -205,11 +210,12 @@
         text-transform: uppercase;
         border: 1px solid var(--ink);
         cursor: pointer;
-        transition: box-shadow var(--transition-fast);
+        transition: opacity var(--transition-fast), background var(--transition-fast);
         white-space: nowrap;
+        border-radius: var(--radius-full);
     }
-    .adm-action-btn:hover { box-shadow: var(--shadow-offset-sm); }
-    /* Publier : fond vert acide */
+    .adm-action-btn:hover { opacity: .82; }
+    /* Publier : fond Moutarde */
     .adm-action-btn--publish {
         background: var(--accent);
         color: var(--ink);
@@ -217,10 +223,10 @@
     /* Rejeter : fond danger */
     .adm-action-btn--reject {
         background: var(--danger);
-        color: #fff;
+        color: var(--papier);
         border-color: var(--danger);
     }
-    .adm-action-btn--reject:hover { box-shadow: 4px 4px 0 var(--danger); }
+    .adm-action-btn--reject:hover { opacity: .82; }
     /* Remettre en attente : fond neutre */
     .adm-action-btn--reset {
         background: var(--bg-alt);
@@ -245,6 +251,7 @@
         color: var(--ink-mute);
         letter-spacing: .06em;
         text-transform: uppercase;
+        border-radius: var(--radius-md); overflow: hidden;
     }
 
 </style>

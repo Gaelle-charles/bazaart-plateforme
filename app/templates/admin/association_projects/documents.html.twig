@@ -30,16 +30,17 @@
     align-items: center;
     padding: 14px 16px;
     border-top: 1px solid var(--line-soft);
+    border-radius: var(--radius-md); overflow: hidden;
 }
 .adm-ap-doc:first-child { border-top: 0; }
 .adm-ap-doc__rename { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 0; }
-.adm-ap-doc__rename .adm-ap-input { flex: 1 1 260px; }
+.adm-ap-doc__rename .adm-ap-input { flex: 1 1 260px; border-radius: var(--radius-sm); }
 .adm-ap-doc__meta { font-family: var(--mono); font-size: 11px; color: var(--ink-mute); margin-top: 6px; }
 .adm-ap-doc__meta a { color: var(--ink); }
 .adm-ap-doc__tools { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
 .adm-ap-doc__tools form { margin: 0; }
 @media (max-width: 720px) { .adm-ap-doc { grid-template-columns: 1fr; } .adm-ap-doc__tools { justify-content: flex-start; } }
-.adm-ap-doc-new { border: 1px dashed var(--ink); background: var(--bg); padding: 16px; max-width: 720px; }
+.adm-ap-doc-new { border: 1px dashed var(--ink); background: var(--bg); padding: 16px; max-width: 720px; border-radius: var(--radius-md); overflow: hidden; }
 </style>
 {% endblock %}
 

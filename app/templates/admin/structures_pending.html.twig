@@ -3,7 +3,7 @@
 {#
  # admin/structures_pending.html.twig — Candidatures Structure en attente d'activation
  #
- # Thème : Street
+ # Thème : kit du site
  # Layout parent : base_admin.html.twig
  #
  # Variables disponibles (AdminController::structuresPending()) :
@@ -68,16 +68,18 @@
         letter-spacing: .08em;
         text-transform: uppercase;
         padding: 5px 12px;
-        background: var(--accent-2);
-        color: var(--ink);
+        background: var(--moutarde);
+        color: var(--cafe);
         border: 1px solid var(--ink);
+        border-radius: var(--radius-full);
     }
 
-    /* ── Carte de candidature Structure — style Street ───────────────────────── */
+    /* ── Carte de candidature Structure — style du kit ───────────────────────── */
     .adm-struct-card {
         border: 1px solid var(--ink);
         background: var(--bg);
         margin-bottom: 20px;
+        border-radius: var(--radius-md); overflow: hidden;
     }
 
     /* En-tête de carte : nom organisation + date candidature */
@@ -103,14 +105,14 @@
         font-family: var(--mono);
         font-size: 10px;
         letter-spacing: .06em;
-        color: var(--accent);          /* vert acide */
+        color: var(--accent);          /* Moutarde */
         font-weight: 700;
     }
     /* Date de candidature à droite */
     .adm-struct-card__date {
         font-family: var(--mono);
         font-size: 10px;
-        color: rgba(242,239,230,.55);  /* sable transparent */
+        color: color-mix(in srgb, var(--papier) 55%, transparent);  /* sable transparent */
         letter-spacing: .06em;
         text-align: right;
     }
@@ -169,7 +171,7 @@
         color: var(--ink-mute);
         padding: 12px 14px;
         background: var(--bg-alt);
-        border-left: 3px solid var(--accent);  /* accent vert — marque éditoriale Street */
+        border-left: 3px solid var(--accent);  /* accent vert — marque éditoriale */
         margin-bottom: 18px;
     }
 
@@ -183,7 +185,7 @@
         border-top: 1px solid var(--line-soft);
     }
 
-    /* Bouton Activer — fond vert acide (vert = action positive) */
+    /* Bouton Activer — fond Moutarde (vert = action positive) */
     .adm-btn-activate {
         height: 38px;
         padding: 0 24px;
@@ -196,9 +198,10 @@
         letter-spacing: .08em;
         text-transform: uppercase;
         cursor: pointer;
-        transition: box-shadow var(--transition-fast);
+        transition: opacity var(--transition-fast), background var(--transition-fast);
+        border-radius: var(--radius-full);
     }
-    .adm-btn-activate:hover { box-shadow: var(--shadow-offset-sm); }
+    .adm-btn-activate:hover { opacity: .82; }
 
     /* Bouton Refuser — fond blanc avec bordure ink (action irréversible) */
     .adm-btn-reject {
@@ -213,12 +216,13 @@
         letter-spacing: .08em;
         text-transform: uppercase;
         cursor: pointer;
-        transition: box-shadow var(--transition-fast), background var(--transition-fast);
+        transition: background var(--transition-fast);
+        border-radius: var(--radius-full);
     }
     .adm-btn-reject:hover {
         background: var(--danger);
-        color: #fff;
-        box-shadow: 4px 4px 0 var(--danger);
+        color: var(--papier);
+        opacity: .82;
     }
 
     /* Note explicative (texte discret) */
@@ -236,6 +240,7 @@
         background: var(--bg);
         padding: 56px 48px;
         text-align: center;
+        border-radius: var(--radius-md); overflow: hidden;
     }
     .adm-empty-state__icon {
         font-family: var(--display);

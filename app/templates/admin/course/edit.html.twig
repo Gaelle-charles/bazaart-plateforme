@@ -26,7 +26,7 @@
     /*
      * ── ÉDITION FORMATION ADMIN — Styles ─────────────────────────────────────
      * Préfixe .adc- (admin-dashboard-course)
-     * border-radius: 0 partout
+     * coins arrondis et pilules du kit
      */
 
     /* ── Navigation retour ────────────────────────────────────────────────── */
@@ -61,6 +61,7 @@
     .adc-card {
         border: 1px solid var(--ink);
         margin-bottom: 20px;
+        border-radius: var(--radius-md); overflow: hidden;
     }
 
     .adc-card__header {
@@ -119,23 +120,24 @@
         color: var(--ink);
         background: var(--bg);
         border: 1px solid var(--ink);
-        border-radius: 0;
+        border-radius: var(--radius-sm);
         outline: none;
         box-sizing: border-box;
         -webkit-appearance: none;
         appearance: none;
-        transition: background var(--transition-fast), box-shadow var(--transition-fast);
+        transition: background var(--transition-fast);
     }
 
     .adc-input:focus, .adc-select:focus, .adc-textarea:focus {
         background: var(--bg-alt);
-        box-shadow: 0 0 0 2px var(--accent);
+        outline: 2px solid var(--piment); outline-offset: 1px;
     }
 
     .adc-textarea {
         resize: vertical;
         min-height: 80px;
         line-height: 1.6;
+        border-radius: var(--radius-sm);
     }
 
     .adc-form-row {
@@ -161,7 +163,7 @@
         background: var(--ink);
         color: var(--bg);
         cursor: pointer;
-        border-radius: 0;
+        border-radius: var(--radius-full);
         text-decoration: none;
         transition: background var(--transition-fast), color var(--transition-fast);
     }
@@ -185,15 +187,15 @@
     .adc-btn--publish {
         background: var(--ok);
         border-color: var(--ok);
-        color: #fff;
+        color: var(--papier);
         font-size: 12px;
         padding: 10px 20px;
     }
 
     .adc-btn--publish:hover {
-        background: #155724;
-        border-color: #155724;
-        color: #fff;
+        background: var(--marine);
+        border-color: var(--marine);
+        color: var(--papier);
     }
 
     /* ── Séparateur ────────────────────────────────────────────────────── */
@@ -207,6 +209,7 @@
     .adc-module {
         border: 1px solid var(--ink);
         margin-bottom: 12px;
+        border-radius: var(--radius-md); overflow: hidden;
     }
 
     .adc-module:last-child { margin-bottom: 0; }
@@ -288,8 +291,9 @@
     /* Formulaire inline d'ajout de leçon #}*/
     .adc-add-lesson-form {
         padding: 10px 14px 10px 24px;
-        background: rgba(13,13,13,.02);
+        background: color-mix(in srgb, var(--cafe) 2%, transparent);
         border-top: 1px dashed var(--line-soft);
+        border-radius: var(--radius-md); overflow: hidden;
     }
 
     .adc-inline-fields {
@@ -354,6 +358,7 @@
         font-weight: 700;
         letter-spacing: .06em;
         text-transform: uppercase;
+        border-radius: var(--radius-full);
     }
 
     .adc-pub-dot {
@@ -361,19 +366,21 @@
         height: 8px;
         border: 1px solid;
         flex-shrink: 0;
+        border-radius: var(--radius-full);
     }
 
-    .adc-pub-dot--published { background: var(--ok); border-color: var(--ok); }
+    .adc-pub-dot--published { background: var(--sauge); border-color: var(--marine); color: var(--marine); }
     .adc-pub-dot--draft     { background: transparent; border-color: var(--ink-mute); }
 
     /* ── Section événement (toggle selon type) ───────────────────────────── */
     .adc-event-block {
         padding: 14px;
-        background: rgba(var(--accent-rgb, 199,247,81), .07);
+        background: color-mix(in srgb, var(--moutarde) 7%, transparent);
         border: 1px dashed var(--line-soft);
         display: flex;
         flex-direction: column;
         gap: 14px;
+        border-radius: var(--radius-md); overflow: hidden;
     }
 
     .adc-event-label {
@@ -394,6 +401,7 @@
         font-weight: 700;
         letter-spacing: .08em;
         text-transform: uppercase;
+        border-radius: var(--radius-full);
     }
 
     .adc-type-badge--content { background: var(--bg-alt); border: 1px solid var(--line-soft); color: var(--ink-mute); }
@@ -428,7 +436,7 @@
                 <h2 class="adc-card__title">Informations de la formation</h2>
                 {# Statut de publication #}
                 <span class="adc-pub-status">
-                    <span class="adc-pub-dot {% if course.isPublished() %}adc-pub-dot--published{% else %}adc-pub-dot--draft{% endif %}"></span>
+                    <span class="adc-pub-dot {% if course.isPublished() %}adc-pub-dot--published{% else % background: var(--sauge); color: var(--marine); border-color: var(--marine); }adc-pub-dot--draft{% endif %}"></span>
                     {% if course.isPublished() %}Publié{% else %}Brouillon{% endif %}
                 </span>
             </div>
@@ -964,9 +972,9 @@
          # transmise par AdminCourseController::edit() — on l'ajoute ci-dessous.
          #}
         {% if course.isEvent() %}
-            <div class="adc-card" style="border-color: rgba(200,0,0,.35);">
-                <div class="adc-card__header" style="background: rgba(200,0,0,.08); border-color: rgba(200,0,0,.35);">
-                    <h2 class="adc-card__title" style="color: rgba(200,0,0,.8);">Annulation de l'événement</h2>
+            <div class="adc-card" style="border-color: color-mix(in srgb, var(--piment) 35%, transparent);">
+                <div class="adc-card__header" style="background: color-mix(in srgb, var(--piment) 8%, transparent); border-color: color-mix(in srgb, var(--piment) 35%, transparent);">
+                    <h2 class="adc-card__title" style="color: color-mix(in srgb, var(--piment) 80%, transparent);">Annulation de l'événement</h2>
                 </div>
                 <div class="adc-card__body">
 
@@ -990,7 +998,7 @@
                                value="{{ csrf_token('admin_cancel_event_' ~ course.id) }}">
                         <button type="submit"
                                 class="adc-btn"
-                                style="background: rgba(180,0,0,.85); border-color: rgba(180,0,0,.85); color: #fff; width: 100%; justify-content: center;">
+                                style="background: color-mix(in srgb, var(--piment) 85%, transparent); border-color: color-mix(in srgb, var(--piment) 85%, transparent); color: var(--papier); width: 100%; justify-content: center;">
                             <svg width="13" height="13" viewBox="0 0 24 24" fill="none"
                                  stroke="currentColor" stroke-width="2"
                                  stroke-linecap="round" stroke-linejoin="round"
@@ -1042,7 +1050,7 @@
                                                    value="{{ csrf_token('admin_cancel_enrollment_' ~ enrollment.id) }}">
                                             <button type="submit"
                                                     class="adc-btn adc-btn--sm"
-                                                    style="background: transparent; color: rgba(180,0,0,.8); border-color: rgba(180,0,0,.4);"
+                                                    style="background: transparent; color: color-mix(in srgb, var(--piment) 80%, transparent); border-color: color-mix(in srgb, var(--piment) 40%, transparent);"
                                                     aria-label="Annuler l'inscription de {{ enrollment.user.email|e }}">
                                                 Annuler
                                             </button>

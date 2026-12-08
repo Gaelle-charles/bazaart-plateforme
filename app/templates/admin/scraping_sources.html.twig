@@ -3,7 +3,7 @@
 {#
  # admin/scraping_sources.html.twig — Gestion des sources de scraping
  #
- # Thème : Street (tokens CSS depuis design-tokens.css)
+ # Thème : kit du site (tokens CSS depuis design-tokens.css)
  # Variables disponibles :
  #   - sources   : ScrapingSource[] — liste complète (actives + inactives)
  #   - types     : ScrapingSourceType[] — types autorisés dans le formulaire (RSS, HTML_LLM)
@@ -63,7 +63,7 @@
     .ss-header__meta {
         font-family: var(--mono);
         font-size: 11px;
-        color: rgba(242,239,230,.55);
+        color: color-mix(in srgb, var(--papier) 55%, transparent);
         letter-spacing: .04em;
         text-align: right;
     }
@@ -73,6 +73,7 @@
         border: 1px solid var(--ink);
         overflow-x: auto;
         margin-bottom: 32px;
+        border-radius: var(--radius-md);
     }
 
     .ss-table {
@@ -96,7 +97,7 @@
         text-transform: uppercase;
         text-align: left;
         white-space: nowrap;
-        border-right: 1px solid rgba(242,239,230,.1);
+        border-right: 1px solid color-mix(in srgb, var(--papier) 10%, transparent);
     }
     .ss-table thead th:last-child { border-right: none; }
 
@@ -142,14 +143,14 @@
         letter-spacing: .08em;
         text-transform: uppercase;
         border: 1px solid var(--ink);
-        border-radius: 0;
+        border-radius: var(--radius-full);
         white-space: nowrap;
     }
-    /* RSS : fond vert acide (accent) */
+    /* RSS : fond Moutarde (accent) */
     .ss-chip--rss      { background: var(--accent); color: var(--ink); }
     /* HTML_LLM : fond orange (accent-2) */
-    .ss-chip--html_llm { background: var(--accent-2); color: var(--ink); }
-    /* HTML_CSS : fond ardoise / encre claire */
+    .ss-chip--html_llm { background: var(--moutarde); color: var(--cafe); }
+    /* HTML_CSS : fond Café / encre claire */
     .ss-chip--html_css { background: var(--bg-alt); color: var(--ink); }
 
     /* ── Badges de statut ───────────────────────────────────────────────────── */
@@ -162,7 +163,7 @@
         letter-spacing: .06em;
         text-transform: uppercase;
         border: 1px solid;
-        border-radius: 0;
+        border-radius: var(--radius-full);
         white-space: nowrap;
     }
     /* Jamais lancé : gris neutre */
@@ -171,17 +172,17 @@
         color: var(--ink-mute);
         border-color: var(--line-soft);
     }
-    /* Succès : vert acide */
+    /* Succès : Moutarde */
     .ss-status--success {
-        background: rgba(255, 203, 16,.2);
-        color: #2a6e00;
-        border-color: var(--accent);
+        background: var(--sauge);
+        color: var(--marine);
+        border-color: var(--marine);
     }
     /* Erreur : orange */
     .ss-status--error {
-        background: rgba(255,107,44,.15);
-        color: #c4400c;
-        border-color: var(--accent-2);
+        background: var(--piment);
+        color: var(--papier);
+        border-color: var(--piment);
         cursor: help; /* indique qu'il y a un tooltip */
     }
 
@@ -195,7 +196,7 @@
     }
 
     /* ── Toggle actif/inactif ───────────────────────────────────────────────── */
-    /* Bouton pill ON/OFF — style Street */
+    /* Bouton pill ON/OFF — style du kit */
     .ss-toggle-btn {
         display: inline-flex;
         align-items: center;
@@ -208,14 +209,14 @@
         text-transform: uppercase;
         cursor: pointer;
         border: 1px solid var(--ink);
-        border-radius: 0;
+        border-radius: var(--radius-full);
         transition: background var(--transition-fast), color var(--transition-fast);
     }
     /* Source active → bouton "Désactiver" (fond encre, texte sable) */
     .ss-toggle-btn--on  { background: var(--ink); color: var(--bg); }
     /* Source inactive → bouton "Activer" (fond sable, texte encre) */
     .ss-toggle-btn--off { background: var(--bg); color: var(--ink); }
-    .ss-toggle-btn:hover { box-shadow: var(--shadow-offset-sm); }
+    .ss-toggle-btn:hover { opacity: .82; }
 
     /* ── Bouton danger (supprimer) ──────────────────────────────────────────── */
     .ss-del-btn {
@@ -226,13 +227,13 @@
         letter-spacing: .06em;
         text-transform: uppercase;
         cursor: pointer;
-        border: 1px solid var(--danger, #dc3545);
-        border-radius: 0;
+        border: 1px solid var(--danger, var(--piment));
+        border-radius: var(--radius-full);
         background: var(--bg);
-        color: var(--danger, #dc3545);
+        color: var(--danger, var(--piment));
         transition: background var(--transition-fast);
     }
-    .ss-del-btn:hover { background: rgba(220,53,69,.08); }
+    .ss-del-btn:hover { background: color-mix(in srgb, var(--piment) 8%, transparent); }
 
     /* ── État vide ──────────────────────────────────────────────────────────── */
     .ss-empty {
@@ -243,6 +244,7 @@
         color: var(--ink-mute);
         letter-spacing: .06em;
         border: 1px solid var(--ink);
+        border-radius: var(--radius-md); overflow: hidden;
     }
 
     /* ── Formulaire d'ajout ─────────────────────────────────────────────────── */
@@ -250,6 +252,7 @@
         border: 1px solid var(--ink);
         background: var(--bg-alt);
         margin-bottom: 32px;
+        border-radius: var(--radius-md); overflow: hidden;
     }
     .ss-add__header {
         background: var(--ink);
@@ -288,21 +291,21 @@
         color: var(--ink);
         background: var(--bg);
         border: 1px solid var(--ink);
-        border-radius: 0;
+        border-radius: var(--radius-sm);
         outline: none;
         width: 100%;
         box-sizing: border-box;
     }
     .ss-add__input:focus, .ss-add__select:focus {
         border-color: var(--accent);
-        box-shadow: 0 0 0 2px rgba(255, 203, 16,.2);
+        outline: 2px solid var(--piment); outline-offset: 1px;
     }
     .ss-add__submit {
         padding: 9px 18px;
         background: var(--accent);
         color: var(--ink);
         border: 1px solid var(--ink);
-        border-radius: 0;
+        border-radius: var(--radius-full);
         font-family: var(--mono);
         font-size: 11px;
         font-weight: 700;
@@ -310,9 +313,9 @@
         text-transform: uppercase;
         cursor: pointer;
         white-space: nowrap;
-        transition: box-shadow var(--transition-fast);
+        transition: opacity var(--transition-fast), background var(--transition-fast);
     }
-    .ss-add__submit:hover { box-shadow: var(--shadow-offset-sm); }
+    .ss-add__submit:hover { opacity: .82; }
 
     /* Note d'avertissement sur HTML_CSS */
     .ss-add__note {
@@ -329,7 +332,7 @@
     /* ── Responsive ─────────────────────────────────────────────────────────── */
     @media (max-width: 900px) {
         .ss-add__body { grid-template-columns: 1fr 1fr; }
-        .ss-add__submit { grid-column: 1 / -1; }
+        .ss-add__submit { grid-column: 1 / -1; border-radius: var(--radius-full); }
     }
 
 </style>
@@ -522,8 +525,8 @@
                                        letter-spacing: .06em;
                                        text-transform: uppercase;
                                        text-decoration: none;
-                                       background: rgba(255, 203, 16,.2);
-                                       color: #2a6e00;
+                                       background: color-mix(in srgb, var(--moutarde) 20%, transparent);
+                                       color: var(--vert-bwa);
                                        border: 1px solid var(--accent);
                                    ">RSS ↗</a>
                             {% else %}
@@ -540,7 +543,7 @@
                                 </span>
                                 {# Dernier fetch réussi (distinct du dernier run qui peut être une erreur) #}
                                 {% if source.lastSuccessfulFetch %}
-                                    <div style="font-family: var(--mono); font-size: 9px; color: #2a6e00; margin-top: 2px;">
+                                    <div style="font-family: var(--mono); font-size: 9px; color: var(--vert-bwa); margin-top: 2px;">
                                         ✓ {{ source.lastSuccessfulFetch|date('d/m H:i') }}
                                     </div>
                                 {% endif %}
@@ -575,9 +578,9 @@
                                         letter-spacing: .05em;
                                         {# Rouge si seuil critique (≥5), orange si proche (3-4), sinon neutre #}
                                         {% if failures >= 5 %}
-                                            color: #a71d2a;
+                                            color: var(--coral-deep);
                                         {% elseif failures >= 3 %}
-                                            color: #c4400c;
+                                            color: var(--coral-deep);
                                         {% else %}
                                             color: var(--ink-mute);
                                         {% endif %}
@@ -593,9 +596,9 @@
                         <td style="text-align: center;">
                             {# Point vert (active) ou croix rouge (inactive) #}
                             {% if source.actif %}
-                                <span style="color: #2a6e00; font-weight: 700; font-size: 16px;" title="Active">●</span>
+                                <span style="color: var(--vert-bwa); font-weight: 700; font-size: 16px;" title="Active">●</span>
                             {% else %}
-                                <span style="color: var(--danger, #dc3545); font-weight: 700; font-size: 16px;" title="Inactive">○</span>
+                                <span style="color: var(--danger, var(--piment)); font-weight: 700; font-size: 16px;" title="Inactive">○</span>
                             {% endif %}
                         </td>
 
@@ -617,7 +620,7 @@
                                    border: 1px solid var(--ink);
                                    background: var(--bg);
                                    color: var(--ink);
-                                   transition: box-shadow var(--transition-fast);
+                                   transition: opacity var(--transition-fast), background var(--transition-fast);
                                "
                                onmouseover="this.style.boxShadow='var(--shadow-offset-sm)'"
                                onmouseout="this.style.boxShadow='none'">
@@ -723,7 +726,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
         // On ne détecte que si l'URL a l'air valide (commence par http)
         if (!url || !url.startsWith('http')) {
-            afficherFeedback('Entrez d\'abord une URL valide (http://...)', '#c00');
+            afficherFeedback('Entrez d\'abord une URL valide (http://...)', 'var(--coral-deep)');
             return;
         }
 
@@ -738,7 +741,7 @@ document.addEventListener('DOMContentLoaded', function () {
             const data    = await reponse.json();
 
             if (!reponse.ok || data.error) {
-                afficherFeedback(data.error ?? 'Erreur lors de la détection.', '#c00');
+                afficherFeedback(data.error ?? 'Erreur lors de la détection.', 'var(--coral-deep)');
                 return;
             }
 
@@ -754,7 +757,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
             // ── Feedback visuel ───────────────────────────────────────────────
             if (typeSelectionne) {
-                const couleur = data.type === 'rss' ? '#2a7a2a' : 'var(--ink-mute)';
+                const couleur = data.type === 'rss' ? 'var(--vert-bwa)' : 'var(--ink-mute)';
                 afficherFeedback('✓ ' + data.message, couleur);
             } else {
                 afficherFeedback(data.message, 'var(--ink-mute)');
@@ -762,7 +765,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
         } catch (erreur) {
             // Erreur réseau (timeout, CORS, etc.)
-            afficherFeedback('Erreur réseau — vérifiez votre connexion.', '#c00');
+            afficherFeedback('Erreur réseau — vérifiez votre connexion.', 'var(--coral-deep)');
         } finally {
             // ── Restauration du bouton dans tous les cas ──────────────────────
             btnDetect.disabled = false;

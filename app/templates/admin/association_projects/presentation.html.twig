@@ -27,6 +27,7 @@
     padding: 16px;
     margin-bottom: 18px;
     scroll-margin-top: 24px; /* l'ancre #bloc-12 ne colle pas le bloc au bord */
+    border-radius: var(--radius-md); overflow: hidden;
 }
 .adm-ap-block:target { outline: 3px solid var(--accent); outline-offset: 2px; }
 .adm-ap-block__bar {
@@ -56,7 +57,7 @@
 }
 @media (max-width: 960px) { .adm-ap-block__grid { grid-template-columns: 1fr; } }
 .adm-ap-block--new { border-style: dashed; }
-.adm-ap-block .adm-ap-textarea { min-height: 180px; }
+.adm-ap-block .adm-ap-textarea { min-height: 180px; border-radius: var(--radius-sm); }
 </style>
 {% endblock %}
 

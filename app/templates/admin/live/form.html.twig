@@ -11,7 +11,7 @@
  #   - users    : App\Entity\User[]   — liste des utilisateurs pour le sélecteur d'hôte
  #   - statuses : App\Enum\LiveStatus[] — tous les cas de l'enum pour le sélecteur de statut
  #
- # Thème Street : border-radius 0, tokens CSS, préfixe .adm-lf- (admin live form)
+ # Kit du site : tokens CSS, préfixe .adm-lf- (admin live form)
  #}
 
 {% set isEdit = live is not null %}
@@ -91,11 +91,11 @@
     width: 100%;
     padding: 10px 12px;
     border: 1px solid var(--ink);
-    background: #fff;
+    background: var(--color-white);
     color: var(--ink);
     font-family: var(--body);
     font-size: 13px;
-    border-radius: 0; /* Street — pas d'arrondi */
+    border-radius: var(--radius-sm);
     box-sizing: border-box;
     transition: border-color .12s ease;
 }
@@ -104,18 +104,20 @@
 .adm-lf-textarea:focus {
     outline: none;
     border-color: var(--accent);
-    box-shadow: 0 0 0 2px rgba(255, 203, 16,.25);
+    outline: 2px solid var(--piment); outline-offset: 1px;
 }
 .adm-lf-textarea {
     resize: vertical;
     min-height: 120px;
+    border-radius: var(--radius-sm);
 }
 
 /* Panneau latéral (statut, hôte, image) */
 .adm-lf-panel {
     background: var(--bg-alt);
-    border: 1px solid rgba(13,13,13,.14);
+    border: 1px solid var(--line-soft);
     padding: 20px;
+    border-radius: var(--radius-md); overflow: hidden;
 }
 .adm-lf-panel__title {
     font-family: var(--mono);
@@ -126,7 +128,7 @@
     color: var(--ink-mute);
     margin-bottom: 16px;
     padding-bottom: 8px;
-    border-bottom: 1px solid rgba(13,13,13,.12);
+    border-bottom: 1px solid color-mix(in srgb, var(--cafe) 12%, transparent);
 }
 
 /* Boutons du bas de formulaire */
@@ -135,7 +137,7 @@
     gap: 12px;
     align-items: center;
     padding-top: 16px;
-    border-top: 1px solid rgba(13,13,13,.1);
+    border-top: 1px solid color-mix(in srgb, var(--cafe) 10%, transparent);
     flex-wrap: wrap;
 }
 .adm-lf-submit {
@@ -148,7 +150,7 @@
     border: 1px solid var(--ink);
     cursor: pointer;
     transition: background .12s ease, color .12s ease;
-    border-radius: 0;
+    border-radius: var(--radius-full);
 }
 .adm-lf-submit:hover { background: var(--accent); color: var(--ink); border-color: var(--accent); }
 
@@ -157,6 +159,7 @@
     font-size: 13px;
     color: var(--ink-mute);
     text-decoration: none;
+    border-radius: var(--radius-full);
 }
 .adm-lf-cancel:hover { color: var(--ink); text-decoration: underline; }
 </style>
@@ -348,7 +351,7 @@
                     pour informer l'admin avant d'annuler ou modifier.
                 #}
                 {% if isEdit %}
-                    <div style="padding-top: 12px; border-top: 1px solid rgba(13,13,13,.1);">
+                    <div style="padding-top: 12px; border-top: 1px solid color-mix(in srgb, var(--cafe) 10%, transparent);">
                         <div class="adm-lf-hint" style="margin-bottom: 4px;">Inscrits actuels :</div>
                         <div style="font-family: var(--display); font-size: 24px; color: var(--ink);">
                             {{ live.attendees|length }}

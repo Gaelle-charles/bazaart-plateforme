@@ -3,7 +3,7 @@
 {#
  # admin/scraped_opportunity_edit.html.twig — Édition d'une opportunité scrapée
  #
- # Thème : Street (border-radius: 0 partout, classes .adm-*)
+ # Thème : kit du site (coins arrondis et pilules du kit, classes .adm-*)
  # Layout parent : base_admin.html.twig
  #
  # Variables disponibles (AdminController::editScrapedOpportunity()) :
@@ -82,6 +82,7 @@
     .adm-form {
         border: 1px solid var(--ink);
         background: var(--bg);
+        border-radius: var(--radius-md); overflow: hidden;
     }
 
     /* En-tête du bloc formulaire */
@@ -133,7 +134,7 @@
         color: var(--ink);
         background: var(--bg-alt);
         border: 1px solid var(--ink);
-        border-radius: 0;          /* Design Street : aucun arrondi */
+        border-radius: var(--radius-sm);
         outline: none;
         transition: border-color var(--transition-fast), background var(--transition-fast);
         box-sizing: border-box;
@@ -142,13 +143,14 @@
     .adm-select:focus,
     .adm-textarea:focus {
         border-color: var(--accent);
-        background: #fff;
+        background: var(--color-white);
     }
 
     .adm-textarea {
         min-height: 120px;
         resize: vertical;
         line-height: 1.6;
+        border-radius: var(--radius-sm);
     }
 
     /* Note d'aide sous le champ */
@@ -164,6 +166,7 @@
     .adm-meta-bloc {
         border: 1px solid var(--ink);
         background: var(--bg);
+        border-radius: var(--radius-md); overflow: hidden;
     }
     .adm-meta-header {
         padding: 12px 18px;
@@ -209,10 +212,11 @@
         font-weight: 700;
         letter-spacing: .06em;
         text-transform: uppercase;
+        border-radius: var(--radius-full);
     }
-    .adm-badge-status--pending  { background: var(--accent-2); color: var(--ink); }
-    .adm-badge-status--verified { background: var(--accent);   color: var(--ink); }
-    .adm-badge-status--rejected { background: var(--ink-mute); color: var(--bg);  }
+    .adm-badge-status--pending  { background: var(--moutarde); color: var(--cafe); }
+    .adm-badge-status--verified { background: var(--sauge);   color: var(--marine); border-color: var(--marine); }
+    .adm-badge-status--rejected { background: var(--piment); color: var(--papier); border-color: var(--piment); }
     .adm-badge-status--archived { background: var(--ink-mute); color: var(--bg); opacity: .75; }
 
     /* ── Barre d'actions (bas du formulaire) ────────────────────────────────── */
@@ -238,9 +242,10 @@
         letter-spacing: .08em;
         text-transform: uppercase;
         cursor: pointer;
-        transition: box-shadow var(--transition-fast);
+        transition: opacity var(--transition-fast), background var(--transition-fast);
+        border-radius: var(--radius-full);
     }
-    .adm-btn-save:hover { box-shadow: var(--shadow-offset-sm); }
+    .adm-btn-save:hover { opacity: .82; }
 
     /* Lien Annuler — discret */
     .adm-btn-cancel {
@@ -258,9 +263,10 @@
         text-transform: uppercase;
         text-decoration: none;
         cursor: pointer;
-        transition: color var(--transition-fast), box-shadow var(--transition-fast);
+        transition: color var(--transition-fast);
+        border-radius: var(--radius-full);
     }
-    .adm-btn-cancel:hover { color: var(--ink); box-shadow: var(--shadow-offset-sm); }
+    .adm-btn-cancel:hover { color: var(--ink); opacity: .82; }
 
 </style>
 {% endblock %}

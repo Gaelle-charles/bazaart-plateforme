@@ -5,7 +5,7 @@
  # liste, formulaire de fiche, page Présentation. Inclus dans {% block stylesheets %}
  # de chaque écran, après {{ parent() }} (qui charge les styles du layout admin).
  #
- # Thème Street : bords francs (radius 0), bordures 1px --ink, tokens de design-tokens.css.
+ # Kit du site : pilules et coins arrondis, bordures 1px --ink, tokens de design-tokens.css.
  # Préfixe .adm-ap- (admin association projects) pour éviter toute collision.
  #}
 <style>
@@ -53,13 +53,14 @@
     text-decoration: none;
     cursor: pointer;
     transition: background var(--transition-fast), color var(--transition-fast);
+    border-radius: var(--radius-full);
 }
 .adm-ap-btn:hover { background: var(--accent); color: var(--ink); border-color: var(--accent); }
 .adm-ap-btn--ghost { background: transparent; color: var(--ink); }
 .adm-ap-btn--ghost:hover { background: var(--ink); color: var(--bg); border-color: var(--ink); }
 .adm-ap-btn--small { padding: 5px 10px; font-size: 12px; }
 .adm-ap-btn--danger { background: transparent; color: var(--danger); border-color: var(--danger); }
-.adm-ap-btn--danger:hover { background: var(--danger); color: #fff; border-color: var(--danger); }
+.adm-ap-btn--danger:hover { background: var(--danger); color: var(--papier); border-color: var(--danger); }
 /* Focus visible au clavier : contour noir, lisible sur le fond crème. */
 .adm-ap-btn:focus-visible,
 .adm-ap-input:focus-visible,
@@ -71,7 +72,7 @@
 }
 
 /* ── Tableau de la liste ──────────────────────────────────────────────────── */
-.adm-ap-table-wrap { overflow-x: auto; border: 1px solid var(--ink); background: var(--bg); }
+.adm-ap-table-wrap { overflow-x: auto; border: 1px solid var(--ink); background: var(--bg); border-radius: var(--radius-md); }
 .adm-ap-table {
     width: 100%;
     border-collapse: collapse;
@@ -99,7 +100,7 @@
 .adm-ap-table__order { width: 84px; }
 .adm-ap-table__actions { white-space: nowrap; text-align: right; }
 .adm-ap-table__actions > * { margin-left: 6px; }
-.adm-ap-order-input { width: 70px; }
+.adm-ap-order-input { width: 70px; border-radius: var(--radius-sm); }
 
 /* Badges Publié / Brouillon */
 .adm-ap-badge {
@@ -112,8 +113,9 @@
     padding: 3px 7px;
     border: 1px solid var(--ink);
     white-space: nowrap;
+    border-radius: var(--radius-full);
 }
-.adm-ap-badge--published { background: var(--ok); border-color: var(--ok); color: #fff; }
+.adm-ap-badge--published { background: var(--sauge); border-color: var(--marine); color: var(--marine); }
 .adm-ap-badge--draft { background: transparent; color: var(--ink-mute); border-color: var(--ink-mute); }
 
 .adm-ap-list-actions {
@@ -126,6 +128,7 @@
     border: 1px dashed var(--ink-mute);
     font-family: var(--body);
     color: var(--ink-mute);
+    border-radius: var(--radius-md); overflow: hidden;
 }
 
 /* ── Formulaires ──────────────────────────────────────────────────────────── */
@@ -158,13 +161,13 @@
     font-size: 14px;
     padding: 9px 11px;
     border: 1px solid var(--ink);
-    border-radius: 0;
-    background: #fff;
+    border-radius: var(--radius-sm);
+    background: var(--color-white);
     color: var(--ink);
     width: 100%;
     box-sizing: border-box;
 }
-.adm-ap-textarea { min-height: 110px; resize: vertical; line-height: 1.5; }
+.adm-ap-textarea { min-height: 110px; resize: vertical; line-height: 1.5; border-radius: var(--radius-sm); }
 .adm-ap-textarea--tall { min-height: 160px; }
 .adm-ap-counter { font-family: var(--mono); font-size: 11px; color: var(--ink-mute); text-align: right; }
 .adm-ap-counter.is-over { color: var(--danger); font-weight: 700; }
@@ -177,6 +180,7 @@
     background: var(--bg);
     padding: 16px;
     margin-bottom: 18px;
+    border-radius: var(--radius-md); overflow: hidden;
 }
 .adm-ap-panel__title {
     font-family: var(--mono);
@@ -194,6 +198,7 @@
     height: auto;
     border: 1px solid var(--line-soft);
     margin-bottom: 10px;
+    border-radius: var(--radius-md); overflow: hidden;
 }
 .adm-ap-highlight { border-left: 4px solid var(--accent); padding-left: 12px; }
 
@@ -205,13 +210,13 @@
     padding-top: 16px;
     border-top: 1px solid var(--line-soft);
 }
-.adm-ap-cancel { font-family: var(--body); font-size: 13px; color: var(--ink-mute); }
+.adm-ap-cancel { font-family: var(--body); font-size: 13px; color: var(--ink-mute); border-radius: var(--radius-full); }
 .adm-ap-cancel:hover { color: var(--ink); }
 
 /* Encadré « Lien à partager » (liste des fiches) */
 .adm-ap-share { margin-bottom: 24px; }
 .adm-ap-share__row { display: flex; gap: 8px; align-items: stretch; flex-wrap: wrap; margin-bottom: 8px; }
-.adm-ap-share__row .adm-ap-input { flex: 1 1 360px; font-family: var(--mono); font-size: 12px; }
+.adm-ap-share__row .adm-ap-input { flex: 1 1 360px; font-family: var(--mono); font-size: 12px; border-radius: var(--radius-sm); }
 .adm-ap-warning { color: var(--danger); font-weight: 600; }
 
 /* Texte réservé aux lecteurs d'écran (ex. libellés des champs « ordre »). */

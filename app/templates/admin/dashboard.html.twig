@@ -3,8 +3,8 @@
 {#
  # admin/dashboard.html.twig — Tableau de bord admin (vue d'ensemble)
  #
- # Thème : Street (tokens CSS depuis design-tokens.css)
- # Layout parent : base_admin.html.twig (sidebar ardoise fixe, topbar avec {% block page_title %})
+ # Thème : kit du site (tokens CSS depuis design-tokens.css)
+ # Layout parent : base_admin.html.twig (sidebar Café fixe, topbar avec {% block page_title %})
  # IMPORTANT : ne pas ajouter de <h1> ici — la topbar du layout parent en affiche déjà un.
  #
  # Variables disponibles (injectées par AdminController::dashboard()) :
@@ -26,15 +26,15 @@
 {# ── Styles spécifiques au dashboard admin — préfixe .adm- pour éviter les conflits ── #}
 <style>
 
-    /* ── Zone de contenu : fond sable Street ───────────────────────────────── */
+    /* ── Zone de contenu : fond Papier ───────────────────────────────── */
     .app-content {
-        background: var(--bg);         /* #F2EFE6 — sable chaud du thème Street */
-        font-family: var(--body);      /* Space Grotesk */
+        background: var(--bg);         /* var(--papier) — sable chaud du kit */
+        font-family: var(--body);      /* Bricolage Grotesque */
     }
 
     /* ── En-tête de page : bandeau ink sur fond sable ──────────────────────── */
     .adm-page-header {
-        background: var(--ink);        /* quasi-noir — même style que la topbar du prototype */
+        background: var(--ink);        /* Café — même style que la topbar du prototype */
         color: var(--bg);
         padding: 20px 0 18px;
         margin: -28px -28px 28px;      /* compense le padding app-content pour aller bord à bord */
@@ -52,20 +52,20 @@
         font-family: var(--mono);
         font-size: 10px;
         letter-spacing: .12em;
-        color: var(--accent);          /* vert acide */
+        color: var(--accent);          /* Moutarde */
         text-transform: uppercase;
         margin-bottom: 4px;
     }
     /* Titre principal : deux niveaux typographiques — "COCKPIT" en display + "BazaArt." en serif italic */
     .adm-page-header__title {
-        font-family: var(--display);   /* Archivo Black */
+        font-family: var(--display);   /* Bricolage ExtraBold */
         font-size: 28px;
         line-height: .95;
         text-transform: uppercase;
         letter-spacing: -.01em;
         color: var(--bg);
     }
-    /* Sous-titre serif italic — correspond au "BazaArt." du prototype Street */
+    /* Sous-titre serif italic — correspond au "BazaArt." du kit */
     .adm-page-header__serif {
         font-family: var(--serif);     /* Instrument Serif */
         font-style: italic;
@@ -77,7 +77,7 @@
     .adm-page-header__meta {
         font-family: var(--mono);
         font-size: 11px;
-        color: rgba(242,239,230,.55);  /* sable transparent sur fond noir */
+        color: color-mix(in srgb, var(--papier) 55%, transparent);  /* sable transparent sur fond noir */
         text-align: right;
     }
     .adm-page-header__meta strong {
@@ -85,11 +85,13 @@
         font-weight: 700;
     }
 
-    /* ── Grille KPI — 4 cases bordures partagées (style tableur Street) ─────── */
+    /* ── Grille KPI — 4 cases bordures partagées ─────── */
     .adm-kpi-grid {
         display: grid;
         grid-template-columns: repeat(4, 1fr);
         border: 1px solid var(--ink);
+        border-radius: var(--radius-md);   /* carte du kit : 16 px */
+        overflow: hidden;                  /* les cases d'angle suivent l'arrondi */
         background: var(--bg);
         margin-bottom: 24px;
     }
@@ -107,7 +109,7 @@
     }
     /* Cas alerte (ressources en attente > 0) */
     .adm-kpi-cell--alert {
-        background: rgba(255,107,44,.08);  /* teinte orange tangerine discrète */
+        background: color-mix(in srgb, var(--piment) 8%, transparent);  /* teinte Piment discrète */
     }
     .adm-kpi-label {
         font-family: var(--mono);
@@ -117,21 +119,26 @@
         color: var(--ink-mute);
     }
     .adm-kpi-value {
-        font-family: var(--display);   /* Archivo Black — nombre imposant */
+        font-family: var(--display);   /* Bricolage ExtraBold — nombre imposant */
         font-size: 52px;
         line-height: .9;
         color: var(--ink);
     }
-    /* En alerte, le chiffre passe en orange tangerine */
+    /* En alerte, le chiffre passe en Piment */
     .adm-kpi-cell--alert .adm-kpi-value {
-        color: var(--accent-2);        /* #FF6B2C */
+        color: var(--accent-2);        /* var(--piment) */
     }
     .adm-kpi-link {
         font-family: var(--mono);
         font-size: 11px;
         font-weight: 700;
-        color: var(--accent);          /* vert acide */
-        text-decoration: none;
+        /* Encre Café + soulignement Moutarde : un texte Moutarde sur Papier
+           serait illisible (contraste ≈ 1,6:1). */
+        color: var(--ink);
+        text-decoration: underline;
+        text-decoration-color: var(--moutarde);
+        text-decoration-thickness: 2px;
+        text-underline-offset: 3px;
         letter-spacing: .04em;
         display: inline-flex;
         align-items: center;
@@ -148,7 +155,7 @@
     }
 
     /* ── Sparkline SVG décorative sous chaque KPI ──────────────────────────── */
-    /* Petite polyline statique — purement décorative, tirée du prototype Street */
+    /* Petite polyline statique — purement décorative, tirée du kit */
     .adm-kpi-sparkline {
         display: block;
         width: 100%;
@@ -164,11 +171,11 @@
         margin-bottom: 24px;
     }
 
-    /* ── Bloc générique : border Street ────────────────────────────────────── */
+    /* ── Bloc générique : filet Café, coins arrondis ────────────────────────────────────── */
     .adm-block {
         border: 1px solid var(--ink);
         background: var(--bg);
-        border-radius: 0;              /* thème Street : aucun border-radius */
+        border-radius: var(--radius-md); overflow: hidden;
     }
     .adm-block__header {
         padding: 13px 18px;
@@ -215,14 +222,14 @@
         background: var(--bg-alt);
     }
     /* En alerte : fond légèrement orangé */
-    .adm-shortcut--alert { background: rgba(255,107,44,.06); }
-    .adm-shortcut--alert:hover { background: rgba(255,107,44,.12); }
+    .adm-shortcut--alert { background: color-mix(in srgb, var(--piment) 6%, transparent); }
+    .adm-shortcut--alert:hover { background: color-mix(in srgb, var(--piment) 12%, transparent); }
 
     .adm-shortcut__icon {
         width: 36px;
         height: 36px;
         border: 1px solid var(--ink);
-        border-radius: 0;              /* thème Street : carré strict */
+        border-radius: var(--radius-sm);
         background: var(--bg-alt);
         display: flex;
         align-items: center;
@@ -235,7 +242,7 @@
         color: var(--ink);
         margin-bottom: 2px;
     }
-    /* En alerte, le libellé passe en orange */
+    /* En alerte, le libellé passe en Piment */
     .adm-shortcut--alert .adm-shortcut__label { color: var(--accent-2); }
     .adm-shortcut__desc {
         font-family: var(--mono);
@@ -252,11 +259,11 @@
         padding: 13px 18px;
         border-top: 1px solid var(--line-soft);
     }
-    /* Indicateur de statut "en attente" — carré orange strict (thème Street : pas de border-radius) */
+    /* Indicateur de statut "en attente" — pastille Piment */
     .adm-queue-dot {
         width: 8px;
         height: 8px;
-        border-radius: 0;              /* carré, pas de pastille ronde — convention Street */
+        border-radius: var(--radius-full);
         background: var(--accent-2);   /* orange — "en attente" */
         flex-shrink: 0;
     }
@@ -285,22 +292,22 @@
         flex-shrink: 0;
     }
 
-    /* ── Boutons d'action Street ────────────────────────────────────────────── */
-    /* Valider : fond vert acide — SVG checkmark à l'intérieur */
+    /* ── Boutons d'action (pilules) ────────────────────────────────────────────── */
+    /* Valider : fond Moutarde — SVG checkmark à l'intérieur */
     .adm-btn-ok {
         width: 28px;
         height: 28px;
         background: var(--accent);
         border: 1px solid var(--ink);
-        border-radius: 0;              /* thème Street : carré strict */
+        border-radius: var(--radius-full);
         display: flex;
         align-items: center;
         justify-content: center;
         cursor: pointer;
         padding: 0;
-        transition: box-shadow var(--transition-fast);
+        transition: opacity var(--transition-fast), background var(--transition-fast);
     }
-    .adm-btn-ok:hover { box-shadow: var(--shadow-offset-sm); }
+    .adm-btn-ok:hover { opacity: .82; }
 
     /* Rejeter : fond blanc / bordure ink — SVG croix à l'intérieur */
     .adm-btn-ko {
@@ -308,17 +315,17 @@
         height: 28px;
         background: var(--bg);
         border: 1px solid var(--ink);
-        border-radius: 0;              /* thème Street : carré strict */
+        border-radius: var(--radius-full);
         display: flex;
         align-items: center;
         justify-content: center;
         cursor: pointer;
         padding: 0;
-        transition: box-shadow var(--transition-fast), background var(--transition-fast);
+        transition: background var(--transition-fast);
     }
     .adm-btn-ko:hover {
         background: var(--danger);
-        box-shadow: var(--shadow-offset-sm);
+        opacity: .82;
     }
     /* Le SVG hérite de currentColor — on adapte la couleur selon l'état du bouton */
     .adm-btn-ko svg { color: var(--danger); }
@@ -372,9 +379,9 @@
         font-weight: 700;
         letter-spacing: .08em;
         padding: 3px 9px;
-        background: var(--accent-2);
-        color: var(--ink);
-        border-radius: 0;              /* thème Street : pas de border-radius */
+        background: var(--moutarde);
+        color: var(--cafe);
+        border-radius: var(--radius-full);
         text-transform: uppercase;
     }
 
@@ -392,16 +399,16 @@
 
 {% block content %}
 
-{# ── En-tête de page : bandeau noir avec eyebrow + titre deux niveaux (prototype Street) ── #}
+{# ── En-tête de page : bandeau noir avec eyebrow + titre deux niveaux (kit) ── #}
 {#
-   Typographie bipolaire Street :
-   — "COCKPIT" : Archivo Black, uppercase, grand
-   — "BazaArt." : Instrument Serif italic, plus petit, couleur sable (var(--bg))
+   Typographie à deux niveaux :
+   — "COCKPIT" : Bricolage ExtraBold, uppercase, grand
+   — "BazaArt." : Instrument Serif italic, plus petit, couleur sable
 #}
 <div class="adm-page-header">
     <div class="adm-page-header__inner">
         <div>
-            {# Eyebrow : sur-titre mono uppercase avec point acide — convention Street #}
+            {# Eyebrow : sur-titre mono uppercase avec point acide #}
             <div class="adm-page-header__eyebrow">● Espace admin · accès restreint</div>
             <div class="adm-page-header__title">
                 COCKPIT<br>
@@ -519,10 +526,10 @@
                     <svg width="16" height="16" viewBox="0 0 16 16" fill="none"
                          aria-hidden="true"
                          xmlns="http://www.w3.org/2000/svg">
-                        <rect x="4" y="1.5" width="8" height="2" rx="0" stroke="#0d0d0d" stroke-width="1.2"/>
-                        <rect x="2" y="3" width="12" height="11.5" rx="0" stroke="#0d0d0d" stroke-width="1.2"/>
-                        <line x1="5" y1="7" x2="11" y2="7" stroke="#0d0d0d" stroke-width="1.2" stroke-linecap="square"/>
-                        <line x1="5" y1="9.5" x2="9" y2="9.5" stroke="#0d0d0d" stroke-width="1.2" stroke-linecap="square"/>
+                        <rect x="4" y="1.5" width="8" height="2" rx="0" stroke="var(--ink)" stroke-width="1.2"/>
+                        <rect x="2" y="3" width="12" height="11.5" rx="0" stroke="var(--ink)" stroke-width="1.2"/>
+                        <line x1="5" y1="7" x2="11" y2="7" stroke="var(--ink)" stroke-width="1.2" stroke-linecap="square"/>
+                        <line x1="5" y1="9.5" x2="9" y2="9.5" stroke="var(--ink)" stroke-width="1.2" stroke-linecap="square"/>
                     </svg>
                 </div>
                 <div>
@@ -543,12 +550,12 @@
                     <svg width="16" height="16" viewBox="0 0 16 16" fill="none"
                          aria-hidden="true"
                          xmlns="http://www.w3.org/2000/svg">
-                        <line x1="1.5" y1="4.5" x2="14.5" y2="4.5" stroke="#0d0d0d" stroke-width="1.2" stroke-linecap="square"/>
-                        <line x1="1.5" y1="13.5" x2="14.5" y2="13.5" stroke="#0d0d0d" stroke-width="1.2" stroke-linecap="square"/>
-                        <polyline points="8,1.5 14.5,4.5 1.5,4.5" stroke="#0d0d0d" stroke-width="1.2" stroke-linejoin="miter"/>
-                        <line x1="4" y1="4.5" x2="4" y2="13.5" stroke="#0d0d0d" stroke-width="1.2" stroke-linecap="square"/>
-                        <line x1="8" y1="4.5" x2="8" y2="13.5" stroke="#0d0d0d" stroke-width="1.2" stroke-linecap="square"/>
-                        <line x1="12" y1="4.5" x2="12" y2="13.5" stroke="#0d0d0d" stroke-width="1.2" stroke-linecap="square"/>
+                        <line x1="1.5" y1="4.5" x2="14.5" y2="4.5" stroke="var(--ink)" stroke-width="1.2" stroke-linecap="square"/>
+                        <line x1="1.5" y1="13.5" x2="14.5" y2="13.5" stroke="var(--ink)" stroke-width="1.2" stroke-linecap="square"/>
+                        <polyline points="8,1.5 14.5,4.5 1.5,4.5" stroke="var(--ink)" stroke-width="1.2" stroke-linejoin="miter"/>
+                        <line x1="4" y1="4.5" x2="4" y2="13.5" stroke="var(--ink)" stroke-width="1.2" stroke-linecap="square"/>
+                        <line x1="8" y1="4.5" x2="8" y2="13.5" stroke="var(--ink)" stroke-width="1.2" stroke-linecap="square"/>
+                        <line x1="12" y1="4.5" x2="12" y2="13.5" stroke="var(--ink)" stroke-width="1.2" stroke-linecap="square"/>
                     </svg>
                 </div>
                 <div>
@@ -576,14 +583,14 @@
                     <svg width="16" height="16" viewBox="0 0 16 16" fill="none"
                          aria-hidden="true"
                          xmlns="http://www.w3.org/2000/svg">
-                        <circle cx="6.5" cy="6.5" r="4" stroke="#0d0d0d" stroke-width="1.2"/>
-                        <line x1="9.5" y1="9.5" x2="14" y2="14" stroke="#0d0d0d" stroke-width="1.5" stroke-linecap="square"/>
+                        <circle cx="6.5" cy="6.5" r="4" stroke="var(--ink)" stroke-width="1.2"/>
+                        <line x1="9.5" y1="9.5" x2="14" y2="14" stroke="var(--ink)" stroke-width="1.5" stroke-linecap="square"/>
                     </svg>
                 </div>
                 <div>
                     <div class="adm-shortcut__label">
                         Scraping Sheets
-                        {# Badge orange si des opportunités sont en attente de vérification #}
+                        {# Badge Moutarde si des opportunités sont en attente de vérification #}
                         {% if scrapingPendingCount > 0 %}
                             <span style="
                                 display:inline-flex;
@@ -593,7 +600,8 @@
                                 height:18px;
                                 padding:0 5px;
                                 margin-left:6px;
-                                background:var(--accent-2);
+                                background:var(--moutarde);
+                                border-radius:999px;
                                 color:var(--ink);
                                 font-family:var(--mono);
                                 font-size:10px;
@@ -636,13 +644,13 @@
                          aria-hidden="true"
                          xmlns="http://www.w3.org/2000/svg">
                         {# Silhouette de droite (arrière-plan) #}
-                        <circle cx="10.5" cy="5.5" r="2" stroke="#0d0d0d" stroke-width="1.1"/>
+                        <circle cx="10.5" cy="5.5" r="2" stroke="var(--ink)" stroke-width="1.1"/>
                         <path d="M7 14c0-2 1.6-3.5 3.5-3.5S14 12 14 14"
-                              stroke="#0d0d0d" stroke-width="1.1" stroke-linecap="square"/>
+                              stroke="var(--ink)" stroke-width="1.1" stroke-linecap="square"/>
                         {# Silhouette de gauche (avant-plan) #}
-                        <circle cx="6" cy="5" r="2.2" stroke="#0d0d0d" stroke-width="1.2"/>
+                        <circle cx="6" cy="5" r="2.2" stroke="var(--ink)" stroke-width="1.2"/>
                         <path d="M2 14c0-2.2 1.8-4 4-4s4 1.8 4 4"
-                              stroke="#0d0d0d" stroke-width="1.2" stroke-linecap="square"/>
+                              stroke="var(--ink)" stroke-width="1.2" stroke-linecap="square"/>
                     </svg>
                 </div>
                 <div>
@@ -667,13 +675,13 @@
                          xmlns="http://www.w3.org/2000/svg">
                         {# Corps du document avec coin plié en haut à droite #}
                         <polyline points="2,1.5 9.5,1.5 13.5,5.5 13.5,14.5 2,14.5 2,1.5"
-                                  stroke="#0d0d0d" stroke-width="1.2" stroke-linejoin="miter"/>
+                                  stroke="var(--ink)" stroke-width="1.2" stroke-linejoin="miter"/>
                         {# Coin plié #}
                         <polyline points="9.5,1.5 9.5,5.5 13.5,5.5"
-                                  stroke="#0d0d0d" stroke-width="1.2" stroke-linejoin="miter"/>
+                                  stroke="var(--ink)" stroke-width="1.2" stroke-linejoin="miter"/>
                         {# Ligne de texte + stylo diagonal #}
-                        <line x1="5" y1="8" x2="10.5" y2="8" stroke="#0d0d0d" stroke-width="1.1" stroke-linecap="square"/>
-                        <line x1="5" y1="10.5" x2="8.5" y2="10.5" stroke="#0d0d0d" stroke-width="1.1" stroke-linecap="square"/>
+                        <line x1="5" y1="8" x2="10.5" y2="8" stroke="var(--ink)" stroke-width="1.1" stroke-linecap="square"/>
+                        <line x1="5" y1="10.5" x2="8.5" y2="10.5" stroke="var(--ink)" stroke-width="1.1" stroke-linecap="square"/>
                     </svg>
                 </div>
                 <div>
@@ -689,7 +697,7 @@
     <div class="adm-block">
         {#
            En-tête de la file :
-           — fond accent-2 (orange) si des ressources attendent
+           — fond Moutarde (statut « attente » du kit) si des ressources attendent
            — fond bg-alt (neutre) sinon
         #}
         <div class="adm-block__header"
@@ -703,9 +711,9 @@
                      aria-hidden="true"
                      xmlns="http://www.w3.org/2000/svg">
                     <polyline points="8,1.5 14.5,13.5 1.5,13.5 8,1.5"
-                              stroke="#0d0d0d" stroke-width="1.2" stroke-linejoin="miter"/>
-                    <line x1="8" y1="6.5" x2="8" y2="9.5" stroke="#0d0d0d" stroke-width="1.2" stroke-linecap="square"/>
-                    <line x1="8" y1="11.5" x2="8" y2="11.5" stroke="#0d0d0d" stroke-width="2" stroke-linecap="square"/>
+                              stroke="var(--ink)" stroke-width="1.2" stroke-linejoin="miter"/>
+                    <line x1="8" y1="6.5" x2="8" y2="9.5" stroke="var(--ink)" stroke-width="1.2" stroke-linecap="square"/>
+                    <line x1="8" y1="11.5" x2="8" y2="11.5" stroke="var(--ink)" stroke-width="2" stroke-linecap="square"/>
                 </svg>
                 File de validation
             </span>
@@ -720,14 +728,14 @@
                 <span class="adm-empty__icon">
                     {#
                        SVG checkmark 24×24 — état vide "tout traité"
-                       stroke="#0d0d0d" codé en dur (pas currentColor) pour éviter
+                       stroke="var(--ink)" codé en dur (pas currentColor) pour éviter
                        tout problème d'héritage dans le contexte de l'état vide
                     #}
                     <svg width="24" height="24" viewBox="0 0 24 24" fill="none"
                          aria-label="Tout traité"
                          xmlns="http://www.w3.org/2000/svg">
                         <polyline points="3,12 9,18 21,6"
-                                  stroke="#0d0d0d" stroke-width="2"
+                                  stroke="var(--ink)" stroke-width="2"
                                   stroke-linecap="square" stroke-linejoin="miter"/>
                     </svg>
                 </span>
@@ -739,7 +747,7 @@
                 <div class="adm-queue-row">
                     {#
                        Indicateur de statut "en attente" — carré orange 8×8px
-                       border-radius: 0 dans le CSS (thème Street = pas de ronds)
+                       border-radius: 0 dans le CSS (kit du site = pas de ronds)
                     #}
                     <div class="adm-queue-dot"></div>
 
@@ -767,14 +775,14 @@
                                    value="{{ csrf_token('resource_action_' ~ resource.id) }}">
                             {#
                                SVG checkmark 12×12 — remplace le caractère ✓ dans le bouton Valider
-                               stroke="#0d0d0d" codé en dur pour contraste garanti sur fond vert acide
+                               stroke="var(--ink)" codé en dur pour contraste garanti sur fond Moutarde
                             #}
                             <button type="submit" class="adm-btn-ok" title="Publier cette ressource">
                                 <svg width="12" height="12" viewBox="0 0 12 12" fill="none"
                                      aria-hidden="true"
                                      xmlns="http://www.w3.org/2000/svg">
                                     <polyline points="1.5,6.5 4.5,9.5 10.5,2.5"
-                                              stroke="#0d0d0d" stroke-width="1.8"
+                                              stroke="var(--ink)" stroke-width="1.8"
                                               stroke-linecap="round" stroke-linejoin="round"/>
                                 </svg>
                             </button>

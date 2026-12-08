@@ -1,7 +1,8 @@
 {% extends 'base_app.html.twig' %}
 
 {#
- # article/form.html.twig — Créer ou modifier un article (thème Street)
+ # article/form.html.twig — Créer ou modifier un article (kit du site :
+ #   tuiles en contour arrondies, étiquettes mono, boutons en pilules)
  #
  # Variables transmises par ArticleController::new() et ::edit() :
  #   - article  : Article|null — null si création, Article si modification
@@ -25,266 +26,110 @@
 
 {% block stylesheets %}
 {{ parent() }}
-{# Styles préfixés .art-form- pour éviter les collisions #}
+{# Styles préfixés .art-form- pour éviter les collisions. Boutons : .pill du kit. #}
 <style>
+    /* Largeur confortable pour écrire ; le formulaire est centré dans la page. */
+    .art-form-wrap { max-width: 820px; margin: 0 auto; }
 
-    /* ── Contrainte de largeur ────────────────────────────────────────────── */
+    /* En-tête : étiquette mono + titre du kit (un mot en italique). */
+    .art-form-header { margin-bottom: 24px; }
+    .art-form-header__sub { color: var(--ink-mute); margin: 0 0 10px; }
 
-    /*
-     * max-width: 800px — espace confortable pour l'éditeur.
-     * Le formulaire est centré dans la zone de contenu (app-content est déjà padded).
-     */
-    .art-form-wrap {
-        max-width: 800px;
-    }
-
-    /* ── En-tête du formulaire ──────────────────────────────────────────── */
-
-    /*
-     * Reproduit le motif SectionHeader du prototype :
-     * titre display géant + séparateur bas 1px solid var(--ink).
-     */
-    .art-form-header {
-        border-bottom: 1px solid var(--ink);
-        padding-bottom: 20px;
-        margin-bottom: 28px;
-    }
-
-    .art-form-header__title {
-        font-family: var(--display);
-        font-size: 40px;
-        text-transform: uppercase;
-        letter-spacing: -.02em;
-        color: var(--ink);
-        margin: 0 0 4px;
-    }
-
-    .art-form-header__sub {
-        font-family: var(--mono);
-        font-size: 11px;
-        letter-spacing: .1em;
-        text-transform: uppercase;
-        color: var(--ink-mute);
-    }
-
-    /* ── Sections du formulaire ─────────────────────────────────────────── */
-
-    /*
-     * .art-form-section : encadré 1px solid var(--ink) — style affiche.
-     * Pas de shadow, pas de radius — cohérent avec le thème Street.
-     */
+    /* Une section = une tuile en contour, coins arrondis (22 px), sans ombre. */
     .art-form-section {
-        border: 1px solid var(--ink);
-        background: var(--bg);
-        margin-bottom: 16px;
+        border: 1px solid var(--cafe);
+        border-radius: var(--radius-lg);
+        background: var(--papier);
+        margin-bottom: 14px;
+        overflow: hidden; /* le bandeau d'en-tête suit l'arrondi de la tuile */
     }
-
-    /* En-tête de section avec label mono uppercase */
     .art-form-section__head {
         padding: 12px 20px;
         border-bottom: 1px solid var(--line-soft);
+        background: var(--papier-2);
         font-family: var(--mono);
-        font-size: 10px;
-        font-weight: 700;
-        letter-spacing: .12em;
+        font-size: 11px;
+        letter-spacing: .08em;
         text-transform: uppercase;
-        color: var(--ink-mute);
-        background: var(--bg-alt);
     }
-
     .art-form-section__body { padding: 20px; }
 
-    /* ── Champs de formulaire ───────────────────────────────────────────── */
-
-    /*
-     * On surcharge les styles globaux pour aligner avec le thème Street.
-     * --input-bg, --input-border, --input-radius sont définis dans design-tokens.css.
-     */
+    /* Étiquettes de champ : mono capitales, comme toutes les étiquettes du kit. */
     .art-form-wrap label {
         display: block;
         font-family: var(--mono);
-        font-size: var(--label-font-size);
-        font-weight: var(--label-font-weight);
-        letter-spacing: var(--label-letter-spacing);
+        font-size: 11px;
+        letter-spacing: .08em;
         text-transform: uppercase;
-        color: var(--label-color);
+        color: var(--ink-mute);
         margin-bottom: 6px;
     }
 
-    /* Champ titre : plus grand pour l'impact visuel */
-    #art-title {
-        font-family: var(--display);
-        font-size: 22px;
-        font-weight: 400;
-        letter-spacing: -.01em;
-        width: 100%;
-        padding: 12px 14px;
-        border: var(--input-border);
-        background: var(--input-bg);
-        border-radius: var(--input-radius);
-        color: var(--ink);
-        outline: none;
-        box-sizing: border-box;
-    }
-    #art-title:focus {
-        border: var(--input-border-focus);
-    }
-    #art-title::placeholder {
-        color: var(--ink-mute);
-        font-family: var(--serif);
-        font-style: italic;
-        font-size: 18px;
-    }
-
-    /* Champ excerpt et textarea génériques */
-    .art-form-wrap input[type="text"]:not(#art-title),
-    .art-form-wrap input[type="email"],
-    .art-form-wrap input[type="url"],
+    /* Champs : filet Café, coins 10 px, fond Papier légèrement plus clair. */
+    .art-form-wrap input[type="text"],
     .art-form-wrap textarea,
     .art-form-wrap input[type="file"] {
         width: 100%;
-        padding: var(--input-padding);
-        border: var(--input-border);
-        background: var(--input-bg);
-        border-radius: var(--input-radius);
+        padding: 11px 14px;
+        border: 1px solid var(--cafe);
+        border-radius: var(--radius-sm);
+        background: var(--color-input-bg);
         font-family: var(--body);
-        font-size: var(--input-font-size);
-        color: var(--ink);
-        outline: none;
+        font-size: 16px; /* 16 px mini : évite le zoom automatique d'iOS au focus */
+        color: var(--cafe);
         box-sizing: border-box;
     }
     .art-form-wrap input:focus,
-    .art-form-wrap textarea:focus {
-        border: var(--input-border-focus);
-    }
+    .art-form-wrap textarea:focus { border-color: var(--piment); outline: 2px solid var(--piment); outline-offset: 1px; }
+    .art-form-wrap ::placeholder { color: var(--ink-faint); }
 
-    /* Zone de contenu — haute pour l'écriture confortable */
-    #art-content {
-        min-height: 400px;
-        resize: vertical;
-        line-height: 1.7;
-        font-family: var(--serif);
-        font-size: 16px;
+    /* Champ titre : dans la typo des titres, pour voir le rendu en écrivant. */
+    .art-form-wrap #art-title {
+        font-family: var(--display);
+        font-weight: 800;
+        font-size: 22px;
+        letter-spacing: -.02em;
     }
+    .art-form-wrap #art-title::placeholder { font-family: var(--serif); font-style: italic; font-weight: 400; letter-spacing: 0; }
 
-    /* Hint sous un champ */
+    /* Zone de contenu : haute, pour écrire confortablement. */
+    #art-content { min-height: 400px; resize: vertical; line-height: 1.6; }
+
     .art-form-hint {
         display: block;
         margin-top: 6px;
         font-family: var(--mono);
-        font-size: 10px;
-        letter-spacing: .06em;
+        font-size: 11px;
+        letter-spacing: .04em;
         color: var(--ink-mute);
     }
 
-    /* Margin entre champs */
     .art-field { margin-bottom: 18px; }
     .art-field:last-child { margin-bottom: 0; }
 
-    /* ── Aperçu image de couverture ─────────────────────────────────────── */
-
+    /* Aperçu de la couverture actuelle : une tuile photo arrondie. */
     .art-cover-preview {
         width: 100%;
-        max-height: 220px;
+        max-height: 240px;
         object-fit: cover;
         display: block;
-        border: 1px solid var(--ink);
+        border-radius: var(--radius-md);
         margin-bottom: 12px;
     }
 
-    /* ── Barre de boutons ────────────────────────────────────────────────── */
+    /* Barre de boutons (pilules du kit) ; « Annuler » est poussé à droite. */
+    .art-form-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; padding-top: 8px; }
+    .art-btn-cancel { margin-left: auto; }
 
-    .art-form-actions {
-        display: flex;
-        gap: 12px;
-        flex-wrap: wrap;
-        align-items: center;
-        padding-top: 4px;
-    }
-
-    /*
-     * Bouton "Publier" (primaire) : fond accent lime.
-     * Reprend les variables --btn-primary-* du thème Street.
-     */
-    .art-btn-publish {
-        display: inline-flex;
-        align-items: center;
-        gap: 8px;
-        padding: var(--btn-padding);
-        background: var(--btn-primary-bg);
-        color: var(--btn-primary-color);
-        border: 1px solid var(--ink);
-        font-family: var(--mono);
-        font-size: var(--btn-font-size);
-        font-weight: var(--btn-font-weight);
-        letter-spacing: var(--btn-letter-spacing);
-        text-transform: uppercase;
-        cursor: pointer;
-        font-family: var(--mono);
-        transition: background var(--transition-fast), color var(--transition-fast), box-shadow var(--transition-fast);
-    }
-    .art-btn-publish:hover {
-        background: var(--btn-primary-hover-bg);
-        color: var(--btn-primary-hover-color);
-        box-shadow: var(--shadow-offset-sm);
-    }
-
-    /*
-     * Bouton "Brouillon" (secondaire) : fond transparent, bordure encre.
-     * Moins de poids visuel → hiérarchie claire entre les deux actions.
-     */
-    .art-btn-draft {
-        display: inline-flex;
-        align-items: center;
-        gap: 8px;
-        padding: var(--btn-padding);
-        background: transparent;
-        color: var(--ink);
-        border: 1px solid var(--ink);
-        font-family: var(--mono);
-        font-size: var(--btn-font-size);
-        font-weight: var(--btn-font-weight);
-        letter-spacing: var(--btn-letter-spacing);
-        text-transform: uppercase;
-        cursor: pointer;
-        font-family: var(--mono);
-        transition: background var(--transition-fast), color var(--transition-fast);
-    }
-    .art-btn-draft:hover {
-        background: var(--ink);
-        color: var(--bg);
-    }
-
-    /* Lien "Annuler" — tout à droite, discret */
-    .art-btn-cancel {
-        margin-left: auto;
-        font-family: var(--mono);
-        font-size: 11px;
-        letter-spacing: .06em;
-        text-transform: uppercase;
-        color: var(--ink-mute);
-        text-decoration: none;
-    }
-    .art-btn-cancel:hover { color: var(--ink); text-decoration: underline; }
-
-    /* ── Message d'erreur ────────────────────────────────────────────────── */
-
-    /*
-     * .art-error-banner : bande rouge visible en haut du formulaire
-     * si ArticleService retourne un message d'erreur (titre vide, contenu trop court…)
-     */
+    /* Erreur de validation renvoyée par ArticleService : aplat Piment. */
     .art-error-banner {
-        border: 1px solid var(--danger);
-        background: rgba(229, 72, 77, .08);
-        color: var(--danger);
-        padding: 12px 16px;
-        margin-bottom: 20px;
-        font-family: var(--mono);
-        font-size: 12px;
-        font-weight: 700;
-        letter-spacing: .06em;
+        padding: 12px 18px;
+        margin-bottom: 18px;
+        border-radius: var(--radius-md);
+        background: var(--piment);
+        color: var(--papier);
+        font-size: 15px;
     }
-
 </style>
 {% endblock %}
 
@@ -293,12 +138,13 @@
 
     {# ── En-tête ─────────────────────────────────────────────────────────── #}
     <div class="art-form-header">
-        <h1 class="art-form-header__title">
-            {{ article ? 'Modifier l\'article' : 'Écrire un article' }}
-        </h1>
-        <p class="art-form-header__sub">
+        {# L'étiquette mono passe AU-DESSUS du titre (ordre du kit : étiquette, puis titre). #}
+        <p class="kit-label art-form-header__sub">
             {{ article ? 'Mise à jour · ' ~ article.title|slice(0, 50) : 'Nouvel article · BazaArt' }}
         </p>
+        <h1 class="kit-title">
+            {% if article %}Modifier <em>l'article</em>{% else %}Écrire un <em>article</em>{% endif %}
+        </h1>
     </div>
 
     {# Message d'erreur de validation (retourné par ArticleService) #}
@@ -427,21 +273,21 @@
 
             {# Bouton "Brouillon" — secondaire, moins de poids visuel #}
             <button type="submit"
-                    class="art-btn-draft"
+                    class="pill pill--lg art-btn-draft"
                     onclick="document.getElementById('art-action-input').value='save_draft'">
                 Enregistrer en brouillon
             </button>
 
-            {# Bouton "Publier" — primaire, fond lime #}
+            {# Bouton "Publier" — primaire : pilule pleine Café #}
             <button type="submit"
-                    class="art-btn-publish"
+                    class="pill pill--lg pill--solid pill--bold art-btn-publish"
                     onclick="document.getElementById('art-action-input').value='save_publish'">
                 {{ article and article.isPublished() ? 'Mettre à jour et publier' : 'Publier l\'article' }}
             </button>
 
             {# Lien "Annuler" — retourne au détail si modification, sinon à mes articles #}
             <a href="{{ article ? path('app_article_show', {slug: article.slug}) : path('app_article_my') }}"
-               class="art-btn-cancel">
+               class="pill art-btn-cancel">
                 Annuler
             </a>
 
