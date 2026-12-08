@@ -1,24 +1,25 @@
 {% extends 'base_app.html.twig' %}
 
 {#
- # article/index.html.twig — Le média : la liste des articles publiés
+ # article/index.html.twig — Le média : accueil du média et pages de rubrique
  #
- # Design : kit du site, annexe E « Média » de la vision du site.
- #   01 Le menu du site reste en haut : le média est un espace de BazaArt.
- #   02 En-tête plein Piment, nom en très grand (_page_hero.html.twig).
- #   03 Les 4 derniers articles avec photo (tuiles photo, SANS texte dessus),
- #      puis les archives en index texte : « le bento pour respirer, l'index
- #      pour lire ».
+ # Design : maquettes « BazaArt média — Vision du site ».
+ #   ACCUEIL (annexe A) : menu des rubriques en pilules, nom géant « BAZAART média »
+ #   (« média » en italique Piment), bento de la semaine (photo, Ta dose avec la
+ #   pastille « Lire → », portrait, agenda), puis « DERNIERS contenus » en index
+ #   de 4 colonnes avec les filtres en pilules.
+ #   RUBRIQUE (annexe B) : en-tête plein à la couleur de la rubrique, filtres par
+ #   discipline, 4 derniers contenus avec photo, archives en index texte.
+ #   Le média reste intégré au site (décision de Gaëlle) : le menu du site reste
+ #   en haut, et il n'y a pas de numérotation des articles.
  #
- # Ce que la maquette montre et que les données n'ont PAS encore :
- #   - les rubriques (Ta dose, Portraits, Agenda…) et les filtres par discipline :
- #     l'entité Article n'a ni catégorie ni tag en V1 → on ne les invente pas ;
- #   - la numérotation « fanzine » (#01, #02…) : pas de numéro en base.
- #   L'étiquette mono au-dessus de chaque titre affiche donc la DATE de publication.
- #
- # Variables transmises par ArticleController::index() :
- #   - articles : Article[] — articles publiés (findPublished(), du plus récent au plus ancien)
- #     Chaque article expose : .slug, .title, .excerpt, .coverImagePath, .publishedAt
+ # Variables transmises par ArticleController (préparées par ArticleService::buildListing) :
+ #   - rubrique    : ArticleRubrique|null — la rubrique affichée (null = accueil du média)
+ #   - rubriques   : ArticleRubrique[]    — le menu
+ #   - articles    : Article[]            — publiés, du plus récent au plus ancien, filtres appliqués
+ #   - filters, disciplines, artists, months — les filtres et leurs choix
+ #   - spotlight   : null, ou { taDose, portrait, agenda[], photos[] } — la « une »
+ #     de l'accueil (null sur une rubrique ou dès qu'un filtre est actif)
  #}
 
 {% block title %}Articles — BazaArt{% endblock %}
@@ -106,6 +107,51 @@
     .art-filters__form { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
     .art-filters__form select { width: auto; min-width: 180px; padding: 6px 30px 6px 14px; border-radius: 999px; font-family: var(--mono); font-size: 11px; letter-spacing: .06em; text-transform: uppercase; }
     .art-rubriques__dot { background: var(--space-bg); }
+
+    /* ── ACCUEIL DU MÉDIA (annexe A) ─────────────────────────────────────── */
+    /* Rangée du haut : rubriques à gauche, action admin à droite. */
+    .med-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 4px 0 26px; }
+    .med-top .art-rubriques { margin: 0; min-width: 0; }
+
+    /* Nom géant : le logo BAZAART (masque CSS, donc à la couleur de l'encre)
+       et « média » en Instrument Serif italique Piment, sur la même ligne de base.
+       container-type : la taille du mot suit la LARGEUR DU BLOC (unité cqw) et
+       non celle de la fenêtre, pour rester proportionnée au logo à toute largeur. */
+    .med-name { container-type: inline-size; margin: 0 0 16px; }
+    .med-name__row { display: flex; align-items: flex-end; justify-content: space-between; gap: 2%; }
+    .med-name__mark {
+        flex: 0 0 58%;
+        aspect-ratio: 1120 / 152;
+        background: var(--cafe);
+        -webkit-mask: url('/images/logo-black.svg') left bottom / 100% auto no-repeat;
+                mask: url('/images/logo-black.svg') left bottom / 100% auto no-repeat;
+    }
+    .med-name__word {
+        font-family: var(--serif); font-style: italic; font-weight: 400;
+        color: var(--piment);
+        font-size: 15.5cqw; line-height: .62; letter-spacing: -.02em;
+        padding-bottom: .04em;
+        white-space: nowrap;
+    }
+
+    /* Bento : les tuiles sont des liens entiers. Hauteur de rangée fixe pour
+       que les deux rangées dessinent un bloc régulier comme sur la maquette. */
+    .med-bento { margin-bottom: 34px; }
+    @media (min-width: 768px) { .med-bento { grid-auto-rows: minmax(190px, auto); } }
+    .med-bento .tile { text-decoration: none; }
+    .med-bento .tile--photo { min-height: 220px; }
+    .med-dose .tile__title { font-size: clamp(40px, 5vw, 68px); margin-top: 14px; }
+    .med-dose .tile__text { max-width: 34ch; margin-top: 10px; padding-right: 64px; }
+    .med-portrait .tile__title { font-size: clamp(22px, 2.2vw, 30px); margin-top: 12px; }
+    /* Agenda : une ligne mono par contenu (date · titre), coupée proprement. */
+    .med-agenda .tile__list { margin-top: 12px; }
+    .med-agenda .tile__list li { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    @media (max-width: 767px) {
+        .med-top { flex-wrap: wrap; }
+        .med-name__mark { flex-basis: 100%; }
+        .med-name__row { flex-direction: column; align-items: stretch; gap: 0; }
+        .med-name__word { font-size: 26cqw; text-align: right; line-height: .8; margin-top: -.12em; }
+    }
     .pill--solid .art-rubriques__dot { box-shadow: 0 0 0 1px var(--papier); }
 </style>
 {% endblock %}
@@ -124,36 +170,112 @@
 {% if is_granted('ROLE_ADMIN') %}
     {% set heroActions = [{ label: '+ Écrire un article', url: path('app_article_new'), solid: true }] %}
 {% endif %}
-{# En-tête : « LE média » en Piment sur l'index général, ou le nom de la
-   rubrique sur l'aplat de SA couleur (cf. {% block space %} plus haut). #}
 {% if rubrique %}
+    {# PAGE RUBRIQUE : nom de la rubrique en très grand sur l'aplat de SA couleur
+       (cf. {% block space %} plus haut), puis le menu des rubriques. #}
     {% include '_page_hero.html.twig' with {
         title_html: (rubrique.titleParts[0]|upper|e) ~ '<em>' ~ (rubrique.titleParts[1]|e) ~ '</em>',
         eyebrow:    'Le média · rubrique',
         subtitle:   rubrique.description,
         actions:    heroActions
     } only %}
-{% else %}
-    {% include '_page_hero.html.twig' with {
-        title_html: 'LE <em>média</em>',
-        eyebrow:    'Le journal de BazaArt',
-        subtitle:   'Actualités, portraits et textes de la diaspora afro-atlantique.',
-        actions:    heroActions
-    } only %}
 {% endif %}
 
 {# ── MENU DES RUBRIQUES : une pilule par rubrique, précédée de son point de
-   couleur. Sur mobile, la rangée défile à l'horizontale (.pill-scroll). #}
-<nav class="pill-row pill-scroll art-rubriques" aria-label="Rubriques du média">
-    <a class="pill{{ rubrique ? '' : ' pill--solid' }}" href="{{ path('app_article_index') }}"{{ rubrique ? '' : ' aria-current="page"' }}>Tout</a>
-    {% for r in rubriques %}
-        <a class="pill{{ rubrique and rubrique.value == r.value ? ' pill--solid' : '' }}"
-           href="{{ path('app_article_rubrique', {rubrique: r.value}) }}"
-           {{ rubrique and rubrique.value == r.value ? 'aria-current="page"' : '' }}>
-            <span class="index-dot art-rubriques__dot" data-space="{{ r.space }}" aria-hidden="true"></span>{{ r.label }}
-        </a>
-    {% endfor %}
-</nav>
+   couleur. Sur mobile, la rangée défile à l'horizontale (.pill-scroll).
+   Sur l'accueil, il est AU-DESSUS du nom géant, comme sur la maquette. #}
+<div class="med-top">
+    <nav class="pill-row pill-scroll art-rubriques" aria-label="Rubriques du média">
+        {% if rubrique %}<a class="pill" href="{{ path('app_article_index') }}">← Le média</a>{% endif %}
+        {% for r in rubriques %}
+            <a class="pill{{ rubrique and rubrique.value == r.value ? ' pill--solid' : '' }}"
+               href="{{ path('app_article_rubrique', {rubrique: r.value}) }}"
+               {{ rubrique and rubrique.value == r.value ? 'aria-current="page"' : '' }}>
+                <span class="index-dot art-rubriques__dot" data-space="{{ r.space }}" aria-hidden="true"></span>{{ r.label }}
+            </a>
+        {% endfor %}
+    </nav>
+    {% if not rubrique and is_granted('ROLE_ADMIN') %}
+        <a class="pill pill--solid" href="{{ path('app_article_new') }}">+ Écrire un article</a>
+    {% endif %}
+</div>
+
+{% if not rubrique %}
+    {# ── NOM GÉANT « BAZAART média » ───────────────────────────────────────────
+       Le logo est un masque CSS (pas de texte lisible par un lecteur d'écran) :
+       le vrai titre de la page est dans le <span class="sr-only">. #}
+    <h1 class="med-name">
+        <span class="sr-only">BazaArt média</span>
+        <span class="med-name__row" aria-hidden="true">
+            <span class="med-name__mark"></span>
+            <span class="med-name__word">média</span>
+        </span>
+    </h1>
+
+    {# ── BENTO DE LA SEMAINE ───────────────────────────────────────────────────
+       Une photo forte, la dose, un portrait, l'agenda. Chaque tuile n'apparaît
+       que si son contenu existe : on ne montre jamais une tuile vide ou inventée.
+       Règle du kit : jamais de texte posé sur une photo (seulement la légende). #}
+    {% if spotlight and (spotlight.taDose or spotlight.portrait or spotlight.agenda is not empty or spotlight.photos is not empty) %}
+    <div class="bento med-bento">
+        {% if spotlight.photos[0] is defined %}
+            {% set a = spotlight.photos[0] %}
+            <a class="tile tile--photo duotone duotone--bleu span-4 row-2" href="{{ path('app_article_show', {slug: a.slug}) }}" aria-label="{{ a.title }}">
+                <img src="{{ asset(a.coverImagePath) }}" alt="">
+                <span class="tile__caption">{{ a.rubrique ? a.rubrique.label : 'Photo' }}{% if a.discipline %} · {{ a.discipline.name }}{% endif %}</span>
+            </a>
+        {% endif %}
+
+        {% if spotlight.taDose %}
+            {% set a = spotlight.taDose %}
+            <a class="tile span-4 med-dose" data-space="rubrique-ta-dose" href="{{ path('app_article_show', {slug: a.slug}) }}">
+                <span class="tile__label"><span>Ta dose</span><time datetime="{{ a.publishedAt|date('Y-m-d') }}">{{ a.publishedAt|date('d.m.Y') }}</time></span>
+                <h2 class="tile__title">Ta <em>dose</em></h2>
+                <p class="tile__text">{{ a.excerpt|default(a.title)|slice(0, 90) }}{{ a.excerpt|default(a.title)|length > 90 ? '…' : '' }}</p>
+                <span class="sticker sticker--moutarde" aria-hidden="true">Lire →</span>
+            </a>
+        {% endif %}
+
+        {% if spotlight.photos[1] is defined %}
+            {% set a = spotlight.photos[1] %}
+            <a class="tile tile--photo duotone duotone--vert span-4" href="{{ path('app_article_show', {slug: a.slug}) }}" aria-label="{{ a.title }}">
+                <img src="{{ asset(a.coverImagePath) }}" alt="" loading="lazy">
+                <span class="tile__caption">{{ a.rubrique ? a.rubrique.label : 'Photo' }}{% if a.discipline %} · {{ a.discipline.name }}{% endif %}</span>
+            </a>
+        {% endif %}
+
+        {% if spotlight.portrait %}
+            {% set a = spotlight.portrait %}
+            <a class="tile span-4 med-portrait" data-space="rubrique-portraits" href="{{ path('app_article_show', {slug: a.slug}) }}">
+                <span class="tile__label"><span>Portrait{% if a.discipline %} · {{ a.discipline.name }}{% endif %}</span></span>
+                <h2 class="tile__title">{{ a.title }}</h2>
+            </a>
+        {% endif %}
+
+        {% if spotlight.agenda is not empty %}
+            <a class="tile span-4 med-agenda" data-space="rubrique-agenda" href="{{ path('app_article_rubrique', {rubrique: 'agenda'}) }}">
+                <span class="tile__label"><span>Agenda</span></span>
+                <ul class="tile__list">
+                    {% for a in spotlight.agenda %}
+                        <li>{{ a.publishedAt|date('d.m') }} · {{ a.title }}</li>
+                    {% endfor %}
+                </ul>
+            </a>
+        {% endif %}
+    </div>
+    {% endif %}
+
+    {# ── « DERNIERS contenus » + filtres par rubrique en pilules ─────────────── #}
+    <div class="kit-section-head">
+        <h2 class="kit-title kit-title--sm">Derniers <em>contenus</em></h2>
+        <div class="pill-row pill-scroll" role="group" aria-label="Filtrer par rubrique">
+            <a class="pill pill--solid" href="{{ path('app_article_index') }}" aria-current="true">Tout</a>
+            {% for r in rubriques|slice(0, 3) %}
+                <a class="pill" href="{{ path('app_article_rubrique', {rubrique: r.value}) }}"><span class="index-dot art-rubriques__dot" data-space="{{ r.space }}" aria-hidden="true"></span>{{ r.label }}</a>
+            {% endfor %}
+        </div>
+    </div>
+{% endif %}
 
 {# ── FILTRES : discipline (pilules), artiste et date (listes) ────────────────
    Tout passe par l'URL (?discipline=…&artiste=…&date=AAAA-MM) : un filtre se
@@ -214,8 +336,8 @@
 
     {# Compteur visible, en mono (comme « 42 doses » sur la maquette). #}
     <div class="index-head">
-        <span>{{ rubrique ? rubrique.label : 'Les derniers articles' }}</span>
-        <span>{{ articles|length }} article{{ articles|length > 1 ? 's' : '' }}</span>
+        <span>{{ rubrique ? rubrique.label : 'Tous les contenus' }}</span>
+        <span>{{ articles|length }} contenu{{ articles|length > 1 ? 's' : '' }}</span>
     </div>
 
     {# ── LES 4 DERNIERS ARTICLES : une tuile photo + filet, date, titre ─────────

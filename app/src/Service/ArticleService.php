@@ -63,7 +63,8 @@ class ArticleService
      *     filters: array{discipline: ?int, artiste: ?int, date: ?string},
      *     disciplines: Discipline[],
      *     artists: ArtistProfile[],
-     *     months: list<\DateTimeImmutable>
+     *     months: list<\DateTimeImmutable>,
+     *     spotlight: ?array{taDose: ?Article, portrait: ?Article, agenda: Article[], photos: Article[]}
      * }
      */
     public function buildListing(?ArticleRubrique $rubrique, array $query): array
@@ -113,7 +114,50 @@ class ArticleService
             'disciplines' => $disciplines,
             'artists'     => $artists,
             'months'      => array_values($months),
+            // La « une » en bento n'existe que sur l'accueil du média, sans filtre :
+            // dès qu'on filtre ou qu'on entre dans une rubrique, on veut la liste seule.
+            'spotlight'   => ($rubrique === null && !$hasFilter) ? $this->buildSpotlight($all) : null,
         ];
+    }
+
+    /**
+     * Compose la « une » de l'accueil du média (maquette média, annexe A) :
+     * la dernière « Ta dose », le dernier portrait, les trois derniers contenus
+     * de l'agenda et deux photos de couverture.
+     *
+     * Pourquoi ici et pas dans le gabarit : choisir QUELS articles montrer est
+     * une règle éditoriale (logique métier). Twig ne fait qu'afficher.
+     * Pourquoi sans nouvelle requête : la liste $articles est déjà chargée et
+     * triée du plus récent au plus ancien ; on la parcourt une seule fois.
+     *
+     * @param Article[] $articles Articles publiés, du plus récent au plus ancien
+     *
+     * @return array{taDose: ?Article, portrait: ?Article, agenda: Article[], photos: Article[]}
+     */
+    private function buildSpotlight(array $articles): array
+    {
+        $spotlight = ['taDose' => null, 'portrait' => null, 'agenda' => [], 'photos' => []];
+
+        foreach ($articles as $article) {
+            $rubrique = $article->getRubrique();
+
+            // ??= : on ne garde que le PREMIER rencontré, donc le plus récent.
+            if ($rubrique === ArticleRubrique::TaDose) {
+                $spotlight['taDose'] ??= $article;
+            } elseif ($rubrique === ArticleRubrique::Portraits) {
+                $spotlight['portrait'] ??= $article;
+            } elseif ($rubrique === ArticleRubrique::Agenda && count($spotlight['agenda']) < 3) {
+                $spotlight['agenda'][] = $article;
+            }
+
+            // Deux photos pour le bento : les deux articles les plus récents
+            // qui ont une image de couverture (jamais d'image inventée).
+            if ($article->getCoverImagePath() !== null && count($spotlight['photos']) < 2) {
+                $spotlight['photos'][] = $article;
+            }
+        }
+
+        return $spotlight;
     }
 
     /**
