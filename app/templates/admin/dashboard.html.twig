@@ -197,7 +197,12 @@
     </div>
 
     {# ── Opportunités publiées — Moutarde + classeur (espace Opportunités) ── #}
-    <div class="tile span-3 adm-kpi" data-space="opportunites">
+    {# Couleur de STATUT, picto de l'espace : « publié » = Sauge (comme partout
+       dans l'admin), mais on garde le classeur des Opportunités. Les deux
+       variables en style écrasent la couleur de data-space sans toucher au picto.
+       Sans cela, « En attente » et « Publiées » seraient deux tuiles Moutarde
+       voisines, impossibles à distinguer d'un coup d'œil. #}
+    <div class="tile span-3 adm-kpi" data-space="opportunites" style="--space-bg: var(--sauge); --space-ink: var(--marine);">
         <div class="tile__label">Opportunités publiées</div>
         <div class="tile__figure">{{ publishedCount }}</div>
         <span class="pastille" aria-hidden="true"></span>
@@ -322,7 +327,9 @@
     </div>
 
     {# ── Organisations — Sauge + prise (espace Accompagnement) ── #}
-    <div class="tile span-3 adm-kpi" data-space="accompagnement">
+    {# Organisations : picto prise (Accompagnement), sur Bleu Caraïbe pour ne pas
+       répéter le Sauge de la tuile « Publiées ». #}
+    <div class="tile span-3 adm-kpi" data-space="accompagnement" style="--space-bg: var(--bleu-caraibe); --space-ink: var(--marine);">
         <div class="tile__label">Organisations</div>
         <div class="tile__figure">{{ totalOrgs }}</div>
         <span class="pastille" aria-hidden="true"></span>

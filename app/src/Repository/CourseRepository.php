@@ -27,7 +27,8 @@ class CourseRepository extends ServiceEntityRepository
     }
 
     /**
-     * Retourne toutes les formations publiées, triées par date de publication décroissante.
+     * Retourne toutes les formations publiées (hors événements, qui ont leur page
+     * /evenements), triées par date de publication décroissante.
      * Utilisé pour le catalogue public /formations.
      *
      * @return Course[]
@@ -36,6 +37,10 @@ class CourseRepository extends ServiceEntityRepository
     {
         return $this->createQueryBuilder('c')
             ->where('c.isPublished = true')
+            // Le catalogue ne contient QUE des formations : les événements
+            // (type EVENEMENT) ont leur propre page /evenements.
+            ->andWhere('c.type != :eventType')
+            ->setParameter('eventType', CourseType::EVENEMENT)
             ->orderBy('c.publishedAt', 'DESC')
             ->getQuery()
             ->getResult();
@@ -63,6 +68,10 @@ class CourseRepository extends ServiceEntityRepository
     {
         $qb = $this->createQueryBuilder('c')
             ->where('c.isPublished = true')
+            // Le catalogue ne contient QUE des formations : les événements
+            // (type EVENEMENT) ont leur propre page /evenements.
+            ->andWhere('c.type != :eventType')
+            ->setParameter('eventType', CourseType::EVENEMENT)
             ->orderBy('c.publishedAt', 'DESC');
 
         if ($level !== null) {
@@ -97,6 +106,10 @@ class CourseRepository extends ServiceEntityRepository
         $rows = $this->createQueryBuilder('c')
             ->select('DISTINCT c.level')
             ->where('c.isPublished = true')
+            // Le catalogue ne contient QUE des formations : les événements
+            // (type EVENEMENT) ont leur propre page /evenements.
+            ->andWhere('c.type != :eventType')
+            ->setParameter('eventType', CourseType::EVENEMENT)
             ->getQuery()
             ->getSingleColumnResult();
 
@@ -128,6 +141,10 @@ class CourseRepository extends ServiceEntityRepository
         return (int) $this->createQueryBuilder('c')
             ->select('COUNT(c.id)')
             ->where('c.isPublished = true')
+            // Le catalogue ne contient QUE des formations : les événements
+            // (type EVENEMENT) ont leur propre page /evenements.
+            ->andWhere('c.type != :eventType')
+            ->setParameter('eventType', CourseType::EVENEMENT)
             ->andWhere('c.priceInCents IS NULL OR c.priceInCents = 0')
             ->getQuery()
             ->getSingleScalarResult() > 0;

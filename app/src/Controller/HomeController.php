@@ -8,7 +8,6 @@ use App\DTO\Matching\MatchResult;
 use App\Entity\User;
 use App\Enum\ArtistLookingFor;
 use App\Enum\Country;
-use App\Enum\CourseType;
 use App\Enum\LegalStatus;
 use App\Repository\CourseRepository;
 use App\Repository\DisciplineRepository;
@@ -156,13 +155,9 @@ final class HomeController extends AbstractController
         // Opportunités ouvertes : même filtre que la liste (échéances passées exclues).
         $openOpportunitiesCount = $this->resourceRepository->countPublished(hideExpired: true);
 
-        // Formations disponibles : les formations publiées, SANS les événements
-        // (un événement est stocké comme une formation de type EVENEMENT, mais il
-        // a sa propre tuile et sa propre page /evenements).
-        $availableCoursesCount = count(array_filter(
-            $this->courseRepository->findAllPublished(),
-            static fn ($course): bool => $course->getType() !== CourseType::EVENEMENT,
-        ));
+        // Formations disponibles : findAllPublished() exclut déjà les événements
+        // (ils ont leur propre tuile et leur propre page /evenements).
+        $availableCoursesCount = count($this->courseRepository->findAllPublished());
 
         // Les deux prochains rendez-vous (événements et lives), du plus proche au plus lointain.
         $upcomingEvents = array_slice($this->eventAgendaService->getUpcoming(), 0, 2);
