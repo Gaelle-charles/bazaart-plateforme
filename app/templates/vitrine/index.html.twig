@@ -70,6 +70,44 @@
 @media (min-width: 900px) {
     .hm-hero { grid-template-columns: minmax(0, 1fr) minmax(240px, 300px); }
 }
+/* ── TITRE SUR DEUX LIGNES, TOUJOURS ─────────────────────────────────────
+   « LE BAZAR QUI » / « TE connaît » : chaque ligne est un bloc qui ne se coupe
+   jamais (white-space: nowrap). Pour que « QUI » reste à côté de « BAZAR »,
+   c'est la TAILLE du texte qui s'adapte : elle suit la largeur de la fenêtre
+   (vw) et, sur ordinateur, sa hauteur (svh) pour que tout l'en-tête tienne
+   à l'écran. La première ligne mesure environ 5,6 fois la taille du texte. */
+.hm-hero__title { font-size: 15vw; }
+.hm-hero__title span { display: block; white-space: nowrap; }
+
+/* ── TOUT L'EN-TÊTE VISIBLE À L'ARRIVÉE (ordinateur) ─────────────────────
+   Demande de Gaëlle : en arrivant sur le site, on doit voir l'accroche ET
+   toutes les tuiles de couleur sans faire défiler la page.
+   .hm-fold occupe exactement la hauteur de la fenêtre moins le menu
+   (100svh = hauteur visible réelle du navigateur). L'accroche prend sa
+   hauteur naturelle, le bento se partage ce qui reste en deux rangées égales.
+   min-height : sur une fenêtre très basse, on préfère laisser défiler plutôt
+   qu'écraser les tuiles. Sur mobile, rien de tout cela : les tuiles s'empilent. */
+@media (min-width: 900px) {
+    .hm-fold {
+        display: grid;
+        grid-template-rows: auto minmax(0, 1fr);
+        height: calc(100svh - var(--nav-height, 64px));
+        min-height: 540px;
+        padding-bottom: 16px;
+    }
+    .hm-fold .hm-hero { padding-block: clamp(8px, 1.6svh, 24px) clamp(12px, 2svh, 24px); margin-bottom: 12px; }
+    .hm-fold .hm-hero__title { font-size: min(8.2vw, 14.5svh, 150px); }
+    .hm-fold .hm-bento { grid-template-rows: repeat(2, minmax(0, 1fr)); min-height: 0; gap: 12px; }
+    .hm-fold .hm-bento .tile,
+    .hm-fold .hm-bento .tile--photo { min-height: 0; padding-block: clamp(12px, 2.2svh, 22px); }
+    .hm-fold .hm-bento .tile--photo { padding: 0; }
+    /* Les textes des tuiles suivent aussi la hauteur disponible. */
+    .hm-fold .hm-bento .tile__figure { font-size: min(5.4vw, 9.5svh, 84px); }
+    .hm-fold .hm-bento .tile__title { font-size: min(2.6vw, 5svh, 40px); }
+    .hm-fold .hm-bento .tile__text { font-size: clamp(13px, 2svh, 15px); }
+    .hm-fold .hm-bento .pastille--lg { --pastille-size: clamp(56px, 11svh, 96px); }
+}
+
 /* Le mot en italique passe en Piment : c'est LA touche de couleur du titre. */
 .hm-hero__title em { color: var(--piment); }
 .hm-hero__lead { font-size: 17px; line-height: 1.4; margin: 0 0 14px; }
@@ -1844,12 +1882,13 @@
            L'accroche reste sur le fond Papier : la page d'accueil n'appartient
            à aucun espace, elle les présente tous.
         ══════════════════════════════════════════════════════════════════ #}
-        <section class="hm-wrap" aria-labelledby="hm-hero-title">
+        <section class="hm-wrap hm-fold" aria-labelledby="hm-hero-title">
 
             <div class="hm-hero">
                 {# Un seul mot en italique (Instrument Serif), en Piment. #}
                 <h1 class="kit-title kit-title--xl hm-hero__title" id="hm-hero-title">
-                    Le bazar qui<br>te <em>connaît</em>
+                    {# Deux <span> = deux lignes insécables (voir .hm-hero__title span). #}
+                    <span>Le bazar qui</span> <span>te <em>connaît</em></span>
                 </h1>
                 <div>
                     <p class="hm-hero__lead">
