@@ -26,25 +26,25 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Bienvenue dans la communaute Bazaart !</title>
 </head>
-<body style="margin: 0; padding: 0; background-color: #f4f4f4; font-family: Arial, Helvetica, sans-serif; font-size: 16px; color: #1a1f2e;">
+<body style="margin: 0; padding: 0; background-color: #F5F1E6; font-family: 'Bricolage Grotesque', Arial, sans-serif; font-size: 16px; color: #2D1D20;">
 
-<table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="background-color: #f4f4f4; padding: 20px 0;">
+<table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="background-color: #F5F1E6; padding: 20px 0;">
     <tr>
         <td align="center">
-            <table role="presentation" cellpadding="0" cellspacing="0" width="600" style="max-width: 600px; width: 100%; background-color: #ffffff; overflow: hidden;">
+            <table role="presentation" cellpadding="0" cellspacing="0" width="600" style="max-width: 600px; width: 100%; background-color: #F5F1E6; overflow: hidden; border: 1px solid #2D1D20;">
 
                 {# ── HEADER ────────────────────────────────────────────── #}
                 <tr>
-                    <td style="background-color: #1a1f2e; padding: 28px 32px;">
+                    <td style="background-color: #2D1D20; padding: 28px 32px;">
                         <table role="presentation" cellpadding="0" cellspacing="0" width="100%">
                             <tr>
                                 <td>
-                                    <span style="font-family: Georgia, serif; font-size: 22px; font-weight: bold; color: #C4F53B; letter-spacing: -0.5px;">
+                                    <span style="font-family: 'Bricolage Grotesque', Arial, sans-serif; font-size: 22px; font-weight: 800; color: #F5C545; letter-spacing: -0.5px;">
                                         BazaArt
                                     </span>
                                 </td>
                                 <td align="right">
-                                    <span style="background-color: #C4F53B; color: #1a1f2e; font-size: 11px; font-weight: bold; padding: 4px 10px; letter-spacing: 0.08em; text-transform: uppercase; font-family: Arial, sans-serif;">
+                                    <span style="background-color: #F5C545; color: #2D1D20; font-size: 11px; font-weight: bold; padding: 4px 10px; letter-spacing: 0.08em; text-transform: uppercase; font-family: 'Bricolage Grotesque', Arial, sans-serif;">
                                         Bienvenue
                                     </span>
                                 </td>
@@ -58,43 +58,43 @@
                     <td style="padding: 36px 32px 20px;">
 
                         {# Salutation nominative #}
-                        <p style="font-size: 26px; font-weight: bold; color: #1a1f2e; margin: 0 0 8px; line-height: 1.2;">
+                        <p style="font-size: 26px; font-weight: bold; color: #2D1D20; margin: 0 0 8px; line-height: 1.2;">
                             Bienvenue, {{ displayName|e }} !
                         </p>
 
-                        <p style="font-size: 15px; color: #444; margin: 0 0 24px; line-height: 1.6;">
+                        <p style="font-size: 15px; color: #2D1D20; margin: 0 0 24px; line-height: 1.6;">
                             Ton profil Bazaart est maintenant cree. Tu rejoins une communaute
                             d'artistes et de createurs de la diaspora afro-atlantique.
                         </p>
 
                         {# Bloc accent vert — ce que l'utilisateur peut faire #}
                         <table role="presentation" cellpadding="0" cellspacing="0" width="100%"
-                               style="background-color: #C4F53B; margin-bottom: 28px;">
+                               style="background-color: #F5C545; margin-bottom: 28px;">
                             <tr>
                                 <td style="padding: 20px 24px;">
-                                    <p style="font-size: 13px; font-weight: bold; color: #1a1f2e;
+                                    <p style="font-size: 13px; font-weight: bold; color: #2D1D20;
                                                text-transform: uppercase; letter-spacing: 0.08em;
-                                               margin: 0 0 10px; font-family: Arial, sans-serif;">
+                                               margin: 0 0 10px; font-family: 'Bricolage Grotesque', Arial, sans-serif;">
                                         Tu as acces a
                                     </p>
                                     <table role="presentation" cellpadding="0" cellspacing="0" width="100%">
                                         <tr>
-                                            <td style="padding: 4px 0; font-size: 14px; color: #1a1f2e;">
+                                            <td style="padding: 4px 0; font-size: 14px; color: #2D1D20;">
                                                 La Ressourcerie (bourses, residences, appels a projets)
                                             </td>
                                         </tr>
                                         <tr>
-                                            <td style="padding: 4px 0; font-size: 14px; color: #1a1f2e;">
+                                            <td style="padding: 4px 0; font-size: 14px; color: #2D1D20;">
                                                 Le Forum et la messagerie de la communaute
                                             </td>
                                         </tr>
                                         <tr>
-                                            <td style="padding: 4px 0; font-size: 14px; color: #1a1f2e;">
+                                            <td style="padding: 4px 0; font-size: 14px; color: #2D1D20;">
                                                 Les formations et evenements du Pole Studio Bazaart
                                             </td>
                                         </tr>
                                         <tr>
-                                            <td style="padding: 4px 0; font-size: 14px; color: #1a1f2e;">
+                                            <td style="padding: 4px 0; font-size: 14px; color: #2D1D20;">
                                                 Le moteur de matching Bazaart (bientot disponible)
                                             </td>
                                         </tr>
@@ -114,30 +114,30 @@
                                       Cela évite le hardcode 'https://bazaart.fr/dashboard' qui était incorrect en dev/staging.
                                     #}
                                     <a href="{{ dashboardUrl }}"
-                                       style="display: inline-block; background-color: #1a1f2e; color: #C4F53B;
+                                       style="display: inline-block; background-color: #2D1D20; color: #F5F1E6;
                                               font-size: 14px; font-weight: bold; padding: 14px 32px;
                                               text-decoration: none; letter-spacing: 0.06em;
-                                              text-transform: uppercase; font-family: Arial, sans-serif;">
+                                              text-transform: uppercase; font-family: 'Bricolage Grotesque', Arial, sans-serif; border-radius: 999px;">
                                         Acceder a mon tableau de bord
                                     </a>
                                 </td>
                             </tr>
                         </table>
 
-                        <p style="font-size: 14px; color: #666; margin: 0 0 8px; line-height: 1.6;">
+                        <p style="font-size: 14px; color: #5A3A22; margin: 0 0 8px; line-height: 1.6;">
                             Tu peux completer ou modifier ton profil a tout moment depuis
                             ton tableau de bord. N'hesites pas a explorer le forum pour te
                             presenter a la communaute !
                         </p>
 
-                        <p style="font-size: 14px; color: #666; margin: 0 0 24px; line-height: 1.6;">
+                        <p style="font-size: 14px; color: #5A3A22; margin: 0 0 24px; line-height: 1.6;">
                             A tres bientot sur Bazaart,
                         </p>
 
-                        <p style="font-size: 14px; font-weight: bold; color: #1a1f2e; margin: 0;">
+                        <p style="font-size: 14px; font-weight: bold; color: #2D1D20; margin: 0;">
                             L'equipe Bazaart
                         </p>
-                        <p style="font-size: 12px; color: #999; margin: 4px 0 0;">
+                        <p style="font-size: 12px; color: #5A3A22; margin: 4px 0 0;">
                             Le Pole Lab, Pôle Studio, Pôle Events
                         </p>
 
@@ -146,11 +146,11 @@
 
                 {# ── FOOTER ────────────────────────────────────────────── #}
                 <tr>
-                    <td style="background-color: #f8f8f8; border-top: 1px solid #e8e8e8; padding: 20px 32px;">
-                        <p style="font-size: 11px; color: #999; margin: 0; line-height: 1.5; text-align: center;">
+                    <td style="background-color: #F5F1E6; border-top: 1px solid #2D1D20; padding: 20px 32px;">
+                        <p style="font-size: 11px; color: #5A3A22; margin: 0; line-height: 1.5; text-align: center;">
                             Tu recois cet email car tu viens de finaliser ton inscription sur Bazaart.
                             Pour modifier tes preferences d'alertes, rendez-vous dans ton profil.
-                            Contact : <a href="mailto:bonjourbazaart@gmail.com" style="color: #999;">bonjourbazaart@gmail.com</a>
+                            Contact : <a href="mailto:bonjourbazaart@gmail.com" style="color: #5A3A22;">bonjourbazaart@gmail.com</a>
                         </p>
                     </td>
                 </tr>
