@@ -64,7 +64,11 @@
     @media (min-width: 900px) { .sp-intro { grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); } }
     .sp-intro__text p { font-size: clamp(18px, 1.6vw, 22px); line-height: 1.35; max-width: 52ch; margin: 0 0 12px; }
     .sp-refs { margin: 30px 0 14px; }
-    .sp-ref__text { text-transform: none; letter-spacing: 0; font-family: var(--body); font-size: 15px; }
+    /* Ligne de référence : type · année, nom, puis la phrase en texte courant.
+       La phrase est longue : on la laisse passer sur plusieurs lignes. */
+    .sp-ref { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px 24px; align-items: start; padding-block: 16px; }
+    @media (min-width: 900px) { .sp-ref { grid-template-columns: 170px minmax(0, 4fr) minmax(0, 6fr); align-items: baseline; } }
+    .sp-ref__text { text-transform: none; letter-spacing: 0; font-family: var(--body); font-size: 15px; line-height: 1.4; white-space: normal; text-align: left; }
     /* Appel à l'action : tuile Café, texte à gauche, pilule Moutarde à droite. */
     .sp-cta { min-height: 0; flex-direction: row; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 18px 28px; padding: 30px 32px; margin: 14px 0 12px; }
     .sp-cta .tile__text { margin-top: 10px; }
@@ -118,12 +122,18 @@
 
 {# ── 04 · PROJETS DÉJÀ ACCOMPAGNÉS ─────────────────────────────────────────────
      Liste des structures et artistes accompagnés, en lignes d'index.
-     ⚠️ VOLONTAIREMENT VIDE : on n'invente aucune référence. Gaëlle fournit la
-     liste (nom, type, année, une phrase) ; il suffit de remplir le tableau
-     ci-dessous. Tant qu'il est vide, la section entière n'est pas affichée.
-     Exemple de ligne :
-       { name: 'Nom de la structure', kind: 'Structure', year: '2026', text: 'Ce qu'on a fait ensemble.' } #}
-{% set supportedProjects = [] %}
+     Références fournies par Gaëlle (décembre 2026). Les phrases décrivent
+     uniquement des FAITS déjà publics sur bazaart.fr : le rôle exact de BazaArt
+     dans chaque projet n'est pas encore rédigé → à compléter par Gaëlle.
+     Pour ajouter une référence, il suffit d'ajouter une ligne au tableau. #}
+{% set supportedProjects = [
+    { name: 'Collectif masonn', kind: 'Collectif', year: '2024-2025',
+      text: 'Résidences au Brésil (2024 et 2025, dont deux mois avec Arapuca Arte Cultura) et en Côte d\'Ivoire (2025), exposition à l\'Institut français d\'Abidjan en avril 2025.' },
+    { name: 'MansA, Maison des Mondes Africains', kind: 'Structure', year: '2026',
+      text: 'Table ronde sur les industries culturelles et créatives le 16 avril 2026 au Mémorial ACTe, puis rédaction de la synthèse du groupe de travail.' },
+    { name: 'Evok Project', kind: 'Structure', year: '2026',
+      text: 'DIMÉ, à Paris en mai 2026, avec le soutien de la Fondation pour la Mémoire de l\'Esclavage.' },
+] %}
 {% if supportedProjects is not empty %}
 <section class="sp-refs" aria-labelledby="sp-refs-title">
     <div class="kit-section-head">
