@@ -3,7 +3,9 @@
 {#
  # admin/scraping_sources.html.twig — Gestion des sources de scraping
  #
- # Thème : kit du site (tokens CSS depuis design-tokens.css)
+ # Design : kit du site — titre .kit-title (un mot en italique), formulaire
+ #          d'ajout en tuile contour, tableau « façon index » .ak-table, statuts
+ #          et actions en pilules (briques .ak-* de base_admin.html.twig).
  # Variables disponibles :
  #   - sources   : ScrapingSource[] — liste complète (actives + inactives)
  #   - types     : ScrapingSourceType[] — types autorisés dans le formulaire (RSS, HTML_LLM)
@@ -17,323 +19,70 @@
 {% block stylesheets %}
 {{ parent() }}
 <style>
+    /* Le titre (.kit-title), le tableau « façon index » (.ak-table), les statuts
+       (.ak-status), les champs (.ak-label / .ak-input) et les pilules viennent du
+       kit et de base_admin.html.twig. Reste ici ce qui est propre à l'écran. */
 
-    /* ── Fond de page ──────────────────────────────────────────────────────── */
-    .app-content { background: var(--bg); font-family: var(--body); }
-
-    /* ── En-tête de page ────────────────────────────────────────────────────── */
-    .ss-header {
-        background: var(--ink);
-        color: var(--bg);
-        padding: 20px 0 18px;
-        margin: -28px -28px 28px;
-        border-bottom: 1px solid var(--ink);
-    }
-    .ss-header__inner {
-        padding: 0 28px;
-        display: flex;
-        align-items: flex-end;
-        justify-content: space-between;
-        flex-wrap: wrap;
-        gap: 10px;
-    }
-    .ss-header__eyebrow {
-        font-family: var(--mono);
-        font-size: 10px;
-        letter-spacing: .12em;
-        color: var(--accent);
-        text-transform: uppercase;
-        margin-bottom: 4px;
-    }
-    .ss-header__title {
-        font-family: var(--display);
-        font-size: 28px;
-        line-height: .95;
-        text-transform: uppercase;
-        letter-spacing: -.01em;
-        color: var(--bg);
-    }
-    .ss-header__serif {
-        font-family: var(--serif);
-        font-style: italic;
-        font-size: 20px;
-        text-transform: none;
-        display: block;
-    }
-    .ss-header__meta {
-        font-family: var(--mono);
-        font-size: 11px;
-        color: color-mix(in srgb, var(--papier) 55%, transparent);
-        letter-spacing: .04em;
-        text-align: right;
-    }
-
-    /* ── Tableau des sources ─────────────────────────────────────────────────── */
-    .ss-table-wrap {
-        border: 1px solid var(--ink);
-        overflow-x: auto;
-        margin-bottom: 32px;
-        border-radius: var(--radius-md);
-    }
-
-    .ss-table {
-        width: 100%;
-        border-collapse: collapse;
-        font-size: 13px;
-        background: var(--bg);
-    }
-
-    /* En-têtes du tableau */
-    .ss-table thead tr {
-        background: var(--ink);
-        color: var(--bg);
-    }
-    .ss-table thead th {
-        padding: 10px 14px;
-        font-family: var(--mono);
-        font-size: 10px;
-        font-weight: 700;
-        letter-spacing: .1em;
-        text-transform: uppercase;
-        text-align: left;
-        white-space: nowrap;
-        border-right: 1px solid color-mix(in srgb, var(--papier) 10%, transparent);
-    }
-    .ss-table thead th:last-child { border-right: none; }
-
-    /* Lignes de données */
-    .ss-table tbody tr {
-        border-bottom: 1px solid var(--line-soft);
-        transition: background var(--transition-fast);
-    }
-    .ss-table tbody tr:last-child { border-bottom: none; }
-    .ss-table tbody tr:hover { background: var(--bg-alt); }
-
-    /* Ligne désactivée — visuellement atténuée */
-    .ss-table tbody tr.ss-row--inactive { opacity: .55; }
-
-    .ss-table tbody td {
-        padding: 10px 14px;
-        vertical-align: middle;
-        border-right: 1px solid var(--line-soft);
-    }
-    .ss-table tbody td:last-child { border-right: none; }
-
-    /* Nom de la source en gras */
-    .ss-nom {
-        font-weight: 600;
-        color: var(--ink);
-        display: block;
-        margin-bottom: 2px;
-    }
-    .ss-slug {
-        font-family: var(--mono);
-        font-size: 10px;
-        color: var(--ink-mute);
-        letter-spacing: .04em;
-    }
-
-    /* ── Chips de type ──────────────────────────────────────────────────────── */
-    .ss-chip {
-        display: inline-block;
-        padding: 2px 8px;
-        font-family: var(--mono);
-        font-size: 9px;
-        font-weight: 700;
-        letter-spacing: .08em;
-        text-transform: uppercase;
-        border: 1px solid var(--ink);
-        border-radius: var(--radius-full);
-        white-space: nowrap;
-    }
-    /* RSS : fond Moutarde (accent) */
-    .ss-chip--rss      { background: var(--accent); color: var(--ink); }
-    /* HTML_LLM : fond orange (accent-2) */
-    .ss-chip--html_llm { background: var(--moutarde); color: var(--cafe); }
-    /* HTML_CSS : fond Café / encre claire */
-    .ss-chip--html_css { background: var(--bg-alt); color: var(--ink); }
-
-    /* ── Badges de statut ───────────────────────────────────────────────────── */
-    .ss-status {
-        display: inline-block;
-        padding: 2px 8px;
-        font-family: var(--mono);
-        font-size: 9px;
-        font-weight: 700;
-        letter-spacing: .06em;
-        text-transform: uppercase;
-        border: 1px solid;
-        border-radius: var(--radius-full);
-        white-space: nowrap;
-    }
-    /* Jamais lancé : gris neutre */
-    .ss-status--never_run {
-        background: var(--bg-alt);
-        color: var(--ink-mute);
-        border-color: var(--line-soft);
-    }
-    /* Succès : Moutarde */
-    .ss-status--success {
-        background: var(--sauge);
-        color: var(--marine);
-        border-color: var(--marine);
-    }
-    /* Erreur : orange */
-    .ss-status--error {
-        background: var(--piment);
-        color: var(--papier);
-        border-color: var(--piment);
-        cursor: help; /* indique qu'il y a un tooltip */
-    }
-
-    /* ── Info date/items ────────────────────────────────────────────────────── */
-    .ss-run-info {
-        font-family: var(--mono);
-        font-size: 10px;
-        color: var(--ink-mute);
-        letter-spacing: .03em;
-        white-space: nowrap;
-    }
-
-    /* ── Toggle actif/inactif ───────────────────────────────────────────────── */
-    /* Bouton pill ON/OFF — style du kit */
-    .ss-toggle-btn {
-        display: inline-flex;
-        align-items: center;
-        gap: 5px;
-        padding: 4px 10px;
-        font-family: var(--mono);
-        font-size: 10px;
-        font-weight: 700;
-        letter-spacing: .06em;
-        text-transform: uppercase;
-        cursor: pointer;
-        border: 1px solid var(--ink);
-        border-radius: var(--radius-full);
-        transition: background var(--transition-fast), color var(--transition-fast);
-    }
-    /* Source active → bouton "Désactiver" (fond encre, texte sable) */
-    .ss-toggle-btn--on  { background: var(--ink); color: var(--bg); }
-    /* Source inactive → bouton "Activer" (fond sable, texte encre) */
-    .ss-toggle-btn--off { background: var(--bg); color: var(--ink); }
-    .ss-toggle-btn:hover { opacity: .82; }
-
-    /* ── Bouton danger (supprimer) ──────────────────────────────────────────── */
-    .ss-del-btn {
-        padding: 4px 10px;
-        font-family: var(--mono);
-        font-size: 10px;
-        font-weight: 700;
-        letter-spacing: .06em;
-        text-transform: uppercase;
-        cursor: pointer;
-        border: 1px solid var(--danger, var(--piment));
-        border-radius: var(--radius-full);
-        background: var(--bg);
-        color: var(--danger, var(--piment));
-        transition: background var(--transition-fast);
-    }
-    .ss-del-btn:hover { background: color-mix(in srgb, var(--piment) 8%, transparent); }
-
-    /* ── État vide ──────────────────────────────────────────────────────────── */
-    .ss-empty {
-        padding: 48px 24px;
-        text-align: center;
-        font-family: var(--mono);
-        font-size: 12px;
-        color: var(--ink-mute);
-        letter-spacing: .06em;
-        border: 1px solid var(--ink);
-        border-radius: var(--radius-md); overflow: hidden;
-    }
-
-    /* ── Formulaire d'ajout ─────────────────────────────────────────────────── */
-    .ss-add {
-        border: 1px solid var(--ink);
-        background: var(--bg-alt);
-        margin-bottom: 32px;
-        border-radius: var(--radius-md); overflow: hidden;
-    }
-    .ss-add__header {
-        background: var(--ink);
-        color: var(--bg);
-        padding: 12px 20px;
-        font-family: var(--mono);
-        font-size: 11px;
-        font-weight: 700;
-        letter-spacing: .1em;
-        text-transform: uppercase;
-    }
+    /* ── Formulaire d'ajout : une tuile en contour (.ak-panel), champs en grille ── */
+    .ss-add { margin-bottom: 26px; }
     .ss-add__body {
-        padding: 20px;
         display: grid;
         grid-template-columns: 2fr 2fr 1fr 1fr 1fr;
-        gap: 12px;
-        align-items: end;
+        gap: 14px;
+        align-items: start;
     }
-    .ss-add__group {
-        display: flex;
-        flex-direction: column;
-        gap: 4px;
-    }
-    .ss-add__label {
-        font-family: var(--mono);
-        font-size: 10px;
-        font-weight: 700;
-        letter-spacing: .08em;
-        text-transform: uppercase;
-        color: var(--ink-mute);
-    }
-    .ss-add__input, .ss-add__select {
-        padding: 9px 10px;
-        font-family: var(--mono);
-        font-size: 12px;
-        color: var(--ink);
-        background: var(--bg);
-        border: 1px solid var(--ink);
-        border-radius: var(--radius-sm);
-        outline: none;
-        width: 100%;
-        box-sizing: border-box;
-    }
-    .ss-add__input:focus, .ss-add__select:focus {
-        border-color: var(--accent);
-        outline: 2px solid var(--piment); outline-offset: 1px;
-    }
-    .ss-add__submit {
-        padding: 9px 18px;
-        background: var(--accent);
-        color: var(--ink);
-        border: 1px solid var(--ink);
-        border-radius: var(--radius-full);
-        font-family: var(--mono);
-        font-size: 11px;
-        font-weight: 700;
-        letter-spacing: .08em;
-        text-transform: uppercase;
-        cursor: pointer;
-        white-space: nowrap;
-        transition: opacity var(--transition-fast), background var(--transition-fast);
-    }
-    .ss-add__submit:hover { opacity: .82; }
+    .ss-add__group { display: flex; flex-direction: column; min-width: 0; }
+    .ss-add__group .pill { align-self: flex-start; margin-top: 6px; }
+    .ss-add__submit { justify-self: start; }
+    .ss-add__note { grid-column: 1 / -1; margin: 0; font: 400 11px/1.6 var(--mono); letter-spacing: .03em; color: var(--ink-mute); }
+    /* Retour de la détection automatique (texte posé par le script en bas de page). */
+    #detect-feedback { font: 400 11px/1.4 var(--mono); margin-top: 6px; }
 
-    /* Note d'avertissement sur HTML_CSS */
-    .ss-add__note {
-        grid-column: 1 / -1;
-        font-family: var(--mono);
-        font-size: 10px;
-        color: var(--ink-mute);
-        letter-spacing: .03em;
-        padding: 8px 12px;
-        border: 1px solid var(--line-soft);
-        background: var(--bg);
+    /* Commandes à copier : pastille Papier soutenu, mono (pas de fond sombre). */
+    .ss-code {
+        padding: 2px 7px;
+        border-radius: 6px;
+        background: var(--papier-2);
+        color: var(--cafe);
+        font: 400 11px/1.5 var(--mono);
+        overflow-wrap: anywhere;
     }
 
-    /* ── Responsive ─────────────────────────────────────────────────────────── */
-    @media (max-width: 900px) {
-        .ss-add__body { grid-template-columns: 1fr 1fr; }
-        .ss-add__submit { grid-column: 1 / -1; border-radius: var(--radius-full); }
-    }
+    /* ── Tableau ── */
+    /* 10 colonnes : on resserre les marges entre colonnes et on laisse les trois
+       actions s'empiler, pour que tout tienne sans défilement sur un écran d'ordinateur. */
+    .ss-table { min-width: 980px; }
+    .ss-table th, .ss-table td { padding-right: 12px; }
+    .ss-table .ak-actions { flex-direction: column; align-items: flex-start; gap: 4px; }
+    .ss-table tbody tr.ss-row--inactive > td { opacity: .55; }   /* source désactivée : estompée, mais toujours réactivable */
+    .ss-nom { display: block; max-width: 260px; }
+    .ss-slug { display: block; margin-top: 3px; font: 400 10px/1.3 var(--mono); letter-spacing: .04em; color: var(--ink-mute); }
+    .ss-run-info { font: 400 11px/1.3 var(--mono); letter-spacing: .04em; white-space: nowrap; }
+    .ss-run-ok { margin-top: 2px; font: 400 10px/1.3 var(--mono); color: var(--ink-mute); white-space: nowrap; }
+    .ss-cell-soft { font-size: 13px; color: var(--ink-mute); }
+    .ss-failures { display: block; margin-top: 4px; font: 700 10px/1.3 var(--mono); letter-spacing: .05em; color: var(--ink-mute); white-space: nowrap; }
+    .ss-failures--high { color: var(--piment); }
+
+    /* Type de source : RSS = Moutarde, HTML → LLM = Lavande, HTML → CSS = contour.
+       (classe ss-chip--{valeur de l'enum}, posée par-dessus .ak-status) */
+    .ss-chip--rss      { background: var(--moutarde); border-color: var(--moutarde); color: var(--cafe); }
+    .ss-chip--html_llm { background: var(--lavande);  border-color: var(--lavande);  color: var(--prune); }
+
+    /* Statut du dernier run (classe ss-status--{valeur de l'enum}) :
+       Sauge = succès, Piment = erreur, contour neutre = jamais lancé. */
+    .ss-status--success   { background: var(--sauge);  border-color: var(--sauge);  color: var(--marine); }
+    .ss-status--error     { background: var(--piment); border-color: var(--piment); color: var(--papier); cursor: help; }
+    .ss-status--never_run { border-color: var(--ink-mute); color: var(--ink-mute); }
+
+    /* Pastille actif / inactif : rond Sauge plein ou rond vide. */
+    .ss-dot { display: inline-block; width: 12px; height: 12px; border-radius: 50%; border: 1.5px solid var(--cafe); }
+    .ss-dot--on { background: var(--sauge); }
+
+    /* Note de bas de page : bloc Papier soutenu arrondi. */
+    .ss-foot { margin-top: 22px; padding: 14px 18px; border-radius: var(--radius-md); background: var(--papier-2); font: 400 11px/1.9 var(--mono); letter-spacing: .03em; color: var(--cafe); }
+
+    @media (max-width: 1100px) { .ss-add__body { grid-template-columns: 1fr 1fr; } }
+    @media (max-width: 560px)  { .ss-add__body { grid-template-columns: 1fr; } }
 
 </style>
 {% endblock %}
@@ -341,22 +90,18 @@
 {% block content %}
 
 {# ── En-tête ─────────────────────────────────────────────────────────────── #}
-<div class="ss-header">
-    <div class="ss-header__inner">
+{# Titre du kit (capitales + UN mot en italique) à la place de l'ancien bandeau sombre. #}
+<div class="ak-head">
         <div>
-            <div class="ss-header__eyebrow">● Scraping · sources actives</div>
-            <div class="ss-header__title">
-                SOURCES<br>
-                <span class="ss-header__serif">Scraping.</span>
-            </div>
+            <div class="kit-label" style="margin-bottom:8px;">● Scraping · sources actives</div>
+            <h2 class="kit-title">Sources <em>Scraping.</em></h2>
         </div>
-        <div class="ss-header__meta">
+        <div class="kit-label" style="text-align:right; line-height:1.7;">
             {# Comptage rapide actives / total #}
             {% set activeCount = sources|filter(s => s.actif)|length %}
             {{ activeCount }} active(s) / {{ sources|length }} total<br>
-            <span style="font-size: 10px;">Géré via la BDD — pas de code PHP à modifier</span>
+            <span style="color:var(--ink-mute);">Géré via la BDD — pas de code PHP à modifier</span>
         </div>
-    </div>
 </div>
 
 {# ── Formulaire d'ajout d'une nouvelle source ─────────────────────────────── #}
@@ -365,8 +110,8 @@
    HTML_CSS est exclu car il nécessite une classe PHP dédiée (sélecteurs CSS spécifiques).
    Pour ajouter une source HTML_CSS → utiliser app:seed-scraping-sources.
 #}
-<div class="ss-add">
-    <div class="ss-add__header">+ Ajouter une nouvelle source</div>
+<div class="ak-panel ss-add">
+    <div class="ak-panel__title">+ Ajouter une nouvelle source</div>
     <form method="post" action="{{ path('app_admin_scraping_sources_create') }}" class="ss-add__body">
 
         {# Token CSRF — nommé 'new_scraping_source' (vérifié dans le controller) #}
@@ -374,39 +119,33 @@
 
         {# Nom #}
         <div class="ss-add__group">
-            <label class="ss-add__label" for="nom">Nom de la source</label>
-            <input class="ss-add__input" type="text" id="nom" name="nom"
+            <label class="ak-label" for="nom">Nom de la source</label>
+            <input class="ak-input" type="text" id="nom" name="nom"
                    placeholder="Ex: CNM - Centre National de la Musique" required>
         </div>
 
         {# URL + bouton de détection automatique du type #}
         <div class="ss-add__group">
-            <label class="ss-add__label" for="url">URL</label>
-            <input class="ss-add__input" type="url" id="url" name="url"
+            <label class="ak-label" for="url">URL</label>
+            <input class="ak-input" type="url" id="url" name="url"
                    placeholder="https://..." required>
             {#
                 Bouton "Détecter" — déclenche un appel AJAX vers /admin/scraping-sources/detect-type
                 qui teste l'URL et retourne le type recommandé (rss ou html_llm).
                 Le script en bas de page gère la réponse et met à jour le <select> #type.
             #}
-            <button type="button" id="btn-detect-type"
-                    style="margin-top: 4px; padding: 3px 8px; font-family: var(--mono);
-                           font-size: 10px; letter-spacing: .05em; cursor: pointer;
-                           border: 1px solid var(--ink-mute); background: var(--bg);
-                           color: var(--ink-mute); border-radius: 999px;">
+            <button type="button" id="btn-detect-type" class="pill pill--sm">
                 🔍 Détecter le type
             </button>
             {# Zone de feedback — affichée dynamiquement par le JS après la détection #}
-            <span id="detect-feedback"
-                  style="display: none; font-size: 10px; font-family: var(--mono);
-                         margin-top: 3px; padding: 2px 6px;">
+            <span id="detect-feedback" style="display: none;">
             </span>
         </div>
 
         {# Type — RSS ou HTML_LLM uniquement #}
         <div class="ss-add__group">
-            <label class="ss-add__label" for="type">Type</label>
-            <select class="ss-add__select" id="type" name="type" required>
+            <label class="ak-label" for="type">Type</label>
+            <select class="ak-input" id="type" name="type" required>
                 {% for type in types %}
                     <option value="{{ type.value }}">{{ type.label() }}</option>
                 {% endfor %}
@@ -415,26 +154,26 @@
 
         {# Discipline principale #}
         <div class="ss-add__group">
-            <label class="ss-add__label" for="discipline">Discipline</label>
-            <input class="ss-add__input" type="text" id="discipline" name="discipline"
+            <label class="ak-label" for="discipline">Discipline</label>
+            <input class="ak-input" type="text" id="discipline" name="discipline"
                    placeholder="Ex: Musique">
         </div>
 
         {# Zone géographique #}
         <div class="ss-add__group">
-            <label class="ss-add__label" for="zone">Zone</label>
-            <input class="ss-add__input" type="text" id="zone" name="zone"
+            <label class="ak-label" for="zone">Zone</label>
+            <input class="ak-input" type="text" id="zone" name="zone"
                    placeholder="Ex: France">
         </div>
 
         {# Bouton de soumission #}
-        <button type="submit" class="ss-add__submit">+ Ajouter</button>
+        <button type="submit" class="pill pill--lg pill--solid pill--bold ss-add__submit">+ Ajouter</button>
 
         {# Note explicative sur la limitation HTML_CSS #}
         <div class="ss-add__note">
             Note : seuls les types RSS et HTML → LLM sont disponibles ici.
             Pour ajouter une source avec sélecteurs CSS (HTML → CSS), utilisez la commande :
-            <code style="background: var(--ink); color: var(--accent); padding: 1px 5px;">docker compose exec app php bin/console app:seed-scraping-sources</code>
+            <code class="ss-code">docker compose exec app php bin/console app:seed-scraping-sources</code>
         </div>
 
     </form>
@@ -443,15 +182,15 @@
 {# ── Tableau des sources ──────────────────────────────────────────────────── #}
 {% if sources is empty %}
 
-    <div class="ss-empty">
+    <div class="ak-empty">
         Aucune source configurée.<br>
-        Lancez : <code>docker compose exec app php bin/console app:seed-scraping-sources</code>
+        Lancez : <code style="text-transform:none;">docker compose exec app php bin/console app:seed-scraping-sources</code>
     </div>
 
 {% else %}
 
-    <div class="ss-table-wrap">
-        <table class="ss-table">
+    <div class="ak-table-wrap">
+        <table class="ak-table ss-table">
             <thead>
                 <tr>
                     <th>Nom / Slug</th>
@@ -476,59 +215,47 @@
 
                         {# Colonne Nom + Slug #}
                         <td>
-                            <span class="ss-nom">{{ source.nom|e }}</span>
+                            <span class="ak-table__title ss-nom">{{ source.nom|e }}</span>
                             {% if source.scraperSlug %}
                                 {# Le slug indique que cette source a une classe PHP dédiée #}
                                 <span class="ss-slug">slug: {{ source.scraperSlug|e }}</span>
                             {% else %}
                                 {# Pas de slug = GenericScraper prendra le relais #}
-                                <span class="ss-slug" style="color: var(--accent-2);">générique</span>
+                                <span class="ss-slug">générique</span>
                             {% endif %}
                         </td>
 
                         {# Colonne Type (chip coloré selon le type) #}
                         <td>
-                            <span class="ss-chip ss-chip--{{ source.type.value|e }}">
+                            <span class="ak-status ss-chip--{{ source.type.value|e }}">
                                 {{ source.type.label()|e }}
                             </span>
                         </td>
 
                         {# Colonne Discipline #}
-                        <td style="font-size: 12px; color: var(--ink-mute);">
+                        <td class="ss-cell-soft">
                             {{ source.disciplinePrincipale|default('—')|e }}
                         </td>
 
                         {# Colonne Zone géographique #}
-                        <td style="font-size: 12px; color: var(--ink-mute); white-space: nowrap;">
+                        <td class="ss-cell-soft">
                             {{ source.paysZone|default('—')|e }}
                         </td>
 
                         {# Colonne Flux RSS — WS1 #}
                         {#
-                           Affiche une puce verte si un flux est connu, tiret sinon.
+                           Affiche une pilule « RSS ↗ » si un flux est connu, tiret sinon.
                            Le lien permet à l'admin de vérifier rapidement le flux.
                            Lecture seule ici — éditable via le bouton Modifier.
                         #}
-                        <td style="text-align: center;">
+                        <td>
                             {% if source.feedUrl %}
                                 {# Flux connu : lien cliquable vers le flux #}
                                 <a href="{{ source.feedUrl|e('html_attr') }}"
                                    target="_blank"
                                    rel="noopener noreferrer"
                                    title="{{ source.feedUrl|e }}"
-                                   style="
-                                       display: inline-block;
-                                       padding: 2px 7px;
-                                       font-family: var(--mono);
-                                       font-size: 9px;
-                                       font-weight: 700;
-                                       letter-spacing: .06em;
-                                       text-transform: uppercase;
-                                       text-decoration: none;
-                                       background: color-mix(in srgb, var(--moutarde) 20%, transparent);
-                                       color: var(--vert-bwa);
-                                       border: 1px solid var(--accent); border-radius: 999px;
-                                   ">RSS ↗</a>
+                                   class="pill pill--sm">RSS ↗</a>
                             {% else %}
                                 {# Aucun flux connu #}
                                 <span class="ss-run-info">—</span>
@@ -543,7 +270,7 @@
                                 </span>
                                 {# Dernier fetch réussi (distinct du dernier run qui peut être une erreur) #}
                                 {% if source.lastSuccessfulFetch %}
-                                    <div style="font-family: var(--mono); font-size: 9px; color: var(--vert-bwa); margin-top: 2px;">
+                                    <div class="ss-run-ok">
                                         ✓ {{ source.lastSuccessfulFetch|date('d/m H:i') }}
                                     </div>
                                 {% endif %}
@@ -553,14 +280,14 @@
                         </td>
 
                         {# Colonne Items (nb opportunités trouvées au dernier run) #}
-                        <td style="text-align: center;">
+                        <td>
                             <span class="ss-run-info">{{ source.nbItemsDernierRun }}</span>
                         </td>
 
                         {# Colonne Statut / Échecs (WS1) — badge statut + compteur d'échecs consécutifs #}
                         <td>
                             {# Badge de statut du dernier run — inchangé #}
-                            <span class="ss-status ss-status--{{ source.statutDernierRun.value|e }}"
+                            <span class="ak-status ss-status--{{ source.statutDernierRun.value|e }}"
                                   {# Si erreur, affiche le message en tooltip (title HTML) #}
                                   {% if source.statutDernierRun.value == 'error' and source.messageErreur %}
                                       title="{{ source.messageErreur|e }}"
@@ -570,60 +297,34 @@
                             {# Compteur d'échecs consécutifs — coloré selon niveau de risque (WS1) #}
                             {% set failures = source.consecutiveFailures %}
                             {% if failures > 0 %}
-                                <div style="margin-top: 3px;">
-                                    <span style="
-                                        font-family: var(--mono);
-                                        font-size: 9px;
-                                        font-weight: 700;
-                                        letter-spacing: .05em;
-                                        {# Rouge si seuil critique (≥5), orange si proche (3-4), sinon neutre #}
-                                        {% if failures >= 5 %}
-                                            color: var(--coral-deep);
-                                        {% elseif failures >= 3 %}
-                                            color: var(--coral-deep);
-                                        {% else %}
-                                            color: var(--ink-mute);
-                                        {% endif %}
-                                    ">
-                                        {{ failures }}✕ échec{{ failures > 1 ? 's' : '' }}
-                                        {% if failures >= 5 %} ⚠{% endif %}
-                                    </span>
-                                </div>
+                                {# Piment dès 3 échecs d'affilée (même seuil qu'avant), neutre en dessous. #}
+                                <span class="ss-failures {{ failures >= 3 ? 'ss-failures--high' : '' }}">
+                                    {{ failures }}✕ échec{{ failures > 1 ? 's' : '' }}
+                                    {% if failures >= 5 %} ⚠{% endif %}
+                                </span>
                             {% endif %}
                         </td>
 
                         {# Colonne Actif (indicateur visuel) #}
-                        <td style="text-align: center;">
-                            {# Point vert (active) ou croix rouge (inactive) #}
+                        <td>
+                            {# Rond Sauge plein (active) ou rond vide (inactive) ; role="img" + aria-label
+                               pour que l'état soit aussi lu par les lecteurs d'écran. #}
                             {% if source.actif %}
-                                <span style="color: var(--vert-bwa); font-weight: 700; font-size: 16px;" title="Active">●</span>
+                                <span class="ss-dot ss-dot--on" role="img" aria-label="Active" title="Active"></span>
                             {% else %}
-                                <span style="color: var(--danger, var(--piment)); font-weight: 700; font-size: 16px;" title="Inactive">○</span>
+                                <span class="ss-dot" role="img" aria-label="Inactive" title="Inactive"></span>
                             {% endif %}
                         </td>
 
                         {# Colonne Actions : modifier + toggle actif + supprimer #}
-                        <td style="white-space: nowrap; display: flex; gap: 6px; flex-wrap: wrap;">
+                        <td>
+                            {# Les pilules d'action sont rangées par .ak-actions (un <td> en display:flex
+                               casserait l'alignement des filets du tableau). #}
+                            <div class="ak-actions">
 
                             {# Bouton Modifier — lien GET vers le formulaire d'édition #}
                             <a href="{{ path('app_admin_scraping_sources_edit', {id: source.id}) }}"
-                               style="
-                                   display: inline-flex;
-                                   align-items: center;
-                                   padding: 4px 10px;
-                                   font-family: var(--mono);
-                                   font-size: 10px;
-                                   font-weight: 700;
-                                   letter-spacing: .06em;
-                                   text-transform: uppercase;
-                                   text-decoration: none;
-                                   border: 1px solid var(--ink);
-                                   background: var(--bg);
-                                   color: var(--ink);
-                                   transition: opacity var(--transition-fast), background var(--transition-fast); border-radius: 999px;
-                               "
-                               onmouseover="this.style.boxShadow='var(--shadow-offset-sm)'"
-                               onmouseout="this.style.boxShadow='none'">
+                               class="pill pill--sm">
                                 Modifier
                             </a>
 
@@ -639,7 +340,7 @@
                                 <input type="hidden" name="_token"
                                        value="{{ csrf_token('scraping_source_' ~ source.id) }}">
                                 <button type="submit"
-                                        class="ss-toggle-btn {{ source.actif ? 'ss-toggle-btn--on' : 'ss-toggle-btn--off' }}">
+                                        class="pill pill--sm {{ source.actif ? '' : 'pill--sauge' }}">
                                     {{ source.actif ? 'Désactiver' : 'Activer' }}
                                 </button>
                             </form>
@@ -651,9 +352,10 @@
                                   onsubmit="return confirm('Supprimer la source « {{ source.nom|e('js') }} » ? Cette action est irréversible.')">
                                 <input type="hidden" name="_token"
                                        value="{{ csrf_token('scraping_source_' ~ source.id) }}">
-                                <button type="submit" class="ss-del-btn">Supprimer</button>
+                                <button type="submit" class="pill pill--sm pill--piment">Supprimer</button>
                             </form>
 
+                            </div>
                         </td>
 
                     </tr>
@@ -665,25 +367,16 @@
 {% endif %}
 
 {# ── Note de bas de page ──────────────────────────────────────────────────── #}
-<div style="
-    font-family: var(--mono);
-    font-size: 11px;
-    color: var(--ink-mute);
-    padding: 16px;
-    border: 1px solid var(--line-soft);
-    background: var(--bg-alt);
-    letter-spacing: .03em;
-    line-height: 1.6; border-radius: var(--radius-sm);
-">
+<div class="ss-foot">
     Pour lancer le scraping manuellement :
-    <code style="background: var(--ink); color: var(--accent); padding: 2px 6px; font-size: 11px;">
+    <code class="ss-code" style="background: var(--papier);">
         docker compose exec app php bin/console app:scrape-opportunities
     </code>
     <br>
-    Option <code style="background: var(--ink); color: var(--accent); padding: 1px 4px;">--dry-run</code>
+    Option <code class="ss-code" style="background: var(--papier);">--dry-run</code>
     pour tester sans écrire en BDD.
     Slugs connus (classes PHP dédiées) :
-    <code style="background: var(--bg); border: 1px solid var(--line-soft); padding: 1px 5px;">{{ known_slugs|join(', ')|e }}</code>
+    <code class="ss-code" style="background: var(--papier);">{{ known_slugs|join(', ')|e }}</code>
 </div>
 
 <script>
@@ -726,7 +419,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
         // On ne détecte que si l'URL a l'air valide (commence par http)
         if (!url || !url.startsWith('http')) {
-            afficherFeedback('Entrez d\'abord une URL valide (http://...)', 'var(--coral-deep)');
+            afficherFeedback('Entrez d\'abord une URL valide (http://...)', 'var(--piment)');
             return;
         }
 
@@ -741,7 +434,7 @@ document.addEventListener('DOMContentLoaded', function () {
             const data    = await reponse.json();
 
             if (!reponse.ok || data.error) {
-                afficherFeedback(data.error ?? 'Erreur lors de la détection.', 'var(--coral-deep)');
+                afficherFeedback(data.error ?? 'Erreur lors de la détection.', 'var(--piment)');
                 return;
             }
 
@@ -757,7 +450,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
             // ── Feedback visuel ───────────────────────────────────────────────
             if (typeSelectionne) {
-                const couleur = data.type === 'rss' ? 'var(--vert-bwa)' : 'var(--ink-mute)';
+                const couleur = data.type === 'rss' ? 'var(--cafe)' : 'var(--ink-mute)';
                 afficherFeedback('✓ ' + data.message, couleur);
             } else {
                 afficherFeedback(data.message, 'var(--ink-mute)');
@@ -765,7 +458,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
         } catch (erreur) {
             // Erreur réseau (timeout, CORS, etc.)
-            afficherFeedback('Erreur réseau — vérifiez votre connexion.', 'var(--coral-deep)');
+            afficherFeedback('Erreur réseau — vérifiez votre connexion.', 'var(--piment)');
         } finally {
             // ── Restauration du bouton dans tous les cas ──────────────────────
             btnDetect.disabled = false;

@@ -36,54 +36,11 @@
     .app-content { background: var(--bg); font-family: var(--body); }
 
     /* ── En-tête de page ─────────────────────────────────────────────────────
-     * Même style que scraping_sources.html.twig pour cohérence visuelle.
-     * Fond encre (--ink), texte sable (--bg).
+     * Même en-tête que scraping_sources.html.twig : .ak-head + .kit-title
+     * (briques de base_admin.html.twig / du kit). L'ancien bandeau sombre bord
+     * à bord a été retiré : il dépendait du padding de .app-content et faisait
+     * déborder la page sur mobile.
      */
-    .sg-header {
-        background: var(--ink);
-        color: var(--bg);
-        padding: 20px 0 18px;
-        margin: -28px -28px 28px;
-        border-bottom: 1px solid var(--ink);
-    }
-    .sg-header__inner {
-        padding: 0 28px;
-        display: flex;
-        align-items: flex-end;
-        justify-content: space-between;
-        flex-wrap: wrap;
-        gap: 10px;
-    }
-    .sg-header__eyebrow {
-        font-family: var(--mono);
-        font-size: 10px;
-        letter-spacing: .12em;
-        color: var(--accent);
-        text-transform: uppercase;
-        margin-bottom: 4px;
-    }
-    .sg-header__title {
-        font-family: var(--display);
-        font-size: 28px;
-        line-height: .95;
-        text-transform: uppercase;
-        letter-spacing: -.01em;
-        color: var(--bg);
-    }
-    .sg-header__serif {
-        font-family: var(--serif);
-        font-style: italic;
-        font-size: 20px;
-        text-transform: none;
-        display: block;
-    }
-    .sg-header__meta {
-        font-family: var(--mono);
-        font-size: 11px;
-        color: color-mix(in srgb, var(--papier) 55%, transparent);
-        letter-spacing: .04em;
-        text-align: right;
-    }
 
     /* ── Sections (À valider / Validées / Rejetées) ──────────────────────────
      * Chaque section a un titre avec une bordure encre et un tableau en dessous.
@@ -358,24 +315,20 @@
 {% block content %}
 
 {# ── En-tête de page ──────────────────────────────────────────────────────── #}
-<div class="sg-header">
-    <div class="sg-header__inner">
+{# Titre du kit : capitales grasses + UN mot en italique (<em>). #}
+<div class="ak-head">
         <div>
-            <div class="sg-header__eyebrow">● Scraping · découverte automatique</div>
-            <div class="sg-header__title">
-                SOURCES<br>
-                <span class="sg-header__serif">Suggérées.</span>
-            </div>
+            <div class="kit-label" style="margin-bottom:8px;">● Scraping · découverte automatique</div>
+            <h2 class="kit-title">Sources <em>Suggérées.</em></h2>
         </div>
-        <div class="sg-header__meta">
+        <div class="kit-label" style="text-align:right; line-height:1.7;">
             {# Badge total et en attente #}
             {% set totalCount = pending|length + autoValidated|length + validated|length + rejected|length %}
             {{ pendingCount }} en attente / {{ totalCount }} total<br>
-            <span style="font-size: 10px; display: block; margin-top: 4px;">
+            <span style="display: block; color: var(--ink-mute);">
                 Générées par <code>app:discover-sources</code>
             </span>
         </div>
-    </div>
 </div>
 
 {# ── Message global si aucune suggestion ─────────────────────────────────── #}

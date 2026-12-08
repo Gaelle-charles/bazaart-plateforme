@@ -3,7 +3,9 @@
 {#
  # admin/resources_all.html.twig — Toutes les ressources (tous statuts)
  #
- # Thème : kit du site
+ # Design : kit du site — titre .kit-title (un mot en italique), filtres en
+ #          pilules .pill, tableau « façon index » .ak-table, statuts .ak-status,
+ #          actions en pilules. Les briques .ak-* sont dans base_admin.html.twig.
  # Layout parent : base_admin.html.twig
  #
  # Variables disponibles (AdminController::resourcesAll()) :
@@ -22,237 +24,18 @@
 {% block stylesheets %}
 {{ parent() }}
 <style>
+    /* Cet écran n'a presque plus de CSS à lui : le titre vient du kit (.kit-title),
+       les filtres sont des pilules (.pill), le tableau est la brique admin
+       « façon index » (.ak-table, définie dans base_admin.html.twig). */
 
-    /* ── Zone de contenu fond sable ─────────────────────────────────────────── */
-    .app-content {
-        background: var(--bg);
-        font-family: var(--body);
-    }
+    /* Les filtres : une rangée de pilules sous le titre. */
+    .adm-filter-tabs { margin: 0 0 18px; }
 
-    /* ── Retour vers le dashboard ───────────────────────────────────────────── */
-    .adm-back {
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
-        font-family: var(--mono);
-        font-size: 11px;
-        letter-spacing: .06em;
-        color: var(--ink-mute);
-        text-decoration: none;
-        margin-bottom: 20px;
-        transition: color var(--transition-fast);
-    }
-    .adm-back:hover { color: var(--ink); }
-
-    /* ── Ligne d'en-tête : titre + compteur ─────────────────────────────────── */
-    .adm-section-header {
-        display: flex;
-        align-items: baseline;
-        justify-content: space-between;
-        flex-wrap: wrap;
-        gap: 12px;
-        margin-bottom: 16px;
-    }
-    .adm-section-title {
-        font-family: var(--display);   /* Bricolage ExtraBold */
-        font-size: 24px;
-        text-transform: uppercase;
-        letter-spacing: -.01em;
-        color: var(--ink);
-    }
-    .adm-count {
-        font-family: var(--mono);
-        font-size: 11px;
-        color: var(--ink-mute);
-        letter-spacing: .06em;
-        border-radius: var(--radius-full);
-    }
-
-    /* ── Onglets de filtre — pilules mono capitales ── */
-    .adm-filter-tabs {
-        display: flex;
-        /* Pilules séparées (kit) : plus de cadre commun, un filet par onglet. */
-        gap: 6px;
-        flex-wrap: wrap;
-        margin-bottom: 20px;
-        /* inline-flex pour que la largeur épouse le contenu, pas le full-width */
-        width: fit-content;
-    }
-    /* Chaque onglet = un chip cliquable #}*/
-    .adm-filter-tab {
-        display: inline-flex;
-        align-items: center;
-        height: 34px;
-        padding: 0 16px;
-        font-family: var(--mono);
-        font-size: 11px;
-        font-weight: 700;
-        letter-spacing: .06em;
-        text-transform: uppercase;
-        text-decoration: none;
-        color: var(--ink);
-        background: var(--bg);
-        border: 1px solid var(--ink);
-        transition: background var(--transition-fast);
-        border-radius: var(--radius-full);
-    }
-        .adm-filter-tab:hover { background: var(--bg-alt); }
-    /* Onglet actif : fond ink, texte accent */
-    .adm-filter-tab--active {
-        background: var(--ink);
-        color: var(--papier);
-    }
-    .adm-filter-tab--active:hover { background: var(--ink); opacity: .9; }
-
-    /* ── Tableau : header fond ink + texte accent ────────────────────── */
-    /* Conteneur avec scroll horizontal sur mobile */
-    .adm-table-wrap {
-        border: 1px solid var(--ink);
-        background: var(--bg);
-        overflow-x: auto;             /* scroll horizontal si écran étroit */
-        -webkit-overflow-scrolling: touch;
-        border-radius: var(--radius-md);
-    }
-    .adm-table {
-        width: 100%;
-        border-collapse: collapse;
-        min-width: 700px;             /* largeur minimale avant scroll */
-    }
-    /* En-tête : fond Café, texte Moutarde */
-    .adm-table thead tr {
-        background: var(--ink);
-    }
-    .adm-table th {
-        padding: 11px 14px;
-        text-align: left;
-        font-family: var(--mono);
-        font-size: 10px;
-        font-weight: 700;
-        letter-spacing: .1em;
-        text-transform: uppercase;
-        color: var(--accent);
-        border-right: 1px solid color-mix(in srgb, var(--moutarde) 15%, transparent);  /* séparateur léger sur fond noir */
-        white-space: nowrap;
-    }
-    .adm-table th:last-child { border-right: none; }
-    /* Lignes du corps */
-    .adm-table td {
-        padding: 11px 14px;
-        border-bottom: 1px solid var(--line-soft);
-        font-size: 13px;
-        color: var(--ink);
-        vertical-align: middle;
-    }
-    .adm-table tbody tr:last-child td { border-bottom: none; }
-    /* Alternance de fond (zébrage discret) */
-    .adm-table tbody tr:nth-child(even) { background: var(--bg-alt); }
-    .adm-table tbody tr:hover { background: color-mix(in srgb, var(--cafe) 4%, transparent); }
-    /* Ligne surlignée pour les ressources en attente */
-    .adm-table tbody tr.adm-row--pending { background: color-mix(in srgb, var(--piment) 6%, transparent); }
-    .adm-table tbody tr.adm-row--pending:hover { background: color-mix(in srgb, var(--piment) 10%, transparent); }
-
-    /* ── Cellule ID — monospace discret ─────────────────────────────────────── */
-    .adm-cell-id {
-        font-family: var(--mono);
-        font-size: 11px;
-        color: var(--ink-mute);
-        white-space: nowrap;
-    }
-
-    /* ── Cellule titre ──────────────────────────────────────────────────────── */
-    .adm-cell-title {
-        font-weight: 600;
-        max-width: 260px;
-    }
-
-    /* ── Badges de statut — style du kit (bords francs, mono) ───────────────── */
-    .adm-badge {
-        display: inline-flex;
-        align-items: center;
-        padding: 3px 9px;
-        font-family: var(--mono);
-        font-size: 10px;
-        font-weight: 700;
-        letter-spacing: .06em;
-        text-transform: uppercase;
-        white-space: nowrap;
-        border-radius: var(--radius-full);
-    }
-    /* Pending : fond Piment */
-    .adm-badge--pending {
-        background: var(--moutarde);
-        color: var(--cafe);
-    }
-    /* Published : fond Moutarde */
-    .adm-badge--published {
-        background: var(--sauge);
-        color: var(--marine);
-        border-color: var(--marine);
-    }
-    /* Rejected : fond danger rouge */
-    .adm-badge--rejected {
-        background: var(--piment);
-        color: var(--papier);
-        border-color: var(--piment);
-    }
-
-    /* ── Boutons d'action inline — petits, bords francs ─────────────────────── */
-    .adm-action-btn {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        height: 26px;
-        padding: 0 10px;
-        font-family: var(--mono);
-        font-size: 10px;
-        font-weight: 700;
-        letter-spacing: .04em;
-        text-transform: uppercase;
-        border: 1px solid var(--ink);
-        cursor: pointer;
-        transition: opacity var(--transition-fast), background var(--transition-fast);
-        white-space: nowrap;
-        border-radius: var(--radius-full);
-    }
-    .adm-action-btn:hover { opacity: .82; }
-    /* Publier : fond Moutarde */
-    .adm-action-btn--publish {
-        background: var(--accent);
-        color: var(--ink);
-    }
-    /* Rejeter : fond danger */
-    .adm-action-btn--reject {
-        background: var(--danger);
-        color: var(--papier);
-        border-color: var(--danger);
-    }
-    .adm-action-btn--reject:hover { opacity: .82; }
-    /* Remettre en attente : fond neutre */
-    .adm-action-btn--reset {
-        background: var(--bg-alt);
-        color: var(--ink-mute);
-    }
-    .adm-action-btn--reset:hover { color: var(--ink); }
-
-    .adm-actions-cell {
-        display: flex;
-        gap: 5px;
-        flex-wrap: nowrap;
-    }
-
-    /* ── État vide ──────────────────────────────────────────────────────────── */
-    .adm-empty-state {
-        border: 1px solid var(--ink);
-        background: var(--bg);
-        padding: 48px;
-        text-align: center;
-        font-family: var(--mono);
-        font-size: 12px;
-        color: var(--ink-mute);
-        letter-spacing: .06em;
-        text-transform: uppercase;
-        border-radius: var(--radius-md); overflow: hidden;
-    }
+    /* Largeur mini du tableau : en dessous, c'est .ak-table-wrap qui défile
+       à l'horizontale (7 colonnes ne tiennent pas sur un téléphone). */
+    .adm-table { min-width: 860px; }
+    .adm-cell-title { max-width: 300px; }
+    .adm-cell-soft { color: var(--ink-mute); font-size: 13px; }
 
 </style>
 {% endblock %}
@@ -260,13 +43,14 @@
 {% block content %}
 
 {# ── Lien de retour vers le tableau de bord ───────────────────────────────── #}
-<a href="{{ path('app_admin_dashboard') }}" class="adm-back">← Tableau de bord</a>
+<a href="{{ path('app_admin_dashboard') }}" class="ak-back">← Tableau de bord</a>
 
 {# ── En-tête avec titre et compteur ──────────────────────────────────────── #}
-<div class="adm-section-header">
-    <h2 class="adm-section-title">Toutes les ressources</h2>
+<div class="ak-head">
+    {# Titre du kit : capitales grasses + UN mot en italique (<em>). #}
+    <h2 class="kit-title">Toutes les <em>ressources</em></h2>
     {% if resources is not empty %}
-        <span class="adm-count">{{ resources|length }} résultat{{ resources|length > 1 ? 's' : '' }}</span>
+        <span class="kit-label">{{ resources|length }} résultat{{ resources|length > 1 ? 's' : '' }}</span>
     {% endif %}
 </div>
 
@@ -276,25 +60,26 @@
   Le filtre actif correspond à statusFilter (passé par le contrôleur).
   'all' est la valeur par défaut quand aucun filtre n'est sélectionné.
 #}
-<div class="adm-filter-tabs" role="tablist">
+{# Ce sont des LIENS de filtre (la page se recharge) : pilules du kit, la pilule
+   active est pleine grâce à aria-current="page" (géré par .pill dans le kit). #}
+<div class="adm-filter-tabs pill-row">
     {% for status, label in {'all': 'Toutes', 'pending_validation': 'En attente', 'published': 'Publiées', 'rejected': 'Rejetées'} %}
         {% set isActive = (statusFilter == status) or (statusFilter is not defined and status == 'all') %}
         <a href="{{ path('app_admin_resources_all', status != 'all' ? {status: status} : {}) }}"
-           class="adm-filter-tab {{ isActive ? 'adm-filter-tab--active' : '' }}"
-           role="tab"
-           aria-selected="{{ isActive ? 'true' : 'false' }}">
+           class="pill"
+           {% if isActive %}aria-current="page"{% endif %}>
             {{ label }}
         </a>
     {% endfor %}
 </div>
 
 {% if resources is empty %}
-    <div class="adm-empty-state">Aucune ressource pour ce filtre.</div>
+    <div class="ak-empty">Aucune ressource pour ce filtre.</div>
 {% else %}
 
     {# ── Tableau de toutes les ressources ─────────────────────────────────── #}
-    <div class="adm-table-wrap">
-        <table class="adm-table">
+    <div class="ak-table-wrap">
+        <table class="ak-table adm-table">
             <thead>
                 <tr>
                     <th>#ID</th>
@@ -310,71 +95,66 @@
                 {% for resource in resources %}
 
                     {#
-                      Détermine la classe CSS de la ligne et le badge de statut.
+                      Détermine la pilule de statut (code couleur de l'admin :
+                      Moutarde = en attente, Sauge = publiée, Piment = rejetée).
                       On utilise les helpers booléens de l'entité Resource
                       (isPending, isPublished, isRejected) plutôt que de comparer
                       la valeur de l'enum directement — plus robuste aux refactos.
                     #}
                     {% if resource.isPending %}
-                        {% set rowClass   = 'adm-row--pending' %}
-                        {% set badgeClass = 'adm-badge--pending' %}
+                        {% set badgeClass = 'ak-status--wait' %}
                         {% set badgeLabel = 'En attente' %}
                     {% elseif resource.isPublished %}
-                        {% set rowClass   = '' %}
-                        {% set badgeClass = 'adm-badge--published' %}
+                        {% set badgeClass = 'ak-status--ok' %}
                         {% set badgeLabel = 'Publiée' %}
                     {% else %}
-                        {% set rowClass   = '' %}
-                        {% set badgeClass = 'adm-badge--rejected' %}
+                        {% set badgeClass = 'ak-status--ko' %}
                         {% set badgeLabel = 'Rejetée' %}
                     {% endif %}
 
-                    <tr class="{{ rowClass }}">
+                    <tr>
 
                         {# ID en monospace — discret et différencié visuellement #}
-                        <td class="adm-cell-id">#{{ resource.id }}</td>
+                        <td class="ak-table__mono">#{{ resource.id }}</td>
 
                         {# Titre tronqué à 55 caractères #}
-                        <td class="adm-cell-title">
+                        <td class="ak-table__title adm-cell-title">
                             {{ resource.title|slice(0, 55) }}{{ resource.title|length > 55 ? '…' : '' }}
                         </td>
 
                         {# Type de ressource avec icône éventuelle #}
-                        <td style="white-space:nowrap; color:var(--ink-mute); font-size:12px;">
+                        <td class="adm-cell-soft" style="white-space:nowrap;">
                             {{ resource.resourceType.icon ? resource.resourceType.icon ~ ' ' : '' }}{{ resource.resourceType.name }}
                         </td>
 
                         {# Organisation ou tiret si aucune #}
-                        <td style="color:var(--ink-mute); font-size:12px;">
+                        <td class="adm-cell-soft">
                             {{ resource.organization ? resource.organization.name : '—' }}
                         </td>
 
                         {# Badge de statut coloré #}
                         <td>
-                            <span class="adm-badge {{ badgeClass }}">{{ badgeLabel }}</span>
+                            <span class="ak-status {{ badgeClass }}">{{ badgeLabel }}</span>
                         </td>
 
                         {# Date de création — mono pour aligner sur une colonne fixe #}
-                        <td>
-                            <span style="font-family:var(--mono); font-size:11px; color:var(--ink-mute); white-space:nowrap;">
-                                {{ resource.createdAt|date('d/m/Y') }}
-                            </span>
+                        <td class="ak-table__mono">
+                            {{ resource.createdAt|date('d/m/Y') }}
                         </td>
 
                         {# Boutons d'action conditionnels selon le statut #}
                         <td>
-                            <div class="adm-actions-cell">
+                            <div class="ak-actions">
 
                                 {#
                                   Modifier — lien GET vers le formulaire d'édition.
                                   Toujours visible (quel que soit le statut) : l'admin
                                   peut corriger une ressource même après publication.
-                                  Style neutre (fond bg-alt) distinct des actions de statut.
+                                  Pilule en contour (neutre), distincte des actions de statut.
                                 #}
                                 <a href="{{ path('app_admin_resource_edit', {id: resource.id}) }}"
-                                   class="adm-action-btn adm-action-btn--reset"
-                                   title="Modifier cette ressource"
-                                   style="text-decoration:none; display:inline-flex; align-items:center;">
+                                   class="pill pill--sm"
+                                   title="Modifier cette ressource">
                                     ✎ Modifier
                                 </a>
 
@@ -382,7 +162,7 @@
                                 {% if not resource.isPublished %}
                                     <form method="post" action="{{ path('app_admin_resource_publish', {id: resource.id}) }}">
                                         <input type="hidden" name="_token" value="{{ csrf_token('resource_action_' ~ resource.id) }}">
-                                        <button type="submit" class="adm-action-btn adm-action-btn--publish" title="Publier cette ressource">
+                                        <button type="submit" class="pill pill--sm pill--sauge" title="Publier cette ressource">
                                             ✓ Publier
                                         </button>
                                     </form>
@@ -393,7 +173,7 @@
                                     <form method="post" action="{{ path('app_admin_resource_reject', {id: resource.id}) }}"
                                           onsubmit="return confirm('Rejeter cette ressource ?')">
                                         <input type="hidden" name="_token" value="{{ csrf_token('resource_action_' ~ resource.id) }}">
-                                        <button type="submit" class="adm-action-btn adm-action-btn--reject" title="Rejeter cette ressource">
+                                        <button type="submit" class="pill pill--sm pill--piment" title="Rejeter cette ressource">
                                             ✗ Rejeter
                                         </button>
                                     </form>
@@ -403,7 +183,7 @@
                                 {% if not resource.isPending %}
                                     <form method="post" action="{{ path('app_admin_resource_reset', {id: resource.id}) }}">
                                         <input type="hidden" name="_token" value="{{ csrf_token('resource_action_' ~ resource.id) }}">
-                                        <button type="submit" class="adm-action-btn adm-action-btn--reset" title="Remettre en attente">
+                                        <button type="submit" class="pill pill--sm" title="Remettre en attente">
                                             ↺ Reset
                                         </button>
                                     </form>

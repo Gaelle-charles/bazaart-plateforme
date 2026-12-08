@@ -502,6 +502,9 @@
 }
 /* Cellule d'actions : les pilules se rangent sur une ligne, puis passent à la ligne. */
 .ak-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+/* Dans un tableau, les actions restent sur UNE ligne (lignes basses = plus de
+   lignes par écran) ; la largeur manquante est absorbée par le défilement du cadre. */
+.ak-table .ak-actions { flex-wrap: nowrap; }
 .ak-actions form { display: inline-flex; margin: 0; }
 
 /* ── Panneau : tuile en contour pour les sections de formulaire ───────────
@@ -527,6 +530,35 @@
     color: var(--cafe);
 }
 
+/* ── Champs de formulaire ─────────────────────────────────────────────────
+   Étiquette en mono capitales au-dessus du champ ; champ à coins de 10 px,
+   filet Café, fond Papier (pas de blanc pur) ; focus = filet Piment (kit). */
+.ak-label {
+    display: block;
+    margin-bottom: 6px;
+    font: 400 11px/1.3 var(--mono);
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    color: var(--cafe);
+}
+.ak-input {
+    width: 100%;
+    min-height: 42px;
+    padding: 9px 14px;
+    border: 1px solid var(--cafe);
+    border-radius: var(--radius-sm);
+    background: var(--papier);
+    color: var(--cafe);
+    font-family: var(--body);
+    font-size: 15px;
+    line-height: 1.4;
+    outline: none;
+    box-sizing: border-box;
+}
+.ak-input:focus { border-color: var(--piment); box-shadow: inset 0 0 0 1px var(--piment); }
+.ak-input::placeholder { color: var(--ink-mute); opacity: .7; }
+.ak-hint { margin: 6px 0 0; font-size: 13px; line-height: 1.4; color: var(--ink-mute); }
+
 /* ── État vide : une tuile en contour, message centré ─────────────────── */
 .ak-empty {
     padding: 40px 22px;
@@ -550,6 +582,21 @@
     .topbar__menu { display: inline-flex; }
     .topbar__vitrine { display: none; }   /* le lien « Vitrine publique » est déjà dans le menu */
     .app-content { padding: 16px; }
+    /* Un tableau large défile dans son cadre : on le DIT (sinon rien n'indique que
+       le statut et les actions sont plus à droite). L'étiquette reste collée à
+       gauche pendant le défilement (position: sticky). */
+    .ak-table-wrap::before {
+        content: "← Fais défiler le tableau →";
+        position: sticky;
+        left: 0;
+        display: block;
+        width: max-content;
+        padding: 8px 0 2px;
+        font: 400 10px/1.3 var(--mono);
+        letter-spacing: .08em;
+        text-transform: uppercase;
+        color: var(--ink-mute);
+    }
 }
 @media (prefers-reduced-motion: reduce) { .sd-side { transition: none; } }
 
@@ -1111,6 +1158,17 @@
     var sidebar = document.getElementById('admin-sidebar');
     var overlay = document.getElementById('admin-menu-overlay');
     if (!toggle || !sidebar || !overlay) { return; }
+
+    // Le menu admin est plus haut que la plupart des écrans : la tuile défile en
+    // interne. Si le lien de la page courante est hors champ (ex. « Paramètres »,
+    // tout en bas), on fait défiler la TUILE (pas la page) pour le montrer.
+    var active = sidebar.querySelector('.sd-link--active');
+    if (active) {
+        var top = active.offsetTop, bottom = top + active.offsetHeight;
+        if (bottom > sidebar.scrollTop + sidebar.clientHeight - 70 || top < sidebar.scrollTop) {
+            sidebar.scrollTop = Math.max(0, top - sidebar.clientHeight / 2);
+        }
+    }
 
     // Ouvre ou ferme le panneau, et tient aria-expanded à jour pour les lecteurs d'écran.
     function setOpen(open) {
