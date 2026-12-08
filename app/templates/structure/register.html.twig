@@ -3,7 +3,7 @@
 {#
  # structure/register.html.twig — Formulaire de candidature Structure partenaire
  #
- # Thème : Street (application connectée)
+ # Habillage : kit du site (tuile Brun « Mon espace », sections à filets, pilules)
  #
  # Variables disponibles :
  #   - orgProfile        : OrganizationProfile|null — profil de l'organisation de l'utilisateur
@@ -21,340 +21,123 @@
 {% block stylesheets %}
 {{ parent() }}
 <style>
-    /* =========================================================
-       REGISTER STRUCTURE — Thème Street
-       Règles : 0 radius partout, bordures 2px solid ink,
-       boutons uppercase bold, typo Archivo Black pour les titres.
-    ========================================================= */
 
+/* ================================================================
+   CANDIDATURE STRUCTURE — kit du site
+   En tête, une tuile Brun (Mon espace) avec le titre et les avantages.
+   Dessous, sur Papier : soit l'écran de statut (tuile à contour),
+   soit le formulaire en sections numérotées séparées par un filet Café.
+================================================================ */
 
-    /* ── Conteneur centré ────────────────────────────────────────────────────
-       On limite la largeur à 680px (centré) pour les formulaires :
-       ça améliore la lisibilité et les input ne s'étirent pas trop.
-    ────────────────────────────────────────────────────────────────────────── */
-    .reg-wrap {
-        max-width: 680px;
-        /* margin: 0 auto → centre le bloc dans la zone de contenu disponible */
-    }
+.reg-wrap { max-width: 860px; }
 
+/* ── EN-TÊTE : tuile Brun (.tile du kit + data-space="espace") ── */
+.reg-hero { min-height: 0; gap: 14px; padding: 26px 28px 28px; margin-bottom: 32px; }
+.reg-hero__eyebrow { font-family: var(--mono); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--moutarde); }
+/* Le seul <h1> de la page : capitales grasses, un mot en italique. */
+.reg-hero__title {
+    margin: 0;
+    padding-right: 84px;                 /* place de la pastille en bas à droite sur une ligne courte */
+    font-family: var(--display);
+    font-weight: 800;
+    font-size: clamp(36px, 5.2vw, 72px);
+    line-height: .92;
+    letter-spacing: -.04em;
+    text-transform: uppercase;
+    hyphens: manual; -webkit-hyphens: manual;
+}
+.reg-hero__lead { margin: 0; max-width: 58ch; font-size: 18px; line-height: 1.45; }
 
-    /* ── Hero court ─────────────────────────────────────────────────────────
-       Bandeau sombre avec titre en Archivo Black + chapeau explicatif.
-       Même logique que le str-hero du dashboard, en version compacte.
-    ────────────────────────────────────────────────────────────────────────── */
-    .reg-hero {
-        background: var(--ink);
-        color: var(--bg);
-        padding: var(--space-xl) var(--space-xl) var(--space-lg);
-        margin-bottom: var(--space-xl);
-    }
-    /* Sur-titre eyebrow — point carré + texte mono uppercase */
-    .reg-hero__eyebrow {
-        display: inline-flex;
-        align-items: center;
-        gap: var(--eyebrow-gap);
-        font-family: var(--mono);
-        font-size: var(--eyebrow-font-size);
-        font-weight: var(--eyebrow-font-weight);
-        letter-spacing: var(--eyebrow-letter-spacing);
-        text-transform: uppercase;
-        color: rgba(242, 239, 230, 0.5);
-        margin-bottom: var(--space-sm);
-    }
-    .reg-hero__eyebrow::before {
-        content: '';
-        display: inline-block;
-        width: var(--eyebrow-dot-size);
-        height: var(--eyebrow-dot-size);
-        background: var(--accent);
-        flex-shrink: 0;
-    }
-    .reg-hero__title {
-        font-family: var(--display);
-        font-size: clamp(28px, 4vw, 48px);
-        line-height: 0.95;
-        letter-spacing: -.01em;
-        text-transform: uppercase;
-        color: var(--bg);
-        margin: 0 0 var(--space-md);
-    }
-    .reg-hero__lead {
-        font-family: var(--body);
-        font-size: 14px;
-        line-height: 1.6;
-        color: rgba(242, 239, 230, 0.75); /* atténué pour ne pas concurrencer le titre */
-        margin: 0 0 var(--space-md);
-    }
-    /* Liste des avantages sous le chapeau */
-    .reg-hero__benefits {
-        list-style: none;
-        padding: 0;
-        margin: 0;
-        display: flex;
-        flex-direction: column;
-        gap: var(--space-xs);
-    }
-    .reg-hero__benefit {
-        font-family: var(--mono);
-        font-size: 12px;
-        letter-spacing: .04em;
-        color: rgba(242, 239, 230, 0.7);
-        display: flex;
-        align-items: center;
-        gap: var(--space-sm);
-    }
-    /* Petite puce accent avant chaque avantage */
-    .reg-hero__benefit::before {
-        content: '';
-        display: inline-block;
-        width: 6px;
-        height: 6px;
-        background: var(--accent);
-        flex-shrink: 0;
-    }
+/* Avantages : une ligne, un filet (Papier adouci sur le Brun). */
+.reg-hero__benefits { list-style: none; margin: 6px 0 0; padding: 0 84px 0 0; }
+.reg-hero__benefit {
+    display: flex;
+    gap: 10px;
+    padding: 9px 0;
+    border-top: 1px solid color-mix(in srgb, var(--papier) 35%, transparent);
+    font-family: var(--mono);
+    font-size: 11px;
+    line-height: 1.5;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+}
+/* La flèche Moutarde remplace la puce. */
+.reg-hero__benefit::before { content: '→'; color: var(--moutarde); flex-shrink: 0; }
 
+/* ── ÉCRAN DE STATUT (candidature déjà envoyée) : tuile à contour ── */
+.status-screen { min-height: 0; gap: 14px; align-items: flex-start; padding: 28px; }
+/* Le signe du statut dans un rond coloré : Sauge = accepté, Piment = refusé,
+   Moutarde = en attente. La couleur double le texte, elle ne le remplace pas. */
+.status-screen__icon {
+    width: 64px;
+    height: 64px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: var(--display);
+    font-weight: 800;
+    font-size: 26px;
+    border: 1px solid var(--cafe);
+}
+.status-screen__icon--approved { background: var(--sauge);    border-color: var(--sauge);    color: var(--marine); }
+.status-screen__icon--rejected { background: var(--piment);   border-color: var(--piment);   color: var(--papier); }
+.status-screen__icon--pending  { background: var(--moutarde); border-color: var(--moutarde); color: var(--cafe); }
+.status-screen__title {
+    margin: 0;
+    font-family: var(--display);
+    font-weight: 800;
+    font-size: clamp(28px, 3.4vw, 44px);
+    line-height: 1;
+    letter-spacing: -.03em;
+    text-transform: uppercase;
+}
+.status-screen__text { margin: 0; max-width: 58ch; font-size: 18px; line-height: 1.5; }
+.status-screen__date { margin: 0; font-family: var(--mono); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-mute); }
+.status-screen__actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 
-    /* ── Écran de confirmation (alreadyApplied = true) ───────────────────────
-       Quand la demande a déjà été envoyée, on remplace le formulaire
-       par un bloc d'état avec icône, titre et texte explicatif.
-    ────────────────────────────────────────────────────────────────────────── */
-    .status-screen {
-        border: 2px solid var(--ink);
-        padding: var(--space-2xl) var(--space-xl);
-        background: white;
-        text-align: center;
-    }
-    /*
-       Carré d'icône — même convention que le carré d'initiales du dashboard.
-       La couleur varie selon le statut (accent = approuvée, accent-2 = en attente, danger = refusée).
-    */
-    .status-screen__icon {
-        width: 56px;
-        height: 56px;
-        margin: 0 auto var(--space-md);
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        font-family: var(--mono);
-        font-size: 24px;
-        font-weight: 700;
-    }
-    /* Variantes de couleur du carré d'icône */
-    .status-screen__icon--pending  { background: var(--accent-2); color: white; }
-    .status-screen__icon--approved { background: var(--accent);   color: var(--ink); }
-    .status-screen__icon--rejected { background: var(--danger);   color: white; }
-    .status-screen__icon--default  { background: var(--bg-alt);   color: var(--ink-mute); }
+/* ── FORMULAIRE : sections numérotées ── */
+.form-section { border-top: 1.5px solid var(--cafe); padding: 14px 0 30px; }
+.form-section__head { display: flex; align-items: baseline; gap: 12px; margin-bottom: 18px; }
+.form-section__num { font-family: var(--mono); font-size: 11px; letter-spacing: .08em; color: var(--ink-mute); }
+.form-section__title { font-family: var(--display); font-weight: 800; font-size: 22px; line-height: 1; letter-spacing: -.02em; text-transform: uppercase; }
+.form-section__body { display: flex; flex-direction: column; gap: 20px; }
 
-    .status-screen__title {
-        font-family: var(--display);
-        font-size: 28px;
-        text-transform: uppercase;
-        color: var(--ink);
-        margin: 0 0 var(--space-sm);
-    }
-    .status-screen__text {
-        font-family: var(--body);
-        font-size: 14px;
-        line-height: 1.6;
-        color: var(--ink-mute);
-        margin: 0 auto var(--space-xl);
-        max-width: 420px;
-    }
-    /* Date de soumission — mono discret */
-    .status-screen__date {
-        font-family: var(--mono);
-        font-size: 11px;
-        letter-spacing: .06em;
-        color: var(--ink-mute);
-        text-transform: uppercase;
-        margin-bottom: var(--space-xl);
-        opacity: 0.7;
-    }
-    /* Actions (boutons de retour) */
-    .status-screen__actions {
-        display: flex;
-        gap: var(--space-md);
-        justify-content: center;
-        flex-wrap: wrap;
-    }
+.reg-form label { display: block; margin-bottom: 6px; font-family: var(--mono); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; }
+.reg-form input[type="text"],
+.reg-form input[type="email"],
+.reg-form input[type="url"],
+.reg-form textarea {
+    width: 100%;
+    padding: 11px 14px;
+    border: 1px solid var(--cafe);
+    border-radius: var(--radius-sm);
+    background: var(--color-input-bg);
+    color: var(--cafe);
+    font-family: var(--body);
+    font-size: 16px;                    /* 16 px : évite le zoom automatique d'iOS au focus */
+    box-sizing: border-box;
+}
+.reg-form textarea { min-height: 140px; resize: vertical; line-height: 1.5; }
+.reg-form input:focus,
+.reg-form textarea:focus { outline: 2px solid var(--piment); outline-offset: 1px; border-color: var(--piment); }
+.reg-form input::placeholder,
+.reg-form textarea::placeholder { color: var(--ink-faint); }
+/* Aide sous le champ. */
+.reg-form small { display: block; margin-top: 6px; font-size: 14px; line-height: 1.4; color: var(--ink-mute); }
 
+/* ── Actions ── */
+.form-actions { border-top: 1.5px solid var(--cafe); padding-top: 20px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 
-    /* ── Blocs de sections du formulaire ─────────────────────────────────────
-       Chaque section (infos, légal, présentation) est dans un bloc distinct.
-       Pas d'ombre ni d'arrondi — juste une bordure et un fond blanc.
-    ────────────────────────────────────────────────────────────────────────── */
-    .form-section {
-        border: 2px solid var(--ink);
-        background: white;
-        margin-bottom: var(--space-md);
-    }
-    /* En-tête de chaque section : fond bg-alt, titre mono uppercase */
-    .form-section__head {
-        background: var(--bg-alt);
-        border-bottom: 1px solid var(--ink);
-        padding: var(--space-sm) var(--space-md);
-        display: flex;
-        align-items: center;
-        gap: var(--space-sm);
-    }
-    /* Numéro de section — mono gras, couleur muted */
-    .form-section__num {
-        font-family: var(--mono);
-        font-size: 11px;
-        font-weight: 700;
-        color: var(--ink-mute);
-        letter-spacing: .08em;
-    }
-    .form-section__title {
-        font-family: var(--mono);
-        font-size: 11px;
-        font-weight: 700;
-        letter-spacing: .08em;
-        text-transform: uppercase;
-        color: var(--ink);
-    }
-    .form-section__body {
-        padding: var(--space-lg);
-        display: flex;
-        flex-direction: column;
-        gap: var(--space-md);
-    }
+/* ── Mobile ── */
+@media (max-width: 767px) {
+    .reg-hero { padding: 20px 20px 22px; }
+    .reg-hero__title { padding-right: 0; }
+    .reg-hero__benefits { padding-right: 0; padding-bottom: 64px; }   /* la pastille passe sous la liste */
+    .status-screen { padding: 20px; }
+    .form-actions .pill, .status-screen__actions .pill { flex: 1 1 auto; justify-content: center; }
+}
 
-
-    /* ── Champs de formulaire (styles globaux) ───────────────────────────────
-       On réutilise les tokens --input-* de design-tokens.css.
-       Le focus utilise la bordure accent pour guider l'attention.
-
-       Le formulaire est en HTML pur (pas de FormType Symfony) car le contrôleur
-       traite la requête POST manuellement. On stylise label, input, select et
-       textarea directement — pas de classes générées par Symfony à cibler.
-    ────────────────────────────────────────────────────────────────────────── */
-    .reg-wrap label {
-        display: block;
-        font-family: var(--mono);
-        font-size: var(--label-font-size);
-        font-weight: var(--label-font-weight);
-        letter-spacing: var(--label-letter-spacing);
-        text-transform: uppercase;
-        color: var(--label-color);
-        margin-bottom: var(--space-xs);
-    }
-    .reg-wrap input[type="text"],
-    .reg-wrap input[type="email"],
-    .reg-wrap input[type="url"],
-    .reg-wrap input[type="tel"],
-    .reg-wrap select,
-    .reg-wrap textarea {
-        display: block;
-        width: 100%;
-        padding: var(--input-padding);
-        background: var(--input-bg);
-        border: var(--input-border);
-        border-radius: var(--input-radius); /* = 0 dans Street */
-        font-family: var(--body);
-        font-size: var(--input-font-size);
-        color: var(--ink);
-        box-sizing: border-box;
-        transition: border var(--transition-fast);
-        /* resize: vertical sur textarea uniquement — défini plus bas */
-    }
-    .reg-wrap input:focus,
-    .reg-wrap select:focus,
-    .reg-wrap textarea:focus {
-        outline: none;
-        border: var(--input-border-focus); /* bordure accent au focus */
-    }
-    .reg-wrap textarea {
-        resize: vertical;
-        min-height: 120px;
-    }
-    /* Texte d'aide sous un champ — mono discret */
-    .reg-wrap small {
-        display: block;
-        margin-top: var(--space-xs);
-        font-family: var(--mono);
-        font-size: 10px;
-        color: var(--ink-mute);
-        letter-spacing: .04em;
-    }
-    /* Erreurs de validation — le contrôleur utilise addFlash('error', ...) pour
-       les messages globaux. Ces classes .is-invalid / .invalid-feedback sont
-       disponibles si on veut ajouter une mise en évidence par champ plus tard. */
-    .reg-wrap .is-invalid {
-        border-color: var(--danger) !important;
-    }
-    .reg-wrap .invalid-feedback {
-        color: var(--danger);
-        font-family: var(--mono);
-        font-size: 10px;
-        letter-spacing: .04em;
-        margin-top: var(--space-xs);
-    }
-
-
-    /* ── Boutons d'action du formulaire ──────────────────────────────────────
-       Réutilise les mêmes règles que dans dashboard.html.twig.
-    ────────────────────────────────────────────────────────────────────────── */
-    .btn-street {
-        display: inline-flex;
-        align-items: center;
-        gap: var(--space-sm);
-        padding: var(--btn-padding);
-        background: var(--btn-primary-bg);
-        color: var(--btn-primary-color);
-        font-family: var(--body);
-        font-size: var(--btn-font-size);
-        font-weight: var(--btn-font-weight);
-        letter-spacing: var(--btn-letter-spacing);
-        text-transform: uppercase;
-        text-decoration: none;
-        border: none;
-        cursor: pointer;
-        transition: background var(--transition-fast), color var(--transition-fast), box-shadow var(--transition-fast);
-    }
-    .btn-street:hover {
-        background: var(--btn-primary-hover-bg);
-        color: var(--btn-primary-hover-color);
-        box-shadow: var(--shadow-offset-sm);
-    }
-    /* Bouton outline */
-    .btn-street--outline {
-        background: transparent;
-        color: var(--ink);
-        border: 2px solid var(--ink);
-    }
-    .btn-street--outline:hover {
-        background: var(--ink);
-        color: var(--accent);
-        box-shadow: var(--shadow-offset-sm);
-    }
-    /* Bouton désactivé (candidature déjà en cours) */
-    .btn-street:disabled {
-        background: var(--bg-alt);
-        color: var(--ink-mute);
-        cursor: not-allowed;
-        box-shadow: none;
-    }
-    .btn-street:disabled:hover {
-        background: var(--bg-alt);
-        color: var(--ink-mute);
-    }
-
-    /* Pied de formulaire : actions + retour */
-    .form-actions {
-        display: flex;
-        gap: var(--space-md);
-        align-items: center;
-        flex-wrap: wrap;
-        margin-top: var(--space-sm);
-    }
-
-    @media (max-width: 640px) {
-        .form-actions { flex-direction: column; }
-        .form-actions .btn-street { width: 100%; justify-content: center; }
-        .status-screen__actions { flex-direction: column; }
-        .status-screen__actions .btn-street { width: 100%; justify-content: center; }
-    }
 </style>
 {% endblock %}
 
@@ -368,9 +151,11 @@
 {% if alreadyApplied %}
 
     {# Hero compact : conservé même sur l'écran de statut pour la cohérence visuelle #}
-    <div class="reg-hero">
+    <div class="tile reg-hero" data-space="espace">
         <span class="reg-hero__eyebrow">Candidature structure</span>
-        <h1 class="reg-hero__title">Rejoindre le réseau Bazaart</h1>
+        <h1 class="reg-hero__title">Rejoindre le réseau <em>Bazaart</em></h1>
+        {# La pastille : picto de l'espace (gobelet), posée en bas à droite par le kit. #}
+        <span class="pastille" aria-hidden="true"></span>
     </div>
 
     {#
@@ -381,7 +166,7 @@
          'rejected' → refusée
          null       → statut inconnu (fallback)
     #}
-    <div class="status-screen" role="status" aria-live="polite">
+    <div class="tile tile--outline status-screen" role="status" aria-live="polite">
 
         {# Icône-carré colorée selon le statut #}
         {% if applicationStatus == 'approved' %}
@@ -436,15 +221,15 @@
         <div class="status-screen__actions">
             {% if applicationStatus == 'approved' %}
                 {# Approuvée → accès direct au dashboard structure #}
-                <a href="{{ path('app_structure_dashboard') }}" class="btn-street">
+                <a href="{{ path('app_structure_dashboard') }}" class="pill pill--lg pill--solid pill--bold">
                     Accéder à mon espace structure →
                 </a>
             {% else %}
                 {# Toute autre situation → retour au tableau de bord général #}
-                <a href="{{ path('app_dashboard') }}" class="btn-street">
+                <a href="{{ path('app_dashboard') }}" class="pill pill--lg pill--solid pill--bold">
                     Retour au tableau de bord
                 </a>
-                <a href="{{ path('app_org_profile_show') }}" class="btn-street btn-street--outline">
+                <a href="{{ path('app_org_profile_show') }}" class="pill pill--lg">
                     Voir mon profil organisation
                 </a>
             {% endif %}
@@ -459,10 +244,10 @@
 ══════════════════════════════════════════════════════════════════════════════ #}
 
     {# ── Hero : titre + chapeau explicatif ────────────────────────────────── #}
-    <div class="reg-hero">
+    <div class="tile reg-hero" data-space="espace">
         <span class="reg-hero__eyebrow">Espace Structure</span>
         <h1 class="reg-hero__title">
-            Rejoindre le réseau<br>Bazaart en tant que structure
+            Rejoindre le réseau<br>Bazaart <em>en tant que structure</em>
         </h1>
         <p class="reg-hero__lead">
             Accédez à des outils dédiés pour diffuser vos opportunités auprès
@@ -481,6 +266,8 @@
                 Dashboard dédié avec statistiques de vos publications
             </li>
         </ul>
+        {# La pastille : picto de l'espace (gobelet), posée en bas à droite par le kit. #}
+        <span class="pastille" aria-hidden="true"></span>
     </div>
 
     {#
@@ -660,12 +447,12 @@
                en cours). Le cas 1 (alreadyApplied = true) affiche l'écran de statut
                à la place du formulaire, donc ce bouton n'est jamais rendu si alreadyApplied.
             #}
-            <button type="submit" class="btn-street">
+            <button type="submit" class="pill pill--lg pill--solid pill--bold">
                 Envoyer ma demande →
             </button>
 
             {# Lien retour vers le tableau de bord général #}
-            <a href="{{ path('app_dashboard') }}" class="btn-street btn-street--outline">
+            <a href="{{ path('app_dashboard') }}" class="pill pill--lg">
                 Retour au tableau de bord
             </a>
 

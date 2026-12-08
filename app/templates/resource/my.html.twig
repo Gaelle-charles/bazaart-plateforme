@@ -36,7 +36,7 @@
 
     /* Statut : une pilule, colorée par les aplats du kit.
        Publiée = Sauge (encre Marine) · En attente = Moutarde · Rejetée = Piment. */
-    .status-badge { cursor: default; font-weight: 700; justify-content: center; }
+    .status-badge { cursor: default; font-weight: 700; justify-content: center; justify-self: start; /* ne s'étire pas dans sa case de grille */ }
     .status-badge--published { background: var(--sauge);    border-color: var(--sauge);    color: var(--marine); }
     .status-badge--pending   { background: var(--moutarde); border-color: var(--moutarde); color: var(--cafe); }
     .status-badge--rejected  { background: var(--piment);   border-color: var(--piment);   color: var(--papier); }

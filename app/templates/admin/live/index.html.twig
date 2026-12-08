@@ -158,6 +158,12 @@
     border: 1px dashed color-mix(in srgb, var(--cafe) 20%, transparent);
     border-radius: var(--radius-md); overflow: hidden;
 }
+
+/* Mobile : le tableau défile dans son propre cadre au lieu d'élargir la page. */
+@media (max-width: 900px) {
+    .adm-live-table { display: block; overflow-x: auto; }
+}
+
 </style>
 {% endblock %}
 

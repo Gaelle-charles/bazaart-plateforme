@@ -16,10 +16,10 @@
       - Les URLs sont ABSOLUES (verifyUrl est déjà une URL absolue)
 
     Charte graphique Bazaart :
-      - Fond foncé header : #1a1f2e (--ink du design)
-      - Accent rouge : #C8503A (--accent-2 du design)
-      - Accent lime : #C4F53B (--accent du design)
-      - Typographie : Arial/Helvetica (compatibilité email maximale)
+      - Fond header et encre : Café #2D1D20 ; fond de lecture : Papier #F5F1E6
+      - Accent urgence : Piment #E8401F ; texte secondaire : Brun #5A3A22
+      - Accent : Moutarde #F5C545 (valeurs hex en dur : les variables CSS ne marchent pas en messagerie)
+      - Typographie : 'Bricolage Grotesque' avec repli Arial ; étiquettes 'Space Mono' avec repli Courier New
 
     Règle éditoriale : AUCUN tiret cadratin "--" dans ce template.
     (Préférence de Gaëlle : utiliser virgules, deux-points ou parenthèses.)
@@ -47,13 +47,13 @@
                         <table role="presentation" cellpadding="0" cellspacing="0" width="100%">
                             <tr>
                                 <td>
-                                    {# Logo texte en police serif pour rappeler l'identité Bazaart #}
+                                    {# Logo texte en Bricolage gras pour rappeler l'identité Bazaart #}
                                     <span style="font-family: 'Bricolage Grotesque', Arial, sans-serif; font-size: 28px; font-weight: 800; color: #F5F1E6; letter-spacing: 2px;">
                                         BAZAART
                                     </span>
                                 </td>
                                 <td align="right">
-                                    {# Badge vert lime (--accent) pour signaler la bienvenue #}
+                                    {# Badge Moutarde pour signaler la bienvenue #}
                                     <span style="background-color: #F5C545; color: #2D1D20; font-size: 11px; font-weight: bold; padding: 4px 10px; border-radius: 999px; letter-spacing: 0.08em; text-transform: uppercase;">
                                         Bienvenue
                                     </span>
@@ -64,7 +64,7 @@
                 </tr>
 
                 {# ============================================================ #}
-                {# ACCROCHE VISUELLE : bande lime + texte de bienvenue            #}
+                {# ACCROCHE VISUELLE : bande Moutarde + texte de bienvenue          #}
                 {# ============================================================ #}
                 <tr>
                     <td style="background-color: #F5C545; padding: 20px 32px;">
@@ -118,8 +118,8 @@
                     <td style="padding: 0 32px 32px 32px; text-align: center;">
 
                         {#
-                            Bouton principal : fond lime avec texte sombre (lisible et accessible).
-                            Fond lime (#C4F53B) + texte sombre (#1a1f2e) = identite Bazaart.
+                            Bouton principal : pilule (999px) fond Café, texte Papier, étiquette mono capitales.
+                            Café (#2D1D20) + Papier (#F5F1E6) = contraste maximal, charte du kit.
                             Padding genereux pour la cible tactile sur mobile.
                         #}
                         <a href="{{ verifyUrl }}"

@@ -137,7 +137,7 @@
 
 {% block content %}
 
-{# ── Hero bande fond encre ────────────────────────────────────────────────── #}
+{# ── En-tête : tuile Brun (couleur de « Mon espace ») ───────────────────────── #}
 <div class="tile org-hero" data-space="espace" role="banner">
 
     {# Logo ou initiale de l'organisation #}
@@ -147,7 +147,7 @@
              class="org-hero__logo">
     {% else %}
         {#
-         # Initiale dans un carré lime — très visible sur fond sombre.
+         # Initiale dans un rond Moutarde, bien lisible sur le Brun.
          # profile.name|first retourne le premier caractère du nom de l'orga.
         #}
         <div class="org-hero__initials" aria-hidden="true">

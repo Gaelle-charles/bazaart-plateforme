@@ -27,9 +27,9 @@
                         <p style="margin: 0 0 6px; font-family: 'Space Mono', 'Courier New', monospace; font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; color: #5A3A22;">Bonjour {{ recipientName }} · {{ today|date('d/m/Y') }}</p>
                         <h1 style="margin: 0 0 18px; font-size: 22px; line-height: 1.2; text-transform: uppercase;">Tes tâches du moment</h1>
                         {% set sections = [
-                            {key: 'overdue', title: 'En retard', color: '#E5484D'},
-                            {key: 'today', title: 'Aujourd\'hui', color: '#FF6B2C'},
-                            {key: 'soon', title: 'Dans les 3 prochains jours', color: '#0D0D0D'},
+                            {key: 'overdue', title: 'En retard', color: '#E8401F'},
+                            {key: 'today', title: 'Aujourd\'hui', color: '#5A3A22'},
+                            {key: 'soon', title: 'Dans les 3 prochains jours', color: '#2D1D20'},
                         ] %}
                         {% for section in sections %}
                             {% set list = groups[section.key] %}
