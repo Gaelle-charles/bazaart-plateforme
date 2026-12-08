@@ -3,7 +3,8 @@
 {#
  # admin/settings.html.twig — Page des paramètres applicatifs
  #
- # Thème : Street (tokens CSS depuis design-tokens.css)
+ # Design : kit du site — titre .kit-title (un mot en italique), réglages en
+ #          lignes d'index (filet Café), champs arrondis .ak-input, boutons en pilules.
  # Affiche et permet de modifier les AppSetting stockés en BDD.
  #
  # Variables disponibles :
@@ -17,257 +18,73 @@
 {% block stylesheets %}
 {{ parent() }}
 <style>
+    /* ── Paramètres — kit du site ────────────────────────────────────────────
+       Une liste de réglages = des LIGNES D'INDEX : un filet Café 1,5 px entre
+       chaque paramètre, le nom en capitales grasses, la clé technique en mono.
+       À gauche l'explication, à droite le champ et son bouton.
+       Les champs (.ak-input) et les pilules viennent de base_admin / du kit. */
 
-    /* ── Zone de contenu ─────────────────────────────────────────────────── */
-    .app-content {
-        background: var(--bg);
-        font-family: var(--body);
-    }
-
-    /* ── En-tête de page ────────────────────────────────────────────────── */
-    .stg-header {
-        background: var(--ink);
-        color: var(--bg);
-        padding: 20px 0 18px;
-        margin: -28px -28px 28px;
-        border-bottom: 1px solid var(--ink);
-    }
-    .stg-header__inner {
-        padding: 0 28px;
-        display: flex;
-        align-items: flex-end;
-        justify-content: space-between;
-        flex-wrap: wrap;
-        gap: 10px;
-    }
-    .stg-header__eyebrow {
-        font-family: var(--mono);
-        font-size: 10px;
-        letter-spacing: .12em;
-        color: var(--accent);
-        text-transform: uppercase;
-        margin-bottom: 4px;
-    }
-    .stg-header__title {
-        font-family: var(--display);
-        font-size: 28px;
-        line-height: .95;
-        text-transform: uppercase;
-        letter-spacing: -.01em;
-        color: var(--bg);
-    }
-    .stg-header__serif {
-        font-family: var(--serif);
-        font-style: italic;
-        font-size: 20px;
-        text-transform: none;
-        display: block;
-    }
-
-    /* ── Grille des settings ─────────────────────────────────────────────── */
-    .stg-list {
-        display: flex;
-        flex-direction: column;
-        gap: 0;
-        border: 1px solid var(--ink);
-        background: var(--bg);
-        margin-bottom: 24px;
-    }
-
-    /* ── Un setting = un bloc ────────────────────────────────────────────── */
+    .stg-list { border-top: 1.5px solid var(--cafe); margin-bottom: 22px; }
     .stg-item {
-        padding: 22px 24px;
-        border-bottom: 1px solid var(--line-soft);
         display: grid;
-        grid-template-columns: 1fr 1fr;
-        gap: 16px 32px;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        gap: 14px 36px;
         align-items: start;
-    }
-    .stg-item:last-child {
-        border-bottom: none;
-    }
-
-    /* ── Partie gauche : infos du setting ───────────────────────────────── */
-    .stg-info {}
-
-    .stg-label {
-        font-size: 14px;
-        font-weight: 700;
-        color: var(--ink);
-        margin-bottom: 4px;
-        display: flex;
-        align-items: center;
-        gap: 8px;
+        padding: 20px 0;
+        border-bottom: 1.5px solid var(--cafe);
     }
 
-    /* Badge "SECRET" pour les settings masqués */
-    .stg-badge-secret {
-        font-family: var(--mono);
-        font-size: 9px;
-        font-weight: 700;
-        letter-spacing: .1em;
-        text-transform: uppercase;
-        padding: 2px 7px;
-        background: var(--ink);
-        color: var(--accent);
-        border: 1px solid var(--ink);
-        border-radius: 0;
-    }
-
-    .stg-key {
-        font-family: var(--mono);
-        font-size: 11px;
-        color: var(--ink-mute);
-        margin-bottom: 8px;
-        letter-spacing: .04em;
-    }
-
-    .stg-desc {
-        font-size: 12px;
-        color: var(--ink-mute);
-        line-height: 1.5;
-    }
-
-    /* Indicateur "mis à jour le ..." */
-    .stg-updated {
-        font-family: var(--mono);
-        font-size: 10px;
-        color: var(--ink-mute);
-        margin-top: 8px;
-        letter-spacing: .03em;
-    }
-
-    /* ── Partie droite : formulaire de modification ──────────────────────── */
-    .stg-form {}
-
-    /* Groupe champ + bouton toggle visibilité */
-    .stg-input-group {
-        display: flex;
-        border: 1px solid var(--ink);
-        background: var(--bg);
-        margin-bottom: 10px;
-    }
-
-    .stg-input {
-        flex: 1;
-        padding: 10px 12px;
-        font-family: var(--mono);
-        font-size: 13px;
-        color: var(--ink);
-        background: transparent;
-        border: none;
-        outline: none;
-        min-width: 0;
-    }
-
-    /* Bouton œil pour afficher/masquer le mot de passe */
-    .stg-toggle-btn {
-        padding: 8px 12px;
-        background: var(--bg-alt);
-        border: none;
-        border-left: 1px solid var(--ink);
-        cursor: pointer;
-        color: var(--ink-mute);
-        font-family: var(--mono);
-        font-size: 11px;
-        letter-spacing: .04em;
-        transition: background var(--transition-fast), color var(--transition-fast);
-        white-space: nowrap;
-        flex-shrink: 0;
-    }
-    .stg-toggle-btn:hover {
-        background: var(--ink);
-        color: var(--accent);
-    }
-
-    /* Bouton de sauvegarde */
-    .stg-save-btn {
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
-        padding: 9px 18px;
-        background: var(--accent);
-        color: var(--ink);
-        border: 1px solid var(--ink);
-        border-radius: 0;
-        font-family: var(--mono);
-        font-size: 11px;
-        font-weight: 700;
-        letter-spacing: .08em;
-        text-transform: uppercase;
-        cursor: pointer;
-        transition: box-shadow var(--transition-fast);
-    }
-    .stg-save-btn:hover {
-        box-shadow: var(--shadow-offset-sm);
-    }
-
-    /* Bouton de test API (uniquement pour anthropic_api_key) */
-    .stg-test-btn {
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
-        padding: 8px 14px;
-        background: var(--bg);
-        color: var(--ink);
-        border: 1px solid var(--ink);
-        border-radius: 0;
-        font-family: var(--mono);
-        font-size: 10px;
-        font-weight: 700;
-        letter-spacing: .08em;
-        text-transform: uppercase;
-        cursor: pointer;
-        margin-top: 8px;
-        transition: background var(--transition-fast);
-    }
-    .stg-test-btn:hover {
-        background: var(--bg-alt);
-    }
-
-    /* Zone de résultat du test API */
-    .stg-test-result {
-        margin-top: 8px;
-        padding: 8px 12px;
-        font-family: var(--mono);
-        font-size: 11px;
-        border: 1px solid var(--line-soft);
-        display: none; /* affiché par JS après le test */
-    }
-    .stg-test-result--ok    { border-color: var(--accent); color: #2a6e00; background: rgba(255, 203, 16,.15); }
-    .stg-test-result--error { border-color: var(--danger); color: var(--danger); background: rgba(220,53,69,.06); }
-
-    /* ── Étiquette de section (ex: "Forum") ─────────────────────────────────
-       Sépare visuellement les settings d'un module donné du reste de la liste
-       (qui est triée par ordre alphabétique de clé, pas groupée par module).
-    ─────────────────────────────────────────────────────────────────────── */
+    /* Intertitre de module (« ● Forum ») : étiquette mono sur fond Papier soutenu. */
     .stg-section-label {
-        font-family: var(--mono);
-        font-size: 10px;
-        font-weight: 700;
-        letter-spacing: .12em;
+        padding: 10px 14px;
+        border-bottom: 1.5px solid var(--cafe);
+        background: var(--papier-2);
+        font: 400 11px/1.3 var(--mono);
+        letter-spacing: .08em;
         text-transform: uppercase;
-        color: var(--ink-mute);
-        padding: 12px 24px 6px;
-        background: var(--bg-alt);
-        border-bottom: 1px solid var(--line-soft);
     }
 
-    /* ── État vide ───────────────────────────────────────────────────────── */
-    .stg-empty {
-        padding: 48px 24px;
-        text-align: center;
-        font-family: var(--mono);
-        font-size: 12px;
-        color: var(--ink-mute);
-        letter-spacing: .06em;
-        border: 1px solid var(--ink);
+    /* Colonne gauche */
+    .stg-label {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 8px;
+        font-family: var(--display);
+        font-weight: 800;
+        font-size: 17px;
+        line-height: 1.1;
+        letter-spacing: -.02em;
+        text-transform: uppercase;
     }
+    .stg-key { margin-top: 5px; font: 400 11px/1.3 var(--mono); letter-spacing: .04em; color: var(--ink-mute); overflow-wrap: anywhere; }
+    .stg-desc { max-width: 60ch; margin-top: 8px; font-size: 14px; line-height: 1.45; }
+    .stg-updated { margin-top: 8px; font: 400 10px/1.3 var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--ink-mute); }
 
-    /* ── Responsive ─────────────────────────────────────────────────────── */
-    @media (max-width: 800px) {
-        .stg-item { grid-template-columns: 1fr; }
+    /* Colonne droite : le champ + (pour un secret) le bouton Afficher côte à côte. */
+    .stg-input-group { display: flex; align-items: flex-start; gap: 8px; margin-bottom: 10px; }
+    .stg-input-group .ak-input { flex: 1; min-width: 0; }
+    .stg-input-group .pill { margin-top: 7px; }
+    .stg-form .pill svg { flex-shrink: 0; }
+    .stg-form > .pill { margin-top: 10px; }
+
+    /* Résultat du test de connexion : posé par le script (classes --ok / --error). */
+    .stg-test-result {
+        display: none;            /* affiché par JS après le test */
+        margin-top: 10px;
+        padding: 10px 14px;
+        border-radius: var(--radius-sm);
+        font: 400 11px/1.5 var(--mono);
+        overflow-wrap: anywhere;
     }
+    .stg-test-result--ok    { background: var(--sauge);  color: var(--marine); }
+    .stg-test-result--error { background: var(--piment); color: var(--papier); }
+
+    /* Note d'aide en bas de page et commandes à copier. */
+    .stg-foot { padding: 14px 18px; border-radius: var(--radius-md); background: var(--papier-2); font: 400 11px/1.9 var(--mono); letter-spacing: .03em; }
+    .stg-code { padding: 2px 7px; border-radius: 6px; background: var(--papier); font: 400 11px/1.5 var(--mono); overflow-wrap: anywhere; }
+
+    @media (max-width: 900px) { .stg-item { grid-template-columns: 1fr; } }
 
 </style>
 {% endblock %}
@@ -275,24 +92,20 @@
 {% block content %}
 
 {# ── En-tête de page ────────────────────────────────────────────────────── #}
-<div class="stg-header">
-    <div class="stg-header__inner">
-        <div>
-            <div class="stg-header__eyebrow">● Configuration · accès admin</div>
-            <div class="stg-header__title">
-                PARAMS<br>
-                <span class="stg-header__serif">Configuration.</span>
-            </div>
-        </div>
+{# Titre du kit (capitales + UN mot en italique) à la place de l'ancien bandeau sombre. #}
+<div class="ak-head">
+    <div>
+        <div class="kit-label" style="margin-bottom:8px;">● Configuration · accès admin</div>
+        <h2 class="kit-title">Params <em>Configuration.</em></h2>
     </div>
 </div>
 
 {# ── Liste des paramètres ───────────────────────────────────────────────── #}
 {% if settings is empty %}
 
-    <div class="stg-empty">
+    <div class="ak-empty">
         Aucun paramètre configuré.<br>
-        Lancez : <code>docker compose exec app php bin/console app:seed-settings</code>
+        Lancez : <code style="text-transform:none;">docker compose exec app php bin/console app:seed-settings</code>
     </div>
 
 {% else %}
@@ -322,7 +135,7 @@
                         {{ setting.label|e }}
                         {% if setting.secret %}
                             {# Badge visuel indiquant que la valeur est masquée en prod #}
-                            <span class="stg-badge-secret">Secret</span>
+                            <span class="ak-status ak-status--wait">Secret</span>
                         {% endif %}
                     </div>
 
@@ -363,7 +176,7 @@
                                Les deux valeurs acceptées sont 'mistral' et 'anthropic'.
                             #}
                             {% if setting.settingKey == 'llm_provider' %}
-                                <select name="setting_value" class="stg-input" style="cursor: pointer;">
+                                <select name="setting_value" class="ak-input stg-input" style="cursor: pointer;">
                                     <option value="mistral"   {{ setting.settingValue == 'mistral'   ? 'selected' : '' }}>
                                         Mistral Small 3.2 (recommandé — JSON natif)
                                     </option>
@@ -382,7 +195,7 @@
                                 #}
                                 <textarea name="setting_value"
                                           id="field-{{ setting.settingKey|e }}"
-                                          class="stg-input"
+                                          class="ak-input stg-input"
                                           rows="8"
                                           style="resize: vertical; font-family: var(--body); line-height: 1.5;"
                                           placeholder="Texte affiché aux membres sur /forum/charte. Laisser vide pour utiliser le texte par défaut.">{{ setting.settingValue|default('')|e }}</textarea>
@@ -396,7 +209,7 @@
                                 <input type="password"
                                        id="field-{{ setting.settingKey|e }}"
                                        name="setting_value"
-                                       class="stg-input"
+                                       class="ak-input stg-input"
                                        autocomplete="new-password"
                                        placeholder="{{ setting.settingValue ? '●●●●●●●● (configurée — laisser vide pour ne pas changer)' : 'Saisir la valeur...' }}">
                             {% else %}
@@ -404,7 +217,7 @@
                                 <input type="text"
                                        id="field-{{ setting.settingKey|e }}"
                                        name="setting_value"
-                                       class="stg-input"
+                                       class="ak-input stg-input"
                                        value="{{ setting.settingValue|default('')|e }}"
                                        placeholder="Laisser vide pour effacer">
                             {% endif %}
@@ -412,7 +225,7 @@
                             {# Bouton "Afficher/Masquer" uniquement pour les secrets (pas pour le select) #}
                             {% if setting.secret %}
                                 <button type="button"
-                                        class="stg-toggle-btn"
+                                        class="pill pill--sm stg-toggle-btn"
                                         aria-label="Afficher ou masquer la valeur"
                                         onclick="togglePasswordVisibility('field-{{ setting.settingKey }}', this)">
                                     Afficher
@@ -420,13 +233,13 @@
                             {% endif %}
                         </div>
 
-                        <button type="submit" class="stg-save-btn">
+                        <button type="submit" class="pill pill--solid pill--bold stg-save-btn">
                             {# SVG floppy disk — sauvegarde #}
                             <svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true"
                                  xmlns="http://www.w3.org/2000/svg">
-                                <rect x="1" y="1" width="10" height="10" stroke="#0d0d0d" stroke-width="1.2"/>
-                                <rect x="3.5" y="1" width="5" height="3" stroke="#0d0d0d" stroke-width="1.1"/>
-                                <rect x="2.5" y="6.5" width="7" height="3.5" stroke="#0d0d0d" stroke-width="1.1"/>
+                                <rect x="1" y="1" width="10" height="10" stroke="currentColor" stroke-width="1.2"/>
+                                <rect x="3.5" y="1" width="5" height="3" stroke="currentColor" stroke-width="1.1"/>
+                                <rect x="2.5" y="6.5" width="7" height="3.5" stroke="currentColor" stroke-width="1.1"/>
                             </svg>
                             Enregistrer
                         </button>
@@ -448,15 +261,15 @@
                            ce qui garantit que l'URL reste correcte si le préfixe de route change.
                         #}
                         <button type="button"
-                                class="stg-test-btn"
+                                class="pill stg-test-btn"
                                 id="btn-test-anthropic"
                                 data-url="{{ path('app_admin_settings_test_anthropic') }}"
                                 onclick="testAnthropicConnection(this)">
                             <svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true"
                                  xmlns="http://www.w3.org/2000/svg">
-                                <circle cx="6" cy="9" r="1" fill="#0d0d0d"/>
-                                <path d="M3.5 7a3.5 3.5 0 0 1 5 0" stroke="#0d0d0d" stroke-width="1.1" stroke-linecap="round"/>
-                                <path d="M1.5 5a6 6 0 0 1 9 0" stroke="#0d0d0d" stroke-width="1.1" stroke-linecap="round"/>
+                                <circle cx="6" cy="9" r="1" fill="currentColor"/>
+                                <path d="M3.5 7a3.5 3.5 0 0 1 5 0" stroke="currentColor" stroke-width="1.1" stroke-linecap="round"/>
+                                <path d="M1.5 5a6 6 0 0 1 9 0" stroke="currentColor" stroke-width="1.1" stroke-linecap="round"/>
                             </svg>
                             Tester la connexion Anthropic
                         </button>
@@ -480,15 +293,15 @@
                            le hardcodage de '/admin/settings/test-mistral' en JS.
                         #}
                         <button type="button"
-                                class="stg-test-btn"
+                                class="pill stg-test-btn"
                                 id="btn-test-mistral"
                                 data-url="{{ path('app_admin_settings_test_mistral') }}"
                                 onclick="testMistralConnection(this)">
                             <svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true"
                                  xmlns="http://www.w3.org/2000/svg">
-                                <circle cx="6" cy="9" r="1" fill="#0d0d0d"/>
-                                <path d="M3.5 7a3.5 3.5 0 0 1 5 0" stroke="#0d0d0d" stroke-width="1.1" stroke-linecap="round"/>
-                                <path d="M1.5 5a6 6 0 0 1 9 0" stroke="#0d0d0d" stroke-width="1.1" stroke-linecap="round"/>
+                                <circle cx="6" cy="9" r="1" fill="currentColor"/>
+                                <path d="M3.5 7a3.5 3.5 0 0 1 5 0" stroke="currentColor" stroke-width="1.1" stroke-linecap="round"/>
+                                <path d="M1.5 5a6 6 0 0 1 9 0" stroke="currentColor" stroke-width="1.1" stroke-linecap="round"/>
                             </svg>
                             Tester la connexion Mistral
                         </button>
@@ -505,18 +318,9 @@
 {% endif %}
 
 {# ── Note d'aide en bas de page ────────────────────────────────────────── #}
-<div style="
-    font-family: var(--mono);
-    font-size: 11px;
-    color: var(--ink-mute);
-    padding: 16px;
-    border: 1px solid var(--line-soft);
-    background: var(--bg-alt);
-    letter-spacing: .03em;
-    line-height: 1.6;
-">
+<div class="stg-foot">
     Pour ajouter un nouveau paramètre, lancez :
-    <code style="background: var(--ink); color: var(--accent); padding: 2px 6px; font-size: 11px;">
+    <code class="stg-code">
         docker compose exec app php bin/console app:seed-settings
     </code>
     <br>

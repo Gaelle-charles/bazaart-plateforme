@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Controller;
 
+use App\Enum\ArticleRubrique;
 use App\Entity\User;
 use App\Repository\ArticleRepository;
 use App\Service\ArticleService;
@@ -38,13 +39,31 @@ class ArticleController extends AbstractController
      * Liste de tous les articles publiés.
      */
     #[Route('', name: 'index')]
-    public function index(): Response
+    public function index(Request $request): Response
     {
-        $articles = $this->articleRepository->findPublished();
-
+        // Le service nettoie les filtres de l'URL et prépare la liste.
         return $this->render('article/index.html.twig', [
-            'articles' => $articles,
-        ]);
+            'rubrique'  => null,
+            'rubriques' => ArticleRubrique::ordered(),
+        ] + $this->articleService->buildListing(null, $request->query->all()));
+    }
+
+    /**
+     * Page d'une rubrique du média : même gabarit que l'index, filtré, avec
+     * l'en-tête à la couleur de la rubrique.
+     *
+     * Le paramètre {rubrique} est converti automatiquement en ArticleRubrique
+     * par Symfony (enum « backed ») : une valeur inconnue donne une 404.
+     * Le chemin contient un « / » : il ne peut pas être confondu avec la route
+     * /articles/{slug} (dont le slug n'accepte que lettres, chiffres et tirets).
+     */
+    #[Route('/rubrique/{rubrique}', name: 'rubrique')]
+    public function rubrique(ArticleRubrique $rubrique, Request $request): Response
+    {
+        return $this->render('article/index.html.twig', [
+            'rubrique'  => $rubrique,
+            'rubriques' => ArticleRubrique::ordered(),
+        ] + $this->articleService->buildListing($rubrique, $request->query->all()));
     }
 
     /**
@@ -132,7 +151,7 @@ class ArticleController extends AbstractController
             $result    = $this->articleService->saveArticle($user, $data, $coverFile);
 
             if (is_string($result)) {
-                return $this->render('article/form.html.twig', [
+                return $this->render('article/form.html.twig', $this->articleService->getFormChoices() + [
                     'article'  => null,
                     'error'    => $result,
                     'formData' => $data,
@@ -147,7 +166,7 @@ class ArticleController extends AbstractController
             return $this->redirectToRoute('app_article_show', ['slug' => $result->getSlug()]);
         }
 
-        return $this->render('article/form.html.twig', [
+        return $this->render('article/form.html.twig', $this->articleService->getFormChoices() + [
             'article'  => null,
             'error'    => null,
             'formData' => [],
@@ -191,7 +210,7 @@ class ArticleController extends AbstractController
             $result    = $this->articleService->saveArticle($user, $data, $coverFile, $article);
 
             if (is_string($result)) {
-                return $this->render('article/form.html.twig', [
+                return $this->render('article/form.html.twig', $this->articleService->getFormChoices() + [
                     'article'  => $article,
                     'error'    => $result,
                     'formData' => $data,
@@ -206,7 +225,7 @@ class ArticleController extends AbstractController
             return $this->redirectToRoute('app_article_show', ['slug' => $result->getSlug()]);
         }
 
-        return $this->render('article/form.html.twig', [
+        return $this->render('article/form.html.twig', $this->articleService->getFormChoices() + [
             'article'  => $article,
             'error'    => null,
             'formData' => [],

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Service;
 
+use App\Enum\ForumCategoryColor;
 use App\Entity\ForumCategory;
 use App\Entity\ForumReaction;
 use App\Entity\ForumReply;
@@ -639,5 +640,35 @@ TEXT;
         throw new \InvalidArgumentException(
             sprintf('targetType invalide : "%s". Attendu : "thread" ou "reply".', $targetType)
         );
+    }
+
+    /**
+     * Change la couleur d'une catégorie du forum (écran admin).
+     *
+     * @param string $colorValue Code hexadécimal d'une couleur du kit
+     *                           (cf. ForumCategoryColor), ou chaîne vide pour
+     *                           revenir à la couleur automatique.
+     *
+     * @return bool false si la valeur n'est pas une couleur du kit : rien n'est
+     *              enregistré (on ne stocke jamais une couleur hors charte).
+     */
+    public function setCategoryColor(ForumCategory $category, string $colorValue): bool
+    {
+        $colorValue = trim($colorValue);
+
+        if ($colorValue === '') {
+            // Chaîne vide = « Automatique » : on efface le choix.
+            $category->setColor(null);
+        } else {
+            $color = ForumCategoryColor::tryFrom(strtoupper($colorValue));
+            if ($color === null) {
+                return false;
+            }
+            $category->setColor($color->value);
+        }
+
+        $this->em->flush();
+
+        return true;
     }
 }

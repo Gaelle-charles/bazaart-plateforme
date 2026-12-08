@@ -9,10 +9,12 @@ use App\Entity\User;
 use App\Enum\ArtistLookingFor;
 use App\Enum\Country;
 use App\Enum\LegalStatus;
+use App\Repository\CourseRepository;
 use App\Repository\DisciplineRepository;
 use App\Repository\ForumThreadRepository;
 use App\Repository\ResourceAlertRepository;
 use App\Repository\ResourceRepository;
+use App\Service\EventAgendaService;
 use App\Service\MatchingFormSessionService;
 use App\Service\MatchingProfileChecker;
 use App\Service\MatchingService;
@@ -102,6 +104,8 @@ final class HomeController extends AbstractController
         // MatchingProfileChecker : SOURCE DE VÉRITÉ UNIQUE pour la complétude du profil matching
         // Remplace le calcul inline qui était dupliqué ici et dans MatchingController
         private readonly MatchingProfileChecker    $profileChecker,
+        private readonly CourseRepository          $courseRepository,
+        private readonly EventAgendaService        $eventAgendaService,
     ) {}
 
     /**
@@ -142,6 +146,21 @@ final class HomeController extends AbstractController
             // hideExpired: true → la vitrine est une surface publique.
             hideExpired:  true,
         );
+
+        // ── Chiffres RÉELS du bento d'accueil (maquette, annexe A) ────────────────
+        // La maquette affiche « 240+ opportunités », « 2 formations dispo » et les
+        // prochaines dates d'événements : ce sont des chiffres d'exemple. Ici on
+        // n'affiche que ce qui existe vraiment en base — jamais un chiffre inventé.
+        //
+        // Opportunités ouvertes : même filtre que la liste (échéances passées exclues).
+        $openOpportunitiesCount = $this->resourceRepository->countPublished(hideExpired: true);
+
+        // Formations disponibles : findAllPublished() exclut déjà les événements
+        // (ils ont leur propre tuile et leur propre page /evenements).
+        $availableCoursesCount = count($this->courseRepository->findAllPublished());
+
+        // Les deux prochains rendez-vous (événements et lives), du plus proche au plus lointain.
+        $upcomingEvents = array_slice($this->eventAgendaService->getUpcoming(), 0, 2);
 
         // ── Chargement des fils de discussion pour le widget "Communauté" ─────────
         $recentThreads = $this->forumThreadRepository->findRecentForHome(self::THREADS_COUNT);
@@ -357,6 +376,10 @@ final class HomeController extends AbstractController
             'opportunities'   => $opportunities,
             // ── Section communauté / forum ──────────────────────────────────────
             'recentThreads'   => $recentThreads,
+            // ── Chiffres réels du bento d'accueil ───────────────────────────────
+            'openOpportunitiesCount' => $openOpportunitiesCount, // int
+            'availableCoursesCount'  => $availableCoursesCount,  // int
+            'upcomingEvents'         => $upcomingEvents,         // list<AgendaItem>, 2 au plus
 
             // ── Formulaire multi-étapes matching (utilisateur connecté, profil incomplet) ──
             // Ces variables alimentent le partial matching/_matching_form.html.twig.

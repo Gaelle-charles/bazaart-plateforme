@@ -15,145 +15,102 @@
       - JAMAIS de lien direct vers le fichier sur le disque.
       - Les formulaires valider/refuser sont protégés par CSRF (token 'payout_review_{id}').
 
-    Design : cohérent avec course_proposals.html.twig (préfixe .cpd- pour Creator Payout Dossier).
+    Design : kit du site — titre .kit-title, dossiers en tuiles contour (.ak-card),
+    statuts .ak-status, boutons en pilules, historique en lignes d'index (.ak-rows).
+    Même mise en page que course_proposals.html.twig. Préfixe local : .cpd-.
 #}
 
 {% block stylesheets %}
 {{ parent() }}
 <style>
-    /* Dossiers créateur — préfixe .cpd- (Creator Payout Dossier) */
-    .cpd-section-title {
-        font-family: var(--display); font-size: 20px; text-transform: uppercase;
-        margin: 8px 0 16px; color: var(--ink);
-    }
-    .cpd-card {
-        border: 1px solid var(--ink); background: var(--bg); margin-bottom: 18px;
-    }
-    .cpd-card__head {
-        display: flex; align-items: flex-start; justify-content: space-between; gap: 12px;
-        padding: 16px 20px; border-bottom: 1px solid var(--ink); background: var(--bg-alt); flex-wrap: wrap;
-    }
-    .cpd-card__user { font-family: var(--display); font-size: 17px; text-transform: uppercase; margin: 0; }
-    .cpd-meta { font-family: var(--mono); font-size: 11px; color: var(--ink-mute); letter-spacing: .04em; margin-top: 4px; }
-    .cpd-card__body { padding: 16px 20px; }
-    .cpd-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 24px; }
-    .cpd-block { margin-bottom: 8px; }
-    .cpd-block__label {
-        font-family: var(--mono); font-size: 10px; letter-spacing: .1em; text-transform: uppercase;
-        color: var(--ink-mute); margin-bottom: 3px;
-    }
-    .cpd-block__value { font-family: var(--mono); font-size: 13px; color: var(--ink); }
-    .cpd-chip {
-        display: inline-block; font-family: var(--mono); font-size: 10px; font-weight: 700;
-        letter-spacing: .08em; text-transform: uppercase; padding: 3px 8px; border: 1px solid var(--ink);
-        white-space: nowrap;
-    }
-    .cpd-chip--warn   { background: var(--accent-2); color: #fff; border-color: var(--accent-2); }
-    .cpd-chip--ok     { background: #1F8A5B; color: #fff; border-color: #1F8A5B; }
-    .cpd-chip--danger { background: #E5484D; color: #fff; border-color: #E5484D; }
-    .cpd-doc-link {
-        display: inline-flex; align-items: center; gap: 6px;
-        font-family: var(--mono); font-size: 11px; color: var(--ink);
-        text-decoration: none; padding: 5px 10px;
-        border: 1px solid var(--line-soft, rgba(13,13,13,.14));
-        transition: border-color var(--transition-fast), background var(--transition-fast);
-    }
-    .cpd-doc-link:hover { border-color: var(--ink); background: var(--bg-alt); }
+    /* Dossiers de versement — préfixe .cpd- (Creator Payout Dossier).
+       Presque tout vient des briques partagées de base_admin.html.twig :
+       .ak-head (titre), .ak-section (titres de section), .ak-card (dossier en
+       trois étages), .ak-fields (étiquette : valeur), .ak-status (statuts),
+       .ak-rows (historique façon index) et les pilules .pill du kit.
+       Il ne reste ici que ce qui est propre aux données bancaires. */
+
+    /* IBAN, SIRET, BIC : en mono, pour comparer les chiffres un à un avec le
+       justificatif (chaque caractère a la même largeur). */
+    .cpd-value { font-family: var(--mono); font-size: 13px; letter-spacing: .03em; }
+    .cpd-value--iban { letter-spacing: .06em; }
+
+    /* Lien « Voir le document » : une pilule avec une petite icône au trait. */
     .cpd-doc-icon {
         width: 13px; height: 13px;
         stroke: currentColor; fill: none; stroke-width: 1.5;
         stroke-linecap: round; stroke-linejoin: round;
         flex-shrink: 0;
     }
-    .cpd-no-doc {
-        font-family: var(--mono); font-size: 11px; color: var(--ink-mute); font-style: italic;
-    }
-    /* Zone actions admin */
-    .cpd-review {
-        padding: 14px 20px; border-top: 1px solid var(--line-soft); background: var(--bg-alt);
-    }
-    .cpd-reason {
-        width: 100%; min-height: 60px; padding: 10px 12px; border: 1px solid var(--line, rgba(13,13,13,.3));
-        font-family: var(--body); font-size: 13px; color: var(--ink); background: #fff;
-        box-sizing: border-box; resize: vertical; margin-bottom: 10px;
-        border-radius: 0;
-    }
-    .cpd-actions { display: flex; gap: 10px; flex-wrap: wrap; }
-    .cpd-btn {
-        display: inline-flex; align-items: center; gap: 6px; padding: 9px 16px;
-        border: 1px solid var(--ink); font-family: var(--body); font-size: 12px; font-weight: 700;
-        letter-spacing: .06em; text-transform: uppercase; cursor: pointer; border-radius: 0;
-    }
-    .cpd-btn--verify { background: #1F8A5B; color: #fff; border-color: #1F8A5B; }
-    .cpd-btn--verify:hover { background: #176b47; border-color: #176b47; }
-    .cpd-btn--reject { background: transparent; color: var(--ink); }
-    .cpd-btn--reject:hover { background: #E5484D; color: #fff; border-color: #E5484D; }
-    .cpd-empty {
-        font-family: var(--mono); font-size: 12px; color: var(--ink-mute); padding: 20px;
-        border: 1px solid var(--line-soft);
-    }
-    /* Lignes historique */
-    .cpd-row {
-        display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
-        padding: 10px 16px; border: 1px solid var(--line-soft, rgba(13,13,13,.14));
-        border-top: none; font-size: 13px;
-    }
-    .cpd-row:first-child { border-top: 1px solid var(--line-soft, rgba(13,13,13,.14)); }
+    /* Le nom du fichier peut être long : la pilule a le droit de passer à la ligne. */
+    .cpd-doc-link { white-space: normal; border-radius: 18px; text-align: left; }
+    .cpd-no-doc { font: 400 11px/1.4 var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--ink-mute); }
+
+    /* Motif de refus : zone de texte redimensionnable en hauteur seulement. */
+    .cpd-reason { min-height: 64px; resize: vertical; margin-bottom: 12px; }
+    /* Motif affiché dans l'historique : en italique serif, comme une citation. */
+    .cpd-quote { font-family: var(--serif); font-style: italic; font-size: 15px; color: var(--cafe); }
 </style>
 {% endblock %}
 
 {% block content %}
 
 {# ── EN ATTENTE ────────────────────────────────────────────────────────────── #}
-<h2 class="cpd-section-title">En attente de vérification ({{ pending|length }})</h2>
+{# En-tête de page : le <h1> est dans la barre du haut (base_admin) ; ici le
+   grand titre du kit, avec UN mot en italique, et le compteur à droite. #}
+<a href="{{ path('app_admin_dashboard') }}" class="ak-back">← Tableau de bord</a>
+<div class="ak-head">
+    <h2 class="kit-title">En attente de <em>vérification</em></h2>
+    <span class="ak-status {{ pending is empty ? 'ak-status--off' : 'ak-status--wait' }}">{{ pending|length }} dossier{{ pending|length > 1 ? 's' : '' }}</span>
+</div>
 
 {% if pending is empty %}
-    <div class="cpd-empty">Aucun dossier en attente. Tous les créateurs ont été traités.</div>
+    <div class="ak-empty">Aucun dossier en attente. Tous les créateurs ont été traités.</div>
 {% else %}
     {% for profile in pending %}
-        <div class="cpd-card">
+        <div class="ak-card">
 
             {# ── En-tête de la carte ── #}
-            <div class="cpd-card__head">
+            <div class="ak-card__head">
                 <div>
-                    <h3 class="cpd-card__user">{{ profile.user.email|split('@')|first }}</h3>
-                    <div class="cpd-meta">
+                    <h3 class="ak-card__title">{{ profile.user.email|split('@')|first }}</h3>
+                    <div class="ak-meta">
                         {{ profile.user.email|e }}
                         &middot; soumis le {{ profile.submittedAt|date('d/m/Y à H:i') }}
                     </div>
                 </div>
-                <span class="cpd-chip cpd-chip--warn">En attente</span>
+                <span class="ak-status ak-status--wait">En attente</span>
             </div>
 
             {# ── Corps : informations bancaires ── #}
-            <div class="cpd-card__body">
-                <div class="cpd-grid">
+            <div class="ak-card__body">
+                <div class="ak-fields">
 
-                    <div class="cpd-block">
-                        <div class="cpd-block__label">Titulaire du compte</div>
-                        <div class="cpd-block__value">{{ profile.accountHolderName|e }}</div>
+                    <div>
+                        <div class="ak-fields__label">Titulaire du compte</div>
+                        <div class="ak-fields__value cpd-value">{{ profile.accountHolderName|e }}</div>
                     </div>
 
-                    <div class="cpd-block">
-                        <div class="cpd-block__label">SIRET</div>
-                        <div class="cpd-block__value">{{ profile.siret|e }}</div>
+                    <div>
+                        <div class="ak-fields__label">SIRET</div>
+                        <div class="ak-fields__value cpd-value">{{ profile.siret|e }}</div>
                     </div>
 
-                    <div class="cpd-block">
-                        <div class="cpd-block__label">IBAN</div>
+                    <div>
+                        <div class="ak-fields__label">IBAN</div>
                         {# L'IBAN est affiché en clair à l'admin pour vérification.
                            Il n'est jamais affiché dans l'espace membre (données sensibles). #}
-                        <div class="cpd-block__value" style="letter-spacing:.05em;">{{ profile.iban|e }}</div>
+                        <div class="ak-fields__value cpd-value cpd-value--iban">{{ profile.iban|e }}</div>
                     </div>
 
-                    <div class="cpd-block">
-                        <div class="cpd-block__label">BIC</div>
-                        <div class="cpd-block__value">{{ profile.bic ? profile.bic|e : '—' }}</div>
+                    <div>
+                        <div class="ak-fields__label">BIC</div>
+                        <div class="ak-fields__value cpd-value">{{ profile.bic ? profile.bic|e : '—' }}</div>
                     </div>
 
-                    <div class="cpd-block" style="grid-column: 1 / -1;">
-                        <div class="cpd-block__label">Pièce d'identité</div>
-                        <div class="cpd-block__value">
+                    <div class="ak-fields__wide">
+                        <div class="ak-fields__label">Pièce d'identité</div>
+                        <div class="ak-fields__value cpd-value">
                             {% if profile.hasIdentityDocument() %}
                                 {#
                                     Le lien appelle app_admin_creator_payout_document qui :
@@ -163,7 +120,7 @@
                                     → JAMAIS de lien direct vers le fichier physique.
                                 #}
                                 <a href="{{ path('app_admin_creator_payout_document', {id: profile.id}) }}"
-                                   class="cpd-doc-link"
+                                   class="pill cpd-doc-link"
                                    target="_blank"
                                    rel="noopener"
                                    title="Voir la pièce d'identité (ouvre dans un nouvel onglet)">
@@ -191,28 +148,28 @@
                 Le motif de refus est affiché uniquement en cas de refus.
                 Le token CSRF 'payout_review_{id}' est partagé par les deux routes.
             #}
-            <div class="cpd-review">
+            <div class="ak-card__foot">
                 <form method="post" action="{{ path('app_admin_creator_payout_reject', {id: profile.id}) }}">
                     <input type="hidden" name="_token" value="{{ csrf_token('payout_review_' ~ profile.id) }}">
 
                     {# Motif de refus (obligatoire si on refuse) #}
                     <textarea
                         name="rejectionReason"
-                        class="cpd-reason"
+                        class="ak-input cpd-reason"
                         placeholder="Motif de refus (obligatoire si vous refusez — le créateur le recevra par email)"
                     ></textarea>
 
-                    <div class="cpd-actions">
+                    <div class="ak-actions">
                         {# Valider : formaction surcharge l'action principale du form #}
                         <button type="submit"
-                                class="cpd-btn cpd-btn--verify"
+                                class="pill pill--lg pill--bold pill--sauge"
                                 formaction="{{ path('app_admin_creator_payout_verify', {id: profile.id}) }}"
                                 onclick="return confirm('Valider ce dossier de versement ?')">
                             Valider le dossier
                         </button>
                         {# Refuser : utilise l'action principale du form #}
                         <button type="submit"
-                                class="cpd-btn cpd-btn--reject"
+                                class="pill pill--lg ak-btn-reject"
                                 onclick="return confirm('Refuser ce dossier ? Assurez-vous d\'avoir saisi un motif.')">
                             Refuser
                         </button>
@@ -225,20 +182,25 @@
 {% endif %}
 
 {# ── HISTORIQUE ────────────────────────────────────────────────────────────── #}
-<h2 class="cpd-section-title" style="margin-top: 40px;">
-    Dossiers traités ({{ reviewed|length }})
-</h2>
+<div class="ak-section">
+    <h2 class="kit-title kit-title--sm">Dossiers <em>traités</em></h2>
+    <span class="kit-label">{{ reviewed|length }} dossier{{ reviewed|length > 1 ? 's' : '' }}</span>
+</div>
 
 {% if reviewed is empty %}
-    <div class="cpd-empty">Aucun dossier traité pour le moment.</div>
+    <div class="ak-empty">Aucun dossier traité pour le moment.</div>
 {% else %}
+    {% set statusClass = {warn: 'wait', ok: 'ok', danger: 'ko'} %}
+    <ul class="ak-rows">
     {% for profile in reviewed %}
-        <div class="cpd-row">
-            <span class="cpd-chip cpd-chip--{{ profile.status.badgeVariant() }}">
+        <li class="ak-row">
+            {# badgeVariant() renvoie warn / ok / danger : on le traduit vers le
+               code couleur commun de l'admin (.ak-status--wait / --ok / --ko). #}
+            <span class="ak-status ak-status--{{ statusClass[profile.status.badgeVariant()]|default('off') }}">
                 {{ profile.status.label() }}
             </span>
-            <strong>{{ profile.user.email|split('@')|first }}</strong>
-            <span class="cpd-meta">
+            <span class="ak-row__title">{{ profile.user.email|split('@')|first }}</span>
+            <span class="ak-meta">
                 {{ profile.accountHolderName|e }}
                 &middot; SIRET {{ profile.siret|e }}
                 {% if profile.verifiedAt %}
@@ -257,17 +219,16 @@
                     Pas de |e : l'échappement automatique de Twig s'en charge déjà.
                 #}
                 {% set reason = profile.rejectionReason %}
-                <span class="cpd-meta" style="font-style:italic;">
-                    &middot; Motif : {{ reason|length > 80 ? reason|slice(0, 79) ~ '…' : reason }}
+                <span class="cpd-quote">
+                    Motif : {{ reason|length > 80 ? reason|slice(0, 79) ~ '…' : reason }}
                 </span>
             {% endif %}
             {# Lien document même sur les dossiers traités (l'admin peut re-consulter) #}
             {% if profile.hasIdentityDocument() %}
                 <a href="{{ path('app_admin_creator_payout_document', {id: profile.id}) }}"
-                   class="cpd-doc-link"
+                   class="pill pill--sm ak-row__end"
                    target="_blank"
-                   rel="noopener"
-                   style="margin-left: auto;">
+                   rel="noopener">
                     <svg class="cpd-doc-icon" viewBox="0 0 24 24" aria-hidden="true">
                         <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
                         <polyline points="14 2 14 8 20 8"/>
@@ -275,8 +236,9 @@
                     Doc
                 </a>
             {% endif %}
-        </div>
+        </li>
     {% endfor %}
+    </ul>
 {% endif %}
 
 {% endblock %}

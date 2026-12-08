@@ -89,6 +89,195 @@
     si la route change (préfixe de sous-dossier, CDN, etc.).
     La route nommée 'app_matching_form_step' pointe vers POST /matching/step.
 #}
+{#
+    ── HABILLAGE « KIT DU SITE » DU FORMULAIRE DE MATCHING ────────────────────
+    Le CSS historique de ce formulaire vit dans vitrine/index.html.twig (règles
+    .mf-* et .mf-wrap .ob-*). Pour que le formulaire suive le kit du site où
+    qu'il soit inclus, son habillage est posé ICI, avec le partial.
+
+    Tous les sélecteurs commencent par #matching-form-wrap : un identifiant pèse
+    plus lourd qu'une classe dans la cascade CSS, donc ces règles passent devant
+    les anciennes SANS !important, et ne débordent sur rien d'autre (l'onboarding
+    garde son propre CSS : onboarding/_onboarding_kit.html.twig).
+
+    ⚠️ Design uniquement : aucun id, aucune classe, aucun data-* lu par
+    public/js/matching-form.js n'est modifié.
+#}
+<style>
+    /* La carte : une tuile en contour, coins 22 px, sur Papier. */
+    #matching-form-wrap {
+        max-width: 760px;
+        padding: clamp(20px, 4vw, 36px);
+        border: 1px solid var(--cafe);
+        border-radius: var(--radius-lg);
+        background: var(--papier);
+        color: var(--cafe);
+    }
+
+    /* matching-form.js masque étapes et boutons avec l'attribut [hidden].
+       Comme on redéfinit `display` plus bas avec un sélecteur fort, on
+       réaffirme ici que [hidden] gagne toujours (seul !important du fichier). */
+    #matching-form-wrap [hidden] { display: none !important; }
+
+    /* ── Progression : 3 pilules (faite = Café, en cours = Piment, à venir = contour) ── */
+    #matching-form-wrap .mf-progress { display: flex; align-items: center; gap: 14px; margin-bottom: 24px; }
+    #matching-form-wrap .mf-progress .bars { display: flex; gap: 6px; }
+    #matching-form-wrap .mf-step-dot {
+        width: 34px; height: 10px;
+        border: 1px solid var(--cafe); border-radius: 999px;
+        background: transparent;
+    }
+    #matching-form-wrap .mf-step-dot--done   { background: var(--cafe); }
+    #matching-form-wrap .mf-step-dot--active { background: var(--piment); border-color: var(--piment); }
+    #matching-form-wrap .mf-progress__label {
+        font-family: var(--mono); font-size: 11px; font-weight: 400; letter-spacing: .08em; text-transform: uppercase;
+        color: var(--cafe);
+    }
+
+    /* ── Titre d'étape : capitales grasses + un mot en italique (.mf-it) ── */
+    #matching-form-wrap .mf-step__legend {
+        font-family: var(--display); font-weight: 800; text-transform: uppercase;
+        font-size: clamp(26px, 3.4vw, 40px); line-height: .95; letter-spacing: -.03em;
+        margin: 0 0 10px;
+    }
+    #matching-form-wrap .mf-it {
+        font-family: var(--serif); font-style: italic; font-weight: 400; text-transform: none; letter-spacing: -.01em;
+        color: inherit; /* « un fond, une encre » : l'italique reste en Café */
+    }
+    #matching-form-wrap .mf-optional-badge {
+        display: inline-flex; vertical-align: middle; margin-left: 8px; padding: 4px 10px;
+        border: 1px solid var(--cafe); border-radius: 999px; background: transparent;
+        font-family: var(--mono); font-size: 11px; font-weight: 400; letter-spacing: .06em; line-height: 1.2;
+        color: var(--cafe);
+    }
+    #matching-form-wrap .mf-step__hint {
+        font-family: var(--body); font-size: 16px; line-height: 1.45;
+        color: var(--ink-mute); max-width: 56ch; margin: 0 0 22px;
+    }
+
+    /* ── Champs : étiquette mono, filet Café, coins 10 px ── */
+    #matching-form-wrap .mf-text-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-bottom: 22px; }
+    #matching-form-wrap .mf-field__label,
+    #matching-form-wrap .mf-step__sublabel,
+    #matching-form-wrap .ob-label {
+        display: block; margin: 0 0 6px;
+        font-family: var(--mono); font-size: 11px; font-weight: 400; letter-spacing: .08em; text-transform: uppercase;
+        color: var(--cafe);
+    }
+    #matching-form-wrap .ob-input {
+        width: 100%; min-height: 46px; padding: 10px 14px;
+        border: 1px solid var(--cafe); border-radius: var(--radius-sm);
+        background: var(--color-input-bg);
+        font-family: var(--body); font-size: 16px; /* 16 px mini : pas de zoom automatique sur iOS */
+        color: var(--cafe);
+        box-sizing: border-box; box-shadow: none;
+    }
+    #matching-form-wrap .ob-input::placeholder { color: var(--ink-faint); }
+    #matching-form-wrap .ob-input:focus { border-color: var(--piment); outline: 2px solid var(--piment); outline-offset: 1px; box-shadow: none; }
+    /* Le filtre des disciplines : un champ de recherche en pilule. */
+    #matching-form-wrap .mf-disc-filter-wrap { margin-bottom: 10px; }
+    #matching-form-wrap .mf-disc-filter { border-radius: 999px; min-height: 40px; padding-inline: 16px; font-size: 15px; }
+
+    /* Cases et ronds natifs : masqués à l'œil seulement (toujours atteignables
+       au clavier) ; c'est le <label> voisin qui dessine le choix. */
+    #matching-form-wrap .ob-disc-item,
+    #matching-form-wrap .ob-option-item { position: relative; }
+    #matching-form-wrap .ob-disc-item input,
+    #matching-form-wrap .ob-option-item input { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; }
+    #matching-form-wrap .ob-disc-item input:focus-visible + label,
+    #matching-form-wrap .ob-option-item input:focus-visible + label { outline: 2px solid var(--piment); outline-offset: 2px; }
+
+    /* ── Disciplines : un nuage de pilules ; cochée = pilule pleine Café ──
+       (.tile-grid était une grille de cases carrées : on repasse en rangées
+       qui se replient, flex-wrap.) Le filtre JS masque une pilule en posant
+       display:none en ligne sur .ob-disc-item : rien à prévoir ici. */
+    #matching-form-wrap .ob-disc-grid { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; }
+    #matching-form-wrap .ob-disc-item label {
+        display: inline-flex; align-items: center; gap: 6px;
+        min-height: 0; padding: 8px 14px;
+        border: 1px solid var(--cafe); border-radius: 999px;
+        background: transparent; color: var(--cafe);
+        font-family: var(--mono); font-size: 11px; font-weight: 400; letter-spacing: .06em; text-transform: uppercase; line-height: 1.2;
+        cursor: pointer;
+        transition: background .12s ease, color .12s ease;
+    }
+    #matching-form-wrap .ob-disc-item label:hover { background: var(--papier-2); }
+    #matching-form-wrap .ob-disc-item input:checked + label { background: var(--cafe); border-color: var(--cafe); color: var(--papier); font-weight: 400; }
+    #matching-form-wrap .ob-disc-icon { font-size: 14px; }
+
+    /* ── Options (étapes 2 et 3) : des lignes arrondies à cocher ── */
+    #matching-form-wrap .ob-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 0; }
+    #matching-form-wrap .ob-option-item label {
+        display: flex; align-items: center; gap: 12px;
+        height: 100%; min-height: 0; padding: 13px 16px;
+        border: 1px solid var(--cafe); border-radius: var(--radius-md);
+        background: transparent; color: var(--cafe);
+        font-family: var(--body); font-size: 16px; font-weight: 400; line-height: 1.3;
+        cursor: pointer;
+        transition: background .12s ease;
+    }
+    #matching-form-wrap .ob-option-item label:hover,
+    #matching-form-wrap .ob-option-item input:checked + label { background: var(--papier-2); border-color: var(--cafe); }
+    #matching-form-wrap .ob-option-item input:checked + label { font-weight: 600; }
+    #matching-form-wrap .ob-checkbox-visual,
+    #matching-form-wrap .ob-radio-visual {
+        display: grid; place-items: center; flex-shrink: 0;
+        width: 20px; height: 20px;
+        border: 1.5px solid var(--cafe); background: transparent;
+    }
+    #matching-form-wrap .ob-checkbox-visual { border-radius: 6px; }
+    #matching-form-wrap .ob-radio-visual    { border-radius: 50%; }
+    #matching-form-wrap .ob-option-item input:checked + label .ob-checkbox-visual { background: var(--cafe); }
+    #matching-form-wrap .ob-option-item input:checked + label .ob-radio-visual { background: transparent; }
+    #matching-form-wrap .ob-radio-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--cafe); }
+    #matching-form-wrap .mf-autre-field { margin-top: 16px; padding: 0; border: 0; background: none; }
+
+    /* Aides et erreurs. */
+    #matching-form-wrap .ob-hint {
+        margin: 10px 0 0;
+        font-family: var(--body); font-size: 13px; line-height: 1.4; letter-spacing: 0; text-transform: none;
+        color: var(--ink-mute);
+    }
+    #matching-form-wrap .mf-error {
+        padding: 12px 16px; margin: 0 0 18px;
+        border: 0; border-radius: var(--radius-md);
+        background: var(--piment); color: var(--papier);
+        font-family: var(--body); font-size: 15px; line-height: 1.4;
+    }
+    #matching-form-wrap .mf-noscript-hint { margin: 14px 0 0; font-size: 13px; color: var(--ink-mute); }
+
+    /* ── Boutons : des pilules (pleine Café = avancer, contour = retour) ── */
+    #matching-form-wrap .mf-actions { display: flex; align-items: center; gap: 8px; margin-top: 26px; }
+    #matching-form-wrap .mf-actions .grow { flex: 1; }
+    #matching-form-wrap .mf-btn-prev,
+    #matching-form-wrap .mf-btn-next,
+    #matching-form-wrap .mf-btn-submit {
+        display: inline-flex; align-items: center; justify-content: center;
+        min-height: 46px; padding: 10px 24px;
+        border: 1px solid var(--cafe); border-radius: 999px;
+        font-family: var(--mono); font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase;
+        cursor: pointer; box-shadow: none; transform: none;
+        transition: background .12s ease, color .12s ease, border-color .12s ease;
+    }
+    #matching-form-wrap .mf-btn-next,
+    #matching-form-wrap .mf-btn-submit { background: var(--cafe); color: var(--papier); }
+    #matching-form-wrap .mf-btn-next:hover,
+    #matching-form-wrap .mf-btn-submit:hover { background: var(--piment); border-color: var(--piment); color: var(--papier); }
+    #matching-form-wrap .mf-btn-prev { background: transparent; color: var(--cafe); font-weight: 400; }
+    #matching-form-wrap .mf-btn-prev:hover { background: var(--cafe); color: var(--papier); }
+
+    /* Mobile : tout s'empile, les boutons prennent la largeur. */
+    @media (max-width: 599px) {
+        #matching-form-wrap .mf-text-fields,
+        #matching-form-wrap .ob-options { grid-template-columns: minmax(0, 1fr); }
+        #matching-form-wrap .mf-actions { flex-direction: row; flex-wrap: wrap; }
+        #matching-form-wrap .mf-actions .grow { display: none; }
+        #matching-form-wrap .mf-btn-prev { width: auto; }
+        #matching-form-wrap .mf-btn-next,
+        #matching-form-wrap .mf-btn-submit { flex: 1; width: auto; }
+    }
+</style>
+
 <div
     class="mf-wrap match-card"
     id="matching-form-wrap"

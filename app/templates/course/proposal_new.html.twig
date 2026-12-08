@@ -6,62 +6,40 @@
 {% block stylesheets %}
 {{ parent() }}
 <style>
-    /* Proposer une formation — préfixe .cp- (course-proposal). Thème Street. */
+    /* Proposer une formation — préfixe .cp- (course-proposal). Kit du site :
+       un formulaire en colonne étroite, dans une tuile en contour ; étiquettes
+       en mono, champs arrondis (10 px), action en pilule pleine. */
     .cp-container { max-width: 760px; }
 
     .cp-head { margin-bottom: 28px; }
-    .cp-back {
-        display: inline-flex; align-items: center; gap: 6px;
-        font-family: var(--mono); font-size: 11px; letter-spacing: .1em;
-        text-transform: uppercase; color: var(--ink-mute); text-decoration: none;
-        margin-bottom: 14px;
-    }
-    .cp-back:hover { color: var(--ink); }
-    .cp-title {
-        font-family: var(--display); font-size: clamp(32px, 6vw, 52px);
-        text-transform: uppercase; line-height: .95; color: var(--ink); margin: 0 0 8px;
-    }
-    .cp-intro { font-family: var(--mono); font-size: 12px; color: var(--ink-mute); letter-spacing: .04em; }
+    .cp-back { margin-bottom: 18px; }
+    .cp-title { margin: 0 0 12px; }
+    .cp-intro { font-size: 17px; line-height: 1.4; max-width: 52ch; margin: 0; }
 
-    .cp-card { border: 1px solid var(--ink); background: var(--bg); }
+    .cp-card { border: 1px solid var(--cafe); border-radius: var(--radius-lg); overflow: hidden; }
     .cp-card__body { padding: 28px 28px 8px; }
     .cp-field { margin-bottom: 22px; }
     .cp-label {
-        display: block; font-family: var(--body); font-size: var(--label-font-size, 12px);
-        font-weight: 700; letter-spacing: .04em; text-transform: uppercase;
-        color: var(--ink); margin-bottom: 4px;
+        display: block; font-family: var(--mono); font-size: 12px; font-weight: 700;
+        letter-spacing: .06em; text-transform: uppercase; color: var(--cafe); margin-bottom: 4px;
     }
-    .cp-label__opt {
-        font-family: var(--mono); font-size: 10px; font-weight: 400;
-        text-transform: none; color: var(--ink-mute); margin-left: 4px;
-    }
-    .cp-hint { font-family: var(--mono); font-size: 10px; color: var(--ink-mute); text-transform: uppercase; margin-bottom: 8px; }
+    .cp-label__opt { font-weight: 400; color: var(--ink-mute); margin-left: 4px; }
+    .cp-hint { font-size: 14px; color: var(--ink-mute); margin-bottom: 8px; }
     .cp-input, .cp-textarea, .cp-select {
         display: block; width: 100%; padding: 12px 14px;
-        border: 1px solid var(--line); border-radius: 0;
-        font-family: var(--body); font-size: 14px; color: var(--ink);
-        background: #fff; box-sizing: border-box;
+        border: 1px solid var(--cafe); border-radius: var(--radius-sm);
+        font-family: var(--body); font-size: 16px; color: var(--cafe);
+        background: var(--color-input-bg); box-sizing: border-box;
     }
-    .cp-input:focus, .cp-textarea:focus, .cp-select:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
-    .cp-textarea { min-height: 130px; resize: vertical; line-height: 1.6; }
+    /* Focus : contour Piment (même règle que le reste du kit). */
+    .cp-input:focus, .cp-textarea:focus, .cp-select:focus { outline: 2px solid var(--piment); outline-offset: 1px; }
+    .cp-textarea { min-height: 130px; resize: vertical; line-height: 1.5; }
+    .cp-textarea--sm { min-height: 80px; }
     .cp-card__footer {
-        padding: 20px 28px; border-top: 1px solid var(--ink); background: var(--bg-alt);
-        display: flex; gap: 12px; flex-direction: column;
+        padding: 18px 28px; border-top: 1px solid var(--cafe); background: var(--papier-2);
+        display: flex; gap: 10px; align-items: center; flex-wrap: wrap;
     }
-    .cp-submit {
-        display: flex; align-items: center; justify-content: center; gap: 8px;
-        width: 100%; padding: 14px 24px; background: var(--accent); color: var(--ink);
-        border: none; font-family: var(--body); font-size: 14px; font-weight: 700;
-        letter-spacing: .06em; text-transform: uppercase; cursor: pointer; border-radius: 0;
-        transition: background var(--transition-fast), color var(--transition-fast), box-shadow var(--transition-fast);
-    }
-    .cp-submit:hover { background: var(--ink); color: var(--accent); box-shadow: 4px 4px 0 var(--ink); }
-    .cp-cancel {
-        font-family: var(--mono); font-size: 11px; letter-spacing: .08em; text-transform: uppercase;
-        color: var(--ink-mute); text-decoration: none; text-align: center;
-    }
-    .cp-cancel:hover { color: var(--ink); }
-    @media (max-width: 640px) { .cp-card__body { padding: 20px; } .cp-card__footer { padding: 16px 20px; } }
+    @media (max-width: 640px) { .cp-card__body { padding: 20px 20px 4px; } .cp-card__footer { padding: 16px 20px; } }
 </style>
 {% endblock %}
 
@@ -69,8 +47,8 @@
 <div class="cp-container">
 
     <div class="cp-head">
-        <a href="{{ path('app_dashboard') }}" class="cp-back">← Retour au tableau de bord</a>
-        <h1 class="cp-title">Proposer une formation</h1>
+        <a href="{{ path('app_dashboard') }}" class="pill cp-back">← Retour au tableau de bord</a>
+        <h1 class="kit-title cp-title">Proposer une <em>formation</em></h1>
         <p class="cp-intro">
             Tu as une expertise à transmettre ? Propose une formation à l'équipe Bazaart.
             Elle l'étudie et revient vers toi.
@@ -106,7 +84,7 @@
                 <div class="cp-field">
                     <label for="cp-audience" class="cp-label">Public visé</label>
                     <div class="cp-hint">Ex : artistes émergents, porteurs de projet…</div>
-                    <textarea id="cp-audience" name="targetAudience" class="cp-textarea" style="min-height:80px" required>{{ formData.targetAudience ?? '' }}</textarea>
+                    <textarea id="cp-audience" name="targetAudience" class="cp-textarea cp-textarea--sm" required>{{ formData.targetAudience ?? '' }}</textarea>
                 </div>
 
                 <div class="cp-field">
@@ -136,8 +114,8 @@
             </div>
 
             <div class="cp-card__footer">
-                <button type="submit" class="cp-submit">Envoyer ma proposition →</button>
-                <a href="{{ path('app_dashboard') }}" class="cp-cancel">Annuler</a>
+                <button type="submit" class="pill pill--lg pill--solid pill--bold cp-submit">Envoyer ma proposition →</button>
+                <a href="{{ path('app_dashboard') }}" class="pill pill--lg cp-cancel">Annuler</a>
             </div>
         </form>
     </div>

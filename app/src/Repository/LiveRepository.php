@@ -59,6 +59,22 @@ class LiveRepository extends ServiceEntityRepository
     }
 
     /**
+     * Retourne LE prochain live planifié, ou null s'il n'y en a aucun.
+     *
+     * Utilisé par l'accueil du forum : la maquette (annexe C du kit) met « le
+     * prochain live » en tuile Prune au bout de la rangée des catégories.
+     *
+     * On réutilise findUpcoming(1) plutôt que d'écrire une seconde requête :
+     * mêmes filtres (statut SCHEDULED, date à venir), même tri (le plus proche
+     * d'abord). Une seule définition de « live à venir » dans tout le projet.
+     * Le `?? null` vit ici pour que le contrôleur n'ait pas à manipuler de tableau.
+     */
+    public function findNextUpcoming(): ?Live
+    {
+        return $this->findUpcoming(1)[0] ?? null;
+    }
+
+    /**
      * Retourne les lives terminés avec un replay disponible, triés par date DESC.
      *
      * On ne retourne que les lives qui ont un replayUrl — ceux sans replay

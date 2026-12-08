@@ -1,16 +1,16 @@
 {% extends 'base_dashboard.html.twig' %}
 
 {#
- # notifications/index.html.twig — Centre de notifications (thème Street)
+ # notifications/index.html.twig — Centre de notifications
  #
  # Variables transmises par NotificationController::index() :
  #   - notifications : Notification[] — liste des notifications (marquées lues au chargement)
  #   (l'utilisateur connecté est accessible via app.user directement dans Twig)
  #
- # Design : thème Street
- #   Bords francs, liste bordée 1px --ink, icônes selon le type,
- #   fond blanc sur non-lu (avec barre latérale orange --accent-2),
- #   fond --bg-alt sur lu.
+ # Design : kit du site. Une liste à lire → des LIGNES D'INDEX (un filet Café
+ #   par notification). Icône du type dans un rond ; non-lu = rond Moutarde,
+ #   texte gras et point Piment ; lu = texte adouci. Actions en pilules.
+ #   Le <h1> est fourni par le layout (block page_title).
  #}
 
 {% block sidebar %}
@@ -24,215 +24,38 @@
 {% block stylesheets %}
 {{ parent() }}
 <style>
+/* NOTIFICATIONS. Préfixe : .notif- */
 
-/* ================================================================
-   NOTIFICATIONS — Centre de notifications (thème Street)
-   Préfixe : .notif- pour éviter toute collision
-================================================================ */
+/* ── En-tête : titre du kit + compteur en mono + « Tout marquer comme lu » ── */
+.notif-header { display: flex; align-items: flex-end; justify-content: space-between; gap: 14px 16px; flex-wrap: wrap; margin-bottom: 18px; }
+.notif-header__count { margin: 8px 0 0; font-family: var(--mono); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-mute); }
 
-/* ── En-tête de la page ─────────────────────────────────────────
-   Titre Archivo Black + bouton "Tout marquer comme lu"
------------------------------------------------------------------ */
-.notif-header {
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 16px;
-    margin-bottom: 24px;
-    flex-wrap: wrap;
-}
+/* ── Liste : filet fort en haut, un filet par ligne (comme .index-list) ───── */
+.notif-list { border-top: 1.5px solid var(--cafe); }
+/* Une ligne = [icône] [texte + date] [point non-lu]. */
+.notif-item { display: flex; align-items: center; gap: 14px; padding: 14px 0; border-bottom: 1.5px solid var(--cafe); color: var(--cafe); text-decoration: none; transition: background var(--transition-fast), padding var(--transition-fast); }
+a.notif-item:not([aria-disabled="true"]):hover { background: var(--papier-2); padding-inline: 10px; }
+/* Notification sans destination (href="#") : pas de curseur « lien ». */
+.notif-item[aria-disabled="true"] { cursor: default; }
 
-.notif-header__title {
-    font-family: var(--display); /* Archivo Black */
-    font-size: clamp(28px, 4vw, 40px);
-    text-transform: uppercase;
-    line-height: .9;
-    color: var(--ink);
-}
+/* Rond d'icône : contour au repos, Moutarde si non lue. */
+.notif-item__icon { width: 40px; height: 40px; flex-shrink: 0; border-radius: 50%; border: 1px solid var(--line-soft); display: grid; place-items: center; font-size: 17px; }
+.notif-item--unread .notif-item__icon { background: var(--moutarde); border-color: var(--moutarde); }
 
-.notif-header__count {
-    font-family: var(--mono);
-    font-size: 11px;
-    letter-spacing: .06em;
-    text-transform: uppercase;
-    color: var(--ink-mute);
-    margin-top: 8px;
-}
+.notif-item__body { flex: 1; min-width: 0; }
+.notif-item__text { font-size: 16px; line-height: 1.35; overflow-wrap: anywhere; }
+.notif-item--unread .notif-item__text { font-weight: 700; }
+/* Lue : le texte s'adoucit (contraste toujours AA sur Papier). */
+.notif-item--read .notif-item__text { color: var(--ink-mute); }
+.notif-item__date { margin-top: 4px; font-family: var(--mono); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-mute); }
 
-/* Bouton "Tout marquer comme lu" — style ghost avec bordure --ink */
-.notif-btn-mark-all {
-    font-family: var(--mono);
-    font-size: 11px;
-    font-weight: 600;
-    letter-spacing: .06em;
-    text-transform: uppercase;
-    padding: 8px 14px;
-    background: transparent;
-    color: var(--ink-mute);
-    border: 1px solid var(--line-soft);
-    border-radius: 0; /* Street : bords francs */
-    cursor: pointer;
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    transition: border-color var(--transition-fast), color var(--transition-fast);
-    white-space: nowrap;
-}
+/* Point Piment : « non lue ». */
+.notif-item__dot { width: 10px; height: 10px; flex-shrink: 0; border-radius: 50%; background: var(--piment); }
 
-.notif-btn-mark-all:hover {
-    border-color: var(--ink);
-    color: var(--ink);
-}
-
-/* ── Liste des notifications ────────────────────────────────────
-   Conteneur bordé 1px --ink (style carte Street)
------------------------------------------------------------------ */
-.notif-list {
-    border: 1px solid var(--ink);
-}
-
-/* ── Item de notification ───────────────────────────────────────
-   Chaque notification est un lien (ou div si pas de lien).
-   Display flex : [icône] [corps] [pastille non-lue]
------------------------------------------------------------------ */
-.notif-item {
-    display: flex;
-    align-items: flex-start;
-    gap: 14px;
-    padding: 14px 18px;
-    border-bottom: 1px solid var(--line-soft);
-    text-decoration: none;
-    color: var(--ink);
-    transition: background var(--transition-fast);
-}
-
-.notif-item:last-child {
-    border-bottom: none;
-}
-
-.notif-item:hover {
-    background: var(--bg-alt);
-}
-
-/* Notification NON LUE :
-   fond blanc + barre latérale orange (accent-2) — signal fort */
-.notif-item--unread {
-    background: #fff;
-    border-left: 3px solid var(--accent-2);
-    padding-left: 15px; /* compense les 3px de bordure */
-}
-
-.notif-item--unread:hover {
-    background: var(--bg-alt);
-}
-
-/* Notification LUE : fond légèrement atténué */
-.notif-item--read {
-    background: var(--bg-alt);
-    opacity: .85;
-}
-
-/* ── Carré d'icône ──────────────────────────────────────────────
-   Carré (Street) contenant l'emoji de type de notification.
-   Fond --bg sur non-lu, fond transparent sur lu.
------------------------------------------------------------------ */
-.notif-item__icon {
-    width: 34px;
-    height: 34px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    background: var(--bg);
-    border: 1px solid var(--line-soft);
-    font-size: 16px;
-    flex-shrink: 0;
-    border-radius: 0; /* Street : carré */
-}
-
-.notif-item--unread .notif-item__icon {
-    background: var(--accent);
-    border-color: var(--ink);
-}
-
-/* ── Corps de la notification ───────────────────────────────────
-   Texte descriptif + date en mono
------------------------------------------------------------------ */
-.notif-item__body {
-    flex: 1;
-    min-width: 0;
-}
-
-.notif-item__text {
-    font-size: 13px;
-    color: var(--ink);
-    line-height: 1.45;
-}
-
-/* Texte en semi-gras pour les non lues */
-.notif-item--unread .notif-item__text {
-    font-weight: 600;
-}
-
-.notif-item__date {
-    font-family: var(--mono);
-    font-size: 10px;
-    color: var(--ink-mute);
-    letter-spacing: .04em;
-    margin-top: 5px;
-}
-
-/* ── Pastille de non-lu ─────────────────────────────────────────
-   Petit carré orange en haut à droite de la ligne
------------------------------------------------------------------ */
-.notif-item__dot {
-    width: 8px;
-    height: 8px;
-    background: var(--accent-2); /* orange = urgence */
-    flex-shrink: 0;
-    margin-top: 4px;
-    border-radius: 0; /* Street : carré (pas de pastille ronde) */
-}
-
-/* ── État vide ──────────────────────────────────────────────────
-   Affiché si la liste de notifications est vide
------------------------------------------------------------------ */
-.notif-empty {
-    border: 1px solid var(--ink);
-    padding: 64px 24px;
-    text-align: center;
-}
-
-.notif-empty__icon {
-    font-size: 40px;
-    line-height: 1;
-    margin-bottom: 16px;
-    opacity: .25;
-    display: block;
-}
-
-.notif-empty__text {
-    font-family: var(--mono);
-    font-size: 12px;
-    letter-spacing: .06em;
-    text-transform: uppercase;
-    color: var(--ink-mute);
-}
-
-/* ── Responsive mobile ─────────────────────────────────────────
-   L'en-tête bascule en colonne sur petit écran
------------------------------------------------------------------ */
-@media (max-width: 640px) {
-    .notif-header {
-        flex-direction: column;
-        align-items: flex-start;
-    }
-
-    .notif-item {
-        gap: 10px;
-        padding: 12px 14px;
-    }
-}
-
+/* ── État vide : tuile en contour ─────────────────────────────────────────── */
+.notif-empty { border: 1px solid var(--cafe); border-radius: var(--radius-lg); padding: 44px 24px; text-align: center; }
+.notif-empty__icon { display: block; margin-bottom: 14px; font-size: 36px; line-height: 1; opacity: .4; }
+.notif-empty__text { margin: 0; font-family: var(--mono); font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-mute); }
 </style>
 {% endblock %}
 
@@ -243,7 +66,7 @@
 #}
 <div class="notif-header">
     <div>
-        <h2 class="notif-header__title">Notifications</h2>
+        <h2 class="kit-title notif-header__title">Quoi de <em>neuf</em></h2>
         <p class="notif-header__count">
             {# Pluralisation manuelle (Twig n'a pas de filtre pluralize intégré) #}
             {{ notifications|length }}
@@ -261,7 +84,7 @@
     {% if notifications is not empty %}
         <form method="POST" action="{{ path('app_notification_mark_all_read') }}">
             <input type="hidden" name="_token" value="{{ csrf_token('notification_mark_all_read') }}">
-            <button type="submit" class="notif-btn-mark-all">
+            <button type="submit" class="pill pill--lg notif-btn-mark-all">
                 ✓ Tout marquer comme lu
             </button>
         </form>
@@ -382,7 +205,7 @@
                role="listitem"
                {% if notifLink == '#' %}aria-disabled="true" tabindex="-1"{% endif %}>
 
-                {# Carré d'icône — accentué en vert si non lue #}
+                {# Rond d'icône — Moutarde si non lue #}
                 <div class="notif-item__icon" aria-hidden="true">
                     {{ notifIcon }}
                 </div>
@@ -395,7 +218,7 @@
                     </div>
                 </div>
 
-                {# Pastille carrée orange si non lue #}
+                {# Point Piment si non lue #}
                 {% if not notification.isRead %}
                     <div class="notif-item__dot" aria-label="Non lue"></div>
                 {% endif %}

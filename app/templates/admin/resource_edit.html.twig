@@ -3,7 +3,7 @@
 {#
  # admin/resource_edit.html.twig — Édition d'une Resource (Ressourcerie)
  #
- # Thème : Street (border-radius: 0 partout, classes .adm-*)
+ # Thème : kit du site (coins arrondis et pilules du kit, classes .adm-*)
  # Layout parent : base_admin.html.twig
  #
  # Variables disponibles (AdminController::editResource()) :
@@ -25,241 +25,103 @@
 {% block stylesheets %}
 {{ parent() }}
 <style>
+    /* ── Formulaire d'édition admin — kit du site ────────────────────────────
+       Deux colonnes : le formulaire (tuile en contour) et une fiche en lecture
+       seule (deuxième tuile en contour). Même dessin que .tile--outline /
+       .ak-panel : filet Café 1 px, coins 22 px, PAS d'en-tête sombre ni d'ombre.
+       Le titre de chaque tuile est une étiquette mono soulignée d'un filet.
+       (Mêmes règles dans scraping_source_edit.html.twig : garder les deux en phase.) */
 
-    /* ── Zone de contenu fond sable ─────────────────────────────────────────── */
-    .app-content {
-        background: var(--bg);
-        font-family: var(--body);
-    }
-
-    /* ── Lien retour — mono compact ─────────────────────────────────────────── */
+    /* Fil de retour : étiquette mono discrète. */
     .adm-back {
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
-        font-family: var(--mono);
-        font-size: 11px;
-        letter-spacing: .06em;
+        display: inline-block;
+        margin-bottom: 14px;
+        font: 400 11px/1.3 var(--mono);
+        letter-spacing: .08em;
+        text-transform: uppercase;
         color: var(--ink-mute);
         text-decoration: none;
-        margin-bottom: 20px;
-        transition: color var(--transition-fast);
     }
-    .adm-back:hover { color: var(--ink); }
+    .adm-back:hover { color: var(--cafe); text-decoration: underline; }
 
-    /* ── En-tête de la page ─────────────────────────────────────────────────── */
-    .adm-edit-header {
-        margin-bottom: 28px;
-    }
-    .adm-edit-title {
-        font-family: var(--display);
-        font-size: 22px;
-        text-transform: uppercase;
-        letter-spacing: -.01em;
-        color: var(--ink);
-        margin-bottom: 6px;
-    }
-    .adm-edit-subtitle {
-        font-family: var(--mono);
-        font-size: 11px;
-        color: var(--ink-mute);
-        letter-spacing: .04em;
-    }
+    /* Titre de l'écran : .kit-title (capitales + un mot en italique), taille admin. */
+    .adm-edit-header { margin-bottom: 20px; }
+    .adm-edit-title { font-size: clamp(26px, 3vw, 42px); }
+    .adm-edit-subtitle { margin: 8px 0 0; font: 400 11px/1.4 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-mute); }
 
-    /* ── Grille deux colonnes : formulaire à gauche, lecture seule à droite ── */
-    .adm-edit-grid {
-        display: grid;
-        grid-template-columns: 1fr 280px;
-        gap: 24px;
-        align-items: start;
-    }
+    .adm-edit-grid { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 14px; align-items: start; }
 
-    /* ── Formulaire d'édition ────────────────────────────────────────────────── */
-    .adm-form {
-        border: 1px solid var(--ink);
-        background: var(--bg);
-    }
-
-    /* En-tête du bloc formulaire */
-    .adm-form-header {
-        padding: 12px 18px;
-        background: var(--ink);
-        font-family: var(--mono);
-        font-size: 10px;
-        font-weight: 700;
-        letter-spacing: .12em;
-        text-transform: uppercase;
-        color: var(--accent);
-    }
-
-    /* Corps du formulaire */
-    .adm-form-body {
-        padding: 22px 18px;
-    }
-
-    /* ── Champ de formulaire ─────────────────────────────────────────────────── */
-    .adm-field {
+    /* Les deux tuiles en contour */
+    .adm-form, .adm-meta-bloc { border: 1px solid var(--cafe); border-radius: var(--radius-lg); padding: 20px 22px; }
+    .adm-form-header, .adm-meta-header {
         margin-bottom: 18px;
-    }
-    .adm-field:last-child { margin-bottom: 0; }
-
-    .adm-label {
-        display: block;
-        font-family: var(--mono);
-        font-size: 10px;
-        font-weight: 700;
-        letter-spacing: .10em;
+        padding-bottom: 10px;
+        border-bottom: 1.5px solid var(--cafe);
+        font: 400 11px/1.3 var(--mono);
+        letter-spacing: .08em;
         text-transform: uppercase;
-        color: var(--ink);
-        margin-bottom: 6px;
-    }
-    .adm-label--required::after {
-        content: ' *';
-        color: var(--accent-2);
     }
 
-    /* Inputs : bords francs, fond sable clair */
-    .adm-input,
-    .adm-textarea {
+    /* Champs : étiquette mono au-dessus, champ à coins de 10 px sur fond Papier
+       (pas de blanc pur), filet Piment au focus (règle du kit). */
+    .adm-field { margin-bottom: 18px; }
+    .adm-field:last-child { margin-bottom: 0; }
+    .adm-label { display: block; margin-bottom: 6px; font: 400 11px/1.3 var(--mono); letter-spacing: .08em; text-transform: uppercase; }
+    .adm-label--required::after { content: ' *'; color: var(--piment); }
+    .adm-input, .adm-textarea, .adm-select {
         width: 100%;
-        padding: 9px 12px;
+        min-height: 42px;
+        padding: 9px 14px;
+        border: 1px solid var(--cafe);
+        border-radius: var(--radius-sm);
+        background: var(--papier);
+        color: var(--cafe);
         font-family: var(--body);
-        font-size: 13px;
-        color: var(--ink);
-        background: var(--bg-alt);
-        border: 1px solid var(--ink);
-        border-radius: 0;          /* Design Street : aucun arrondi */
+        font-size: 15px;
+        line-height: 1.4;
         outline: none;
-        transition: border-color var(--transition-fast), background var(--transition-fast);
         box-sizing: border-box;
     }
-    .adm-input:focus,
-    .adm-textarea:focus {
-        border-color: var(--accent);
-        background: #fff;
-    }
+    .adm-input:focus, .adm-textarea:focus, .adm-select:focus { border-color: var(--piment); box-shadow: inset 0 0 0 1px var(--piment); }
+    .adm-textarea { min-height: 180px; resize: vertical; line-height: 1.55; }
+    .adm-field-hint { margin-top: 6px; font-size: 13px; line-height: 1.4; color: var(--ink-mute); }
 
-    .adm-textarea {
-        min-height: 160px;
-        resize: vertical;
-        line-height: 1.6;
-    }
-
-    /* Note d'aide sous le champ */
-    .adm-field-hint {
-        font-family: var(--mono);
-        font-size: 10px;
-        color: var(--ink-mute);
-        letter-spacing: .04em;
-        margin-top: 5px;
-    }
-
-    /* ── Bloc "Métadonnées" (lecture seule) à droite ────────────────────────── */
-    .adm-meta-bloc {
-        border: 1px solid var(--ink);
-        background: var(--bg);
-    }
-    .adm-meta-header {
-        padding: 12px 18px;
-        background: var(--ink);
-        font-family: var(--mono);
-        font-size: 10px;
-        font-weight: 700;
-        letter-spacing: .12em;
-        text-transform: uppercase;
-        color: var(--accent);
-    }
-    .adm-meta-body {
-        padding: 16px 18px;
-    }
-
-    /* Ligne de métadonnée : label + valeur */
-    .adm-meta-row {
-        margin-bottom: 14px;
-    }
-    .adm-meta-row:last-child { margin-bottom: 0; }
-    .adm-meta-label {
-        font-family: var(--mono);
-        font-size: 9px;
-        font-weight: 700;
-        letter-spacing: .12em;
-        text-transform: uppercase;
-        color: var(--ink-mute);
-        margin-bottom: 3px;
-    }
-    .adm-meta-value {
-        font-size: 13px;
-        color: var(--ink);
-        font-weight: 500;
-        word-break: break-word;
-    }
-
-    /* Badges de statut */
-    .adm-badge {
+    /* Actions : pilules, séparées du formulaire par un filet Café. */
+    .adm-form-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 22px; padding-top: 16px; border-top: 1.5px solid var(--cafe); }
+    .adm-btn-save, .adm-btn-cancel {
         display: inline-flex;
         align-items: center;
-        padding: 3px 9px;
-        font-family: var(--mono);
-        font-size: 10px;
-        font-weight: 700;
+        padding: 11px 18px;
+        border: 1px solid var(--cafe);
+        border-radius: var(--radius-full);
+        font: 400 12px/1.2 var(--mono);
         letter-spacing: .06em;
-        text-transform: uppercase;
-    }
-    .adm-badge--pending   { background: var(--accent-2); color: var(--ink); }
-    .adm-badge--published { background: var(--accent);   color: var(--ink); }
-    .adm-badge--rejected  { background: var(--danger);   color: #fff; }
-
-    /* ── Barre d'actions (bas du formulaire) ────────────────────────────────── */
-    .adm-form-actions {
-        display: flex;
-        align-items: center;
-        gap: 10px;
-        padding: 16px 18px;
-        border-top: 1px solid var(--ink);
-        background: var(--bg-alt);
-    }
-
-    /* Bouton principal : Enregistrer */
-    .adm-btn-save {
-        height: 36px;
-        padding: 0 22px;
-        background: var(--accent);
-        color: var(--ink);
-        border: 1px solid var(--ink);
-        font-family: var(--mono);
-        font-size: 11px;
-        font-weight: 700;
-        letter-spacing: .08em;
-        text-transform: uppercase;
-        cursor: pointer;
-        transition: box-shadow var(--transition-fast);
-    }
-    .adm-btn-save:hover { box-shadow: var(--shadow-offset-sm); }
-
-    /* Lien Annuler — discret */
-    .adm-btn-cancel {
-        height: 36px;
-        padding: 0 18px;
-        display: inline-flex;
-        align-items: center;
-        background: var(--bg);
-        color: var(--ink-mute);
-        border: 1px solid var(--ink);
-        font-family: var(--mono);
-        font-size: 11px;
-        font-weight: 700;
-        letter-spacing: .08em;
         text-transform: uppercase;
         text-decoration: none;
         cursor: pointer;
-        transition: color var(--transition-fast), box-shadow var(--transition-fast);
+        transition: background var(--transition-fast), color var(--transition-fast), border-color var(--transition-fast);
     }
-    .adm-btn-cancel:hover { color: var(--ink); box-shadow: var(--shadow-offset-sm); }
+    /* Enregistrer : pilule pleine Café (action principale), Piment au survol comme .pill--solid. */
+    .adm-btn-save { background: var(--cafe); color: var(--papier); font-weight: 700; }
+    .adm-btn-save:hover { background: var(--piment); border-color: var(--piment); }
+    .adm-btn-cancel { background: transparent; color: var(--cafe); }
+    .adm-btn-cancel:hover { background: var(--cafe); color: var(--papier); }
 
-    /* Responsive : passe en colonne unique sous 800px */
-    @media (max-width: 800px) {
-        .adm-edit-grid { grid-template-columns: 1fr; }
-    }
+    /* Fiche en lecture seule : une ligne = une étiquette mono + sa valeur, un filet fin entre deux. */
+    .adm-meta-row { padding: 10px 0; border-bottom: 1px solid var(--line-soft); }
+    .adm-meta-row:first-child { padding-top: 0; }
+    .adm-meta-row:last-child { padding-bottom: 0; border-bottom: 0; }
+    .adm-meta-label { margin-bottom: 3px; font: 400 10px/1.3 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-mute); }
+    .adm-meta-value { font-size: 14px; font-weight: 500; overflow-wrap: anywhere; }
+
+    /* Statut : Moutarde = en attente, Sauge = publiée, Piment = rejetée. */
+    .adm-badge { display: inline-flex; padding: 3px 9px; border-radius: var(--radius-full); font: 700 10px/1.3 var(--mono); letter-spacing: .06em; text-transform: uppercase; }
+    .adm-badge--pending   { background: var(--moutarde); color: var(--cafe); }
+    .adm-badge--published { background: var(--sauge);    color: var(--marine); }
+    .adm-badge--rejected  { background: var(--piment);   color: var(--papier); }
+
+    /* Sous 900 px : la fiche passe sous le formulaire. */
+    @media (max-width: 900px) { .adm-edit-grid { grid-template-columns: minmax(0, 1fr); } }
 
 </style>
 {% endblock %}
@@ -273,7 +135,8 @@
 
 {# ── En-tête de la page d'édition ────────────────────────────────────────── #}
 <div class="adm-edit-header">
-    <h2 class="adm-edit-title">Modifier la ressource</h2>
+    {# Titre du kit : capitales grasses + UN mot en italique (<em>). #}
+    <h2 class="kit-title adm-edit-title">Modifier la <em>ressource</em></h2>
     {# Sous-titre : ID + type pour s'y retrouver facilement #}
     <p class="adm-edit-subtitle">
         #{{ resource.id }}

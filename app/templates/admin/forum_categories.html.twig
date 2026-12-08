@@ -1,0 +1,89 @@
+{% extends 'base_admin.html.twig' %}
+
+{#
+ # Admin — Couleurs des catégories du forum
+ # Route : /admin/forum/categories (AdminForumCategoryController)
+ #
+ # Une ligne par catégorie : un aperçu de sa couleur actuelle (celle que voit
+ # le public), puis un formulaire pour en choisir une autre parmi les couleurs
+ # du kit, ou revenir à « Automatique ».
+ #
+ # Variables : categories (ForumCategory[]), colors (ForumCategoryColor[]).
+ # L'aperçu utilise data-space="…" : c'est bazaart-kit.css qui fournit la
+ # couleur et son encre, exactement comme sur les pages du forum.
+ #}
+
+{% block title %}Couleurs du forum — Admin BazaArt{% endblock %}
+{% block page_title %}Couleurs du forum{% endblock %}
+
+{% block stylesheets %}
+{{ parent() }}
+<style>
+    /* Titre : .ak-head + .kit-title (base_admin / kit). Le texte d'introduction
+       est son chapeau (.ak-head__lead). La liste est déjà une liste d'index. */
+    .afc-list { list-style: none; margin: 0; padding: 0; border-top: 1.5px solid var(--cafe); max-width: 860px; }
+    .afc-row {
+        display: grid; grid-template-columns: 150px minmax(0, 1fr) auto; gap: 12px 20px; align-items: center;
+        padding: 14px 0; border-bottom: 1.5px solid var(--cafe);
+    }
+    /* Aperçu : la pastille de couleur telle qu'elle apparaît côté forum. */
+    .afc-swatch {
+        display: flex; align-items: center; justify-content: center;
+        height: 44px; padding: 0 12px; border-radius: 12px;
+        background: var(--space-bg); color: var(--space-ink);
+        font-family: var(--mono); font-size: 11px; letter-spacing: .08em; text-transform: uppercase;
+    }
+    .afc-name { font-family: var(--display); font-weight: 800; text-transform: uppercase; letter-spacing: -.02em; font-size: 16px; margin: 0; }
+    .afc-meta { font-family: var(--mono); font-size: 11px; letter-spacing: .06em; text-transform: uppercase; opacity: .75; }
+    .afc-form { display: flex; gap: 8px; align-items: center; }
+    .afc-form select { min-width: 170px; width: auto; }
+    @media (max-width: 700px) {
+        .afc-row { grid-template-columns: minmax(0, 1fr); }
+        .afc-form { flex-wrap: wrap; }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+{# Titre du kit : capitales grasses + UN mot en italique (<em>), puis le chapeau. #}
+<div class="ak-head">
+    <div>
+        <h2 class="kit-title">Couleurs du <em>forum</em></h2>
+        <p class="ak-head__lead">
+            Chaque catégorie du forum a une couleur du kit. Sans choix de ta part, elle est attribuée
+            automatiquement selon la position de la catégorie. Tu peux en imposer une ici ;
+            « Automatique » annule ton choix.
+        </p>
+    </div>
+</div>
+
+{% if categories is empty %}
+    <p class="afc-meta">Aucune catégorie de forum pour le moment.</p>
+{% else %}
+<ul class="afc-list">
+    {% for category in categories %}
+        <li class="afc-row">
+            {# « Choisie » seulement si la valeur en base est une couleur du kit : une
+               ancienne couleur libre (hors kit) est ignorée, donc « automatique ». #}
+            {% set isChosen = colors|filter(c => category.color and c.value == category.color|upper)|length > 0 %}
+            <span class="afc-swatch" data-space="{{ category.kitSpace }}">Aperçu</span>
+            <div>
+                <p class="afc-name">{{ category.name }}</p>
+                <span class="afc-meta">{{ isChosen ? 'Couleur choisie' : 'Couleur automatique' }}</span>
+            </div>
+            <form class="afc-form" method="post" action="{{ path('app_admin_forum_categories_color', {id: category.id}) }}">
+                <input type="hidden" name="_token" value="{{ csrf_token('forum_category_color_' ~ category.id) }}">
+                <label class="sr-only" for="afc-color-{{ category.id }}">Couleur de {{ category.name }}</label>
+                <select id="afc-color-{{ category.id }}" name="color" class="ak-input">
+                    <option value="">Automatique</option>
+                    {% for color in colors %}
+                        <option value="{{ color.value }}"{{ category.color and category.color|upper == color.value ? ' selected' : '' }}>{{ color.label }}</option>
+                    {% endfor %}
+                </select>
+                <button type="submit" class="pill pill--solid pill--bold">Enregistrer</button>
+            </form>
+        </li>
+    {% endfor %}
+</ul>
+{% endif %}
+{% endblock %}

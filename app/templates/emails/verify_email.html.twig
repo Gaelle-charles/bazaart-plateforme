@@ -16,10 +16,10 @@
       - Les URLs sont ABSOLUES (verifyUrl est déjà une URL absolue)
 
     Charte graphique Bazaart :
-      - Fond foncé header : #1a1f2e (--ink du design)
-      - Accent rouge : #C8503A (--accent-2 du design)
-      - Accent lime : #C4F53B (--accent du design)
-      - Typographie : Arial/Helvetica (compatibilité email maximale)
+      - Fond header et encre : Café #2D1D20 ; fond de lecture : Papier #F5F1E6
+      - Accent urgence : Piment #E8401F ; texte secondaire : Brun #5A3A22
+      - Accent : Moutarde #F5C545 (valeurs hex en dur : les variables CSS ne marchent pas en messagerie)
+      - Typographie : 'Bricolage Grotesque' avec repli Arial ; étiquettes 'Space Mono' avec repli Courier New
 
     Règle éditoriale : AUCUN tiret cadratin "--" dans ce template.
     (Préférence de Gaëlle : utiliser virgules, deux-points ou parenthèses.)
@@ -31,30 +31,30 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Confirme ton adresse email BazaArt</title>
 </head>
-<body style="margin: 0; padding: 0; background-color: #f4f4f4; font-family: Arial, Helvetica, sans-serif; font-size: 16px; color: #1a1f2e;">
+<body style="margin: 0; padding: 0; background-color: #F5F1E6; font-family: 'Bricolage Grotesque', Arial, sans-serif; font-size: 16px; color: #2D1D20;">
 
 {# Conteneur principal centré, max 600px pour la lisibilité email #}
-<table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="background-color: #f4f4f4; padding: 20px 0;">
+<table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="background-color: #F5F1E6; padding: 20px 0;">
     <tr>
         <td align="center">
-            <table role="presentation" cellpadding="0" cellspacing="0" width="600" style="max-width: 600px; width: 100%; background-color: #ffffff; border-radius: 8px; overflow: hidden;">
+            <table role="presentation" cellpadding="0" cellspacing="0" width="600" style="max-width: 600px; width: 100%; background-color: #F5F1E6; border-radius: 16px; overflow: hidden; border: 1px solid #2D1D20;">
 
                 {# ============================================================ #}
                 {# HEADER : fond sombre avec logo texte et badge type email      #}
                 {# ============================================================ #}
                 <tr>
-                    <td style="background-color: #1a1f2e; padding: 28px 32px;">
+                    <td style="background-color: #2D1D20; padding: 28px 32px;">
                         <table role="presentation" cellpadding="0" cellspacing="0" width="100%">
                             <tr>
                                 <td>
-                                    {# Logo texte en police serif pour rappeler l'identité Bazaart #}
-                                    <span style="font-family: Georgia, serif; font-size: 28px; font-weight: bold; color: #ffffff; letter-spacing: 2px;">
+                                    {# Logo texte en Bricolage gras pour rappeler l'identité Bazaart #}
+                                    <span style="font-family: 'Bricolage Grotesque', Arial, sans-serif; font-size: 28px; font-weight: 800; color: #F5F1E6; letter-spacing: 2px;">
                                         BAZAART
                                     </span>
                                 </td>
                                 <td align="right">
-                                    {# Badge vert lime (--accent) pour signaler la bienvenue #}
-                                    <span style="background-color: #C4F53B; color: #1a1f2e; font-size: 11px; font-weight: bold; padding: 4px 10px; border-radius: 20px; letter-spacing: 0.08em; text-transform: uppercase;">
+                                    {# Badge Moutarde pour signaler la bienvenue #}
+                                    <span style="background-color: #F5C545; color: #2D1D20; font-size: 11px; font-weight: bold; padding: 4px 10px; border-radius: 999px; letter-spacing: 0.08em; text-transform: uppercase;">
                                         Bienvenue
                                     </span>
                                 </td>
@@ -64,11 +64,11 @@
                 </tr>
 
                 {# ============================================================ #}
-                {# ACCROCHE VISUELLE : bande lime + texte de bienvenue            #}
+                {# ACCROCHE VISUELLE : bande Moutarde + texte de bienvenue          #}
                 {# ============================================================ #}
                 <tr>
-                    <td style="background-color: #C4F53B; padding: 20px 32px;">
-                        <p style="margin: 0; font-family: Arial, Helvetica, sans-serif; font-size: 13px; font-weight: 700; color: #1a1f2e; letter-spacing: 0.08em; text-transform: uppercase;">
+                    <td style="background-color: #F5C545; padding: 20px 32px;">
+                        <p style="margin: 0; font-family: 'Bricolage Grotesque', Arial, sans-serif; font-size: 13px; font-weight: 700; color: #2D1D20; letter-spacing: 0.08em; text-transform: uppercase;">
                             Une derniere etape avant de rejoindre la communaute
                         </p>
                     </td>
@@ -87,18 +87,18 @@
                         #}
                         {% set display_name = user.email|split('@')|first %}
 
-                        <p style="margin: 0 0 16px 0; font-size: 20px; font-weight: bold; color: #1a1f2e;">
+                        <p style="margin: 0 0 16px 0; font-size: 20px; font-weight: bold; color: #2D1D20;">
                             Bonjour {{ display_name }},
                         </p>
-                        <p style="margin: 0 0 16px 0; color: #555555; line-height: 1.7;">
+                        <p style="margin: 0 0 16px 0; color: #5A3A22; line-height: 1.7;">
                             Merci d'avoir rejoint <strong>BazaArt</strong>, la plateforme des artistes de la diaspora afro-atlantique.
                         </p>
-                        <p style="margin: 0 0 16px 0; color: #555555; line-height: 1.7;">
+                        <p style="margin: 0 0 16px 0; color: #5A3A22; line-height: 1.7;">
                             Pour activer ton compte et acceder a toutes les ressources de la communaute,
                             confirme ton adresse email en cliquant sur le bouton ci-dessous.
                         </p>
-                        <p style="margin: 0; color: #888888; font-size: 13px; line-height: 1.6;">
-                            Ce lien est valable <strong style="color: #1a1f2e;">{{ expiresIn }}</strong>.
+                        <p style="margin: 0; color: #5A3A22; font-size: 13px; line-height: 1.6;">
+                            Ce lien est valable <strong style="color: #2D1D20;">{{ expiresIn }}</strong>.
                             Passe ce delai, tu pourras en demander un nouveau depuis la page de connexion.
                         </p>
                     </td>
@@ -107,7 +107,7 @@
                 {# Ligne de séparation décorative cohérente avec les autres emails #}
                 <tr>
                     <td style="padding: 0 32px;">
-                        <hr style="border: none; border-top: 2px solid #C4F53B; margin: 8px 0 24px 0;">
+                        <hr style="border: none; border-top: 2px solid #F5C545; margin: 8px 0 24px 0;">
                     </td>
                 </tr>
 
@@ -118,19 +118,19 @@
                     <td style="padding: 0 32px 32px 32px; text-align: center;">
 
                         {#
-                            Bouton principal : fond lime avec texte sombre (lisible et accessible).
-                            Fond lime (#C4F53B) + texte sombre (#1a1f2e) = identite Bazaart.
+                            Bouton principal : pilule (999px) fond Café, texte Papier, étiquette mono capitales.
+                            Café (#2D1D20) + Papier (#F5F1E6) = contraste maximal, charte du kit.
                             Padding genereux pour la cible tactile sur mobile.
                         #}
                         <a href="{{ verifyUrl }}"
-                           style="display: inline-block; background-color: #C4F53B; color: #1a1f2e; text-decoration: none; padding: 16px 40px; border-radius: 4px; font-size: 16px; font-weight: bold; letter-spacing: 0.5px; border: 2px solid #1a1f2e;">
+                           style="display: inline-block; background-color: #2D1D20; color: #F5F1E6; text-decoration: none; padding: 16px 40px; border-radius: 999px; font-size: 16px; font-weight: bold; letter-spacing: 0.5px; border: 2px solid #2D1D20; font-family: 'Space Mono', 'Courier New', monospace; text-transform: uppercase;">
                             Confirmer mon adresse email
                         </a>
 
                         {# URL de secours en texte brut pour les clients qui bloquent les boutons #}
-                        <p style="margin: 20px 0 0 0; color: #888888; font-size: 12px; line-height: 1.5;">
+                        <p style="margin: 20px 0 0 0; color: #5A3A22; font-size: 12px; line-height: 1.5;">
                             Si le bouton ne fonctionne pas, copie-colle ce lien dans ton navigateur :<br>
-                            <span style="color: #C8503A; word-break: break-all; font-size: 11px;">
+                            <span style="color: #E8401F; word-break: break-all; font-size: 11px;">
                                 {{ verifyUrl }}
                             </span>
                         </p>
@@ -144,11 +144,11 @@
                 <tr>
                     <td style="padding: 0 32px 32px 32px;">
                         <table role="presentation" cellpadding="0" cellspacing="0" width="100%"
-                               style="background-color: #f8f8f8; border: 1px solid #e0e0e0; border-radius: 4px;">
+                               style="background-color: #F5F1E6; border: 1px solid #2D1D20; border-radius: 10px;">
                             <tr>
                                 <td style="padding: 16px;">
-                                    <p style="margin: 0; color: #666666; font-size: 13px; line-height: 1.6;">
-                                        <strong style="color: #1a1f2e;">Tu n'as pas cree de compte sur BazaArt ?</strong><br>
+                                    <p style="margin: 0; color: #5A3A22; font-size: 13px; line-height: 1.6;">
+                                        <strong style="color: #2D1D20;">Tu n'as pas cree de compte sur BazaArt ?</strong><br>
                                         Ignore simplement cet email. Aucun compte ne sera active
                                         tant que le lien de confirmation n'est pas clique.
                                     </p>
@@ -162,12 +162,12 @@
                 {# FOOTER : infos legales et lien vers la plateforme              #}
                 {# ============================================================ #}
                 <tr>
-                    <td style="background-color: #1a1f2e; padding: 24px 32px; border-radius: 0 0 8px 8px;">
-                        <p style="margin: 0 0 8px 0; color: #aaaaaa; font-size: 12px; text-align: center; line-height: 1.6;">
+                    <td style="background-color: #2D1D20; padding: 24px 32px; border-radius: 0 0 16px 16px;">
+                        <p style="margin: 0 0 8px 0; color: #F5F1E6; font-size: 12px; text-align: center; line-height: 1.6;">
                             Tu recois cet email suite a la creation d'un compte sur
-                            <a href="https://bazaart.fr" style="color: #C4F53B; text-decoration: none;">bazaart.fr</a>.
+                            <a href="https://bazaart.fr" style="color: #F5C545; text-decoration: none;">bazaart.fr</a>.
                         </p>
-                        <p style="margin: 0; color: #666666; font-size: 11px; text-align: center; line-height: 1.6;">
+                        <p style="margin: 0; color: #F5F1E6; font-size: 11px; text-align: center; line-height: 1.6;">
                             BazaArt, Pole Lab : Plateforme dediee aux artistes de la diaspora afro-atlantique.
                         </p>
                     </td>

@@ -25,7 +25,7 @@
     z-index: 9999;
 
     /* Fond noir total */
-    background: #000000;
+    background: #2D1D20; /* Café du kit (plus de noir pur) */
 
     /* Layout interne : canvas + logo empiles au centre */
     display: flex;
@@ -99,7 +99,7 @@
     width: auto;
 
     /*
-     * Convertit logo-black.png en logo BLANC pur :
+     * Convertit logo-black.svg en logo BLANC pur :
      * - brightness(0) : rend l'image entierement noire
      * - invert(1)     : inverse noir -> blanc
      * Resultat : un logo monochrome blanc, quelle que soit la couleur source.

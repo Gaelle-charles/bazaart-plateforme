@@ -1,0 +1,163 @@
+{#
+ # auth/_auth_kit.html.twig — Styles communs aux pages d'authentification
+ # =========================================================================
+ # Inclus dans le bloc `stylesheets` de : login, register, forgot_password,
+ # reset_password et check_email. Un seul fichier pour les cinq pages : avant,
+ # chacune recopiait ~300 lignes de CSS quasi identiques, et la moindre
+ # retouche devait être faite cinq fois.
+ #
+ # Design (kit du site) : page centrée sur Papier, sous le menu du site, UNE
+ # tuile de formulaire arrondie (22 px) en contour Café. Titre du kit avec un
+ # mot en italique, étiquettes mono, champs arrondis (10 px), bouton principal
+ # en pilule pleine Café. Ni ombre, ni dégradé, ni blanc pur.
+ #
+ # L'ancien panneau décoratif sombre de gauche (écran coupé en deux) a été
+ # retiré : il était masqué aux lecteurs d'écran, disparaissait déjà sur
+ # mobile, et affichait un chiffre non vérifié.
+ #
+ # ⚠️ Ce fichier ne contient QUE du CSS : aucun champ, aucun jeton CSRF.
+ #}
+<style>
+    /* ── Mise en page : la tuile est centrée sous le menu du site ────────────
+       Le menu (logo + pilules) et le pied de page viennent de base.html.twig :
+       pas besoin de répéter le logo ici. La page défile normalement si le
+       formulaire est plus haut que l'écran (clavier virtuel, inscription). */
+    .auth-layout {
+        display: flex;
+        justify-content: center;
+        padding: clamp(24px, 7vh, 80px) 16px 16px;
+    }
+
+    .auth-right { width: 100%; max-width: 460px; }
+
+    /* La tuile de formulaire. */
+    .auth-form-wrapper {
+        padding: 32px 30px;
+        border: 1px solid var(--cafe);
+        border-radius: var(--radius-lg);
+        background: var(--papier);
+    }
+
+    /* ── En-tête de la tuile ─────────────────────────────────────────────── */
+    .auth-header { margin-bottom: 24px; }
+    .auth-title {
+        font-family: var(--display); font-weight: 800; text-transform: uppercase;
+        font-size: clamp(32px, 8vw, 44px); line-height: .92; letter-spacing: -.035em;
+        margin: 0 0 12px;
+    }
+    /* Le mot en italique (<em>) est stylé par le kit : h1 em → Instrument Serif. */
+    .auth-subtitle { font-size: 15px; line-height: 1.4; color: var(--ink-mute); margin: 0; }
+    .auth-subtitle a, .auth-legal a, .auth-forgot {
+        color: var(--cafe); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px;
+    }
+    .auth-subtitle a:hover, .auth-legal a:hover, .auth-forgot:hover { color: var(--piment); }
+
+    /* ── Messages ────────────────────────────────────────────────────────────
+       Erreur : aplat Piment, encre Papier. Succès : aplat Sauge, encre Marine.
+       (Mêmes couples que les messages flash du kit.) */
+    .auth-error, .auth-flash-error, .auth-success, .auth-flash-success, .auth-token-error {
+        padding: 12px 16px; margin-bottom: 18px;
+        border-radius: var(--radius-md);
+        font-size: 15px; line-height: 1.4;
+    }
+    .auth-error, .auth-flash-error { background: var(--piment); color: var(--papier); }
+    .auth-success, .auth-flash-success { background: var(--sauge); color: var(--marine); }
+    /* Lien expiré : un encadré d'explication, pas une alerte rouge. */
+    .auth-token-error { background: var(--papier-2); color: var(--cafe); padding: 18px; }
+    .auth-token-error p { margin: 10px 0 0; }
+
+    /* ── Champs ──────────────────────────────────────────────────────────── */
+    .auth-field { margin-bottom: 16px; }
+    .auth-label, .auth-type-label {
+        display: block; margin-bottom: 6px;
+        font-family: var(--mono); font-size: 11px; letter-spacing: .08em; text-transform: uppercase;
+        color: var(--cafe);
+    }
+    .auth-label-row { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+    .auth-forgot { font-family: var(--mono); font-size: 11px; letter-spacing: .04em; margin-bottom: 6px; }
+    .auth-input {
+        width: 100%; height: 46px; padding: 0 14px;
+        border: 1px solid var(--cafe); border-radius: var(--radius-sm);
+        background: var(--color-input-bg);
+        font-family: var(--body); font-size: 16px; /* 16 px mini : pas de zoom automatique sur iOS */
+        color: var(--cafe);
+        box-sizing: border-box;
+    }
+    .auth-input::placeholder { color: var(--ink-faint); }
+    .auth-input:focus { border-color: var(--piment); outline: 2px solid var(--piment); outline-offset: 1px; }
+    .auth-input-hint, .auth-hint {
+        display: block; margin-top: 6px;
+        font-size: 13px; line-height: 1.4; color: var(--ink-mute);
+    }
+
+    /* ── Boutons : des pilules ───────────────────────────────────────────────
+       Action principale : pilule PLEINE Café sur toute la largeur de la tuile.
+       Au survol elle passe au Piment (comme .pill--solid du kit). */
+    .auth-btn-submit, .auth-btn-cta, .auth-btn-resend, .auth-btn-google {
+        display: flex; align-items: center; justify-content: center; gap: 10px;
+        width: 100%; min-height: 46px; padding: 10px 20px;
+        border: 1px solid var(--cafe); border-radius: 999px;
+        font-family: var(--mono); font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase;
+        text-align: center; text-decoration: none; cursor: pointer;
+        box-sizing: border-box;
+        transition: background .12s ease, color .12s ease, border-color .12s ease;
+    }
+    .auth-btn-submit, .auth-btn-cta { background: var(--cafe); color: var(--papier); }
+    .auth-btn-submit:hover, .auth-btn-cta:hover { background: var(--piment); border-color: var(--piment); }
+    /* Actions secondaires (Google, renvoyer l'e-mail) : pilule en contour. */
+    .auth-btn-google, .auth-btn-resend { background: transparent; color: var(--cafe); }
+    .auth-btn-google:hover, .auth-btn-resend:hover { background: var(--papier-2); }
+    .auth-btn-cta { margin-top: 16px; }
+
+    /* Séparateur « ou » : un filet de chaque côté du mot. */
+    .auth-divider {
+        display: flex; align-items: center; gap: 12px; margin: 18px 0;
+        font-family: var(--mono); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-mute);
+    }
+    .auth-divider::before, .auth-divider::after { content: ""; flex: 1; height: 1px; background: var(--cafe); }
+
+    /* Choix Artiste / Organisation (inscription) : deux pilules côte à côte.
+       Le JS de register.html.twig ajoute/retire .auth-type-option--active. */
+    .auth-type-selector { display: flex; gap: 6px; }
+    .auth-type-option {
+        flex: 1; min-height: 40px; padding: 8px 12px;
+        border: 1px solid var(--cafe); border-radius: 999px;
+        background: transparent; color: var(--cafe);
+        font-family: var(--mono); font-size: 11px; letter-spacing: .06em; text-transform: uppercase;
+        cursor: pointer;
+        transition: background .12s ease, color .12s ease;
+    }
+    .auth-type-option:hover { background: var(--papier-2); }
+    .auth-type-option--active, .auth-type-option--active:hover { background: var(--cafe); color: var(--papier); font-weight: 700; }
+
+    /* Liens de bas de tuile. */
+    .auth-back-link {
+        display: inline-flex; align-items: center; gap: 6px; margin-top: 18px;
+        font-family: var(--mono); font-size: 11px; letter-spacing: .06em; text-transform: uppercase;
+        color: var(--cafe); text-decoration: none;
+    }
+    .auth-back-link:hover { color: var(--piment); }
+    .auth-legal { margin: 18px 0 0; font-size: 13px; line-height: 1.45; color: var(--ink-mute); }
+
+    /* Confirmation d'e-mail : pastille Moutarde avec l'enveloppe, inclinée
+       comme un sticker ; l'adresse est rappelée dans une étiquette mono. */
+    .auth-picto {
+        display: grid; place-items: center;
+        width: 56px; height: 56px; margin-bottom: 18px;
+        border-radius: 50%;
+        background: var(--moutarde); color: var(--cafe);
+        transform: rotate(-8deg);
+    }
+    .auth-email-highlight {
+        display: block; margin: 0 0 18px; padding: 10px 14px;
+        border-radius: var(--radius-sm);
+        background: var(--papier-2);
+        font-family: var(--mono); font-size: 13px;
+        overflow-wrap: anywhere; /* une adresse très longue passe à la ligne au lieu de déborder */
+    }
+    .auth-hint { margin-top: 14px; }
+
+    @media (max-width: 479px) {
+        .auth-form-wrapper { padding: 24px 20px; }
+    }
+</style>

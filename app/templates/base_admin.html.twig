@@ -4,9 +4,12 @@
  # base_admin.html.twig — Layout réservé aux pages d'administration
  #
  # Différent de base_app.html.twig (dashboard utilisateur) :
- # - Sidebar sombre (ardoise) avec navigation admin uniquement
- # - Badge ADMIN visible
+ # - Barre latérale = tuile Café flottante (kit du site) avec la navigation admin
+ # - Étiquette ADMIN visible
  # - Pas de navigation utilisateur (profil, communauté, etc.)
+ # - Sous 900 px : bouton « Menu » dans la barre du haut (script en fin de fichier)
+ #
+ # Briques partagées par les écrans admin (classes .ak-*) : voir le <style> ci-dessous.
  #
  # UTILISATION :
  # {% extends 'base_admin.html.twig' %}
@@ -15,8 +18,8 @@
  #}
 
 {#
-    L'admin utilise sa propre sidebar de navigation (ardoise foncé).
-    La nav Street globale n'est pas pertinente ici → bloc vidé.
+    L'admin utilise sa propre sidebar de navigation (Café).
+    La nav globale du site n'est pas pertinente ici → bloc vidé.
 #}
 {% block navbar %}{% endblock %}
 
@@ -34,320 +37,677 @@
 <style>
 
 {# ==========================================================================
-   CSS du layout admin — thème Street V3
-   Préfixe .sd-* pour le sidebar (partagé avec base_dashboard.html.twig),
-   classes .app-layout / .app-main / .topbar / .app-content pour la structure admin.
+   CSS du layout admin — kit du site (décembre 2026)
 
-   TOKENS DESIGN (design-tokens.css) :
-     --bg (#F2EFE6)    --bg-alt (#EAE6D9)
-     --ink (#0D0D0D)   --ink-mute (#5b584f)
-     --accent (#FFCB10) — vert acide
-     --accent-2 (#FF6B2C) — orange
-     --line-soft : rgba(13,13,13,.14)
-     --display (Archivo Black)  --body (Space Grotesk)  --mono (JetBrains Mono)
-     --transition-fast (.12s ease)
+   Gaëlle a demandé que le DESIGN du kit soit appliqué au tableau de bord des
+   admins (et plus seulement ses couleurs). Le layout reprend donc l'air de
+   famille de « Mon espace » (base_dashboard.html.twig) :
 
-   DESIGN STREET :
-     border-radius: 0 PARTOUT — aucun arrondi nulle part
-     Bordures 1px solid --ink
-     Pas d'emojis dans le HTML rendu
+   - la barre latérale est une grande TUILE flottante arrondie (22 px), en
+     Café pour l'admin (Brun pour les membres) : on sait tout de suite où l'on est ;
+   - les sections sont des étiquettes mono Moutarde, les liens des pilules
+     en mono capitales, le lien actif une pilule PLEINE Moutarde (texte Café,
+     contraste ≈ 10:1) ;
+   - le titre de page (le seul <h1>) est en capitales ExtraBold dans la barre
+     du haut, soulignée d'un filet Café 1,5 px ;
+   - sous 900 px, la barre latérale devient un panneau qu'on ouvre avec le
+     bouton « Menu » (voir le script en bas de ce fichier).
+
+   L'admin reste un OUTIL DE TRAVAIL : on garde une interface dense (petits
+   corps, tableaux), sans ombre ni dégradé. Toutes les couleurs viennent de
+   design-tokens.css (--cafe, --papier, --moutarde, --piment, --sauge…).
+
+   La 2e moitié de ce bloc (« BRIQUES ADMIN », classes .ak-*) contient ce que
+   le kit public ne fournit pas et que plusieurs écrans admin partagent :
+   en-tête de page, tableau « façon index », statuts, panneaux de formulaire.
    ========================================================================== #}
 
-/* ── Layout principal : sidebar fixe + zone principale ─────────────────────
- * Même structure que base_dashboard.html.twig.
- * .sd-side est positionné en fixed (220px de large).
- * .app-main compense avec margin-left: 220px.
+/* ── Layout principal : barre latérale fixe + zone principale ──────────────
+ * --ak-side-w / --ak-side-gap : largeur de la tuile et marge autour d'elle.
+ * .app-main les réutilise pour se décaler d'autant (une seule valeur à changer).
  */
 .app-layout {
+    --ak-side-w:   232px;
+    --ak-side-gap: 12px;
     display: flex;
     min-height: 100vh;
-    background: var(--bg);
+    background: var(--papier);
 }
 
-/* ══ SIDEBAR — classes .sd-* (identiques à base_dashboard.html.twig) ════════
+/* ══ BARRE LATÉRALE — classes .sd-* (mêmes noms que base_dashboard.html.twig) ══
  *
- * Le CSS du sidebar est copié ici car base_admin.html.twig n'étend pas
- * base_dashboard.html.twig (ils ont des structures différentes).
- * Si une refactorisation est faite, centraliser dans un fichier CSS externe.
+ * Le CSS est recopié ici car base_admin n'étend pas base_dashboard (structures
+ * différentes : ici les liens dépendent des rôles ROLE_ADMIN / ROLE_PROJECT).
  */
 
-/* Sidebar fixe fond ink (#0D0D0D) */
+/* La tuile Café : fixe (toujours visible au défilement), décollée de 12 px des
+   bords, coins de tuile du bento (22 px). */
 .sd-side {
-    width: 220px;
-    min-height: 100vh;
-    background: var(--ink);
+    position: fixed;
+    top: var(--ak-side-gap);
+    left: var(--ak-side-gap);
+    bottom: var(--ak-side-gap);
+    z-index: 200;
+    width: var(--ak-side-w);
     display: flex;
     flex-direction: column;
     flex-shrink: 0;
-    position: fixed;
-    top: 0;
-    left: 0;
-    bottom: 0;
-    z-index: 200;
-    overflow-y: auto;
+    padding-bottom: 6px;
+    border-radius: var(--radius-lg);
+    background: var(--cafe);
+    color: var(--papier);
+    overflow-y: auto;          /* l'admin a beaucoup de liens : la tuile défile en interne */
     overflow-x: hidden;
-    transition: transform var(--transition-fast);
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in srgb, var(--papier) 30%, transparent) transparent;
+    transition: transform var(--transition-normal);
 }
+/* Le focus Piment du kit se voit mal sur Café : Moutarde dans la barre. */
+.sd-side :focus-visible { outline-color: var(--moutarde); }
 
-/* Logo + wordmark */
+/* Logo + étiquette de rôle */
 .sd-logo {
     display: flex;
     align-items: center;
+    justify-content: space-between;
     gap: 10px;
-    padding: 20px 20px 16px;
-    border-bottom: 1px solid rgba(242,239,230,.1);
+    padding: 20px 18px 12px;
     flex-shrink: 0;
 }
+.sd-wordmark-link { display: block; text-decoration: none; }
+.sd-wordmark-link:hover .sd-wordmark { background: var(--moutarde); }
 
+/* Le logo est un MASQUE CSS (comme .nav-logo__mark du kit) : le fichier SVG
+   donne la forme, background donne la couleur (ici Papier sur Café). Le texte
+   « BazaArt » reste dans le HTML pour les lecteurs d'écran, sorti du cadre. */
 .sd-wordmark {
-    font-family: var(--display);
-    font-size: 17px;
-    color: var(--accent);
-    letter-spacing: -.01em;
-    text-transform: uppercase;
-}
-
-/* Lien du logo — supprime la décoration de lien native */
-.sd-wordmark-link {
-    text-decoration: none;
     display: block;
-}
-.sd-wordmark-link:hover .sd-wordmark {
-    opacity: .8;
+    width: 112px;
+    height: 16px;
+    overflow: hidden;
+    text-indent: -999px;
+    white-space: nowrap;
+    background: var(--papier);
+    -webkit-mask: url('/images/logo-black.svg') left center / contain no-repeat;
+            mask: url('/images/logo-black.svg') left center / contain no-repeat;
+    transition: background var(--transition-fast);
 }
 
-/* Pill de rôle — 3 variantes : artiste (par défaut), structure (orange), admin (sable) */
+/* Étiquette de rôle : petite pilule. Variante admin = Papier (les membres ont Moutarde). */
 .sd-role-pill {
-    font-family: var(--mono);
-    font-size: 8px;
-    font-weight: 700;
-    letter-spacing: .1em;
+    padding: 3px 8px;
+    border: 1px solid var(--moutarde);
+    border-radius: var(--radius-full);
+    background: var(--moutarde);
+    color: var(--cafe);
+    font: 700 9px/1.2 var(--mono);
+    letter-spacing: .08em;
     text-transform: uppercase;
-    padding: 3px 6px;
-    background: var(--accent);
-    color: var(--ink);
-    border: 1px solid var(--accent);
     white-space: nowrap;
 }
+.sd-role-pill--admin { background: var(--papier); border-color: var(--papier); color: var(--cafe); }
 
-.sd-role-pill--admin {
-    background: var(--bg);
-    color: var(--ink);
-    border-color: var(--bg);
-}
-
-/* Labels de section nav */
+/* Titres de section : étiquettes mono Moutarde (« PILOTAGE », « CONTENU »…) */
 .sd-section {
-    font-family: var(--mono);
-    font-size: 9px;
-    font-weight: 700;
-    letter-spacing: .12em;
+    padding: 14px 22px 5px;
+    font: 400 10px/1.2 var(--mono);
+    letter-spacing: .1em;
     text-transform: uppercase;
-    color: rgba(242,239,230,.35);
-    padding: 16px 20px 5px;
+    color: var(--moutarde);
     flex-shrink: 0;
 }
 
 .sd-nav {
     display: flex;
     flex-direction: column;
+    gap: 1px;
+    padding: 0 10px;
 }
 
-/* Liens de navigation */
+/* Liens : des pilules en mono capitales. Un libellé long passe sur deux lignes
+   (pas de coupe « … » : dans un outil de travail on veut lire le nom entier). */
 .sd-link {
+    position: relative;
     display: flex;
     align-items: center;
     gap: 10px;
-    padding: 9px 20px;
-    font: 500 13px/1.3 var(--body);
-    color: rgba(242,239,230,.65);
+    padding: 7px 12px;
+    border-radius: 18px;       /* pilule sur une ligne, reste arrondie sur deux */
+    font: 400 11px/1.25 var(--mono);
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    color: var(--papier);
     text-decoration: none;
     transition: background var(--transition-fast), color var(--transition-fast);
-    border-left: 2px solid transparent;
-    position: relative;
 }
+.sd-link:hover { background: color-mix(in srgb, var(--papier) 14%, transparent); }
 
-.sd-link:hover {
-    background: rgba(242,239,230,.05);
-    color: var(--bg);
-    border-left-color: rgba(255, 203, 16,.5);
-}
-
-.sd-link--active {
-    color: var(--accent);
-    font-weight: 600;
-    border-left-color: var(--accent);
-    background: rgba(255, 203, 16,.07);
-}
-
+/* Lien actif : pilule Moutarde pleine, texte Café. */
+.sd-link--active,
 .sd-link--active:hover {
-    background: rgba(255, 203, 16,.10);
+    background: var(--moutarde);
+    color: var(--cafe);
+    font-weight: 700;
+}
+/* Sur la pilule Moutarde, un compteur Piment ou Moutarde se lirait mal : Café. */
+.sd-link--active .sd-badge {
+    background: var(--cafe) !important;
+    color: var(--papier) !important;
+    border-color: var(--cafe) !important;
 }
 
-/* Icônes SVG inline */
+/* Icônes au trait (SVG en ligne) : elles prennent la couleur du lien. */
 .sd-icon {
-    width: 16px;
-    height: 16px;
+    display: block;
+    width: 15px;
+    height: 15px;
     flex-shrink: 0;
     stroke: currentColor;
     fill: none;
-    stroke-width: 1.5;
+    stroke-width: 1.6;
     stroke-linecap: round;
     stroke-linejoin: round;
-    display: block;
 }
 
-/* Badges numériques */
+/* Compteurs (éléments en attente) */
 .sd-badge {
     margin-left: auto;
-    font: 700 9px/1 var(--mono);
+    padding: 2px 7px;
+    border-radius: var(--radius-full);
+    border: 1px solid currentColor;
+    font: 700 9px/1.2 var(--mono);
     letter-spacing: .04em;
-    padding: 2px 6px;
-    background: rgba(242,239,230,.12);
-    color: rgba(242,239,230,.8);
-    border: 1px solid rgba(242,239,230,.15);
     white-space: nowrap;
 }
+/* Action requise : Piment + Papier (statut « urgent » du kit). */
+.sd-badge--warn { background: var(--piment); border-color: var(--piment); color: var(--papier); }
 
-.sd-badge--warn {
-    background: var(--accent-2);
-    color: var(--ink);
-    border-color: var(--accent-2);
-}
-
-/* Utilisateur en bas du sidebar */
+/* Bloc utilisateur, collé en bas (margin-top:auto) : une petite carte dans la tuile. */
 .sd-user {
-    margin-top: auto;
-    padding: 14px 16px;
-    border-top: 1px solid rgba(242,239,230,.08);
+    margin: auto 10px 4px;
+    padding: 10px;
     display: flex;
     align-items: center;
     gap: 10px;
     flex-shrink: 0;
+    border-radius: var(--radius-md);
+    background: color-mix(in srgb, var(--papier) 10%, transparent);
 }
+/* Espace au-dessus du bloc quand le menu est plus haut que l'écran. */
+.sd-nav:last-of-type { margin-bottom: 14px; }
 
 .sd-avatar {
     width: 32px;
     height: 32px;
-    background: var(--accent);
-    color: var(--ink);
+    border-radius: 50%;
+    background: var(--moutarde);
+    color: var(--cafe);
     display: flex;
     align-items: center;
     justify-content: center;
     font: 700 11px var(--mono);
     letter-spacing: .04em;
-    border: 1px solid rgba(255, 203, 16,.5);
     flex-shrink: 0;
 }
-
 .sd-user__name {
     display: block;
-    font-size: 12px;
-    font-weight: 600;
-    color: var(--bg);
+    font-size: 13px;
+    font-weight: 700;
+    line-height: 1.2;
+    color: var(--papier);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
 }
-
 .sd-user__role {
     display: block;
-    font: 600 9px var(--mono);
+    margin-top: 2px;
+    font: 400 9px var(--mono);
     letter-spacing: .08em;
     text-transform: uppercase;
-    color: rgba(242,239,230,.4);
-    margin-top: 1px;
+    color: var(--moutarde);
 }
-
 .sd-logout {
     margin-left: auto;
     display: flex;
     align-items: center;
-    color: rgba(242,239,230,.35);
+    padding: 6px;
+    border-radius: 50%;
+    color: var(--papier);
     text-decoration: none;
-    transition: color var(--transition-fast);
     flex-shrink: 0;
+    transition: background var(--transition-fast), color var(--transition-fast);
 }
+.sd-logout:hover { background: var(--papier); color: var(--cafe); }
 
-.sd-logout:hover { color: var(--accent-2); }
-
-/* ══ Zone principale admin ═══════════════════════════════════════════════════
- * Mêmes règles que base_dashboard mais avec les classes historiques .app-main
- * pour ne pas casser les templates enfants admin existants.
+/* ══ Zone principale ═════════════════════════════════════════════════════════
+ * Classes historiques .app-main / .topbar / .app-content conservées : les
+ * gabarits enfants (et l'Espace projets, projects.css) s'appuient dessus.
  */
 .app-main {
-    margin-left: 220px; /* offset = largeur sidebar */
+    /* Décalage = largeur de la tuile + sa marge gauche. La marge de droite de la
+       tuile est fournie par le padding de .topbar et .app-content (28 px). */
+    margin-left: calc(var(--ak-side-w) + var(--ak-side-gap));
     flex: 1;
+    min-width: 0;       /* un tableau large défile dans son cadre au lieu d'élargir la page */
     display: flex;
     flex-direction: column;
     min-height: 100vh;
-    background: var(--bg);
+    background: var(--papier);
 }
 
-/* Topbar admin — identique à .sd-topbar pour cohérence visuelle */
+/* Barre du haut : le titre de la page (seul <h1>) + les actions globales. */
 .topbar {
-    height: 56px;
-    background: var(--bg);
-    border-bottom: 1px solid var(--ink);
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 0 28px;
     position: sticky;
     top: 0;
     z-index: 50;
+    min-height: 64px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 28px;
+    background: var(--papier);
+    border-bottom: 1.5px solid var(--cafe);
     flex-shrink: 0;
 }
 
-/* Titre de la page courante */
+/* Titre de la page courante : capitales ExtraBold serrées, comme les titres du kit. */
 .topbar__title {
+    margin: 0;
+    min-width: 0;
     font-family: var(--display);
-    font-size: 16px;
-    font-weight: 400;
-    color: var(--ink);
-    letter-spacing: -.01em;
+    font-weight: 800;
+    font-size: clamp(18px, 2vw, 26px);
+    line-height: 1;
+    letter-spacing: -.03em;
+    text-transform: uppercase;
+    color: var(--cafe);
+    overflow-wrap: anywhere;   /* un titre long (nom de formation) passe à la ligne au lieu de déborder */
 }
+.topbar__side { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
 
-/* Lien discret dans la topbar (ex : "Voir la vitrine") */
-.topbar__link {
-    font-family: var(--mono);
-    font-size: 11px;
-    color: var(--ink-mute);
-    text-decoration: none;
-    letter-spacing: .04em;
-    transition: color var(--transition-fast);
+/* Bouton « Menu » : affiché seulement sous 900 px (voir plus bas). */
+.topbar__menu { display: none; }
+
+/* Voile derrière le panneau mobile. Couleur Café translucide (pas de noir pur). */
+.sd-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 199;
+    background: color-mix(in srgb, var(--cafe) 60%, transparent);
 }
+.sd-overlay.is-visible { display: block; }
 
-.topbar__link:hover { color: var(--ink); }
-
-/* Zone de contenu */
+/* Zone de contenu. Corps 15 px : un cran sous le site public (17 px), l'admin
+   affiche beaucoup d'informations par écran. */
 .app-content {
-    padding: 28px;
     flex: 1;
+    padding: 28px;
+    font-family: var(--body);
+    font-size: 15px;
 }
 
-/* Flash messages — Street (bordure ink, aucun arrondi) */
+/* Messages flash — statuts du kit :
+   succès = Sauge + Marine, attente/avertissement = Moutarde + Café,
+   erreur = Piment + Papier, information = Lavande + Prune. */
 .flash {
-    padding: 12px 16px;
-    border: 1px solid var(--ink);
+    padding: 12px 18px;
+    border: 0;
+    border-radius: var(--radius-md);
     margin-bottom: 16px;
-    font-size: 13px;
+    font-size: 14px;
     font-weight: 500;
 }
+.flash--success { background: var(--sauge);    color: var(--marine); }
+.flash--error   { background: var(--piment);   color: var(--papier); }
+.flash--info    { background: var(--lavande);  color: var(--prune); }
+/* warning : erreurs non bloquantes (ex : Stripe partiel) */
+.flash--warning { background: var(--moutarde); color: var(--cafe); }
+/* danger : alias de error pour les messages bloquants (URL vidéo invalide) */
+.flash--danger  { background: var(--piment);   color: var(--papier); }
 
-.flash--success { background: #d4edda; color: #155724; }
-.flash--error   { background: #f8d7da; color: #721c24; }
-.flash--info    { background: #d1ecf1; color: #0c5460; }
-/* warning : fond jaune pâle (erreurs non-bloquantes, ex : Stripe partiel) */
-.flash--warning { background: #fff3cd; color: #856404; }
-/* danger  : alias de error pour les messages bloquants à fort impact (URL vidéo invalide) */
-.flash--danger  { background: #f8d7da; color: #721c24; }
+/* ── Rayons par défaut du kit dans tout le back-office ──────────────────────
+ * Beaucoup d'écrans admin posent leurs boutons et champs avec des styles
+ * « en ligne ». :where() a une spécificité nulle : n'importe quelle règle de
+ * page (classe, style en ligne) reste prioritaire sur ces valeurs par défaut.
+ */
+:where(.app-content) :where(button, input[type="submit"], input[type="button"]) { border-radius: var(--radius-full); }
+:where(.app-content) :where(input:not([type="checkbox"]):not([type="radio"]):not([type="submit"]):not([type="button"]):not([type="color"]):not([type="range"]), select, textarea) { border-radius: var(--radius-sm); }
+:where(.app-content) :where(code, kbd) { border-radius: 6px; }
 
-/* ── Responsive admin (< 900px) ─────────────────────────────────────────── */
+
+/* ══════════════════════════════════════════════════════════════════════════
+   BRIQUES ADMIN (.ak-*) — partagées par les écrans du back-office
+   --------------------------------------------------------------------------
+   Le kit public (bazaart-kit.css) fournit les pilules, les tuiles et les
+   lignes d'index. Il manque à l'admin quelques briques « outil » : on les
+   écrit ici (et pas dans le kit, qui est partagé avec le site public).
+   Préfixe .ak- (admin kit) pour ne jamais entrer en conflit avec les classes
+   .adm-*, .adc-*, .ss-*… propres à chaque écran.
+   ══════════════════════════════════════════════════════════════════════════ */
+
+/* ── En-tête de page : titre du kit à gauche, compteur / actions à droite ── */
+.ak-head {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px 24px;
+    margin: 0 0 18px;
+}
+/* Dans l'admin le titre du kit est un cran plus petit que sur le site public
+   (il ne doit pas pousser le tableau hors du premier écran). */
+.ak-head .kit-title { font-size: clamp(26px, 3vw, 42px); }
+.ak-head__lead { max-width: 62ch; margin: 8px 0 0; font-size: 15px; line-height: 1.4; color: var(--ink-mute); }
+.ak-head__side { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+
+/* Fil de retour (« ← Tableau de bord ») : étiquette mono discrète. */
+.ak-back {
+    display: inline-block;
+    margin: 0 0 14px;
+    font: 400 11px/1.3 var(--mono);
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    color: var(--ink-mute);
+    text-decoration: none;
+}
+.ak-back:hover { color: var(--cafe); text-decoration: underline; }
+
+/* ── Pilules propres à l'admin ────────────────────────────────────────────
+   .pill--sauge : action positive (publier, activer). Le kit n'a que
+   Moutarde et Piment ; Sauge = « ok / publié » dans le code couleur des statuts. */
+.pill--sauge { background: var(--sauge); border-color: var(--sauge); color: var(--marine); }
+/* Bouton désactivé : on l'estompe et on retire la main. */
+.pill:disabled, .pill[disabled] { opacity: .45; cursor: not-allowed; }
+/* « Refuser » : pilule en contour qui vire au Piment au survol (le refus reste
+   discret tant qu'on ne le vise pas, puis s'annonce clairement). */
+a.ak-btn-reject:hover, button.ak-btn-reject:hover { background: var(--piment); border-color: var(--piment); color: var(--papier); }
+/* Lien dans un texte de l'admin : souligné, encre Café (pas de bleu navigateur). */
+.ak-link { color: var(--cafe); text-decoration: underline; text-underline-offset: 2px; overflow-wrap: anywhere; }
+.ak-link:hover { color: var(--piment); }
+/* Une pilule-bouton dans un tableau : un peu plus compacte. */
+.pill--sm { padding: 4px 9px; font-size: 10px; }
+
+/* ── Statuts : toujours le même code couleur ──────────────────────────────
+   Sauge = ok / publié / actif · Moutarde = en attente · Piment = refusé /
+   erreur · contour = neutre (brouillon, archivé, inactif). */
+.ak-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 9px;
+    border: 1px solid var(--cafe);
+    border-radius: var(--radius-full);
+    background: transparent;
+    color: var(--cafe);
+    font: 700 10px/1.3 var(--mono);
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    white-space: nowrap;
+}
+.ak-status--ok   { background: var(--sauge);    border-color: var(--sauge);    color: var(--marine); }
+.ak-status--wait { background: var(--moutarde); border-color: var(--moutarde); color: var(--cafe); }
+.ak-status--ko   { background: var(--piment);   border-color: var(--piment);   color: var(--papier); }
+.ak-status--off  { border-color: var(--ink-mute); color: var(--ink-mute); }
+
+/* ── Tableau « façon index » ──────────────────────────────────────────────
+   Quand il y a beaucoup de colonnes on garde un vrai <table> (accessibilité,
+   alignement), mais habillé comme les lignes d'index du kit : filets Café
+   1,5 px, en-têtes en mono capitales, aucun fond de cellule, aucune ombre.
+   .ak-table-wrap fait défiler le tableau à l'horizontale sur petit écran :
+   c'est le tableau qui défile, jamais la page. */
+.ak-table-wrap {
+    overflow-x: auto;
+    border-top: 1.5px solid var(--cafe);
+    -webkit-overflow-scrolling: touch;
+}
+.ak-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 14px;
+    line-height: 1.35;
+    color: var(--cafe);
+}
+.ak-table th {
+    padding: 10px 16px 10px 0;
+    border-bottom: 1.5px solid var(--cafe);
+    background: transparent;
+    color: var(--cafe);
+    font: 400 11px/1.3 var(--mono);
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    text-align: left;
+    white-space: nowrap;
+}
+.ak-table td {
+    padding: 12px 16px 12px 0;
+    border-bottom: 1.5px solid var(--cafe);
+    background: transparent;
+    vertical-align: middle;
+}
+.ak-table th:last-child, .ak-table td:last-child { padding-right: 0; }
+/* Survol : la ligne se teinte en Papier soutenu, comme a.index-row:hover. */
+.ak-table tbody tr:hover > td { background: var(--papier-2); }
+/* Titre de ligne : gras capitales du kit (cf. .index-row__title), en plus petit. */
+.ak-table__title {
+    font-family: var(--display);
+    font-weight: 800;
+    font-size: 15px;
+    line-height: 1.12;
+    letter-spacing: -.01em;
+    text-transform: uppercase;
+}
+/* Donnée secondaire (identifiant, date, slug) : étiquette mono. */
+.ak-table__mono {
+    font: 400 11px/1.3 var(--mono);
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    white-space: nowrap;
+}
+/* Cellule d'actions : les pilules se rangent sur une ligne, puis passent à la ligne. */
+.ak-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+/* Dans un tableau, les actions restent sur UNE ligne (lignes basses = plus de
+   lignes par écran) ; la largeur manquante est absorbée par le défilement du cadre. */
+.ak-table .ak-actions { flex-wrap: nowrap; }
+.ak-actions form { display: inline-flex; margin: 0; }
+
+/* ── Panneau : tuile en contour pour les sections de formulaire ───────────
+   Même idée que .tile--outline du kit (filet Café, coins 22 px), sans la
+   hauteur minimale d'une tuile de bento. */
+.ak-panel {
+    border: 1px solid var(--cafe);
+    border-radius: var(--radius-lg);
+    background: transparent;
+    padding: 20px 22px;
+}
+.ak-panel__title {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin: 0 0 16px;
+    padding-bottom: 10px;
+    border-bottom: 1.5px solid var(--cafe);
+    font: 400 11px/1.3 var(--mono);
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    color: var(--cafe);
+}
+
+/* ── Champs de formulaire ─────────────────────────────────────────────────
+   Étiquette en mono capitales au-dessus du champ ; champ à coins de 10 px,
+   filet Café, fond Papier (pas de blanc pur) ; focus = filet Piment (kit). */
+.ak-label {
+    display: block;
+    margin-bottom: 6px;
+    font: 400 11px/1.3 var(--mono);
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    color: var(--cafe);
+}
+.ak-input {
+    width: 100%;
+    min-height: 42px;
+    padding: 9px 14px;
+    border: 1px solid var(--cafe);
+    border-radius: var(--radius-sm);
+    background: var(--papier);
+    color: var(--cafe);
+    font-family: var(--body);
+    font-size: 15px;
+    line-height: 1.4;
+    outline: none;
+    box-sizing: border-box;
+}
+.ak-input:focus { border-color: var(--piment); box-shadow: inset 0 0 0 1px var(--piment); }
+.ak-input::placeholder { color: var(--ink-mute); opacity: .7; }
+.ak-hint { margin: 6px 0 0; font-size: 13px; line-height: 1.4; color: var(--ink-mute); }
+
+/* ── État vide : une tuile en contour, message centré ─────────────────── */
+.ak-empty {
+    padding: 40px 22px;
+    border: 1px solid var(--cafe);
+    border-radius: var(--radius-lg);
+    text-align: center;
+    font: 400 12px/1.6 var(--mono);
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    color: var(--ink-mute);
+}
+
+/* ── Titre de section dans une page (« En attente (3) », « Traitées (12) ») ──
+   Un petit titre du kit, souligné par rien : c'est la liste qui suit qui porte
+   le filet. À droite, un compteur ou une action en pilule. */
+.ak-section {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px 16px;
+    margin: 32px 0 14px;
+}
+.ak-section:first-child { margin-top: 0; }
+
+/* ── Dossier à examiner : une tuile en contour en trois étages ────────────
+   (versements créateurs, propositions de formation…)
+   tête  = qui / quoi + pilule de statut ;
+   corps = les informations à vérifier ;
+   pied  = la décision (note + boutons), séparée par un filet Café.
+   overflow:hidden : les filets internes s'arrêtent net sur les coins arrondis. */
+.ak-card {
+    margin: 0 0 16px;
+    border: 1px solid var(--cafe);
+    border-radius: var(--radius-lg);
+    background: transparent;
+    overflow: hidden;
+}
+.ak-card__head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px 16px;
+    padding: 16px 22px;
+    border-bottom: 1.5px solid var(--cafe);
+}
+/* Nom du dossier : gras capitales du kit (comme un titre de ligne d'index). */
+.ak-card__title {
+    margin: 0;
+    font-family: var(--display);
+    font-weight: 800;
+    font-size: clamp(17px, 1.6vw, 21px);
+    line-height: 1.08;
+    letter-spacing: -.02em;
+    text-transform: uppercase;
+    overflow-wrap: anywhere;
+}
+.ak-card__body { padding: 18px 22px; }
+.ak-card__foot { padding: 16px 22px 18px; border-top: 1.5px solid var(--cafe); background: var(--papier-2); }
+
+/* Méta d'un dossier (e-mail, date, auteur) : étiquette mono discrète.
+   overflow-wrap : une adresse e-mail longue passe à la ligne sur téléphone. */
+.ak-meta {
+    font: 400 11px/1.5 var(--mono);
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    color: var(--ink-mute);
+    overflow-wrap: anywhere;
+}
+
+/* ── Fiche « étiquette : valeur » ─────────────────────────────────────────
+   Grille de paires : l'étiquette en mono capitales, la valeur dessous.
+   Deux colonnes par défaut ; .ak-fields--1 pour des textes longs. */
+.ak-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 28px; margin: 0; }
+.ak-fields--1 { grid-template-columns: minmax(0, 1fr); }
+.ak-fields__wide { grid-column: 1 / -1; }
+.ak-fields dt, .ak-fields__label {
+    margin: 0 0 4px;
+    font: 400 10px/1.3 var(--mono);
+    letter-spacing: .1em;
+    text-transform: uppercase;
+    color: var(--ink-mute);
+}
+.ak-fields dd, .ak-fields__value { margin: 0; font-size: 15px; line-height: 1.5; color: var(--cafe); overflow-wrap: anywhere; }
+
+/* ── Liste « façon index » sans tableau ───────────────────────────────────
+   Pour un historique où chaque ligne est une phrase (statut, nom, méta…) :
+   les éléments se suivent et passent à la ligne d'eux-mêmes, un filet Café
+   1,5 px entre chaque ligne, comme .index-list du kit. */
+.ak-rows { list-style: none; margin: 0; padding: 0; border-top: 1.5px solid var(--cafe); }
+.ak-row {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px 12px;
+    padding: 12px 0;
+    border-bottom: 1.5px solid var(--cafe);
+    font-size: 14px;
+}
+.ak-row__title { font-family: var(--display); font-weight: 800; font-size: 15px; line-height: 1.12; letter-spacing: -.01em; text-transform: uppercase; }
+.ak-row__end { margin-left: auto; }
+
+/* ── Responsive admin (< 900 px) ────────────────────────────────────────────
+   La tuile latérale sort de l'écran et devient un panneau : le bouton « Menu »
+   de la barre du haut l'ouvre (classe .is-open posée par le script). */
 @media (max-width: 900px) {
     .app-main  { margin-left: 0; }
-    .sd-side   { transform: translateX(-100%); }
+    .sd-side   { width: min(300px, calc(100vw - 24px)); transform: translateX(calc(-100% - 24px)); visibility: hidden; }
+    .sd-side.is-open { transform: none; visibility: visible; }
+    .topbar { min-height: 56px; padding: 8px 16px; }
+    .topbar__menu { display: inline-flex; }
+    .topbar__vitrine { display: none; }   /* le lien « Vitrine publique » est déjà dans le menu */
+    .app-content { padding: 16px; }
+    /* Menu ouvert : la barre du haut passe AU-DESSUS du voile (z-index 199),
+       sinon le bouton « Fermer » qu'elle contient est recouvert par le voile et
+       n'est plus cliquable. Elle reste SOUS le panneau (200) ; le script décale
+       le haut du panneau sous la barre pour que ni le titre ni « Fermer » ne
+       soient masqués (variable --ak-menu-top). */
+    .app-layout.is-menu-open .topbar { z-index: 199; }
+    .app-layout.is-menu-open .sd-overlay { z-index: 198; }
+    .app-layout.is-menu-open .sd-side { top: var(--ak-menu-top, var(--ak-side-gap)); }
+    /* Fiches et dossiers : une seule colonne, marges resserrées. */
+    .ak-fields { grid-template-columns: minmax(0, 1fr); }
+    .ak-card__head, .ak-card__body, .ak-card__foot { padding-inline: 16px; }
+    .ak-panel { padding: 16px; }
+    /* Un tableau large défile dans son cadre : on le DIT (sinon rien n'indique que
+       le statut et les actions sont plus à droite). L'étiquette reste collée à
+       gauche pendant le défilement (position: sticky). */
+    .ak-table-wrap::before {
+        content: "← Fais défiler le tableau →";
+        position: sticky;
+        left: 0;
+        display: block;
+        width: max-content;
+        padding: 8px 0 2px;
+        font: 400 10px/1.3 var(--mono);
+        letter-spacing: .08em;
+        text-transform: uppercase;
+        color: var(--ink-mute);
+    }
 }
+@media (prefers-reduced-motion: reduce) { .sd-side { transition: none; } }
 
 </style>
 {% endblock %}
@@ -355,7 +715,7 @@
 {% block body %}
 <div class="app-layout">
 
-    {# ── SIDEBAR ADMIN — thème Street V3 ──────────────────────────────────── #}
+    {# ── SIDEBAR ADMIN ──────────────────────────────────── #}
     {#
         Sidebar refontée avec les classes .sd-* (identiques aux dashboards artiste/structure).
         Les anciens styles --admin-* ont été supprimés.
@@ -378,7 +738,8 @@
           path() avec un paramètre non déclaré dans la route génère une erreur Symfony.
           → Corrigé : path('app_admin_resources_all') sans paramètre.
     #}
-    <aside class="sd-side" aria-label="Navigation admin">
+    {# id="admin-sidebar" : cible du bouton « Menu » mobile (aria-controls + script). #}
+    <aside class="sd-side" id="admin-sidebar" aria-label="Navigation admin">
 
         {# ── Logo + badge ADMIN ── #}
         <div class="sd-logo">
@@ -391,9 +752,8 @@
                 <span class="sd-wordmark">BazaArt</span>
             </a>
             {#
-                Pill "ADMIN" — variante sable (.sd-role-pill--admin).
-                Fond --bg (sable) sur fond --ink (noir) pour se distinguer des
-                variantes artiste (lime) et structure (orange).
+                Pilule « ADMIN » — variante Papier (.sd-role-pill--admin) sur la
+                tuile Café, pour se distinguer de la pilule Moutarde des membres.
             #}
             <span class="sd-role-pill sd-role-pill--admin">Admin</span>
         </div>
@@ -527,7 +887,7 @@
                 {#
                     Badge "ressources en attente" : appelle admin_badge_resources_pending()
                     definie dans AdminBadgeExtension. Affiche uniquement si > 0.
-                    Couleur orange (--accent-2) pour signaler une action requise.
+                    Couleur Piment (--accent-2) pour signaler une action requise.
                 #}
                 {% set _rp = admin_badge_resources_pending() %}
                 {% if _rp > 0 %}
@@ -627,10 +987,12 @@
 
             {#
                 Formations — module Formation V1.
-                Actif pour toutes les routes "app_admin_course_*".
+                Actif pour toutes les routes "app_admin_course_*", SAUF celles des
+                propositions ("app_admin_course_proposal_*") qui ont leur propre lien
+                plus bas : sinon deux pilules du menu s'allumaient en même temps.
             #}
             <a href="{{ path('app_admin_course_index') }}"
-               class="sd-link {{ app.request.attributes.get('_route') starts with 'app_admin_course' ? 'sd-link--active' : '' }}">
+               class="sd-link {{ app.request.attributes.get('_route') starts with 'app_admin_course' and not (app.request.attributes.get('_route') starts with 'app_admin_course_proposal') ? 'sd-link--active' : '' }}">
                 {# Icône mortier (enseignement) #}
                 <svg class="sd-icon" viewBox="0 0 24 24" aria-hidden="true">
                     <path d="M22 10v6M2 10l10-5 10 5-10 5z"/>
@@ -660,7 +1022,7 @@
                 {#
                     Badge "propositions en attente" — appelle admin_badge_proposals_pending()
                     definie dans AdminBadgeExtension. Affiche uniquement si > 0.
-                    Couleur lime (--accent) : moins urgent que validation/structures,
+                    Couleur Moutarde (--accent) : moins urgent que validation/structures,
                     mais merite l'attention de l'admin.
                 #}
                 {% set _pp = admin_badge_proposals_pending() %}
@@ -695,11 +1057,11 @@
                     <circle cx="11" cy="11" r="7"/>
                     <path d="m20 20-3.5-3.5"/>
                 </svg>
-                Opportunites scrapees
+                Opportunités scrapées
                 {#
                     Badge "a verifier" — appelle admin_badge_scraped_pending()
                     definie dans AdminBadgeExtension. Affiche uniquement si > 0.
-                    Orange (--accent-2) : action requise de l'admin.
+                    Piment (--accent-2) : action requise de l'admin.
                 #}
                 {% set _scp = admin_badge_scraped_pending() %}
                 {% if _scp > 0 %}
@@ -742,6 +1104,16 @@
         {# ── Section : Système ── #}
         <div class="sd-section">Système</div>
         <nav class="sd-nav" aria-label="Système">
+
+            {# Couleur des catégories du forum (une couleur du kit par catégorie). #}
+            <a href="{{ path('app_admin_forum_categories') }}"
+               class="sd-link {{ app.request.attributes.get('_route') starts with 'app_admin_forum_categories' ? 'sd-link--active' : '' }}">
+                {# Icône bulle de discussion #}
+                <svg class="sd-icon" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+                </svg>
+                Couleurs du forum
+            </a>
 
             {#
                 Paramètres applicatifs (clé API Anthropic, scraping activé, etc.)
@@ -793,11 +1165,12 @@
                 {#
                     Initiales : 2 premiers caractères de la partie locale de l'email.
                     |e pour protection XSS.
-                    Avatar orange (--accent-2) pour distinguer l'admin des artistes (vert).
+                    Avatar Piment, texte Papier, pour distinguer l'admin des membres
+                    (avatar Moutarde). Style en ligne conservé : il surcharge .sd-avatar.
                 #}
                 {% set adminInitials = app.user.email|split('@')|first|slice(0,2)|upper %}
                 <div class="sd-avatar"
-                     style="background: var(--accent-2); border-color: var(--accent-2);"
+                     style="background: var(--piment); color: var(--papier);"
                      aria-hidden="true">
                     {{ adminInitials|e }}
                 </div>
@@ -824,12 +1197,27 @@
     {# ── ZONE PRINCIPALE ───────────────────────────────────────────────────── #}
     <div class="app-main">
 
-        {# Topbar #}
+        {#
+            Barre du haut : le titre de la page (seul <h1>) en capitales ExtraBold.
+            À droite : le bouton « Menu » (visible sous 900 px seulement) et le lien
+            vers la vitrine, tous deux en pilules du kit.
+        #}
         <div class="topbar">
             <h1 class="topbar__title">{% block page_title %}{% endblock %}</h1>
-            <a href="{{ path('app_home') }}" class="topbar__link" target="_blank">
-                ↗ Voir la vitrine
-            </a>
+            <div class="topbar__side">
+                <a href="{{ path('app_home') }}" class="pill topbar__vitrine" target="_blank" rel="noopener">
+                    ↗ Voir la vitrine
+                </a>
+                {#
+                    Bouton « Menu » (mobile) : ouvre la barre latérale en panneau.
+                    aria-expanded est tenu à jour par le script en bas de page,
+                    aria-controls désigne le panneau pour les lecteurs d'écran.
+                #}
+                <button type="button" class="pill pill--solid topbar__menu" id="admin-menu-toggle"
+                        aria-controls="admin-sidebar" aria-expanded="false">
+                    Menu
+                </button>
+            </div>
         </div>
 
         {# Contenu #}
@@ -862,5 +1250,67 @@
         </div>
     </div>
 
+    {# Voile cliquable derrière le panneau mobile (un clic dessus referme le menu). #}
+    <div class="sd-overlay" id="admin-menu-overlay" aria-hidden="true"></div>
+
 </div>
+
+{#
+    Menu mobile de l'admin (< 900 px).
+    Sur ordinateur la barre latérale est toujours visible : ce script ne fait rien
+    de visible (le bouton « Menu » est masqué en CSS). Sur petit écran, la barre
+    est hors champ ; le bouton lui ajoute la classe .is-open pour la faire glisser.
+    Script en ligne dans le bloc body (et pas dans le bloc javascripts) pour qu'il
+    fonctionne même si un gabarit enfant surcharge javascripts sans appeler parent().
+#}
+<script>
+(function () {
+    var toggle  = document.getElementById('admin-menu-toggle');
+    var sidebar = document.getElementById('admin-sidebar');
+    var overlay = document.getElementById('admin-menu-overlay');
+    if (!toggle || !sidebar || !overlay) { return; }
+
+    // Le menu admin est plus haut que la plupart des écrans : la tuile défile en
+    // interne. Si le lien de la page courante est hors champ (ex. « Paramètres »,
+    // tout en bas), on fait défiler la TUILE (pas la page) pour le montrer.
+    var active = sidebar.querySelector('.sd-link--active');
+    if (active) {
+        var top = active.offsetTop, bottom = top + active.offsetHeight;
+        if (bottom > sidebar.scrollTop + sidebar.clientHeight - 70 || top < sidebar.scrollTop) {
+            sidebar.scrollTop = Math.max(0, top - sidebar.clientHeight / 2);
+        }
+    }
+
+    // Ouvre ou ferme le panneau, et tient aria-expanded à jour pour les lecteurs d'écran.
+    var layout = sidebar.closest('.app-layout');
+    var topbar = toggle.closest('.topbar');
+    function setOpen(open) {
+        // .is-menu-open sur le layout : la CSS remonte la barre du haut au-dessus
+        // du voile (sinon « Fermer » serait sous le voile, donc incliquable).
+        if (layout) { layout.classList.toggle('is-menu-open', open); }
+        // Le panneau commence juste SOUS la barre du haut (dont la hauteur varie
+        // quand le titre passe sur deux lignes) : on mesure au moment d'ouvrir.
+        if (open && layout && topbar) {
+            layout.style.setProperty('--ak-menu-top', Math.max(12, Math.round(topbar.getBoundingClientRect().bottom) + 8) + 'px');
+        }
+        sidebar.classList.toggle('is-open', open);
+        overlay.classList.toggle('is-visible', open);
+        toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+        toggle.textContent = open ? 'Fermer' : 'Menu';
+    }
+
+    toggle.addEventListener('click', function () {
+        setOpen(!sidebar.classList.contains('is-open'));
+    });
+    // Un clic sur le voile referme le menu.
+    overlay.addEventListener('click', function () { setOpen(false); });
+    // Échap referme aussi, et rend le focus au bouton (navigation clavier).
+    document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape' && sidebar.classList.contains('is-open')) {
+            setOpen(false);
+            toggle.focus();
+        }
+    });
+})();
+</script>
 {% endblock %}

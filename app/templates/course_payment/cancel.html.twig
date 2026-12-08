@@ -16,75 +16,33 @@
  #
  # En V1 : page d'annulation générique avec lien vers le catalogue.
  #
- # Design : page centrée max-width 640px, paddingTop 80px, thème Street.
- # Symbole ✕ en couleur var(--ink-mute) — neutre, pas alarmant.
+ # Design : kit du site — une tuile EN CONTOUR (pas d'aplat de couleur) : c'est
+ # neutre, pas alarmant. L'utilisateur a simplement changé d'avis.
  #}
 
-{% block page_title %}Paiement annule{% endblock %}
-
-{#
-    ── H1 unique : topbar comme titre principal ───────────────────────────────
-    Cette page n'a pas de hero photo ni de <h1> dans son contenu.
-    On surcharge topbar_element pour que la topbar soit un <h1> (WCAG 1.3.1 / SEO).
-#}
-{% block topbar_element %}<h1 class="topbar__title">Paiement annulé</h1>{% endblock %}
+{% block page_title %}Paiement annulé{% endblock %}
 
 {% block stylesheets %}
     {{ parent() }}
     <style>
     /*
-     * Préfixe CSS : .cpc- (course-payment-cancel)
-     * Structure similaire à subscription/cancel.html.twig.
+     * Préfixe CSS : .cpc- — page de confirmation, kit du site.
+     * Une seule TUILE centrée (640 px max) : étiquette mono, titre en capitales
+     * avec un mot en italique, pastille à texte inclinée, puis les actions en pilules.
+     * Les quatre pages de retour de paiement (formation / abonnement, réussi /
+     * annulé) partagent volontairement cette même structure.
      */
-
-    /* ── Conteneur centré ─────────────────────────────────────────────────── */
-    .cpc-container {
-        max-width: 640px;
-        margin: 0 auto;
-        padding-top: 80px;
-        padding-bottom: 80px;
-        text-align: center;
-    }
-
-    /*
-     * Symbole d'annulation — 80px, couleur ink-mute (gris).
-     * Intentionnellement plus petit et moins vif que le ✓ de succès.
-     * Neutre plutôt qu'alarmant : l'utilisateur a juste changé d'avis.
-     */
-    .cpc-cross {
-        font-family: var(--display, 'Archivo Black', sans-serif);
-        font-size: 80px;
-        line-height: 1;
-        color: var(--ink-mute, #555);
-        display: block;
-        margin-bottom: 24px;
-    }
-
-    /* ── Titre principal ──────────────────────────────────────────────────── */
-    .cpc-title {
-        font-family: var(--display, 'Archivo Black', sans-serif);
-        font-size: 48px;
-        line-height: 0.92;
-        text-transform: uppercase;
-        color: var(--ink);
-        margin: 0 0 24px 0;
-    }
-
-    /* ── Texte rassurant ──────────────────────────────────────────────────── */
-    .cpc-text {
-        font-size: 16px;
-        line-height: 1.6;
-        color: var(--ink);
-        margin-bottom: 40px;
-    }
-
-    /* ── Groupe de boutons ────────────────────────────────────────────────── */
-    .cpc-actions {
-        display: flex;
-        gap: 16px;
-        justify-content: center;
-        flex-wrap: wrap;
-    }
+    .cpc-container { max-width: 640px; margin: 0 auto; padding: 40px 0 56px; }
+    .cpc-tile { min-height: 0; padding: 26px 28px 28px; gap: 16px; overflow: visible; }
+    /* La pastille dépasse du coin haut-droit de la tuile, comme un sticker collé. */
+    .cpc-tile .sticker { top: -18px; right: 18px; bottom: auto; --sticker-size: 76px; }
+    /* hyphens:manual : pas de césure automatique au milieu d'un mot du titre. */
+    .cpc-title { margin: 26px 0 4px; font-size: clamp(36px, 6vw, 60px); hyphens: manual; -webkit-hyphens: manual; }
+    .cpc-tile .tile__label { padding-right: 90px; }   /* place de la pastille */
+    .cpc-text { font-size: 17px; line-height: 1.45; margin: 0; max-width: 44ch; }
+    .cpc-note { margin: 0; max-width: 60ch; opacity: .85; }
+    .cpc-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+    @media (max-width: 767px) { .cpc-container { padding: 28px 0 40px; } .cpc-tile { padding: 22px 20px 24px; } }
     </style>
 {% endblock %}
 
@@ -92,35 +50,30 @@
 
 <div class="cpc-container">
 
-    {#
-     # Symbole ✕ — signale l'annulation de façon neutre.
-     # aria-hidden="true" : le titre porte l'information pour les lecteurs d'écran.
-     #}
-    <span class="cpc-cross" aria-hidden="true">&#10005;</span>
+    <section class="tile tile--outline cpc-tile">
 
-    {# Titre d'annulation — uppercase Archivo Black 48px #}
-    <h2 class="cpc-title">PAIEMENT ANNULE.</h2>
+        <p class="tile__label"><span>Formations · Paiement</span></p>
 
-    {#
-     # En V1 : message générique car le titre de la formation n'est pas disponible.
-     # En V2 : intégrer le titre via metadata Stripe + ?session_id= pour personnaliser.
-     #}
-    <p class="cpc-text">
-        Ton acces a la formation n'a pas ete active. Aucun paiement n'a ete effectue.
-    </p>
-
-    {# Deux CTA : retour au catalogue (principal) — tous deux en ghost (actions secondaires) #}
-    <div class="cpc-actions">
+        {# <h1> : titre principal de la page (l'ancienne barre de titre a été retirée). #}
+        <h1 class="kit-title cpc-title">Paiement <em>annulé</em></h1>
 
         {#
-         # On ne peut pas proposer "Retour à la formation" sans le slug.
-         # En attendant, on propose le catalogue formations comme point de repli.
+         # En V1 : message générique car le titre de la formation n'est pas disponible.
+         # En V2 : intégrer le titre via metadata Stripe + ?session_id= pour personnaliser.
          #}
-        <a href="{{ path('app_course_index') }}" class="btn btn-ghost">
-            Voir le catalogue
-        </a>
+        <p class="cpc-text">
+            Ton accès à la formation n'a pas été activé. Aucun paiement n'a été effectué.
+        </p>
 
-    </div>
+        <div class="cpc-actions">
+            {#
+             # On ne peut pas proposer "Retour à la formation" sans le slug.
+             # En attendant, on propose le catalogue formations comme point de repli.
+             #}
+            <a href="{{ path('app_course_index') }}" class="pill pill--lg">Voir le catalogue</a>
+        </div>
+
+    </section>
 
 </div>
 

@@ -246,7 +246,8 @@
         Object.assign(ghost.style, {
             position: 'fixed', zIndex: 1000, pointerEvents: 'none', margin: 0,
             width: rect.width + 'px', left: rect.left + 'px', top: rect.top + 'px',
-            transform: 'rotate(2deg)', boxShadow: '6px 6px 0 #0E0D0B', opacity: '.95',
+            // Pas d'ombre (règle du kit) : un contour Piment suffit à montrer la carte « en main ».
+            transform: 'rotate(2deg)', outline: '2px solid var(--piment)', outlineOffset: '2px', opacity: '.95',
         });
         document.body.appendChild(ghost);
         drag.ghost = ghost;

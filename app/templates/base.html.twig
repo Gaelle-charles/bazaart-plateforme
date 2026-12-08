@@ -25,38 +25,19 @@
     {# Favicon Bazaart (PNG 512x512 — affiché dans l'onglet du navigateur et les favoris).
        Placé dans public/images/ (asset statique servi par Nginx), pas dans uploads/
        qui est un volume Docker runtime en production. #}
+    <link rel="icon" type="image/svg+xml" href="{{ asset('images/favicon.svg') }}">
     <link rel="icon" type="image/png" href="{{ asset('images/favicon.png') }}">
     <link rel="apple-touch-icon" href="{{ asset('images/favicon.png') }}">
 
-    {# ── Polices self-hostées — thème Editorial Cream (vitrine publique) ───── #}
-    {#
-        POURQUOI rel="preload" ?
-        Le preload dit au navigateur : "charge ce fichier en priorité haute,
-        même avant d'avoir analysé le CSS". Sans preload, la police n'est
-        demandée qu'une fois que le CSS est parsé et la règle @font-face
-        atteinte — ce qui peut causer un Flash Of Invisible Text (FOIT)
-        ou Flash Of Unstyled Text (FOUT) perceptible.
+    {# ── Polices du kit média, auto-hébergées (RGPD : aucune requête vers Google) ──
+        rel="preload" : le navigateur charge la police en priorité, avant même d'avoir
+        lu le CSS → pas de titre qui « saute » d'une police à l'autre à l'affichage.
+        On ne précharge que les deux polices visibles tout de suite (titres + étiquettes).
+        crossorigin est OBLIGATOIRE pour une police, même hébergée chez nous. #}
+    <link rel="preload" href="{{ asset('fonts/bricolage-grotesque-var.woff2') }}" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="{{ asset('fonts/space-mono-400.woff2') }}" as="font" type="font/woff2" crossorigin>
 
-        On ne preload QUE les polices "above the fold" critiques :
-        - Fraunces 700 → titres hero et sections
-        - DM Sans 400  → corps de texte principal
-
-        Les graisses secondaires (300, 500, etc.) se chargent en fond.
-
-        crossorigin : OBLIGATOIRE même pour les polices en self-hosting.
-        Le navigateur charge les polices via une requête CORS anonyme
-        (fetch mode) — sans cet attribut, le preload est ignoré.
-
-        POLICES ANCIENNEMENT CHARGÉES VIA GOOGLE FONTS :
-        Playfair Display et Inter ont été remplacées par Fraunces et DM Sans
-        (thème Editorial Cream) ainsi que Archivo Black et Space Grotesk
-        (thème Street). Ces nouvelles polices sont auto-hébergées pour
-        conformité RGPD — aucune requête externe à Google.
-    #}
-    <link rel="preload" href="{{ asset('fonts/fraunces-700.woff2') }}" as="font" type="font/woff2" crossorigin>
-    <link rel="preload" href="{{ asset('fonts/dm-sans-400.woff2') }}" as="font" type="font/woff2" crossorigin>
-
-    {# ── Design tokens V2 ──────────────────────────────────────────────────── #}
+    {# ── Design tokens V3 « kit média » ──────────────────────────────────────────────────── #}
     {# Ce fichier doit être chargé EN PREMIER : il déclare toutes les          #}
     {# custom properties CSS (--color-*, --font-*, etc.) utilisées partout.    #}
     {# Ne jamais écrire de valeurs CSS "en dur" dans les templates Twig :      #}
@@ -68,33 +49,10 @@
     {# --body, --mono, --serif) référencent les noms de famille déclarés ici.   #}
     <link rel="stylesheet" href="{{ asset('css/fonts.css') }}">
 
-    {# ── Styles du footer global (chargé ici pour être disponible sur toutes les pages) ── #}
-    {# footer.css contient les règles .lp-footer* avec fond photo + overlay sombre.        #}
-    {# Il doit être chargé APRES fonts.css et design-tokens.css car il utilise leurs       #}
-    {# custom properties (--mono, --accent, --ink, --bg, etc.).                           #}
-    <link rel="stylesheet" href="{{ asset('css/footer.css') }}">
-
-    {# ── Animation des titres (title-reveal) — site-wide ─────────────────────────────── #}
-    {# title-reveal.css définit les classes CSS d'animation (.tr-block-wrap, .tr-block).   #}
-    {# Il doit être chargé APRES design-tokens.css et fonts.css car les animations        #}
-    {# utilisent les mêmes easing que le design system.                                   #}
-    {# Ce fichier est un NOUVEAU fichier (jamais mis en cache) — pas besoin de versionner #}
-    {# l'URL pour l'instant. Si un cache long-terme est ajouté en prod (Nginx expires),   #}
-    {# penser à ajouter un query param de version : title-reveal.css?v=1.                #}
-    {#                                                                                    #}
-    {# EXCLUSION back-office : base_admin.html.twig surcharge le bloc {% block navbar %}  #}
-    {# mais étend base.html.twig. Le CSS est donc chargé partout, mais le JS ne cible    #}
-    {# que les titres dans main/#main-content, ce qui exclut les pages admin par nature  #}
-    {# (leurs titres n'ont pas les classes listées dans SELECTORS du JS).                #}
-    <link rel="stylesheet" href="{{ asset('css/title-reveal.css') }}">
-
-    {# ── Hero photo pages publiques (partial _page_hero.html.twig) ────────────── #}
-    {# Styles du conteneur hero (image de fond, voile, titre, sous-titre).         #}
-    {# Chargé après design-tokens.css et fonts.css car il utilise var(--display),  #}
-    {# var(--mono), var(--ink), var(--bg) etc. Ce fichier n'est actif que sur     #}
-    {# les pages qui intègrent le partial (les autres pages ne l'utilisent pas).   #}
-    {# Si un cache long-terme Nginx est ajouté, versionner avec ?v=1.             #}
-    <link rel="stylesheet" href="{{ asset('css/page-hero.css') }}">
+    {# ── Le kit du site : les 6 briques (tuiles, pastilles, pilules, lignes d'index,
+          nom géant), la navigation en pilules et le pied de page. Chargé sur toutes
+          les pages, APRÈS les tokens et les polices dont il dépend. #}
+    <link rel="stylesheet" href="{{ asset('css/bazaart-kit.css') }}">
 
     {# ── Splash screen / preloader ────────────────────────────────────────────── #}
     {# preloader.css definit l'overlay comme invisible par defaut (opacity:0).    #}
@@ -105,84 +63,8 @@
     <link rel="stylesheet" href="{{ asset('css/preloader.css') }}">
 
     <style>
-        /* ══════════════════════════════════════════════════════════════════
-         * DESIGN SYSTEM — Variables CSS (tokens du design Figma)
-         * Ces variables centralisent toutes les couleurs et espacements.
-         * Pour modifier une couleur, tu changes juste la variable ici !
-         * ══════════════════════════════════════════════════════════════════ */
-        :root {
-            /* Couleurs principales */
-            --color-green:       #1c3a2f;   /* vert forêt — sidebar, titres */
-            --color-green-dark:  #2d4c40;   /* vert légèrement plus clair — séparateurs sidebar */
-            --color-green-mid:   #718f84;   /* vert muted — textes secondaires sidebar */
-            --color-green-light: #d4e6dc;   /* vert très clair — badges résidence */
-            --color-red:         #F62B1C;   /* rouge vif — CTA/boutons (ex-terracotta #c8503a) */
-            --color-red-light:   #fef0ec;   /* rouge très pâle — fond badges */
-            --color-orange:      #e8a87c;   /* orange doux — avatars */
-            --color-orange-light:#fef5ef;   /* orange très pâle — badge appel à projets */
-
-            /* Couleurs neutres */
-            --color-bg:          #f7f4ef;   /* beige chaud — fond global */
-            --color-white:       #ffffff;
-            --color-border:      #e2ddd6;   /* beige gris — bordures, séparateurs */
-            --color-input-bg:    #faf9f7;   /* blanc cassé — fond des champs */
-            --color-text:        #1a1a1a;   /* presque noir — texte principal */
-            --color-text-muted:  #6b6860;   /* gris chaud — texte secondaire */
-            --color-text-light:  #a9a6a0;   /* gris clair — texte placeholder/caption */
-            --color-text-green:  #718f84;   /* vert doux — texte footer */
-            --color-yellow:      #f0c040;   /* jaune ambre — liens admin sidebar */
-
-            /*
-             * Typographie — alignée sur le design system V2
-             *
-             * Ces tokens "compat" --font-heading / --font-body sont conservés
-             * pour ne pas casser les templates existants qui les utilisent.
-             * Ils sont mappés sur les nouvelles polices du design system V2 :
-             *   - Thème Street (app) : titres = Archivo Black, corps = Space Grotesk
-             *   - Thème Editorial (vitrine) : titres = Fraunces, corps = DM Sans
-             *
-             * À terme, migrer les usages de --font-heading → var(--display)
-             * et --font-body → var(--body) pour utiliser directement les tokens V2.
-             *
-             * POLICES SUPPRIMÉES : Playfair Display, Inter (ancienne identité V1)
-             * → elles n'étaient pas dans le design system V2 extrait du prototype.
-             */
-            --font-heading: 'Archivo Black', Impact, sans-serif; /* thème Street — titres display */
-            --font-body:    'Space Grotesk', system-ui, sans-serif; /* thème Street — corps de texte */
-
-            /*
-             * OMBRES — alignées sur design-tokens.css
-             *
-             * Thème Street (app) : pas d'ombre douce, les bordures 1px font
-             * le travail visuel (voir --card-border dans design-tokens.css).
-             * → var(--shadow-card) = none dans le thème Street.
-             *
-             * Thème Editorial (vitrine) : var(--shadow-card) est surchargé
-             * dans [data-theme="editorial"] avec une ombre douce réaliste.
-             * Ce bloc hérite donc automatiquement la bonne valeur selon le thème.
-             *
-             * ANCIENNE VALEUR SUPPRIMÉE : "0 2px 16px rgba(0,0,0,0.06)"
-             * Cette valeur surchargée ici entrait en collision avec les tokens V2
-             * et ignorait le système de thème. Elle est désormais gérée par
-             * design-tokens.css uniquement.
-             */
-            /* --shadow-card est défini dans design-tokens.css (valeur : none pour le thème Street). */
-            /* On ne le redéfinit pas ici pour éviter la référence circulaire var(--x, var(--x)). */
-
-            /*
-             * BORDER-RADIUS — alignés sur design-tokens.css
-             *
-             * Thème Street : design très carré, --radius-sm = 2px maximum.
-             * ANCIENNE VALEUR SUPPRIMÉE pour --radius-sm : 6px
-             * → 6px entrait en collision avec les 2px des tokens V2 Street.
-             * Le thème Editorial redéfinit ses propres rayons (8px, 14px, etc.)
-             * dans [data-theme="editorial"] dans design-tokens.css.
-             */
-            --radius-sm:  2px;   /* Street : petits éléments, bords presque francs */
-            --radius-md:  12px;  /* utilisé dans le layout vitrine / cartes */
-            --radius-lg:  16px;  /* grandes cartes */
-            --radius-full: 999px; /* éléments pilule (badges, avatars) */
-        }
+        /* Les variables de couleur, de police et de rayon vivent TOUTES dans
+           public/css/design-tokens.css (y compris les anciens noms --color-*). */
 
         /* ══════════════════════════════════════════════════════════════════
          * RESET & BASE
@@ -194,496 +76,39 @@
         }
 
         body {
-            font-family: var(--font-body);
-            background: var(--color-bg);
-            color: var(--color-text);
+            /* Fond Papier, encre Café, Bricolage 17 px : définis dans bazaart-kit.css. */
             min-height: 100vh;
-            font-size: 14px;
-            line-height: 1.5;
         }
 
-        /* ══════════════════════════════════════════════════════════════════
-         * COMPOSANTS RÉUTILISABLES
-         * ══════════════════════════════════════════════════════════════════ */
-
-        /* ── Boutons ── */
-        .btn {
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            padding: 0 20px;
-            height: 40px;
-            border-radius: var(--radius-sm);
-            font-family: var(--font-body);
-            font-size: 13px;
-            font-weight: 600;
-            cursor: pointer;
-            text-decoration: none;
-            border: none;
-            transition: opacity 0.15s;
-        }
-        .btn:hover { opacity: 0.88; }
-
-        /* Bouton principal — terracotta */
-        .btn-primary {
-            background: var(--color-red);
-            color: var(--color-white);
-        }
-
-        /* Bouton outline — contour noir */
-        .btn-outline {
-            background: var(--color-white);
-            color: var(--color-text);
-            border: 1.5px solid var(--color-text);
-        }
-
-        /* Bouton pleine largeur */
-        .btn-full { width: 100%; }
-
-        /* ── Carte ── */
-        .card {
-            background: var(--color-white);
-            border: 1px solid var(--color-border);
-            border-radius: var(--radius-md);
-            box-shadow: var(--shadow-card);
-        }
-
-        /* ── Champs de formulaire ── */
-        .form-label {
-            display: block;
-            font-size: 10px;
-            font-weight: 600;
-            color: var(--color-text-light);
-            letter-spacing: 0.05em;
-            text-transform: uppercase;
-            margin-bottom: 6px;
-        }
-
-        .form-input {
-            width: 100%;
-            height: 40px;
-            padding: 0 12px;
-            background: var(--color-input-bg);
-            border: 1px solid var(--color-border);
-            border-radius: var(--radius-sm);
-            font-family: var(--font-body);
-            font-size: 13px;
-            color: var(--color-text);
-            outline: none;
-            transition: border-color 0.15s;
-        }
-        .form-input:focus {
-            border-color: var(--color-green);
-        }
-        .form-input::placeholder {
-            color: var(--color-text-light);
-        }
-
-        .form-group { margin-bottom: 18px; }
-
-        /* ── Badge ── */
-        .badge {
-            display: inline-flex;
-            align-items: center;
-            padding: 0 10px;
-            height: 22px;
-            border-radius: var(--radius-full);
-            font-size: 10px;
-            font-weight: 600;
-        }
-        .badge-red   { background: var(--color-red-light);   color: var(--color-red); }
-        .badge-green { background: var(--color-green-light); color: var(--color-green); }
-        .badge-orange{ background: var(--color-orange-light);color: var(--color-orange); }
-
-        /* ── Messages flash ── */
-        .flash {
-            padding: 10px 16px;
-            border-radius: var(--radius-sm);
-            font-size: 13px;
-            margin-bottom: 12px;
-        }
-        .flash--success {
-            background: #d4edda;
-            border: 1px solid #c3e6cb;
-            color: #155724;
-        }
-        .flash--error {
-            background: #f8d7da;
-            border: 1px solid #f5c6cb;
-            color: #721c24;
-        }
-        /*
-         * Flash info — messages neutres / informatifs.
-         * Pas de token bleu dans le design system V2 actuel,
-         * on utilise donc des valeurs CSS directes inspirées du
-         * registre sémantique "info" (bleu neutre WCAG AA).
-         * Si un token --info-bg est créé dans design-tokens.css,
-         * remplacer ces valeurs par var(--info-bg), etc.
-         */
-        .flash--info {
-            background: #dbeafe;
-            border: 1px solid #93c5fd;
-            color: #1e40af;
-        }
-
-        /* ── Séparateur avec texte ── */
-        .divider {
-            display: flex;
-            align-items: center;
-            gap: 12px;
-            color: var(--color-text-light);
-            font-size: 12px;
-        }
-        .divider::before,
-        .divider::after {
-            content: '';
-            flex: 1;
-            height: 1px;
-            background: var(--color-border);
-        }
-
-        /* ══════════════════════════════════════════════════════════════════
-         * NAV STREET — commune à TOUTES les pages (vitrine + app connectée)
-         *
-         * CSS copié verbatim depuis le prototype Street :
-         * app/public/uploads/maquette-vitrine/Bazaart-template/
-         *                                     Bazaart Prototype (Street).html
-         *
-         * Classes identiques au prototype : .nav .nav-inner .nav-logo
-         * .nav-tabs .nav-tab .nav-side
-         *
-         * Cette nav est rendue AVANT le bloc «body» dans le <body>,
-         * donc toutes les pages qui étendent base.html.twig en héritent
-         * automatiquement — sans rien à écrire dans leurs templates.
-         *
-         * Tokens utilisés (définis dans design-tokens.css) :
-         *   --bg        : #F2EFE6  (fond sable — corps de la nav)
-         *   --ink       : #0D0D0D  (quasi-noir — logo, texte, bordures)
-         *   --accent    : #FFCB10  (vert lime — bouton Rejoindre, onglet actif)
-         *   --line      : rgba(13,13,13,.18)  (bordure standard)
-         *   --line-soft : rgba(13,13,13,.10)  (bordure douce)
-         *   --bg-alt    : #E8E5DC             (fond hover onglet)
-         *   --body      : 'Space Grotesk'     (police corps)
-         *   --display   : 'Archivo Black'     (police titres)
-         *   --mono      : 'JetBrains Mono'    (police monospace)
-         *   --accent-2  : #FF6B2C             (orange — déconnexion)
-         * ══════════════════════════════════════════════════════════════════ */
-
-        /* Barre de nav : sticky en haut, fond sable, bordure bas */
-        .nav {
-            position: sticky;
-            top: 0;
-            z-index: 100;
-            /* Navbar TRANSPARENTE par défaut (pas de couleur) : le contenu se voit derrière.
-               Au scroll, on lui pose un fond « verre dépoli » pour la rendre distinguable. */
-            background: transparent;
-            transition: background .25s ease, box-shadow .25s ease, border-color .25s ease;
-        }
-
-        /* Sur la HOME uniquement : navbar en position fixed pour que le hero (100vh)
-           passe DESSOUS. Sur les autres pages on garde sticky (le contenu reste sous
-           la nav, aucune page cassée). */
-        body.page-home .nav {
-            position: fixed;
-            left: 0;
-            right: 0;
-        }
-
-        /* État « scrollé » : la navbar devient distinguable — fond crème semi-transparent
-           + léger flou + fine bordure + ombre douce. Posé par un petit script au scroll. */
-        .nav.is-scrolled {
-            background: rgba(242, 239, 230, 0.82); /* --bg crème, translucide */
-            -webkit-backdrop-filter: blur(10px);
-            backdrop-filter: blur(10px);
-            border-bottom: 1px solid var(--line, rgba(13,13,13,.18));
-            box-shadow: 0 2px 14px rgba(0, 0, 0, .06);
-        }
-
-        /* Sur la home, tant que la navbar est transparente (pas scrollée), le hero sombre
-           est derrière : texte BLANC pour la lisibilité, et AUCUN fond noir ni trait blanc.
-           On neutralise donc : la boîte noire du logo, la boîte noire de l'onglet actif,
-           et toutes les bordures/séparateurs (rendus transparents).
-           Une fois scrollée (fond clair posé), tout reprend son apparence d'origine. */
-        body.page-home .nav:not(.is-scrolled) .nav-tab,
-        body.page-home .nav:not(.is-scrolled) .nav-btn--ghost {
-            color: #ffffff;
-            border-color: transparent;
-        }
-        body.page-home .nav:not(.is-scrolled) .nav-tab:hover,
-        body.page-home .nav:not(.is-scrolled) .nav-btn--ghost:hover {
-            background: rgba(255, 255, 255, .14);
-        }
-        /* PAS DE NOIR sur la navbar de la home, dans TOUS les états (transparent ET
-           scrollé) : on retire la boîte noire du logo (+ son séparateur) et la boîte
-           noire de l'onglet actif. Le point doré reste l'indicateur d'onglet actif. */
-        body.page-home .nav .nav-logo {
-            background: transparent;
-            border-right-color: transparent;
-        }
-        body.page-home .nav .nav-tab[data-active="true"] {
-            background: transparent;
-        }
-        /* Onglet actif transparent (sur le hero) : texte blanc. */
-        body.page-home .nav:not(.is-scrolled) .nav-tab[data-active="true"] {
-            color: #ffffff;
-        }
-        /* Onglet actif scrollé (fond clair posé) : texte sombre pour le contraste. */
-        body.page-home .nav.is-scrolled .nav-tab[data-active="true"] {
-            color: var(--ink, #0D0D0D);
-        }
-
-        /* Conteneur interne : flex, max 1440px, hauteur 64px */
-        .nav-inner {
-            display: flex;
-            align-items: stretch;
-            max-width: 1440px;
-            margin: 0 auto;
-            height: 64px;
-        }
-
-        /* Bloc logo — fond NOIR (--ink), texte vert lime (--accent).
-           Séparé des onglets par une bordure droite — signature du prototype. */
-        .nav-logo {
-            display: flex;
-            align-items: center;
-            padding: 0 20px;
-            /* Navbar épurée (toutes les pages) : pas de séparateur ni de boîte noire. */
-            border-right: none;
-            background: transparent;
-            color: var(--accent, #FFCB10);
-            font-family: var(--display, 'Archivo Black', sans-serif);
-            font-size: 22px;
-            letter-spacing: -.01em;
-            text-transform: uppercase;
-            flex-shrink: 0;
-            text-decoration: none;
-        }
-        .nav-logo__img { height: 20px; width: auto; }
-        /* Par défaut : logo NOIR (fond clair / navbar scrollée). */
-        .nav-logo__img--white { display: none; }
-        .nav-logo__img--black { display: block; }
-        /* Home, navbar transparente (hero sombre) : logo BLANC. */
-        body.page-home .nav:not(.is-scrolled) .nav-logo__img--white { display: block; }
-        body.page-home .nav:not(.is-scrolled) .nav-logo__img--black { display: none; }
-
-        /* Zone des onglets : flex, prend tout l'espace disponible */
-        .nav-tabs {
-            display: flex;
-            align-items: stretch;
-            flex: 1;
-            min-width: 0;
-            overflow: hidden;
-        }
-
-        /* Onglet individuel — uppercase, bordure droite fine */
-        .nav-tab {
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            padding: 0 16px;
-            border: 0;
-            background: transparent;
-            cursor: pointer;
-            /* Navbar épurée : plus de séparateur entre onglets. */
-            border-right: none;
-            font: 600 12.5px/1 var(--body, 'Space Grotesk', sans-serif);
-            letter-spacing: .02em;
-            color: var(--ink, #0D0D0D);
-            text-transform: uppercase;
-            transition: background .12s;
-            white-space: nowrap;
-            flex-shrink: 0;
-            text-decoration: none;
-        }
-        .nav-tab:hover { background: var(--bg-alt, #E8E5DC); }
-
-        /* Onglet actif : sans boîte noire — texte sombre, le point doré sert d'indicateur. */
-        .nav-tab[data-active="true"] {
-            background: transparent;
-            color: var(--ink, #0D0D0D);
-        }
-
-        /* Point vert visible uniquement sur l'onglet actif */
-        .nav-tab .dot {
-            width: 6px;
-            height: 6px;
-            border-radius: 50%;
-            background: var(--accent, #FFCB10);
-            display: none;
-        }
-        .nav-tab[data-active="true"] .dot { display: block; }
-
-        /* Zone droite : Connexion + Rejoindre (ou avatar si connecté) */
-        .nav-side {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            padding: 0 14px;
-            /* Navbar épurée : plus de séparateur avant la zone droite. */
-            border-left: none;
-        }
-
-        /* ── Boutons Connexion / Rejoindre ── */
-        .nav-btn {
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            padding: 8px 14px;
-            font: 700 12px/1 var(--body, 'Space Grotesk', sans-serif);
-            letter-spacing: .05em;
-            text-transform: uppercase;
-            text-decoration: none;
-            border: 1px solid var(--ink, #0D0D0D);
-            cursor: pointer;
-            white-space: nowrap;
-            transition: background .12s, color .12s;
-        }
-
-        /* "Connexion" — contour transparent, texte noir */
-        .nav-btn--ghost {
-            background: transparent;
-            color: var(--ink, #0D0D0D);
-        }
-        .nav-btn--ghost:hover { background: var(--bg-alt, #E8E5DC); }
-
-        /* "Rejoindre" — fond lime, texte noir */
-        .nav-btn--lime {
-            background: var(--accent, #FFCB10);
-            color: var(--ink, #0D0D0D);
-            border-color: var(--accent, #FFCB10);
-        }
-        .nav-btn--lime:hover {
-            background: var(--ink, #0D0D0D);
-            color: var(--accent, #FFCB10);
-            border-color: var(--ink, #0D0D0D);
-        }
-
-        /* ── Avatar utilisateur (carré — règle Street) ── */
-        .nav-avatar {
-            width: 34px;
-            height: 34px;
-            border-radius: 0;
-            background: var(--ink, #0D0D0D);
-            color: var(--accent, #FFCB10);
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font: 700 12px var(--mono, 'JetBrains Mono', monospace);
-            letter-spacing: .04em;
-            border: 1px solid var(--ink, #0D0D0D);
-            cursor: pointer;
-            flex-shrink: 0;
-            transition: background .12s, color .12s;
-        }
-        .nav-avatar:hover {
-            background: var(--accent, #FFCB10);
-            color: var(--ink, #0D0D0D);
-        }
-
-        /* Dropdown utilisateur */
-        .nav-user { position: relative; }
-        .nav-user-menu {
-            display: none;
-            position: absolute;
-            top: calc(100% + 4px);
-            right: 0;
-            min-width: 200px;
-            background: var(--bg, #F2EFE6);
-            border: 1px solid var(--ink, #0D0D0D);
-            z-index: 200;
-        }
-        .nav-user-menu.is-open { display: block; }
-        .nav-user-item {
-            display: block;
-            padding: 10px 16px;
-            font: 500 13px var(--body, 'Space Grotesk', sans-serif);
-            color: var(--ink, #0D0D0D);
-            text-decoration: none;
-            border-bottom: 1px solid var(--line-soft, rgba(13,13,13,.10));
-        }
-        .nav-user-item:last-child { border-bottom: 0; }
-        .nav-user-item:hover { background: var(--bg-alt, #E8E5DC); }
-        .nav-user-item.danger { color: var(--accent-2, #FF6B2C); }
-        .nav-user-item.danger:hover { background: var(--accent-2, #FF6B2C); color: #fff; }
-
-        /* ── Hamburger (mobile uniquement) ── */
-        .nav-hamburger {
-            display: none;
-            background: none;
-            border: none;
-            cursor: pointer;
-            padding: 8px;
-            flex-direction: column;
-            justify-content: center;
-            align-items: center;
-            gap: 5px;
-            width: 40px;
-            height: 40px;
-            flex-shrink: 0;
-        }
-        .nav-hamburger-bar {
-            display: block;
-            width: 22px;
-            height: 2px;
-            background: var(--ink, #0D0D0D);
-        }
-
-        /* ── Panneau mobile (plein écran, glisse sous la nav) ── */
-        .nav-mobile {
-            display: none;
-            position: fixed;
-            top: 64px;
-            left: 0;
-            right: 0;
-            bottom: 0;
-            background: var(--bg, #F2EFE6);
-            border-top: 1px solid var(--ink, #0D0D0D);
-            z-index: 99;
-            overflow-y: auto;
-        }
-        .nav-mobile.is-open { display: block; }
-        .nav-mobile-item {
-            display: block;
-            padding: 16px 24px;
-            font: 700 14px var(--body, 'Space Grotesk', sans-serif);
-            letter-spacing: .04em;
-            text-transform: uppercase;
-            color: var(--ink, #0D0D0D);
-            text-decoration: none;
-            border-bottom: 1px solid var(--line-soft, rgba(13,13,13,.10));
-        }
-        .nav-mobile-item:hover { background: var(--ink, #0D0D0D); color: var(--accent, #FFCB10); }
-        .nav-mobile-item.danger { color: var(--accent-2, #FF6B2C); }
-        .nav-mobile-sep { height: 1px; background: var(--ink, #0D0D0D); margin: 4px 0; }
-
-        /* Overlay semi-transparent derrière le menu mobile */
-        .nav-overlay {
-            display: none;
-            position: fixed;
-            inset: 0;
-            background: rgba(13,13,13,.45);
-            z-index: 98;
-        }
-        .nav-overlay.is-open { display: block; }
-
-        /* ── Responsive ── */
-        @media (max-width: 767px) {
-            /* Sur mobile, les onglets disparaissent → hamburger prend le relais */
-            .nav-tabs { display: none; }
-            .nav-hamburger { display: flex; }
-            /* margin-left: auto pousse .nav-side à droite maintenant que .nav-tabs
-               (flex:1) est masqué — sans ça le hamburger reste collé au logo */
-            .nav-side { border-left: 0; padding: 0 8px; gap: 6px; margin-left: auto; }
-            /* Masquer les boutons Connexion/Rejoindre dans la nav-side sur mobile :
-               ils sont déjà disponibles dans le menu hamburger (.nav-mobile).
-               Évite le surencombrement de la barre sur iPhone SE (375px). */
-            .nav-btn { display: none; }
-        }
+        /* Les composants communs (.btn, .card, .form-input, .badge, .flash, .divider)
+           sont stylés dans bazaart-kit.css, section 10. */
+        /* La navigation (menu en pilules) est stylée dans bazaart-kit.css, section 7. */
     </style>
 
     {% block stylesheets %}{% endblock %}
 </head>
-<body class="{% block body_class %}{% endblock %}">
+{#
+    ── L'ESPACE COURANT ─────────────────────────────────────────────────────────
+    « Un espace = une couleur du kit + un picto. » On déduit l'espace du NOM de la
+    route Symfony (ex. app_forum_thread → forum) et on le pose sur <body data-space>.
+    Le CSS du kit (bazaart-kit.css, section 0) en tire --space-bg, --space-ink et
+    --space-picto : l'en-tête, le menu et les pastilles de la page se colorent seuls.
+    Une page peut forcer un autre espace en surchargeant {% block space %}.
+#}
+{% set _route = app.request.attributes.get('_route') ?? '' %}
+{% if _route starts with 'app_resource' or _route starts with 'app_matching' or _route starts with 'api_matching' %}{% set _space = 'opportunites' %}
+{% elseif _route starts with 'app_forum' or _route starts with 'app_post' or _route starts with 'app_messaging' %}{% set _space = 'forum' %}
+{% elseif _route starts with 'app_course' %}{% set _space = 'formations' %}
+{% elseif _route starts with 'app_event' %}{% set _space = 'evenements' %}
+{% elseif _route starts with 'app_support' %}{% set _space = 'accompagnement' %}
+{% elseif _route starts with 'app_live' %}{% set _space = 'lives' %}
+{% elseif _route starts with 'app_article' %}{% set _space = 'media' %}
+{% elseif _route starts with 'app_dashboard' or _route starts with 'app_artist_profile' or _route starts with 'app_org_profile'
+       or _route starts with 'app_notification' or _route starts with 'app_onboarding' or _route starts with 'app_rgpd'
+       or _route starts with 'app_pricing' or _route starts with 'app_subscri' or _route starts with 'app_structure'
+       or _route starts with 'app_creator' %}{% set _space = 'espace' %}
+{% else %}{% set _space = '' %}{% endif %}
+<body class="{% block body_class %}{% endblock %}" data-space="{% block space %}{{ _space }}{% endblock %}">
 
 {#
     ── Overlay de chargement (splash screen) ─────────────────────────────────────
@@ -709,7 +134,7 @@
        logo-black.png + brightness(0) invert(1) = blanc pur (voir preloader.css).
        L'attribut alt est vide : element decoratif, le contenu pertinent est dans la page. #}
     <img id="bzrt-preloader-logo"
-         src="{{ asset('images/logo-black.png') }}"
+         src="{{ asset('images/logo-black.svg') }}"
          alt=""
          aria-hidden="true">
 </div>
@@ -746,106 +171,67 @@
     Passer au contenu principal
 </a>
 
-{# Overlay mobile — arrière-plan semi-opaque derrière le panneau hamburger #}
-<div class="nav-overlay" id="nav-overlay" aria-hidden="true"></div>
-
 {# ══════════════════════════════════════════════════════════════════════════════
- # NAV PRINCIPALE — commune à toutes les pages
+ # NAVIGATION — le menu en pilules (brique 05 du kit)
  #
- # Structure conforme au prototype (app.jsx, composant App) :
- #   .nav > .nav-inner > [.nav-logo] [.nav-tabs] [.nav-side]
+ #   [logo]  Opportunités · Forum · Formations · Événements · Lives · Média        Tarifs · Se connecter · REJOINDRE ↗
  #
- # Menu (ordre exact du prototype) :
- #   Accueil · Opportunités · Forum · Blog
- #
- # Côté droit :
- #   - Utilisateur NON connecté : Connexion + Rejoindre
- #   - Utilisateur connecté     : avatar ▾ avec dropdown (Mon espace, Espace projets
- #                                pour l'équipe ROLE_PROJECT, Déconnexion)
- #
+ # - Pilule en contour par défaut, pilule PLEINE pour la page courante.
+ # - « Rejoindre » : toujours en pilule pleine, toujours au même endroit.
+ # - Connecté·e : « Rejoindre » devient « Mon espace » + l'avatar (menu déroulant).
+ # - Mobile : pas de menu hamburger. Les pilules passent sur une 2e ligne qui
+ #   défile au doigt (cf. bazaart-kit.css, section 7).
+ # - « Événements » est entre Formations et Lives, comme sur les maquettes.
+ #   « Accompagnement » n'est PAS dans le menu des maquettes : sa page existe
+ #   (/accompagnement) mais on y accède par le pied de page et par l'accueil.
  # ══════════════════════════════════════════════════════════════════════════ #}
-{# currentRoute : nom Symfony de la route active (ex: "app_resource_index").
-   Utilisé pour positionner data-active="true" sur le bon onglet.
-   app.request est disponible dans tous les templates Twig via l'objet `app`. #}
-{% set currentRoute = app.request.attributes.get('_route') %}
+{# currentRoute : nom Symfony de la route active (ex. "app_resource_index"). #}
+{% set currentRoute = app.request.attributes.get('_route') ?? '' %}
+{# La liste des pilules : [libellé, route cible, est-ce la page courante ?]. #}
+{% set navItems = [
+    ['Opportunités', 'app_resource_index', currentRoute starts with 'app_resource' or currentRoute starts with 'app_matching'],
+    ['Forum',        'app_forum_index',    currentRoute starts with 'app_forum' or currentRoute starts with 'app_post' or currentRoute starts with 'app_messaging'],
+    ['Formations',   'app_course_index',   currentRoute starts with 'app_course'],
+    ['Événements',   'app_event_index',    currentRoute starts with 'app_event'],
+    ['Lives',        'app_live_index',     currentRoute starts with 'app_live'],
+    ['Média',        'app_article_index',  currentRoute starts with 'app_article'],
+] %}
+{# Lives en pause : on retire la pilule tant que lives_enabled vaut false
+   (variable globale Twig, réglée dans config/services.yaml). #}
+{% if not lives_enabled %}
+    {% set navItems = navItems|filter(item => item[1] != 'app_live_index') %}
+{% endif %}
+{% set onPricing = currentRoute starts with 'app_pricing' or currentRoute starts with 'app_subscri' %}
 
 <header class="nav" role="banner">
     <div class="nav-inner">
 
-        {# ── Logo : bloc fond NOIR à gauche, image verte ─────────────────── #}
+        {# Logo : un masque CSS (.nav-logo__mark) qui prend l'encre de la barre.
+           Le texte « BazaArt, accueil » est lu par les lecteurs d'écran (aria-label). #}
         <a href="{{ path('app_home') }}" class="nav-logo" aria-label="BazaArt, accueil">
-            {# Deux variantes : BLANCHE (navbar transparente, sur le hero) et NOIRE
-               (au scroll / fond clair). Le basculement est géré en CSS selon l'état
-               de la navbar. Le lecteur d'écran n'annonce que l'image visible. #}
-            <img src="{{ asset('images/logo-white.svg') }}" alt="BAZAART" class="nav-logo__img nav-logo__img--white">
-            <img src="{{ asset('images/logo-black.svg') }}" alt="BAZAART" class="nav-logo__img nav-logo__img--black">
+            <span class="nav-logo__mark" aria-hidden="true"></span>
         </a>
 
-        {# ── Onglets — EXACTEMENT les 4 items demandés ────────────────────── #}
         <nav class="nav-tabs" aria-label="Navigation principale">
-
-            {# 1. Accueil #}
-            <a href="{{ path('app_home') }}"
-               class="nav-tab"
-               data-active="{{ currentRoute == 'app_home' ? 'true' : 'false' }}"
-               {% if currentRoute == 'app_home' %}aria-current="page"{% endif %}>
-                <span class="dot" aria-hidden="true"></span>Accueil
-            </a>
-
-            {# 2. Opportunités (= Ressourcerie dans le CDC) #}
-            <a href="{{ path('app_resource_index') }}"
-               class="nav-tab"
-               data-active="{{ currentRoute starts with 'app_resource' ? 'true' : 'false' }}"
-               {% if currentRoute starts with 'app_resource' %}aria-current="page"{% endif %}>
-                <span class="dot" aria-hidden="true"></span>Opportunités
-            </a>
-
-            {# 3. Forum (englobe aussi messagerie et posts) #}
-            <a href="{{ path('app_forum_index') }}"
-               class="nav-tab"
-               data-active="{{ (currentRoute starts with 'app_forum' or currentRoute starts with 'app_post' or currentRoute starts with 'app_messaging') ? 'true' : 'false' }}"
-               {% if currentRoute starts with 'app_forum' or currentRoute starts with 'app_post' or currentRoute starts with 'app_messaging' %}aria-current="page"{% endif %}>
-                <span class="dot" aria-hidden="true"></span>Forum
-            </a>
-
-            {# 4. Blog (articles éditoriaux) #}
-            <a href="{{ path('app_article_index') }}"
-               class="nav-tab"
-               data-active="{{ currentRoute starts with 'app_article' ? 'true' : 'false' }}"
-               {% if currentRoute starts with 'app_article' %}aria-current="page"{% endif %}>
-                <span class="dot" aria-hidden="true"></span>Blog
-            </a>
-
-            {# 5. Formations (catalogue + parcours apprenant) #}
-            <a href="{{ path('app_course_index') }}"
-               class="nav-tab"
-               data-active="{{ currentRoute starts with 'app_course' ? 'true' : 'false' }}"
-               {% if currentRoute starts with 'app_course' %}aria-current="page"{% endif %}>
-                <span class="dot" aria-hidden="true"></span>Formations
-            </a>
-
-            {# 6. Tarifs — abonnements et formations #}
-            <a href="{{ path('app_pricing') }}"
-               class="nav-tab"
-               data-active="{{ (currentRoute starts with 'app_pricing' or currentRoute starts with 'app_subscribe' or currentRoute starts with 'app_subscription') ? 'true' : 'false' }}"
-               {% if currentRoute starts with 'app_pricing' or currentRoute starts with 'app_subscribe' or currentRoute starts with 'app_subscription' %}aria-current="page"{% endif %}>
-                <span class="dot" aria-hidden="true"></span>Tarifs
-            </a>
-
+            {% for item in navItems %}
+                <a href="{{ path(item[1]) }}" class="nav-tab"
+                   data-active="{{ item[2] ? 'true' : 'false' }}"
+                   {% if item[2] %}aria-current="page"{% endif %}>{{ item[0] }}</a>
+            {% endfor %}
+            {# Tarifs : dans la rangée qui défile sur mobile uniquement (sur ordinateur
+               il est à droite, cf. .nav-tab--side ci-dessous). #}
+            <a href="{{ path('app_pricing') }}" class="nav-tab nav-tab--mobile"
+               data-active="{{ onPricing ? 'true' : 'false' }}">Tarifs</a>
         </nav>
 
-        {# ── Côté droit — conditionnel selon l'état de connexion ──────────── #}
         <div class="nav-side">
+            <a href="{{ path('app_pricing') }}" class="nav-tab nav-tab--side"
+               data-active="{{ onPricing ? 'true' : 'false' }}"
+               {% if onPricing %}aria-current="page"{% endif %}>Tarifs</a>
 
             {% if app.user %}
-                {#
-                    Utilisateur CONNECTÉ → avatar avec dropdown.
-                    Initiales (par ordre de priorité) :
-                      1. Prénom + Nom (ex. "Amara Diallo" → "AD") si renseignés sur User
-                      2. sinon, 2 premières lettres du nom d'artiste (ArtistProfile.displayName)
-                      3. sinon, 2 premières lettres de l'identifiant email (fallback legacy)
-                    Le nom affiché dans l'aria-label suit la même priorité.
-                #}
+                {# Initiales, par ordre de priorité : Prénom + Nom, sinon nom d'artiste,
+                   sinon début de l'adresse e-mail. #}
                 {% if app.user.firstName is not empty and app.user.lastName is not empty %}
                     {% set initials = (app.user.firstName|first ~ app.user.lastName|first)|upper %}
                     {% set displayLabel = app.user.firstName ~ ' ' ~ app.user.lastName %}
@@ -856,97 +242,27 @@
                     {% set initials = app.user.email|split('@')|first|slice(0, 2)|upper %}
                     {% set displayLabel = app.user.email|split('@')|first %}
                 {% endif %}
+                <a href="{{ path('app_dashboard') }}" class="nav-btn nav-btn--solid">Mon espace</a>
                 <div class="nav-user">
-                    <button type="button"
-                            class="nav-avatar"
-                            id="user-btn"
-                            aria-expanded="false"
-                            aria-controls="user-menu"
-                            aria-label="Menu de {{ displayLabel }}">
-                        {{ initials }}
-                    </button>
+                    <button type="button" class="nav-avatar" id="user-btn"
+                            aria-expanded="false" aria-controls="user-menu"
+                            aria-label="Menu de {{ displayLabel }}">{{ initials }}</button>
                     <div class="nav-user-menu" id="user-menu" role="menu" aria-labelledby="user-btn">
-                        <a href="{{ path('app_dashboard') }}" class="nav-user-item" role="menuitem">
-                            Mon espace
-                        </a>
-                        {# Espace projets (ADR-0037) : outil interne, seulement pour l'équipe (ROLE_PROJECT). #}
+                        <a href="{{ path('app_dashboard') }}" class="nav-user-item" role="menuitem">Mon espace</a>
+                        {# Espace projets (ADR-0037) : outil interne, réservé à l'équipe (ROLE_PROJECT). #}
                         {% if is_granted('ROLE_PROJECT') %}
-                            <a href="{{ path('app_admin_pm_overview') }}" class="nav-user-item" role="menuitem">
-                                Espace projets
-                            </a>
+                            <a href="{{ path('app_admin_pm_overview') }}" class="nav-user-item" role="menuitem">Espace projets</a>
                         {% endif %}
-                        <a href="{{ path('app_logout') }}" class="nav-user-item danger" role="menuitem">
-                            Se déconnecter
-                        </a>
+                        <a href="{{ path('app_logout') }}" class="nav-user-item danger" role="menuitem">Se déconnecter</a>
                     </div>
                 </div>
-
             {% else %}
-                {#
-                    Utilisateur NON connecté → Se connecter + S'inscrire.
-                    Ordre imposé par la spec : "Se connecter" (secondaire) puis "S'inscrire" (primaire).
-                    "Se connecter" = ghost (transparent, lien sobre).
-                    "S'inscrire"   = nav-btn--lime = CTA principal de la charte.
-                    NB : malgré son nom, .nav-btn--lime utilise --accent = #FFCB10 (JAUNE DORÉ),
-                    couleur d'action principale de la charte (item 9 de l'audit). Pas de vert.
-                #}
-                <a href="{{ path('app_login') }}" class="nav-btn nav-btn--ghost">
-                    Se connecter
-                </a>
-                <a href="{{ path('app_register') }}" class="nav-btn nav-btn--lime">
-                    S'inscrire
-                </a>
+                <a href="{{ path('app_login') }}" class="nav-btn nav-btn--ghost">Se connecter</a>
+                <a href="{{ path('app_register') }}" class="nav-btn nav-btn--solid">Rejoindre <span aria-hidden="true">↗</span></a>
             {% endif %}
-
-            {# Hamburger — visible uniquement sur mobile (< 768px via CSS) #}
-            <button type="button"
-                    class="nav-hamburger"
-                    id="nav-hamburger"
-                    aria-expanded="false"
-                    aria-controls="nav-mobile"
-                    aria-label="Ouvrir le menu">
-                <span class="nav-hamburger-bar" aria-hidden="true"></span>
-                <span class="nav-hamburger-bar" aria-hidden="true"></span>
-                <span class="nav-hamburger-bar" aria-hidden="true"></span>
-            </button>
-
         </div>
     </div>
 </header>
-
-{# ── NAV MOBILE (panneau plein écran, < 768px) ──────────────────────────── #}
-{#
-    Ce panneau est masqué par défaut (CSS display:none).
-    La classe .is-open l'affiche (ajoutée/retirée par le JS ci-dessous).
-    Il contient les mêmes liens que la nav desktop + les CTAs auth.
-#}
-<nav class="nav-mobile"
-     id="nav-mobile"
-     aria-label="Menu mobile"
-     aria-hidden="true">
-
-    <a href="{{ path('app_home') }}" class="nav-mobile-item">Accueil</a>
-    <a href="{{ path('app_resource_index') }}" class="nav-mobile-item">Opportunités</a>
-    <a href="{{ path('app_forum_index') }}" class="nav-mobile-item">Forum</a>
-    <a href="{{ path('app_article_index') }}" class="nav-mobile-item">Blog</a>
-    <a href="{{ path('app_course_index') }}" class="nav-mobile-item">Formations</a>
-    <a href="{{ path('app_pricing') }}" class="nav-mobile-item">Tarifs</a>
-
-    <div class="nav-mobile-sep"></div>
-
-    {% if app.user %}
-        <a href="{{ path('app_dashboard') }}" class="nav-mobile-item">Mon espace</a>
-        {% if is_granted('ROLE_PROJECT') %}
-            <a href="{{ path('app_admin_pm_overview') }}" class="nav-mobile-item">Espace projets</a>
-        {% endif %}
-        <a href="{{ path('app_logout') }}" class="nav-mobile-item danger">Se déconnecter</a>
-    {% else %}
-        <a href="{{ path('app_login') }}" class="nav-mobile-item">Se connecter</a>
-        <a href="{{ path('app_register') }}" class="nav-mobile-item"
-           style="color:var(--accent, #FFCB10);">S'inscrire</a>
-    {% endif %}
-
-</nav>
 
 {% endblock %}{# fin du bloc navbar #}
 
@@ -1156,26 +472,26 @@
         left: 0;
         right: 0;
         z-index: 1000;
-        background: var(--ink, #0D0D0D);
+        background: var(--ink, #2D1D20);
         color: var(--bg, #F2EFE6);
-        border-top: 2px solid var(--accent, #FFCB10);
+        border-top: 2px solid var(--accent, #F5C545);
         padding: 16px 24px;
         align-items: center;
         justify-content: space-between;
         gap: 16px;
         flex-wrap: wrap;
-        font-family: var(--body, 'Space Grotesk', sans-serif);
+        font-family: var(--body, sans-serif);
      ">
 
     {# Texte informatif #}
     <div style="flex: 1; min-width: 0;"> {# min-width:0 permet au flex-item de rétrécir sous 280px sur mobile #}
         <span id="cookie-banner-title"
-              style="font-family: var(--mono, 'JetBrains Mono', monospace);
+              style="font-family: var(--mono, monospace);
                      font-size: 10px;
                      font-weight: 700;
                      letter-spacing: .1em;
                      text-transform: uppercase;
-                     color: var(--accent, #FFCB10);
+                     color: var(--accent, #F5C545);
                      display: block;
                      margin-bottom: 4px;">
             Cookies
@@ -1184,7 +500,7 @@
            style="font-size: 13px; line-height: 1.5; margin: 0; opacity: .85;">
             Ce site utilise des cookies nécessaires à son fonctionnement (session, authentification).
             <a href="{{ path('app_legal_privacy') }}"
-               style="color: var(--accent, #FFCB10); text-decoration: underline;">
+               style="color: var(--accent, #F5C545); text-decoration: underline;">
                 En savoir plus
             </a>
         </p>
@@ -1199,7 +515,7 @@
                 onclick="cookieConsent('refused')"
                 style="
                     padding: 8px 16px;
-                    font: 700 11px/1 var(--body, 'Space Grotesk', sans-serif);
+                    font: 700 11px/1 var(--body, sans-serif);
                     letter-spacing: .05em;
                     text-transform: uppercase;
                     background: transparent;
@@ -1219,12 +535,12 @@
                 onclick="cookieConsent('accepted')"
                 style="
                     padding: 8px 16px;
-                    font: 700 11px/1 var(--body, 'Space Grotesk', sans-serif);
+                    font: 700 11px/1 var(--body, sans-serif);
                     letter-spacing: .05em;
                     text-transform: uppercase;
-                    background: var(--accent, #FFCB10);
-                    color: var(--ink, #0D0D0D);
-                    border: 1px solid var(--accent, #FFCB10);
+                    background: var(--accent, #F5C545);
+                    color: var(--ink, #2D1D20);
+                    border: 1px solid var(--accent, #F5C545);
                     cursor: pointer;
                     transition: background .12s, color .12s;
                 "

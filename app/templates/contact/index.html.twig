@@ -1,0 +1,129 @@
+{% extends 'base_app.html.twig' %}
+
+{#
+ # contact/index.html.twig — Page de contact (un seul formulaire pour tout)
+ #
+ # Design : kit du site. Titre « Nous <em>écrire</em> », formulaire dans une
+ # tuile contour, action principale en pilule pleine.
+ # Le sujet est une liste déroulante : la page Accompagnement renvoie ici avec
+ # ?sujet=accompagnement, qui présélectionne « Accompagnement ».
+ #
+ # Variables (ContactController::index) :
+ #   - data     : { name, email, organization, subject (ContactSubject|null), message }
+ #   - errors   : { champ: message } — vide si tout va bien ; `_form` = erreur générale
+ #   - subjects : ContactSubject[] — les choix de la liste
+ #   - contact_email : variable globale Twig (config/services.yaml)
+ #}
+
+{% block title %}Contact — BazaArt{% endblock %}
+{% block page_title %}Contact{% endblock %}
+
+{% block stylesheets %}
+{{ parent() }}
+<style>
+    .ct-wrap { display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); margin-top: 8px; }
+    @media (min-width: 900px) { .ct-wrap { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); align-items: start; } }
+    .ct-intro .kit-title { margin: 10px 0 14px; }
+    .ct-intro p { font-size: 17px; line-height: 1.4; max-width: 38ch; margin: 0 0 18px; }
+    .ct-mail { font-family: var(--mono); font-size: 12px; letter-spacing: .06em; text-transform: uppercase; }
+    .ct-mail a { color: inherit; }
+
+    /* Le formulaire : une tuile contour, les champs en colonne. */
+    .ct-form { display: grid; gap: 16px; padding: 26px 28px; }
+    .ct-row { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); }
+    @media (min-width: 600px) { .ct-row { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    .ct-field { display: grid; gap: 6px; }
+    .ct-field label { font-family: var(--mono); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; }
+    /* Champs : contour Café 1 px, coins arrondis, 16 px (en dessous, iOS zoome). */
+    .ct-field input, .ct-field select, .ct-field textarea {
+        width: 100%; box-sizing: border-box;
+        padding: 11px 14px; min-height: 46px;
+        background: var(--papier); color: var(--cafe);
+        border: 1px solid var(--cafe); border-radius: var(--radius-sm);
+        font-family: var(--body); font-size: 16px; line-height: 1.3;
+        box-shadow: none;
+    }
+    .ct-field input:focus, .ct-field select:focus, .ct-field textarea:focus { outline: 2px solid var(--piment); outline-offset: 1px; }
+    .ct-field textarea { min-height: 170px; resize: vertical; }
+    /* Erreur : filet Piment + message sous le champ (jamais la couleur seule). */
+    .ct-field--error input, .ct-field--error select, .ct-field--error textarea { border-color: var(--piment); }
+    .ct-error { font-size: 14px; color: var(--piment); margin: 0; }
+    .ct-alert { border: 1.5px solid var(--piment); border-radius: var(--radius-md); padding: 12px 16px; margin: 0; }
+    .ct-ok { background: var(--sauge); color: var(--marine); border-radius: var(--radius-md); padding: 14px 18px; margin: 0; font-weight: 600; }
+    .ct-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+    .ct-foot small { font-size: 13px; color: var(--ink-mute); max-width: 44ch; }
+    /* Pot de miel : hors écran pour les humains, présent pour les robots. */
+    .ct-hp { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+    @media (max-width: 599px) { .ct-form { padding: 20px 18px; } }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="ct-wrap">
+
+    <div class="ct-intro">
+        <span class="kit-label">Contact</span>
+        <h1 class="kit-title">Nous <em>écrire</em></h1>
+        <p>Une question, une envie de partenariat, un projet à faire accompagner&nbsp;? Choisis le sujet, on te répond par e-mail.</p>
+        <p class="ct-mail">Ou directement : <a href="mailto:{{ contact_email }}">{{ contact_email }}</a></p>
+    </div>
+
+    <form class="tile tile--outline ct-form" method="post" action="{{ path('app_contact') }}" novalidate>
+        {# Message de confirmation après un envoi réussi (posé par le contrôleur). #}
+        {% for message in app.flashes('contact_success') %}
+            <p class="ct-ok" role="status">{{ message }}</p>
+        {% endfor %}
+        {% if errors._form is defined %}
+            <p class="ct-alert" role="alert">{{ errors._form }}</p>
+        {% endif %}
+
+        <div class="ct-field{{ errors.subject is defined ? ' ct-field--error' : '' }}">
+            <label for="ct-subject">Sujet</label>
+            <select id="ct-subject" name="subject" required {{ errors.subject is defined ? 'aria-invalid="true" aria-describedby="ct-subject-err"' : '' }}>
+                <option value="">Choisir un sujet…</option>
+                {% for s in subjects %}
+                    <option value="{{ s.value }}"{{ data.subject and data.subject.value == s.value ? ' selected' : '' }}>{{ s.label }}</option>
+                {% endfor %}
+            </select>
+            {% if errors.subject is defined %}<p class="ct-error" id="ct-subject-err">{{ errors.subject }}</p>{% endif %}
+        </div>
+
+        <div class="ct-row">
+            <div class="ct-field{{ errors.name is defined ? ' ct-field--error' : '' }}">
+                <label for="ct-name">Nom</label>
+                <input type="text" id="ct-name" name="name" value="{{ data.name }}" required autocomplete="name" maxlength="120" {{ errors.name is defined ? 'aria-invalid="true" aria-describedby="ct-name-err"' : '' }}>
+                {% if errors.name is defined %}<p class="ct-error" id="ct-name-err">{{ errors.name }}</p>{% endif %}
+            </div>
+            <div class="ct-field{{ errors.email is defined ? ' ct-field--error' : '' }}">
+                <label for="ct-email">E-mail</label>
+                <input type="email" id="ct-email" name="email" value="{{ data.email }}" required autocomplete="email" maxlength="180" {{ errors.email is defined ? 'aria-invalid="true" aria-describedby="ct-email-err"' : '' }}>
+                {% if errors.email is defined %}<p class="ct-error" id="ct-email-err">{{ errors.email }}</p>{% endif %}
+            </div>
+        </div>
+
+        <div class="ct-field">
+            <label for="ct-org">Structure (facultatif)</label>
+            <input type="text" id="ct-org" name="organization" value="{{ data.organization }}" autocomplete="organization" maxlength="160">
+        </div>
+
+        <div class="ct-field{{ errors.message is defined ? ' ct-field--error' : '' }}">
+            <label for="ct-message">Message</label>
+            <textarea id="ct-message" name="message" required maxlength="5000" {{ errors.message is defined ? 'aria-invalid="true" aria-describedby="ct-message-err"' : '' }}>{{ data.message }}</textarea>
+            {% if errors.message is defined %}<p class="ct-error" id="ct-message-err">{{ errors.message }}</p>{% endif %}
+        </div>
+
+        {# Pot de miel anti-robots : voir ContactController. #}
+        <div class="ct-hp" aria-hidden="true">
+            <label for="ct-website">Ne pas remplir</label>
+            <input type="text" id="ct-website" name="website" tabindex="-1" autocomplete="off">
+        </div>
+
+        <input type="hidden" name="_token" value="{{ csrf_token('contact') }}">
+
+        <div class="ct-foot">
+            <small>Tes coordonnées servent uniquement à te répondre. <a href="{{ path('app_legal_privacy') }}">Confidentialité</a></small>
+            <button type="submit" class="pill pill--lg pill--solid">Envoyer <span aria-hidden="true">→</span></button>
+        </div>
+    </form>
+</div>
+{% endblock %}

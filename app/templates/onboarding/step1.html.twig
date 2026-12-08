@@ -8,10 +8,7 @@
  #   - "Je suis artiste" → étape 2 (profil artiste)
  #   - "Je suis une structure" → app_structure_register (Lot 3)
  #
- # Design : thème Street, cohérent avec le dashboard
- #   fond --bg (#F2EFE6), encre --ink (#0D0D0D)
- #   accent vert acide --accent (#FFCB10)
- #   Typographie : Archivo Black (--display), Space Grotesk (--body)
+ # Design : kit du site (CSS partagé : onboarding/_onboarding_kit.html.twig)
 #}
 
 {% block title %}Bienvenue sur Bazaart — Étape 1{% endblock %}
@@ -19,210 +16,8 @@
 
 {% block stylesheets %}
 {{ parent() }}
-<style>
-/* ── Conteneur onboarding ──────────────────────────────────────── */
-.ob-wrap {
-    max-width: 620px;
-    margin: 48px auto;
-    padding: 0 16px;
-}
-
-/* Indicateur de progression (étapes 1/4, 2/4...) */
-.ob-progress {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    margin-bottom: 40px;
-}
-
-.ob-step-dot {
-    width: 28px;
-    height: 4px;
-    background: var(--line-soft, #ddd);
-}
-
-.ob-step-dot--active {
-    background: var(--accent);
-}
-
-.ob-step-dot--done {
-    background: var(--ink);
-}
-
-.ob-progress__label {
-    font-family: var(--mono);
-    font-size: 10px;
-    font-weight: 700;
-    letter-spacing: .10em;
-    text-transform: uppercase;
-    color: var(--ink-mute);
-    margin-left: 8px;
-}
-
-/* Titre principal */
-.ob-title {
-    font-family: var(--display);
-    font-size: clamp(28px, 5vw, 44px);
-    font-weight: 400;
-    text-transform: uppercase;
-    letter-spacing: -.02em;
-    line-height: .95;
-    color: var(--ink);
-    margin: 0 0 12px;
-}
-
-.ob-title .it {
-    font-family: var(--serif);
-    font-style: italic;
-    text-transform: none;
-    font-weight: 400;
-    color: var(--accent-2, #FF6B2C);
-}
-
-/* Sous-titre */
-.ob-subtitle {
-    font-size: 15px;
-    color: var(--ink-mute);
-    margin: 0 0 40px;
-    line-height: 1.5;
-}
-
-/* Grille de choix (2 cards) */
-.ob-choices {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 0;
-    border: 1px solid var(--ink);
-    margin-bottom: 32px;
-}
-
-/* Card de choix */
-.ob-choice {
-    padding: 0;
-}
-
-.ob-choice + .ob-choice {
-    border-left: 1px solid var(--ink);
-}
-
-/* Input radio caché — l'affordance est sur le label */
-.ob-choice input[type="radio"] {
-    position: absolute;
-    opacity: 0;
-    width: 0;
-    height: 0;
-}
-
-/* Label cliquable = toute la card */
-.ob-choice label {
-    display: flex;
-    flex-direction: column;
-    padding: 32px 24px;
-    cursor: pointer;
-    transition: background .12s;
-    height: 100%;
-    box-sizing: border-box;
-}
-
-.ob-choice label:hover {
-    background: var(--bg-alt);
-}
-
-/* Quand le radio correspondant est coché : fond acide + border visible */
-.ob-choice input[type="radio"]:checked + label {
-    background: var(--accent);
-}
-
-/* Icône / emoji de la card */
-.ob-choice__icon {
-    font-size: 36px;
-    margin-bottom: 16px;
-    display: block;
-}
-
-/* Titre de la card */
-.ob-choice__title {
-    font-family: var(--display);
-    font-size: 18px;
-    font-weight: 400;
-    text-transform: uppercase;
-    letter-spacing: -.01em;
-    color: var(--ink);
-    margin-bottom: 8px;
-}
-
-/* Description de la card */
-.ob-choice__desc {
-    font-size: 13px;
-    color: var(--ink-mute);
-    line-height: 1.5;
-    flex: 1;
-}
-
-/* Bouton de soumission */
-.ob-btn {
-    display: inline-block;
-    font-family: var(--display);
-    font-size: 13px;
-    font-weight: 400;
-    text-transform: uppercase;
-    letter-spacing: .04em;
-    padding: 14px 32px;
-    background: var(--ink);
-    color: var(--bg);
-    border: 1px solid var(--ink);
-    cursor: pointer;
-    transition: background .12s, color .12s;
-    border-radius: 0;
-    width: 100%;
-    text-align: center;
-}
-
-.ob-btn:hover {
-    background: var(--accent);
-    color: var(--ink);
-    border-color: var(--ink);
-}
-
-/* Message d'erreur */
-.ob-error {
-    background: #fff0f0;
-    border: 1px solid #c00;
-    color: #c00;
-    padding: 10px 14px;
-    font-size: 13px;
-    margin-bottom: 20px;
-    border-radius: 0;
-}
-
-@media (max-width: 580px) {
-    /* Sur mobile, on GARDE les deux choix "Je suis artiste" / "Je suis une
-       structure" sur la MÊME LIGNE (demande Gaëlle), en version compacte
-       pour qu'ils tiennent côte à côte sur petit écran. */
-    .ob-choices {
-        grid-template-columns: 1fr 1fr;
-    }
-    /* La séparation reste verticale (border-left), pas horizontale. */
-    .ob-choice + .ob-choice {
-        border-left: 1px solid var(--ink);
-        border-top: none;
-    }
-    /* Cartes plus compactes pour tenir à deux sur la largeur mobile */
-    .ob-choice label {
-        padding: 20px 12px;
-    }
-    .ob-choice__icon {
-        font-size: 28px;
-        margin-bottom: 10px;
-    }
-    .ob-choice__title {
-        font-size: 14px;
-    }
-    .ob-choice__desc {
-        font-size: 12px;
-    }
-}
-</style>
+{# Tout le CSS de l'onboarding est partagé dans ce partial (kit du site). #}
+{% include 'onboarding/_onboarding_kit.html.twig' %}
 {% endblock %}
 
 {% block content %}
@@ -239,7 +34,7 @@
 
     {# Titre principal #}
     <h1 class="ob-title">
-        Bienvenue<br>sur <span class="it">Bazaart.</span>
+        Bienvenue<br>sur <em>Bazaart.</em>
     </h1>
     <p class="ob-subtitle">
         Pour personnaliser ton experience, dis-nous qui tu es.

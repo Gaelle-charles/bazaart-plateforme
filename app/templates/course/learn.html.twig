@@ -13,331 +13,130 @@
  #   - modules     : Collection<CourseModule> (avec leçons incluses)
  #   - progresses  : array<int, LessonProgress> indexé par lesson.id
  #
- # Layout : deux colonnes
- #   Gauche  : sidebar plan de cours (modules > leçons avec statut)
- #   Droite  : barre de progression globale + call-to-action "Commencer"
+ # Layout (kit du site) : deux colonnes
+ #   Gauche  : plan de cours en index (modules > leçons avec pastille d'état)
+ #   Droite  : tuile Vert Bwa de progression + action, puis fiche « Infos » en mono
  #}
 
 {% block page_title %}{{ course.title|e }}{% endblock %}
-
-{#
-    ── H1 unique : topbar comme titre principal ───────────────────────────────
-    Cette page n'a pas de hero photo ni de <h1> dans son contenu.
-    On surcharge topbar_element pour que la topbar soit un <h1> (WCAG 1.3.1 / SEO).
-    Le titre est dynamique (titre de la formation en cours).
-#}
-{% block topbar_element %}<h1 class="topbar__title">{{ course.title|e }}</h1>{% endblock %}
 
 {% block stylesheets %}
     {{ parent() }}
     <style>
     /*
-     * ── ESPACE APPRENANT — Styles ────────────────────────────────────────────
-     * Préfixe .cf- (course-formation)
-     * border-radius: 0 partout — thème Street
+     * ── ESPACE APPRENANT ─────────────────────────────────────────────────────
+     * Préfixe .cf- (course-formation). Kit du site : le plan de cours est un
+     * INDEX (filets, pas de boîte), la progression est une TUILE Vert Bwa.
      */
 
-    /* ── Layout deux colonnes ────────────────────────────────────────────── */
-    .cf-learn {
-        display: grid;
-        grid-template-columns: 280px 1fr;
-        gap: 0;
-        border: 1px solid var(--ink);
-        min-height: 60vh;
+    /* ── En-tête : retour, titre (h1 unique de la page), intervenant·e ─────── */
+    .cf-learn-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 14px 24px; flex-wrap: wrap; margin-bottom: 26px; }
+    .cf-learn-head__title { margin-top: 10px; max-width: 22ch; font-size: clamp(28px, 4vw, 56px); hyphens: manual; -webkit-hyphens: manual; overflow-wrap: break-word; }
+
+    /* ── Deux colonnes : le plan à gauche, la progression à droite ─────────── */
+    .cf-learn { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 32px 40px; align-items: start; }
+    /* Mobile : une seule colonne, et la progression passe AVANT le plan
+       (order:-1) : on voit d'abord où l'on en est. */
+    @media (max-width: 860px) {
+        .cf-learn { grid-template-columns: minmax(0, 1fr); }
+        .cf-learn__main { order: -1; }
     }
 
-    @media (max-width: 768px) {
-        .cf-learn {
-            grid-template-columns: 1fr;
-        }
-    }
-
-    /* ── Sidebar plan de cours ───────────────────────────────────────────── */
-    .cf-learn__sidebar {
-        border-right: 1px solid var(--ink);
-        background: var(--bg);
-    }
-
-    @media (max-width: 768px) {
-        .cf-learn__sidebar {
-            border-right: none;
-            border-bottom: 1px solid var(--ink);
-        }
-    }
-
-    /* En-tête sidebar */
-    .cf-learn__sidebar-header {
-        padding: 14px 16px;
-        background: var(--ink);
-        color: var(--bg);
-    }
-
-    .cf-learn__sidebar-title {
-        font-family: var(--mono);
-        font-size: 9px;
-        font-weight: 700;
-        letter-spacing: .12em;
-        text-transform: uppercase;
-        margin: 0;
-    }
-
-    /* Module dans la sidebar */
-    .cf-learn__module {
-        border-bottom: 1px solid var(--line-soft);
-    }
-
-    .cf-learn__module:last-child { border-bottom: none; }
-
+    /* ── Plan de cours en index ────────────────────────────────────────────── */
+    .cf-learn__sidebar-header { border-top: 1.5px solid var(--cafe); padding: 12px 0 4px; }
+    .cf-learn__sidebar-title { font-family: var(--mono); font-size: 11px; font-weight: 400; letter-spacing: .08em; text-transform: uppercase; margin: 0; }
+    .cf-learn__module { margin-top: 18px; }
     .cf-learn__module-title {
-        padding: 10px 16px;
-        font-family: var(--display);
-        font-size: 11px;
-        font-weight: 400;
-        letter-spacing: -.01em;
-        color: var(--ink);
-        background: var(--bg-alt);
-        border-bottom: 1px solid var(--line-soft);
-        margin: 0;
+        padding: 0 0 10px; margin: 0; border-bottom: 1.5px solid var(--cafe);
+        font-family: var(--display); font-weight: 800; font-size: 18px; line-height: 1.1;
+        letter-spacing: -.02em; text-transform: uppercase;
     }
-
-    /* Liste de leçons */
-    .cf-learn__lessons {
-        list-style: none;
-        margin: 0;
-        padding: 0;
-    }
-
+    .cf-learn__lessons { list-style: none; margin: 0; padding: 0; }
     .cf-learn__lesson {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        padding: 8px 16px;
+        display: flex; align-items: center; gap: 12px; padding: 12px 0;
         border-bottom: 1px solid var(--line-soft);
-        font-size: 12px;
-        text-decoration: none;
-        color: var(--ink);
-        transition: background var(--transition-fast);
+        font-size: 16px; text-decoration: none; color: var(--cafe);
+        transition: background var(--transition-fast), padding var(--transition-fast);
     }
+    .cf-learn__lesson:hover { background: var(--papier-2); padding-inline: 10px; }
+    .cf-learn__empty { padding: 12px 0; font-size: 15px; color: var(--ink-mute); margin: 0; }
 
-    .cf-learn__lesson:last-child { border-bottom: none; }
-
-    .cf-learn__lesson:hover {
-        background: var(--bg-alt);
-    }
-
-    /* Indicateurs d'état de la leçon */
+    /* Pastille d'état de la leçon : pleine (terminée), contour Piment (en cours),
+       contour Café (à faire). L'état est aussi dit en toutes lettres dans
+       l'aria-label du lien : la couleur n'est jamais le seul indice. */
     .cf-learn__lesson-status {
-        flex-shrink: 0;
-        width: 14px;
-        height: 14px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
+        flex-shrink: 0; width: 20px; height: 20px; border-radius: 50%;
+        display: flex; align-items: center; justify-content: center;
+        border: 1px solid var(--cafe);
     }
+    .cf-learn__lesson--completed .cf-learn__lesson-status { background: var(--vert-bwa); border-color: var(--vert-bwa); color: var(--papier); }
+    .cf-learn__lesson--started   .cf-learn__lesson-status { border-color: var(--piment); color: var(--piment); }
+    .cf-learn__lesson-name { flex: 1; min-width: 0; line-height: 1.3; }
+    .cf-learn__lesson--completed .cf-learn__lesson-name { color: var(--ink-mute); }
+    .cf-learn__lesson-duration { font-family: var(--mono); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; white-space: nowrap; }
 
-    /* Leçon terminée : fond vert acide */
-    .cf-learn__lesson--completed .cf-learn__lesson-status {
-        background: var(--accent);
-        color: var(--ink);
-        border: 1px solid var(--accent);
-    }
+    /* ── Colonne de droite ─────────────────────────────────────────────────── */
+    .cf-learn__main { display: flex; flex-direction: column; gap: 14px; position: sticky; top: 84px; }
+    @media (max-width: 860px) { .cf-learn__main { position: static; } }
 
-    /* Leçon en cours : tiret orange */
-    .cf-learn__lesson--started .cf-learn__lesson-status {
-        background: transparent;
-        color: var(--accent-2);
-        border: 1px solid var(--accent-2);
-    }
+    /* Tuile de progression : Vert Bwa + encre Papier (data-space="formations"). */
+    .cf-progress-card { background: var(--space-bg); color: var(--space-ink); border-radius: var(--radius-lg); padding: 22px 24px 20px; }
+    .cf-progress-card__header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 18px; }
+    .cf-progress-card__label, .cf-progress-card__note { font-family: var(--mono); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; }
+    .cf-progress-card__percent { font-family: var(--display); font-weight: 800; font-size: clamp(56px, 6.4vw, 96px); line-height: .82; letter-spacing: -.04em; }
+    .cf-progress-card__text { font-size: 16px; line-height: 1.4; margin: 0 0 16px; max-width: 46ch; }
+    .cf-progress-card__text:last-of-type { margin-bottom: 16px; }
 
-    /* Leçon non commencée : cercle vide */
-    .cf-learn__lesson--todo .cf-learn__lesson-status {
-        border: 1px solid var(--line-soft);
-        color: transparent;
-    }
+    .cf-progress-bar { height: 10px; border-radius: 999px; border: 1px solid currentColor; margin-bottom: 18px; overflow: hidden; }
+    .cf-progress-bar__fill { height: 100%; background: var(--moutarde); transition: width .4s ease; }
 
-    .cf-learn__lesson-name {
-        flex: 1;
-        line-height: 1.3;
-    }
-
-    /* Leçon terminée = texte atténué */
-    .cf-learn__lesson--completed .cf-learn__lesson-name {
-        color: var(--ink-mute);
-    }
-
-    .cf-learn__lesson-duration {
-        font-family: var(--mono);
-        font-size: 9px;
-        color: var(--ink-mute);
-        letter-spacing: .03em;
-        white-space: nowrap;
-    }
-
-    /* ── Zone principale (droite) ────────────────────────────────────────── */
-    .cf-learn__main {
-        padding: 32px;
-        display: flex;
-        flex-direction: column;
-        gap: 24px;
-    }
-
-    @media (max-width: 640px) {
-        .cf-learn__main { padding: 16px; }
-    }
-
-    /* Carte de progression globale */
-    .cf-progress-card {
-        border: 1px solid var(--ink);
-    }
-
-    .cf-progress-card__header {
-        padding: 12px 20px;
-        background: var(--ink);
-        color: var(--bg);
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-    }
-
-    .cf-progress-card__label {
-        font-family: var(--mono);
-        font-size: 9px;
-        font-weight: 700;
-        letter-spacing: .12em;
-        text-transform: uppercase;
-    }
-
-    .cf-progress-card__percent {
-        font-family: var(--display);
-        font-size: 20px;
-        color: var(--accent);
-    }
-
-    .cf-progress-card__body {
-        padding: 20px;
-    }
-
-    /* Barre de progression */
-    .cf-progress-bar {
-        height: 8px;
-        background: var(--bg-alt);
-        border: 1px solid var(--line-soft);
-        margin-bottom: 16px;
-        overflow: hidden;
-    }
-
-    .cf-progress-bar__fill {
-        height: 100%;
-        background: var(--accent);
-        transition: width .4s ease;
-    }
-
-    /* CTA commencer/continuer */
+    /* Action : pilule Papier sur la tuile verte (l'encre de l'espace). */
     .cf-btn {
-        display: inline-flex;
-        align-items: center;
-        gap: 8px;
-        padding: 12px 20px;
-        font-family: var(--display);
-        font-size: 13px;
-        letter-spacing: -.01em;
-        text-transform: uppercase;
-        text-decoration: none;
-        border: 1px solid var(--ink);
-        background: var(--ink);
-        color: var(--bg);
-        transition: background var(--transition-fast), color var(--transition-fast);
+        display: inline-flex; align-items: center; gap: 8px; padding: 12px 20px; border-radius: 999px;
+        font-family: var(--mono); font-size: 12px; font-weight: 700; letter-spacing: .06em;
+        text-transform: uppercase; text-decoration: none;
+        border: 1px solid var(--papier); background: var(--papier); color: var(--cafe);
+        transition: background var(--transition-fast), color var(--transition-fast), border-color var(--transition-fast);
     }
+    .cf-btn:hover { background: var(--moutarde); border-color: var(--moutarde); color: var(--cafe); }
 
-    .cf-btn:hover {
-        background: var(--accent);
-        color: var(--ink);
-        border-color: var(--accent);
-    }
-
-    /* Badge "Formation terminée" */
     .cf-completed-badge {
-        display: inline-flex;
-        align-items: center;
-        gap: 8px;
-        padding: 8px 14px;
-        background: var(--accent);
-        color: var(--ink);
-        border: 1px solid var(--accent);
-        font-family: var(--mono);
-        font-size: 10px;
-        font-weight: 700;
-        letter-spacing: .1em;
-        text-transform: uppercase;
+        display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 999px;
+        background: var(--moutarde); color: var(--cafe);
+        font-family: var(--mono); font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase;
     }
 
-    /* Légende des statuts */
-    .cf-legend {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 12px;
-        padding: 16px 0;
-        border-top: 1px solid var(--line-soft);
-        margin-top: 16px;
-    }
+    /* Légende des trois états (mêmes pastilles que dans le plan). */
+    .cf-legend { display: flex; flex-wrap: wrap; gap: 8px 16px; padding-top: 14px; border-top: 1px solid currentColor; margin-top: 18px; }
+    .cf-legend__item { display: flex; align-items: center; gap: 6px; font-family: var(--mono); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; }
+    .cf-legend__dot { width: 12px; height: 12px; border-radius: 50%; border: 1px solid currentColor; flex-shrink: 0; }
+    .cf-legend__dot--done    { background: currentColor; }
+    .cf-legend__dot--started { border-color: var(--moutarde); border-width: 2px; }
 
-    .cf-legend__item {
-        display: flex;
-        align-items: center;
-        gap: 6px;
-        font-family: var(--mono);
-        font-size: 9px;
-        letter-spacing: .05em;
-        text-transform: uppercase;
-        color: var(--ink-mute);
-    }
-
-    .cf-legend__dot {
-        width: 10px;
-        height: 10px;
-        border: 1px solid currentColor;
-        flex-shrink: 0;
-    }
-
-    .cf-legend__dot--done    { background: var(--accent); border-color: var(--accent); color: var(--accent); }
-    .cf-legend__dot--started { background: transparent;   border-color: var(--accent-2); color: var(--accent-2); }
-    .cf-legend__dot--todo    { background: transparent;   border-color: var(--line-soft); color: var(--ink-mute); }
+    /* Fiche « Infos » : .kit-sheet du kit, étiquette à gauche, valeur à droite. */
+    .cf-infos { margin: 0; }
+    .cf-infos > div { display: flex; justify-content: space-between; gap: 16px; }
+    .cf-infos dt { color: var(--ink-mute); }
+    .cf-infos dd { margin: 0; text-align: right; }
     </style>
 {% endblock %}
 
 {% block content %}
 
 {#
- # En-tête : titre + retour vers la page de vente
+ # En-tête : retour vers la page de présentation + titre de la formation.
+ # Le <h1> est ici : l'ancienne barre de titre (topbar) du layout a été retirée,
+ # la page n'avait donc plus de titre principal (WCAG 1.3.1).
  #}
-<div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px; flex-wrap: wrap; gap: 8px;">
+<header class="cf-learn-head">
     <div>
-        {#
-         # Pas de <h2> ici : le <h1> dans la topbar du layout suffit.
-         # On ajoute juste le nom du formateur si disponible.
-         #}
-        {% if course.instructorName is not null %}
-            <p style="font-family: var(--mono); font-size: 10px; color: var(--ink-mute);
-                      letter-spacing: .06em; text-transform: uppercase; margin: 0;">
-                {{ course.instructorName|e }}
-            </p>
-        {% endif %}
+        <p class="kit-label" style="margin:0;">
+            Espace apprenant{% if course.instructorName is not null %} · {{ course.instructorName|e }}{% endif %}
+        </p>
+        <h1 class="kit-title cf-learn-head__title">{{ course.title|e }}</h1>
     </div>
-    <a href="{{ path('app_course_show', {slug: course.slug}) }}"
-       style="font-family: var(--mono); font-size: 11px; color: var(--ink-mute);
-              text-decoration: none; letter-spacing: .04em;">
-        {# Icône flèche gauche #}
-        <svg width="12" height="12" viewBox="0 0 24 24" fill="none"
-             stroke="currentColor" stroke-width="2"
-             stroke-linecap="round" stroke-linejoin="round"
-             style="display: inline; vertical-align: middle; margin-right: 4px;"
-             aria-hidden="true">
-            <line x1="19" y1="12" x2="5" y2="12"/>
-            <polyline points="12 19 5 12 12 5"/>
-        </svg>
-        Retour à la présentation
-    </a>
-</div>
+    <a href="{{ path('app_course_show', {slug: course.slug}) }}" class="pill">← Retour à la présentation</a>
+</header>
 
 {# ── LAYOUT DEUX COLONNES ──────────────────────────────────────────────────── #}
 <div class="cf-learn">
@@ -391,7 +190,7 @@
                                     <span class="cf-learn__lesson-status" aria-hidden="true">
                                         {% if lessonStatus == 'completed' %}
                                             {# Coche SVG #}
-                                            <svg width="8" height="8" viewBox="0 0 24 24"
+                                            <svg width="10" height="10" viewBox="0 0 24 24"
                                                  fill="none" stroke="currentColor"
                                                  stroke-width="3" stroke-linecap="round"
                                                  stroke-linejoin="round">
@@ -399,7 +198,7 @@
                                             </svg>
                                         {% elseif lessonStatus == 'started' %}
                                             {# Tiret = en cours #}
-                                            <svg width="8" height="8" viewBox="0 0 24 24"
+                                            <svg width="10" height="10" viewBox="0 0 24 24"
                                                  fill="none" stroke="currentColor"
                                                  stroke-width="3" stroke-linecap="round">
                                                 <line x1="5" y1="12" x2="19" y2="12"/>
@@ -412,7 +211,7 @@
                                     {# Durée si renseignée #}
                                     {% if lesson.durationMinutes is not null %}
                                         <span class="cf-learn__lesson-duration">
-                                            {{ lesson.durationMinutes }}min
+                                            {{ lesson.durationMinutes }} min
                                         </span>
                                     {% endif %}
 
@@ -424,7 +223,7 @@
                     </ul>
                 {% else %}
                     {# Module sans leçons (en construction) #}
-                    <p style="padding: 8px 16px; font-size: 11px; color: var(--ink-mute); margin: 0;">
+                    <p class="cf-learn__empty">
                         Leçons à venir…
                     </p>
                 {% endif %}
@@ -438,7 +237,7 @@
     <div class="cf-learn__main">
 
         {# ── Carte de progression globale ─────────────────────────────────── #}
-        <div class="cf-progress-card">
+        <div class="cf-progress-card" data-space="formations">
 
             <div class="cf-progress-card__header">
                 <span class="cf-progress-card__label">Ma progression</span>
@@ -448,10 +247,7 @@
                     </span>
                 {% else %}
                     {# Admin en prévisualisation sans inscription #}
-                    <span style="font-family: var(--mono); font-size: 10px;
-                                 color: rgba(242,239,230,.4);">
-                        Prévisualisation admin
-                    </span>
+                    <span class="cf-progress-card__note">Prévisualisation admin</span>
                 {% endif %}
             </div>
 
@@ -488,7 +284,7 @@
 
                     {% elseif enrollment.progressPercent == 0 %}
                         {# Pas encore commencé #}
-                        <p style="font-size: 13px; color: var(--ink-mute); margin: 0 0 16px;">
+                        <p class="cf-progress-card__text">
                             Vous n'avez pas encore commencé cette formation. Choisissez une leçon pour démarrer.
                         </p>
                         {# CTA : commencer la première leçon disponible #}
@@ -515,7 +311,7 @@
 
                     {% else %}
                         {# En cours #}
-                        <p style="font-size: 13px; color: var(--ink-mute); margin: 0 0 16px;">
+                        <p class="cf-progress-card__text">
                             Vous avez complété {{ enrollment.progressPercent }}% de la formation.
                             Continuez depuis la leçon où vous vous êtes arrêté·e.
                         </p>
@@ -534,7 +330,7 @@
 
                 {% else %}
                     {# Admin sans inscription — message de prévisualisation #}
-                    <p style="font-size: 13px; color: var(--ink-mute); margin: 0;">
+                    <p class="cf-progress-card__text">
                         Vous consultez cette formation en tant qu'administrateur.
                         Les données de progression ne s'affichent pas.
                     </p>
@@ -561,33 +357,23 @@
         </div>{# /.cf-progress-card #}
 
         {# ── Infos de la formation ─────────────────────────────────────────── #}
-        <div style="border: 1px solid var(--line-soft); padding: 16px;">
-            <p style="font-family: var(--mono); font-size: 9px; font-weight: 700;
-                      letter-spacing: .12em; text-transform: uppercase;
-                      color: var(--ink-mute); margin: 0 0 10px;">
-                Infos
-            </p>
-            <dl style="display: grid; grid-template-columns: auto 1fr; gap: 4px 16px;
-                       font-size: 12px; margin: 0;">
-                <dt style="color: var(--ink-mute);">Niveau</dt>
-                <dd style="margin: 0;">{{ course.level.label() }}</dd>
+        {# Chaque ligne = un <div> (dt + dd) : c'est la structure attendue par .kit-sheet
+           (une ligne, un filet), et elle reste valide dans une <dl>. #}
+        <dl class="kit-sheet cf-infos" aria-label="Infos de la formation">
+            <div><dt>Niveau</dt><dd>{{ course.level.label() }}</dd></div>
 
-                {% if course.durationMinutesTotal is not null %}
-                    <dt style="color: var(--ink-mute);">Durée</dt>
-                    <dd style="margin: 0;">{{ course.durationMinutesTotal }}&#8239;min</dd>
-                {% endif %}
+            {% if course.durationMinutesTotal is not null %}
+                <div><dt>Durée</dt><dd>{{ course.durationMinutesTotal }}&#8239;min</dd></div>
+            {% endif %}
 
-                {% if course.instructorName is not null %}
-                    <dt style="color: var(--ink-mute);">Formateur·rice</dt>
-                    <dd style="margin: 0;">{{ course.instructorName|e }}</dd>
-                {% endif %}
+            {% if course.instructorName is not null %}
+                <div><dt>Formateur·rice</dt><dd>{{ course.instructorName|e }}</dd></div>
+            {% endif %}
 
-                {% if enrollment is not null %}
-                    <dt style="color: var(--ink-mute);">Inscrit·e le</dt>
-                    <dd style="margin: 0;">{{ enrollment.enrolledAt|date('d/m/Y') }}</dd>
-                {% endif %}
-            </dl>
-        </div>
+            {% if enrollment is not null %}
+                <div><dt>Inscrit·e le</dt><dd>{{ enrollment.enrolledAt|date('d/m/Y') }}</dd></div>
+            {% endif %}
+        </dl>
 
     </div>{# /.cf-learn__main #}
 

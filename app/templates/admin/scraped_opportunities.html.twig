@@ -3,7 +3,7 @@
 {#
  # admin/scraped_opportunities.html.twig — Opportunités scrapées (Google Sheets)
  #
- # Thème : Street
+ # Thème : kit du site
  # Layout parent : base_admin.html.twig
  #
  # Variables disponibles (AdminController::scrapedOpportunities()) :
@@ -21,401 +21,172 @@
 {% block stylesheets %}
 {{ parent() }}
 <style>
+    /* ── Opportunités scrapées — kit du site ─────────────────────────────────
+       Cet écran est piloté par du JavaScript (onglets : classes .adm-tab-btn /
+       .adm-tab-panel / .active ; lancement du scraping : ids #scraping-*).
+       On garde donc TOUS les noms de classes et on ne change que leur dessin :
+       onglets en pilules, tableaux « façon index » (filets Café 1,5 px, en-têtes
+       mono, aucun fond de cellule), statuts et boutons en pilules. */
 
-    /* ── Zone de contenu fond sable ─────────────────────────────────────────── */
-    .app-content {
-        background: var(--bg);
-        font-family: var(--body);
+    /* ── Bandeau « lancer le scraping » : tuile en contour ── */
+    .adm-scraping-controls {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 14px 24px;
+        margin-bottom: 22px;
+        padding: 18px 22px;
+        border: 1px solid var(--cafe);
+        border-radius: var(--radius-lg);
+    }
+    .adm-scraping-info { font: 400 11px/1.9 var(--mono); letter-spacing: .04em; color: var(--ink-mute); min-width: 0; }
+    .adm-scraping-info strong { color: var(--cafe); }
+    /* Commande à copier : pastille Papier soutenu (pas de fond sombre). */
+    .adm-scraping-info code {
+        padding: 2px 8px;
+        border-radius: 6px;
+        background: var(--papier-2);
+        color: var(--cafe);
+        font: 400 11px/1.5 var(--mono);
+        overflow-wrap: anywhere;
     }
 
-    /* ── Retour dashboard ───────────────────────────────────────────────────── */
-    .adm-back {
+    /* ── Pilule commune à tous les boutons de l'écran ─────────────────────
+       Même dessin que .pill du kit (mono capitales, rayon 999 px) ; chaque
+       bouton ajoute ensuite sa couleur. */
+    .adm-btn-run, .adm-btn-verify, .adm-btn-reject, .adm-btn-archive, .adm-btn-doc, .adm-btn-to-source {
         display: inline-flex;
         align-items: center;
-        gap: 6px;
-        font-family: var(--mono);
-        font-size: 11px;
+        gap: 5px;
+        padding: 5px 10px;
+        border: 1px solid var(--cafe);
+        border-radius: var(--radius-full);
+        background: transparent;
+        color: var(--cafe);
+        font: 400 10px/1.2 var(--mono);
         letter-spacing: .06em;
-        color: var(--ink-mute);
-        text-decoration: none;
-        margin-bottom: 14px;
-        transition: color var(--transition-fast);
-    }
-    .adm-back:hover { color: var(--ink); }
-
-    /* ── Hint commande scraping ─────────────────────────────────────────────── */
-    .adm-hint {
-        font-family: var(--mono);
-        font-size: 11px;
-        color: var(--ink-mute);
-        margin-bottom: 20px;
-        letter-spacing: .04em;
-    }
-    .adm-hint code {
-        background: var(--ink);
-        color: var(--accent);
-        padding: 2px 8px;
-        font-size: 11px;
-        font-family: var(--mono);
-        display: inline-block;
-        margin-left: 4px;
-    }
-
-    /* ── Onglets Street (À vérifier / Vérifié) ──────────────────────────────── */
-    /*
-      Style : bandeau horizontal, l'onglet actif a un fond ink et un texte accent.
-      Les onglets inactifs ont fond bg-alt. Bords francs (pas de border-radius).
-    */
-    .adm-tabs {
-        display: flex;
-        border: 1px solid var(--ink);
-        margin-bottom: 20px;
-        width: fit-content;
-    }
-    .adm-tab-btn {
-        padding: 10px 20px;
-        font-family: var(--mono);
-        font-size: 11px;
-        font-weight: 700;
-        letter-spacing: .08em;
         text-transform: uppercase;
-        border: none;
-        border-right: 1px solid var(--ink);
-        background: var(--bg-alt);
-        color: var(--ink);
+        text-decoration: none;
+        white-space: nowrap;
         cursor: pointer;
+        transition: background var(--transition-fast), color var(--transition-fast), border-color var(--transition-fast);
+    }
+    .adm-btn-archive:hover, .adm-btn-doc:hover, .adm-btn-to-source:hover { background: var(--cafe); color: var(--papier); }
+    /* Lancer le scraping : action principale de la page, pilule pleine Café. */
+    .adm-btn-run { padding: 11px 18px; font-size: 12px; font-weight: 700; background: var(--cafe); color: var(--papier); }
+    .adm-btn-run:hover { background: var(--piment); border-color: var(--piment); }
+    .adm-btn-run:disabled { opacity: .5; cursor: wait; }
+    /* Vérifier = publier → Sauge (ok). */
+    .adm-btn-verify { background: var(--sauge); border-color: var(--sauge); color: var(--marine); font-weight: 700; }
+    .adm-btn-verify:hover { background: var(--marine); border-color: var(--marine); color: var(--papier); }
+    /* Rejeter → Piment (refus). Le lien « Modifier » réutilise cette classe avec
+       un style en ligne qui le remet en contour neutre. */
+    .adm-btn-reject { background: var(--piment); border-color: var(--piment); color: var(--papier); }
+    .adm-btn-reject:hover { opacity: .85; }
+    .adm-action-group { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; max-width: 300px; }
+    .adm-action-group form { display: inline-flex; margin: 0; }
+
+    /* ── Onglets : une rangée de pilules, l'onglet actif en pilule pleine ── */
+    .adm-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 18px; }
+    .adm-tab-btn {
         display: inline-flex;
         align-items: center;
         gap: 8px;
-        transition: background var(--transition-fast);
+        padding: 7px 8px 7px 14px;
+        border: 1px solid var(--cafe);
+        border-radius: var(--radius-full);
+        background: transparent;
+        color: var(--cafe);
+        font: 400 11px/1.2 var(--mono);
+        letter-spacing: .06em;
+        text-transform: uppercase;
+        cursor: pointer;
+        transition: background var(--transition-fast), color var(--transition-fast);
     }
-    .adm-tab-btn:last-child { border-right: none; }
-    /* Onglet actif : fond noir, texte vert */
-    .adm-tab-btn.active {
-        background: var(--ink);
-        color: var(--accent);
-    }
-    .adm-tab-btn:hover:not(.active) { background: var(--bg); }
-
-    /* Compteur dans l'onglet */
+    .adm-tab-btn:hover:not(.active) { background: var(--papier-2); }
+    .adm-tab-btn.active { background: var(--cafe); color: var(--papier); }
+    /* Compteur de l'onglet : petite pastille. */
     .adm-tab-count {
-        min-width: 18px;
-        height: 18px;
-        padding: 0 5px;
-        font-size: 10px;
-        font-weight: 700;
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
+        min-width: 22px;
+        padding: 2px 7px;
+        border-radius: var(--radius-full);
+        background: var(--papier-2);
+        color: var(--cafe);
+        font: 700 10px/1.3 var(--mono);
+        text-align: center;
     }
-    /* Compteur en attente : fond orange */
-    .adm-tab-count--pending  { background: var(--accent-2); color: var(--ink); }
-    /* Compteur vérifié : fond vert acide */
-    .adm-tab-count--verified { background: var(--accent); color: var(--ink); }
+    .adm-tab-count--pending  { background: var(--moutarde); color: var(--cafe); }
+    .adm-tab-count--verified { background: var(--sauge); color: var(--marine); }
 
-    /* Panneaux d'onglets (affichés/masqués via JS) */
     .adm-tab-panel { display: none; }
     .adm-tab-panel.active { display: block; }
 
-    /* ── Tableau Street — en-tête noir + corps sable ─────────────────────────── */
-    .adm-table-wrap {
-        border: 1px solid var(--ink);
-        background: var(--bg);
-        overflow-x: auto;             /* scroll horizontal sur mobile */
-        -webkit-overflow-scrolling: touch;
-    }
-    .adm-table {
-        width: 100%;
-        border-collapse: collapse;
-        min-width: 680px;
-    }
-    .adm-table thead tr { background: var(--ink); }
+    /* ── Tableaux « façon index » (mêmes règles que .ak-table de base_admin) ── */
+    .adm-table-wrap { overflow-x: auto; border-top: 1.5px solid var(--cafe); -webkit-overflow-scrolling: touch; }
+    .adm-table { width: 100%; min-width: 1040px; border-collapse: collapse; font-size: 14px; line-height: 1.35; }
     .adm-table th {
-        padding: 11px 14px;
-        text-align: left;
-        font-family: var(--mono);
-        font-size: 10px;
-        font-weight: 700;
-        letter-spacing: .1em;
-        text-transform: uppercase;
-        color: var(--accent);
-        border-right: 1px solid rgba(255, 203, 16,.15);
-        white-space: nowrap;
-    }
-    .adm-table th:last-child { border-right: none; }
-    .adm-table td {
-        padding: 11px 14px;
-        border-bottom: 1px solid var(--line-soft);
-        font-size: 13px;
-        color: var(--ink);
-        vertical-align: top;
-    }
-    .adm-table tbody tr:last-child td { border-bottom: none; }
-    .adm-table tbody tr:nth-child(even) { background: var(--bg-alt); }
-    .adm-table tbody tr:hover { background: rgba(13,13,13,.04); }
-
-    /* Colonne titre : lien externe vers la source */
-    .adm-opp-title {
-        font-weight: 600;
-        line-height: 1.4;
-        max-width: 300px;
-    }
-    .adm-opp-title a {
-        color: inherit;
-        text-decoration: none;
-    }
-    .adm-opp-title a:hover { color: var(--accent-2); text-decoration: underline; }
-
-    /* Description tronquée sous le titre */
-    .adm-opp-desc {
-        font-size: 12px;
-        color: var(--ink-mute);
-        margin-top: 4px;
-        line-height: 1.5;
-    }
-
-    /* Chip de type de ressource */
-    .adm-chip {
-        display: inline-flex;
-        align-items: center;
-        padding: 2px 8px;
-        font-family: var(--mono);
-        font-size: 10px;
-        font-weight: 700;
-        letter-spacing: .06em;
-        text-transform: uppercase;
-        border: 1px solid var(--ink);
-        background: var(--bg-alt);
-        color: var(--ink);
-        white-space: nowrap;
-    }
-
-    /* Discipline artistique — affichée sous le chip de type, style secondaire */
-    .adm-disciplines {
-        margin-top: 4px;
-        font-size: 10px;
-        color: var(--ink-mute);
-        font-style: italic;
-        line-height: 1.4;
-    }
-
-    /* Badge "Vérifié" — fond vert acide */
-    .adm-badge-verified {
-        display: inline-flex;
-        align-items: center;
-        padding: 3px 9px;
-        font-family: var(--mono);
-        font-size: 10px;
-        font-weight: 700;
-        letter-spacing: .06em;
-        text-transform: uppercase;
-        background: var(--accent);
-        color: var(--ink);
-    }
-
-    /* Étoiles de score afro-pertinence */
-    .adm-stars {
-        color: var(--accent-2);   /* orange pour les étoiles pleines */
-        font-size: 13px;
-        letter-spacing: 1px;
-        white-space: nowrap;
-    }
-    .adm-stars .star-empty { color: var(--line-soft); }
-
-    /* Bouton Vérifier — action principale */
-    .adm-btn-verify {
-        height: 30px;
-        padding: 0 14px;
-        background: var(--accent);
-        color: var(--ink);
-        border: 1px solid var(--ink);
-        font-family: var(--mono);
-        font-size: 10px;
-        font-weight: 700;
-        letter-spacing: .06em;
-        text-transform: uppercase;
-        cursor: pointer;
-        white-space: nowrap;
-        transition: box-shadow var(--transition-fast);
-    }
-    .adm-btn-verify:hover { box-shadow: var(--shadow-offset-sm); }
-
-    /* Date de scraping — mono compact */
-    .adm-date {
-        font-family: var(--mono);
-        font-size: 11px;
-        color: var(--ink-mute);
-        white-space: nowrap;
-    }
-
-    /* ── État vide ──────────────────────────────────────────────────────────── */
-    .adm-empty-state {
-        border: 1px solid var(--ink);
-        background: var(--bg);
-        padding: 48px;
-        text-align: center;
-        font-family: var(--mono);
-        font-size: 12px;
-        color: var(--ink-mute);
-        letter-spacing: .06em;
-        text-transform: uppercase;
-    }
-
-    /* ── Bandeau de contrôle du scraping (bouton Lancer + date dernier run) ─── */
-    /*
-      Flex horizontal : info à gauche, bouton à droite.
-      Séparé du reste par un trait sous le bandeau.
-    */
-    .adm-scraping-controls {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        border-bottom: 1px solid var(--ink);
-        padding-bottom: 16px;
-        margin-bottom: 20px;
-    }
-    .adm-scraping-info {
-        font-family: var(--mono);
-        font-size: 11px;
-        color: var(--ink-mute);
-        letter-spacing: .04em;
-    }
-
-    /* Bouton "Lancer le scraping" — fond encre (inverse du thème sable) */
-    .adm-btn-run {
-        background: var(--ink);
-        color: var(--accent);     /* vert acide sur fond noir — contraste maximal */
-        font-family: var(--mono);
-        font-size: 11px;
-        font-weight: 700;
+        padding: 10px 16px 10px 0;
+        border-bottom: 1.5px solid var(--cafe);
+        font: 400 11px/1.3 var(--mono);
         letter-spacing: .08em;
         text-transform: uppercase;
-        padding: 8px 16px;
-        border: none;
-        border-radius: 0;         /* design Street : bords francs */
-        cursor: pointer;
-        transition: opacity var(--transition-fast);
-    }
-    .adm-btn-run:hover { opacity: .85; }
-
-    /* Bouton "Rejeter" — identique à adm-btn-verify mais fond pâle + texte encre */
-    .adm-btn-reject {
-        height: 30px;
-        padding: 0 14px;
-        background: var(--bg-alt);
-        color: var(--ink);
-        border: 1px solid var(--ink);
-        border-radius: 0; /* design Street : bords francs obligatoires */
-        font-family: var(--mono);
-        font-size: 10px;
-        font-weight: 700;
-        letter-spacing: .06em;
-        text-transform: uppercase;
-        cursor: pointer;
+        text-align: left;
         white-space: nowrap;
-        transition: box-shadow var(--transition-fast);
     }
-    .adm-btn-reject:hover { box-shadow: var(--shadow-offset-sm); }
+    .adm-table td { padding: 12px 16px 12px 0; border-bottom: 1.5px solid var(--cafe); vertical-align: top; }
+    .adm-table th:last-child, .adm-table td:last-child { padding-right: 0; }
+    .adm-table tbody tr:hover > td { background: var(--papier-2); }
 
-    /* Groupe d'actions — place les boutons côte à côte avec un petit espace */
-    .adm-action-group {
-        display: flex;
-        gap: 6px;
-        align-items: center;
-    }
+    /* Titre : capitales grasses du kit ; le lien garde l'encre Café, souligné au survol. */
+    .adm-opp-title { font-family: var(--display); font-weight: 800; font-size: 15px; line-height: 1.12; letter-spacing: -.01em; text-transform: uppercase; overflow-wrap: anywhere; }
+    .adm-opp-title a { color: var(--cafe); text-decoration: none; }
+    .adm-opp-title a:hover { text-decoration: underline; text-underline-offset: 3px; }
+    .adm-opp-desc { margin-top: 5px; font-size: 13px; line-height: 1.4; color: var(--ink-mute); }
 
-    /* Badge "Rejeté" — fond muted (gris encre atténué), texte clair */
-    .adm-badge-rejected {
+    /* Type : pilule en contour ; disciplines : étiquette mono dessous. */
+    .adm-chip {
         display: inline-flex;
-        align-items: center;
         padding: 3px 9px;
-        font-family: var(--mono);
-        font-size: 10px;
-        font-weight: 700;
+        border: 1px solid var(--cafe);
+        border-radius: var(--radius-full);
+        font: 400 10px/1.3 var(--mono);
         letter-spacing: .06em;
         text-transform: uppercase;
-        background: var(--ink-mute);
-        color: var(--bg);
     }
+    .adm-disciplines { margin-top: 5px; font: 400 10px/1.4 var(--mono); letter-spacing: .04em; color: var(--ink-mute); }
+    .adm-date { font: 400 11px/1.4 var(--mono); letter-spacing: .04em; color: var(--cafe); }
 
-    /* Badge "Archivé" — fond ink-mute (même ton que Rejeté, neutre)
-       Distinct visuellement du rejet : police italique + icône horloge dans le Twig */
-    .adm-badge-archived {
+    /* Score afro : étoiles pleines Café, étoiles vides estompées. */
+    .adm-stars { font-size: 13px; letter-spacing: 1px; color: var(--cafe); white-space: nowrap; }
+    .adm-stars .star-empty { color: var(--ink-mute); opacity: .5; }
+
+    /* Statuts : Sauge = vérifié, Piment = rejeté, contour neutre = archivé. */
+    .adm-badge-verified, .adm-badge-rejected, .adm-badge-archived {
         display: inline-flex;
-        align-items: center;
         padding: 3px 9px;
-        font-family: var(--mono);
-        font-size: 10px;
-        font-weight: 700;
+        border: 1px solid var(--cafe);
+        border-radius: var(--radius-full);
+        font: 700 10px/1.3 var(--mono);
         letter-spacing: .06em;
         text-transform: uppercase;
-        background: var(--ink-mute);
-        color: var(--bg);
-        opacity: .75; /* légèrement plus transparent que "Rejeté" pour différencier visuellement */
+        white-space: nowrap;
     }
+    .adm-badge-verified { background: var(--sauge);  border-color: var(--sauge);  color: var(--marine); }
+    .adm-badge-rejected { background: var(--piment); border-color: var(--piment); color: var(--papier); }
+    .adm-badge-archived { border-color: var(--ink-mute); color: var(--ink-mute); }
 
-    /* ── Boutons de reclassement (Archive / Documentation / En faire une source) ── */
-
-    /* Bouton "Archiver" — neutre, couleur muted, signale une action irréversible */
-    .adm-btn-archive {
-        height: 30px;
-        padding: 0 10px;
-        background: var(--bg-alt);
+    /* État vide d'un onglet : tuile en contour, message mono centré. */
+    .adm-empty-state {
+        padding: 40px 22px;
+        border: 1px solid var(--cafe);
+        border-radius: var(--radius-lg);
+        text-align: center;
+        font: 400 12px/1.6 var(--mono);
+        letter-spacing: .06em;
+        text-transform: uppercase;
         color: var(--ink-mute);
-        border: 1px solid var(--ink-mute);
-        border-radius: 0;
-        font-family: var(--mono);
-        font-size: 10px;
-        font-weight: 700;
-        letter-spacing: .06em;
-        text-transform: uppercase;
-        cursor: pointer;
-        white-space: nowrap;
-        transition: box-shadow var(--transition-fast);
     }
-    .adm-btn-archive:hover {
-        box-shadow: var(--shadow-offset-sm);
-        color: var(--ink);
-        border-color: var(--ink);
-    }
-
-    /* Bouton "Documentation" — teinte bleue/neutre pour distinguer d'une validation */
-    .adm-btn-doc {
-        height: 30px;
-        padding: 0 10px;
-        background: #e8f0fe; /* bleu très pâle — signal "publication douce" */
-        color: #1a73e8;
-        border: 1px solid #1a73e8;
-        border-radius: 0;
-        font-family: var(--mono);
-        font-size: 10px;
-        font-weight: 700;
-        letter-spacing: .06em;
-        text-transform: uppercase;
-        cursor: pointer;
-        white-space: nowrap;
-        transition: box-shadow var(--transition-fast);
-    }
-    .adm-btn-doc:hover { box-shadow: var(--shadow-offset-sm); }
-
-    /* Bouton "En faire une source" — orange accent pour indiquer une action structurante */
-    .adm-btn-to-source {
-        height: 30px;
-        padding: 0 10px;
-        background: var(--bg-alt);
-        color: var(--accent-2); /* orange : action importante mais pas destructive */
-        border: 1px solid var(--accent-2);
-        border-radius: 0;
-        font-family: var(--mono);
-        font-size: 10px;
-        font-weight: 700;
-        letter-spacing: .06em;
-        text-transform: uppercase;
-        cursor: pointer;
-        white-space: nowrap;
-        transition: box-shadow var(--transition-fast);
-    }
-    .adm-btn-to-source:hover { box-shadow: var(--shadow-offset-sm); }
 
 </style>
 {% endblock %}
@@ -423,7 +194,13 @@
 {% block content %}
 
 {# ── Retour dashboard ─────────────────────────────────────────────────────── #}
-<a href="{{ path('app_admin_dashboard') }}" class="adm-back">← Tableau de bord</a>
+<a href="{{ path('app_admin_dashboard') }}" class="ak-back">← Tableau de bord</a>
+
+{# Titre du kit : capitales grasses + UN mot en italique (<em>). Reprend le libellé
+   du menu (« Opportunités scrapées ») ; le <h1> reste celui de la topbar. #}
+<div class="ak-head">
+    <h2 class="kit-title">Opportunités <em>scrapées</em></h2>
+</div>
 
 {#
   ── Contrôles du scraping ──────────────────────────────────────────────────
@@ -438,7 +215,7 @@
         <br>
         {# Rappel de la commande shell pour lancement manuel (hors interface) #}
         Ou via terminal :
-        <code style="background:var(--ink);color:var(--accent);padding:2px 8px;font-size:11px;font-family:var(--mono);display:inline-block;margin-left:4px;">
+        <code>
             docker compose exec app php bin/console app:scrape-opportunities
         </code>
     </div>
@@ -469,12 +246,13 @@
     align-items: flex-start;
     gap: 14px;
     margin-top: 18px;
+    margin-bottom: 18px;
     padding: 18px 22px;
-    background: var(--bg);
-    border: 1.5px solid var(--ink);
+    background: var(--papier-2);
+    border: 0;
     font-family: var(--mono);
     font-size: 13px;
-    line-height: 1.5;
+    line-height: 1.5; border-radius: var(--radius-md);
 ">
     {# Icône d'état (spinner, coche, croix) — mis à jour par JS #}
     <div id="scraping-card-icon" style="font-size:22px;flex-shrink:0;margin-top:1px;">⏳</div>
@@ -492,11 +270,12 @@
         </div>
 
         {# Barre de progression indéterminée (animation CSS pure) #}
-        <div id="scraping-progress-wrap" style="display:none;margin-top:10px;height:3px;background:var(--ink-mute, #ccc);overflow:hidden;">
+        <div id="scraping-progress-wrap" style="display:none;margin-top:10px;height:4px;border-radius:999px;background:var(--line-soft);overflow:hidden;">
             <div id="scraping-progress-bar" style="
                 height:100%;
                 width:30%;
-                background:var(--accent, #111);
+                border-radius:999px;
+                background:var(--cafe);
                 animation: scraping-slide 1.4s ease-in-out infinite;
             "></div>
         </div>
@@ -631,7 +410,7 @@ document.addEventListener('DOMContentLoaded', function () {
             prog.style.display = 'none';
             icon.textContent   = '❌';
             text.textContent   = 'Erreur : ' + err.message;
-            text.style.color   = '#c0392b';
+            text.style.color   = 'var(--piment)';
             sub.style.display  = 'block';
             sub.innerHTML      = 'Vérifiez les logs Symfony ou relancez manuellement.';
 
@@ -955,7 +734,7 @@ document.addEventListener('DOMContentLoaded', function () {
                                 </span>
                             </td>
                             <td class="adm-date">{{ opp.scrapedAt|date('d/m/Y') }}</td>
-                            {# Badge "Vérifié" — fond vert acide : action accomplie #}
+                            {# Badge "Vérifié" — fond Moutarde : action accomplie #}
                             <td><span class="adm-badge-verified">✓ Vérifié</span></td>
                         </tr>
                     {% endfor %}
@@ -1209,7 +988,7 @@ document.addEventListener('DOMContentLoaded', function () {
                             {# Badge de statut actuel (pending ou verified) #}
                             <td>
                                 {% if opp.status.value == 'pending' %}
-                                    <span class="adm-chip" style="background:var(--accent-2);color:var(--ink);border-color:var(--accent-2);">A verifier</span>
+                                    <span class="adm-chip" style="background:var(--moutarde);color:var(--cafe);border-color:var(--cafe);">A verifier</span>
                                 {% else %}
                                     <span class="adm-badge-verified">Verifie</span>
                                 {% endif %}

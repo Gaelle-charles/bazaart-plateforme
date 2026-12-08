@@ -31,14 +31,15 @@
 <div class="sd-logo">
     {#
         Le logo est un lien vers l'accueil.
-        .sd-wordmark-link : supprime l'underline du <a> (défini dans base_dashboard.html.twig).
-        aria-label précise la destination pour les lecteurs d'écran.
+        .sd-wordmark est dessiné par un MASQUE CSS (logo-black.svg recoloré en Papier,
+        cf. base_dashboard.html.twig) : le mot « BazaArt » reste dans le HTML pour les
+        lecteurs d'écran, et aria-label précise la destination du lien.
     #}
     <a href="{{ path('app_home') }}" class="sd-wordmark-link" title="Retour à l'accueil" aria-label="BazaArt, accueil">
         <span class="sd-wordmark">BazaArt</span>
     </a>
     {#
-        Pill "ARTISTE" — couleur --accent (vert acide) par défaut.
+        Étiquette « ARTISTE » : petite pilule Moutarde (l'accent de Mon espace).
         .sd-role-pill sans modificateur = variante artiste.
     #}
     <span class="sd-role-pill">ARTISTE</span>
@@ -51,7 +52,7 @@
     {# Tableau de bord — page d'accueil du dashboard artiste #}
     <a href="{{ path('app_dashboard') }}"
        class="sd-link {{ app.request.attributes.get('_route') == 'app_dashboard' ? 'sd-link--active' : '' }}">
-        {# Icône maison — viewBox 0 0 24 24, style ligne Street #}
+        {# Icône maison, au trait (viewBox 0 0 24 24) #}
         <svg class="sd-icon" viewBox="0 0 24 24" aria-hidden="true">
             <path d="M3 11 12 4l9 7v9h-6v-6h-6v6H3z"/>
         </svg>
@@ -194,7 +195,7 @@
         {#
             Badge de compteur des notifications non lues.
             Deux états :
-              - count > 0 : badge orange visible, affiche le nombre (ou "99+" au-delà)
+              - count > 0 : pastille Moutarde visible, affiche le nombre (ou "99+" au-delà)
               - count = 0 : span masqué (display:none) mais PRÉSENT dans le DOM pour que
                             le JS de polling puisse le cibler et le mettre à jour sans
                             avoir à créer l'élément dynamiquement.

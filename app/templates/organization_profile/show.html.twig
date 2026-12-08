@@ -1,7 +1,7 @@
 {% extends 'base_app.html.twig' %}
 
 {#
- # organization_profile/show.html.twig — Profil public d'une organisation (thème Street)
+ # organization_profile/show.html.twig — Profil public d'une organisation (kit du site)
  #
  # Variables transmises par OrganizationProfileController::show() :
  #   - profile : OrganizationProfile — le profil à afficher
@@ -12,7 +12,7 @@
  # → "isOwnProfile" est donc toujours true ici, on utilise : app.user == profile.user.
  #
  # Structure :
- #   - Hero bande fond var(--ink) : initiales + nom + description courte + badges
+ #   - En-tête en tuile Brun : logo ou initiale + nom + coordonnées + statuts en pilules
  #   - Section "À propos" (description complète)
  #   - Section "Contact & informations" (email, site, SIRET)
  #}
@@ -25,300 +25,120 @@
 {# Styles préfixés .org- pour éviter les collisions avec les pages articles #}
 <style>
 
-    /* ── Hero bande ─────────────────────────────────────────────────────── */
+/* ================================================================
+   PROFIL ORGANISATION — kit du site
+   En-tête en tuile Brun (Mon espace) : logo ou initiale dans un rond,
+   nom en capitales grasses, coordonnées en étiquettes mono, statuts en
+   pilules. Dessous, sur Papier : « À propos » en colonne de lecture et
+   les coordonnées en fiche mono (une ligne, un filet).
+================================================================ */
 
-    /*
-     * .org-hero : bande pleine largeur fond encre (--ink).
-     * Reprend le pattern "section sombre" du prototype (SAAS PITCH section).
-     * Les textes passent en --bg (crème) pour le contraste.
-     */
-    .org-hero {
-        background: var(--ink);
-        color: var(--bg);
-        border: 1px solid var(--ink);
-        padding: 40px 36px;
-        margin-bottom: 0;
-        display: flex;
-        align-items: flex-start;
-        gap: 28px;
-        flex-wrap: wrap;
-    }
+/* ── EN-TÊTE : tuile Brun (.tile du kit + data-space="espace") ── */
+.org-hero {
+    flex-direction: row;
+    align-items: flex-start;
+    gap: 22px;
+    min-height: clamp(220px, 22vw, 300px);
+    padding: 24px 26px;
+    margin-bottom: 36px;
+}
+/* Logo ou initiale : dans un rond, comme une pastille. */
+.org-hero__initials,
+.org-hero__logo {
+    width: 84px;
+    height: 84px;
+    border-radius: 50%;
+    flex-shrink: 0;
+}
+.org-hero__initials {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--moutarde);
+    color: var(--cafe);
+    font-family: var(--display);
+    font-weight: 800;
+    font-size: 34px;
+}
+.org-hero__logo { object-fit: contain; background: var(--papier); padding: 8px; }
 
-    /*
-     * .org-hero__initials : carré --accent (lime) avec initiale en Archivo Black.
-     * Bords francs — cohérent avec le thème Street.
-     * Contraste : fond lime + texte encre → WCAG AA large (ratio > 8:1).
-     */
-    .org-hero__initials {
-        width: 72px;
-        height: 72px;
-        background: var(--accent);
-        color: var(--ink);
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        font-family: var(--display);
-        font-size: 36px;
-        flex-shrink: 0;
-        /* Pas de border-radius — style affiche Street */
-    }
+.org-hero__body { flex: 1; min-width: 0; align-self: stretch; display: flex; flex-direction: column; gap: 14px; padding-right: 84px; /* place de la pastille */ }
+.org-hero__name {
+    margin: 0;
+    font-family: var(--display);
+    font-weight: 800;
+    font-size: clamp(34px, 5vw, 76px);
+    line-height: .92;
+    letter-spacing: -.04em;
+    text-transform: uppercase;
+    hyphens: manual; -webkit-hyphens: manual;
+    overflow-wrap: anywhere;
+}
+/* Coordonnées : étiquettes mono, séparées par un simple espacement. */
+.org-hero__meta { display: flex; flex-wrap: wrap; gap: 6px 20px; font-family: var(--mono); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; }
+.org-hero__meta-item { display: inline-flex; align-items: center; gap: 6px; min-width: 0; overflow-wrap: anywhere; }
+.org-hero__meta-item a { text-decoration: underline; text-underline-offset: 3px; }
+.org-hero__meta-item a:hover { color: var(--moutarde); }
 
-    /* Si un logo est uploadé, on remplace les initiales par l'image */
-    .org-hero__logo {
-        width: 72px;
-        height: 72px;
-        object-fit: contain;
-        background: var(--bg);
-        flex-shrink: 0;
-        /* Bordure lime pour ancrer l'image dans le fond sombre */
-        border: 2px solid var(--accent);
-        padding: 4px;
-    }
+/* Statuts et action, en pilules, en pied de tuile. */
+.org-hero__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: auto; }
+.org-badge-partner  { background: var(--moutarde); border-color: var(--moutarde); color: var(--cafe); font-weight: 700; }
+.org-badge-verified { background: var(--sauge);    border-color: var(--sauge);    color: var(--marine); font-weight: 700; }
+/* « En attente » : simple contour (pas d'aplat, ce n'est pas une alerte). */
+/* Sur Brun, la pilule pleine prend l'encre Papier (comme .space-head du kit). */
+.org-hero .pill--solid,
+.org-hero a.pill:hover { background: var(--papier); border-color: var(--papier); color: var(--brun); }
+.org-btn-edit { margin-left: auto; }
 
-    /* Bloc texte à droite des initiales/logo */
-    .org-hero__body {
-        flex: 1;
-        min-width: 0;
-    }
+/* ── CORPS : deux colonnes (lecture + fiche) ── */
+.org-sections { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 32px 56px; align-items: start; }
+.org-section__label { display: block; margin-bottom: 10px; font-family: var(--mono); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; }
 
-    /* Nom de l'organisation — Archivo Black grand */
-    .org-hero__name {
-        font-family: var(--display);
-        font-size: 36px;
-        text-transform: uppercase;
-        letter-spacing: -.02em;
-        color: var(--bg);
-        margin: 0 0 8px;
-        line-height: 1;
-    }
+/* « À propos » : texte courant 18 px en colonne étroite. */
+.org-desc { max-width: 62ch; font-size: 18px; line-height: 1.55; overflow-wrap: anywhere; }
+.org-desc-empty { margin: 0; color: var(--ink-mute); }
+.org-desc-empty a { color: var(--cafe); font-weight: 700; }
 
-    /* Description courte (location + email contact) en mono */
-    .org-hero__meta {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 16px;
-        margin-bottom: 14px;
-    }
+/* Fiche en mono : la clé à gauche (adoucie), la valeur à droite ; un filet par ligne. */
+.org-section--sheet { border-top: 0; }
+.org-link-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 16px;
+    padding: 9px 0;
+    border-bottom: 1px solid var(--line-soft);
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+}
+.org-section__label + .org-link-item { border-top: 1.5px solid var(--cafe); }
+.org-link-item__key { color: var(--ink-mute); flex-shrink: 0; }
+.org-link-item__val { text-align: right; min-width: 0; overflow-wrap: anywhere; font-weight: 700; }
+.org-link-item a { text-decoration: underline; text-underline-offset: 3px; }
+.org-link-item a:hover { color: var(--piment); }
 
-    .org-hero__meta-item {
-        display: flex;
-        align-items: center;
-        gap: 6px;
-        font-family: var(--mono);
-        font-size: 11px;
-        letter-spacing: .08em;
-        text-transform: uppercase;
-        color: rgba(242, 239, 230, .65);  /* --bg à 65% de transparence */
-    }
+/* ── Mobile : tout s'empile ── */
+@media (max-width: 899px) {
+    .org-sections { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 767px) {
+    .org-hero { flex-direction: column; min-height: 0; padding: 20px; margin-bottom: 28px; }
+    .org-hero__initials, .org-hero__logo { width: 64px; height: 64px; }
+    .org-hero__initials { font-size: 26px; }
+    .org-hero__body { padding-right: 0; }
+    .org-hero__actions { padding-right: 76px; }   /* place de la pastille */
+    .org-btn-edit { margin-left: 0; }
+}
 
-    .org-hero__meta-item a {
-        color: var(--accent);
-        text-decoration: none;
-    }
-    .org-hero__meta-item a:hover { text-decoration: underline; }
-
-    /* Zone badges + bouton modifier */
-    .org-hero__actions {
-        display: flex;
-        align-items: center;
-        gap: 10px;
-        flex-wrap: wrap;
-        margin-top: 4px;
-    }
-
-    /*
-     * Badge "Partenaire Bazaart" — chip lime sur fond sombre.
-     * Visible uniquement si profile.isStructurePartner() est true.
-     * → Reprend le style .chip.chip-accent du prototype.
-     */
-    .org-badge-partner {
-        display: inline-flex;
-        align-items: center;
-        gap: 5px;
-        padding: var(--chip-padding);
-        background: var(--accent);
-        color: var(--ink);
-        font-family: var(--mono);
-        font-size: var(--chip-font-size);
-        font-weight: var(--chip-font-weight);
-        letter-spacing: var(--chip-letter-spacing);
-        text-transform: uppercase;
-        border-radius: var(--chip-radius);
-    }
-
-    /* Badge "Vérifié" — fond blanc sur encre pour éviter d'écraser le badge partner */
-    .org-badge-verified {
-        display: inline-flex;
-        align-items: center;
-        gap: 5px;
-        padding: var(--chip-padding);
-        background: transparent;
-        color: var(--bg);
-        border: 1px solid rgba(242, 239, 230, .4);
-        font-family: var(--mono);
-        font-size: var(--chip-font-size);
-        font-weight: var(--chip-font-weight);
-        letter-spacing: var(--chip-letter-spacing);
-        text-transform: uppercase;
-    }
-
-    /* Badge "En attente" — orange pour attirer l'attention sans paniquer */
-    .org-badge-pending {
-        display: inline-flex;
-        align-items: center;
-        gap: 5px;
-        padding: var(--chip-padding);
-        background: var(--accent-2);
-        color: var(--ink);
-        font-family: var(--mono);
-        font-size: var(--chip-font-size);
-        font-weight: var(--chip-font-weight);
-        letter-spacing: var(--chip-letter-spacing);
-        text-transform: uppercase;
-    }
-
-    /* Bouton "Modifier" dans le hero — ghost clair sur fond sombre */
-    .org-btn-edit {
-        display: inline-flex;
-        align-items: center;
-        gap: 8px;
-        padding: var(--btn-padding-sm);
-        background: transparent;
-        color: var(--bg);
-        border: 1px solid rgba(242, 239, 230, .4);
-        font-family: var(--mono);
-        font-size: var(--btn-font-size-sm);
-        font-weight: var(--btn-font-weight);
-        letter-spacing: var(--btn-letter-spacing);
-        text-transform: uppercase;
-        text-decoration: none;
-        transition: background var(--transition-fast), border-color var(--transition-fast), color var(--transition-fast);
-        margin-left: auto;
-    }
-    .org-btn-edit:hover {
-        background: var(--accent);
-        border-color: var(--accent);
-        color: var(--ink);
-    }
-
-    /* ── Sections de contenu ─────────────────────────────────────────────── */
-
-    .org-sections {
-        display: flex;
-        flex-direction: column;
-        gap: 0;  /* les bordures bottom font les séparations */
-    }
-
-    /*
-     * .org-section : bloc de contenu avec bordure encre.
-     * border-top absent sur le premier → le hero ferme le haut.
-     */
-    .org-section {
-        border: 1px solid var(--ink);
-        border-top: 0;  /* évite la double bordure avec la section précédente */
-        background: var(--bg);
-        padding: 28px 32px;
-    }
-
-    /* Label de section en mono uppercase */
-    .org-section__label {
-        font-family: var(--mono);
-        font-size: 10px;
-        font-weight: 700;
-        letter-spacing: .14em;
-        text-transform: uppercase;
-        color: var(--ink-mute);
-        margin-bottom: 16px;
-        padding-bottom: 10px;
-        border-bottom: 1px solid var(--line-soft);
-    }
-
-    /* Texte de description — Instrument Serif pour l'éditorial */
-    .org-desc {
-        font-family: var(--serif);
-        font-size: 17px;
-        line-height: 1.7;
-        color: var(--ink);
-    }
-
-    /* Message vide dans À propos */
-    .org-desc-empty {
-        font-family: var(--mono);
-        font-size: 12px;
-        letter-spacing: .06em;
-        color: var(--ink-mute);
-        text-align: center;
-        padding: 24px 0;
-    }
-
-    .org-desc-empty a {
-        color: var(--ink);
-        text-decoration: underline;
-        text-underline-offset: 3px;
-    }
-
-    /* ── Lignes de contact ───────────────────────────────────────────────── */
-
-    /*
-     * .org-link-item : ligne flex avec label fixe + valeur.
-     * border-bottom sauf dernière ligne → séparateurs légers.
-     */
-    .org-link-item {
-        display: flex;
-        align-items: baseline;
-        gap: 16px;
-        padding: 12px 0;
-        border-bottom: 1px solid var(--line-soft);
-        font-family: var(--body);
-        font-size: 14px;
-    }
-    .org-link-item:last-child { border-bottom: 0; padding-bottom: 0; }
-
-    /* Label (Email, Site web, SIRET) — mono uppercase min-width pour l'alignement */
-    .org-link-item__key {
-        font-family: var(--mono);
-        font-size: 10px;
-        font-weight: 700;
-        letter-spacing: .1em;
-        text-transform: uppercase;
-        color: var(--ink-mute);
-        min-width: 72px;
-        flex-shrink: 0;
-    }
-
-    .org-link-item__val { color: var(--ink); flex: 1; }
-
-    .org-link-item a {
-        color: var(--ink);
-        text-decoration: underline;
-        text-underline-offset: 3px;
-        text-decoration-color: var(--accent);
-    }
-    .org-link-item a:hover { color: var(--accent-2); }
-
-    /* SIRET : fonte mono pour la lisibilité des chiffres */
-    .org-siret {
-        font-family: var(--mono);
-        font-size: 13px;
-        letter-spacing: .06em;
-        color: var(--ink);
-    }
-
-    /* ── Responsive ──────────────────────────────────────────────────────── */
-
-    @media (max-width: 640px) {
-        .org-hero { flex-direction: column; padding: 24px 20px; }
-        .org-btn-edit { margin-left: 0; }
-        .org-section { padding: 20px 16px; }
-        .org-hero__name { font-size: 28px; }
-    }
 </style>
 {% endblock %}
 
 {% block content %}
 
-{# ── Hero bande fond encre ────────────────────────────────────────────────── #}
-<div class="org-hero" role="banner">
+{# ── En-tête : tuile Brun (couleur de « Mon espace ») ───────────────────────── #}
+<div class="tile org-hero" data-space="espace" role="banner">
 
     {# Logo ou initiale de l'organisation #}
     {% if profile.logoPath %}
@@ -327,7 +147,7 @@
              class="org-hero__logo">
     {% else %}
         {#
-         # Initiale dans un carré lime — très visible sur fond sombre.
+         # Initiale dans un rond Moutarde, bien lisible sur le Brun.
          # profile.name|first retourne le premier caractère du nom de l'orga.
         #}
         <div class="org-hero__initials" aria-hidden="true">
@@ -388,7 +208,7 @@
              # en isStructurePartner() (accesseur booléen) ou getStructurePartner().
             #}
             {% if profile.structurePartner %}
-                <span class="org-badge-partner">
+                <span class="pill pill--static org-badge-partner">
                     ★ Partenaire Bazaart
                 </span>
             {% endif %}
@@ -399,9 +219,9 @@
              # On appelle directement profile.verified (→ isVerified() ou getVerified()).
             #}
             {% if profile.verified %}
-                <span class="org-badge-verified">✓ Vérifiée</span>
+                <span class="pill pill--static org-badge-verified">✓ Vérifiée</span>
             {% else %}
-                <span class="org-badge-pending">En attente de vérification</span>
+                <span class="pill pill--static org-badge-pending">En attente de vérification</span>
             {% endif %}
 
             {#
@@ -411,7 +231,7 @@
             #}
             {% if app.user == profile.user %}
                 <a href="{{ path('app_org_profile_edit') }}"
-                   class="org-btn-edit">
+                   class="pill pill--lg pill--solid pill--bold org-btn-edit">
                     Modifier
                 </a>
             {% endif %}
@@ -419,6 +239,8 @@
         </div>
 
     </div>
+    {# La pastille : picto de l'espace (gobelet), posée en bas à droite par le kit. #}
+    <span class="pastille" aria-hidden="true"></span>
 </div>
 
 {# ── Sections de contenu ──────────────────────────────────────────────────── #}

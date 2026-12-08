@@ -23,382 +23,139 @@
 {% block stylesheets %}
     {{ parent() }}
     <style>
-    /*
-     * ── ÉDITION FORMATION ADMIN — Styles ─────────────────────────────────────
-     * Préfixe .adc- (admin-dashboard-course)
-     * border-radius: 0 partout
-     */
+    /* ── Édition d'une formation — kit du site ───────────────────────────────
+       Chaque bloc (.adc-card : informations, modules, publication, infos) est
+       une TUILE EN CONTOUR : filet Café 1 px, coins 22 px, pas d'en-tête sombre
+       ni d'ombre. Le titre du bloc est une étiquette mono soulignée d'un filet
+       Café 1,5 px. Champs arrondis sur fond Papier, boutons en pilules.
+       Préfixe .adc- (noms inchangés : le balisage et les scripts s'en servent). */
 
-    /* ── Navigation retour ────────────────────────────────────────────────── */
-    .adc-back {
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
-        font-family: var(--mono);
-        font-size: 10px;
-        letter-spacing: .06em;
-        text-transform: uppercase;
-        color: var(--ink-mute);
-        text-decoration: none;
-        margin-bottom: 20px;
-        transition: color var(--transition-fast);
-    }
-    .adc-back:hover { color: var(--ink); }
+    .adc-back { display: inline-flex; align-items: center; gap: 6px; margin-bottom: 14px; font: 400 11px/1.3 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-mute); text-decoration: none; }
+    .adc-back:hover { color: var(--cafe); text-decoration: underline; }
 
-    /* ── Layout : deux colonnes ─────────────────────────────────────────── */
-    .adc-edit-layout {
-        display: grid;
-        grid-template-columns: 1fr 380px;
-        gap: 24px;
-        align-items: start;
+    /* Deux colonnes : contenu à gauche, publication / infos à droite. */
+    .adc-edit-layout { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 14px; align-items: start; }
+    @media (max-width: 1100px) {
+        .adc-edit-layout { grid-template-columns: minmax(0, 1fr); }
     }
 
-    @media (max-width: 900px) {
-        .adc-edit-layout { grid-template-columns: 1fr; }
-    }
-
-    /* ── Card générique ──────────────────────────────────────────────────── */
-    .adc-card {
-        border: 1px solid var(--ink);
-        margin-bottom: 20px;
-    }
-
+    /* ── Tuile en contour ── */
+    .adc-card { margin-bottom: 14px; padding: 20px 22px; border: 1px solid var(--cafe); border-radius: var(--radius-lg); }
     .adc-card__header {
-        padding: 12px 20px;
-        background: var(--ink);
-        color: var(--bg);
         display: flex;
         align-items: center;
         justify-content: space-between;
+        gap: 10px;
+        margin-bottom: 18px;
+        padding-bottom: 10px;
+        border-bottom: 1.5px solid var(--cafe);
+        /* Un bloc d'alerte (annulation) pose un fond en ligne sur cet en-tête :
+           on lui donne alors un peu d'air et des coins arrondis. */
+        border-radius: 0;
     }
+    .adc-card__header[style] { padding: 10px 14px; border-radius: var(--radius-sm); border-bottom: 0; }
+    .adc-card__title { margin: 0; font: 400 11px/1.3 var(--mono); letter-spacing: .08em; text-transform: uppercase; }
 
-    .adc-card__title {
-        font-family: var(--mono);
-        font-size: 9px;
-        font-weight: 700;
-        letter-spacing: .12em;
-        text-transform: uppercase;
-        margin: 0;
-    }
-
-    .adc-card__body {
-        padding: 20px;
-    }
-
-    /* ── Champs de formulaire ────────────────────────────────────────────── */
-    .adc-field {
-        display: flex;
-        flex-direction: column;
-        gap: 4px;
-        margin-bottom: 14px;
-    }
-
+    /* ── Champs ── */
+    .adc-field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 16px; }
     .adc-field:last-child { margin-bottom: 0; }
+    .adc-field__label { font: 400 11px/1.3 var(--mono); letter-spacing: .08em; text-transform: uppercase; }
+    .adc-field__required { color: var(--piment); margin-left: 2px; }
+    .adc-field__help { font-size: 13px; line-height: 1.4; color: var(--ink-mute); }
 
-    .adc-field__label {
-        font-family: var(--mono);
-        font-size: 9px;
-        font-weight: 700;
-        letter-spacing: .1em;
-        text-transform: uppercase;
-        color: var(--ink);
-    }
-
-    .adc-field__required { color: var(--accent-2); margin-left: 2px; }
-
-    .adc-field__help {
-        font-size: 11px;
-        color: var(--ink-mute);
-    }
-
+    /* Coins de 10 px, fond Papier (pas de blanc pur), filet Piment au focus. */
     .adc-input, .adc-select, .adc-textarea {
         width: 100%;
-        padding: 8px 10px;
+        min-height: 42px;
+        padding: 9px 14px;
+        border: 1px solid var(--cafe);
+        border-radius: var(--radius-sm);
+        background: var(--papier);
+        color: var(--cafe);
         font-family: var(--body);
-        font-size: 13px;
-        color: var(--ink);
-        background: var(--bg);
-        border: 1px solid var(--ink);
-        border-radius: 0;
+        font-size: 15px;
+        line-height: 1.4;
         outline: none;
         box-sizing: border-box;
-        -webkit-appearance: none;
-        appearance: none;
-        transition: background var(--transition-fast), box-shadow var(--transition-fast);
     }
+    .adc-input:focus, .adc-select:focus, .adc-textarea:focus { border-color: var(--piment); box-shadow: inset 0 0 0 1px var(--piment); }
+    .adc-input[readonly], .adc-input:disabled { background: var(--papier-2); color: var(--ink-mute); }
+    .adc-textarea { resize: vertical; min-height: 90px; line-height: 1.55; }
 
-    .adc-input:focus, .adc-select:focus, .adc-textarea:focus {
-        background: var(--bg-alt);
-        box-shadow: 0 0 0 2px var(--accent);
-    }
-
-    .adc-textarea {
-        resize: vertical;
-        min-height: 80px;
-        line-height: 1.6;
-    }
-
-    .adc-form-row {
-        display: grid;
-        grid-template-columns: 1fr 1fr;
-        gap: 12px;
-    }
-
+    .adc-form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
     @media (max-width: 640px) { .adc-form-row { grid-template-columns: 1fr; } }
 
-    /* ── Boutons ────────────────────────────────────────────────────────── */
+    /* ── Boutons : pilules du kit ── */
     .adc-btn {
         display: inline-flex;
         align-items: center;
         gap: 6px;
-        padding: 8px 14px;
-        font-family: var(--mono);
-        font-size: 10px;
-        font-weight: 700;
+        padding: 9px 16px;
+        border: 1px solid var(--cafe);
+        border-radius: var(--radius-full);
+        background: var(--cafe);
+        color: var(--papier);
+        font: 700 11px/1.2 var(--mono);
         letter-spacing: .06em;
         text-transform: uppercase;
-        border: 1px solid var(--ink);
-        background: var(--ink);
-        color: var(--bg);
-        cursor: pointer;
-        border-radius: 0;
         text-decoration: none;
-        transition: background var(--transition-fast), color var(--transition-fast);
-    }
-
-    .adc-btn:hover {
-        background: var(--accent);
-        border-color: var(--accent);
-        color: var(--ink);
-    }
-
-    .adc-btn--sm {
-        padding: 5px 10px;
-        font-size: 9px;
-    }
-
-    .adc-btn--outline {
-        background: transparent;
-        color: var(--ink);
-    }
-
-    .adc-btn--publish {
-        background: var(--ok);
-        border-color: var(--ok);
-        color: #fff;
-        font-size: 12px;
-        padding: 10px 20px;
-    }
-
-    .adc-btn--publish:hover {
-        background: #155724;
-        border-color: #155724;
-        color: #fff;
-    }
-
-    /* ── Séparateur ────────────────────────────────────────────────────── */
-    .adc-sep {
-        border: none;
-        border-top: 1px solid var(--line-soft);
-        margin: 14px 0;
-    }
-
-    /* ── Hiérarchie modules/leçons ─────────────────────────────────────── */
-    .adc-module {
-        border: 1px solid var(--ink);
-        margin-bottom: 12px;
-    }
-
-    .adc-module:last-child { margin-bottom: 0; }
-
-    .adc-module__header {
-        display: flex;
-        align-items: center;
-        gap: 10px;
-        padding: 10px 14px;
-        background: var(--bg-alt);
-        border-bottom: 1px solid var(--line-soft);
-    }
-
-    .adc-module__position {
-        font-family: var(--mono);
-        font-size: 9px;
-        color: var(--ink-mute);
-        flex-shrink: 0;
-    }
-
-    .adc-module__title {
-        font-family: var(--display);
-        font-size: 13px;
-        font-weight: 400;
-        letter-spacing: -.01em;
-        margin: 0;
-        flex: 1;
-    }
-
-    /* Liste des leçons du module */
-    .adc-lessons {
-        list-style: none;
-        margin: 0;
-        padding: 0;
-    }
-
-    .adc-lesson {
-        display: flex;
-        align-items: center;
-        gap: 10px;
-        padding: 8px 14px 8px 24px;   /* indent pour la hiérarchie */
-        border-bottom: 1px solid var(--line-soft);
-        font-size: 12px;
-    }
-
-    .adc-lesson:last-child { border-bottom: none; }
-
-    .adc-lesson__pos {
-        font-family: var(--mono);
-        font-size: 9px;
-        color: var(--ink-mute);
-        width: 20px;
-        flex-shrink: 0;
-    }
-
-    .adc-lesson__title { flex: 1; color: var(--ink); }
-
-    .adc-lesson__meta {
-        font-family: var(--mono);
-        font-size: 9px;
-        color: var(--ink-mute);
-        display: flex;
-        gap: 8px;
-        align-items: center;
-    }
-
-    /* Badge preview gratuit */
-    .adc-lesson__preview {
-        font-family: var(--mono);
-        font-size: 7px;
-        font-weight: 700;
-        letter-spacing: .1em;
-        text-transform: uppercase;
-        padding: 1px 4px;
-        background: var(--accent);
-        color: var(--ink);
-    }
-
-    /* Formulaire inline d'ajout de leçon #}*/
-    .adc-add-lesson-form {
-        padding: 10px 14px 10px 24px;
-        background: rgba(13,13,13,.02);
-        border-top: 1px dashed var(--line-soft);
-    }
-
-    .adc-inline-fields {
-        display: flex;
-        gap: 8px;
-        flex-wrap: wrap;
-        align-items: flex-end;
-    }
-
-    .adc-inline-field {
-        display: flex;
-        flex-direction: column;
-        gap: 3px;
-    }
-
-    .adc-inline-label {
-        font-family: var(--mono);
-        font-size: 8px;
-        font-weight: 700;
-        letter-spacing: .1em;
-        text-transform: uppercase;
-        color: var(--ink-mute);
-    }
-
-    .adc-input--sm {
-        padding: 5px 8px;
-        font-size: 12px;
-    }
-
-    /* Checkbox custom style */
-    .adc-checkbox-row {
-        display: flex;
-        align-items: center;
-        gap: 6px;
-        margin-top: auto;
-        padding-bottom: 5px;  /* aligner avec les inputs */
-    }
-
-    .adc-checkbox-row input[type="checkbox"] {
-        accent-color: var(--ink);
-        width: 13px;
-        height: 13px;
-    }
-
-    .adc-checkbox-row label {
-        font-family: var(--mono);
-        font-size: 9px;
-        font-weight: 700;
-        letter-spacing: .08em;
-        text-transform: uppercase;
-        color: var(--ink);
+        white-space: nowrap;
         cursor: pointer;
+        transition: background var(--transition-fast), color var(--transition-fast), border-color var(--transition-fast);
     }
+    .adc-btn:hover { background: var(--piment); border-color: var(--piment); color: var(--papier); }
+    .adc-btn--sm { padding: 6px 11px; font-size: 10px; }
+    .adc-btn--outline { background: transparent; color: var(--cafe); font-weight: 400; }
+    .adc-btn--outline:hover { background: var(--cafe); border-color: var(--cafe); color: var(--papier); }
+    /* Publier : Sauge (= « ok / publié » dans le code couleur des statuts). */
+    .adc-btn--publish { padding: 11px 20px; font-size: 12px; background: var(--sauge); border-color: var(--sauge); color: var(--marine); }
+    .adc-btn--publish:hover { background: var(--marine); border-color: var(--marine); color: var(--papier); }
 
-    /* ── Badge statut publication ──────────────────────────────────────── */
-    .adc-pub-status {
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
-        font-family: var(--mono);
-        font-size: 10px;
-        font-weight: 700;
-        letter-spacing: .06em;
-        text-transform: uppercase;
-    }
+    .adc-sep { border: 0; border-top: 1px solid var(--line-soft); margin: 16px 0; }
 
-    .adc-pub-dot {
-        width: 8px;
-        height: 8px;
-        border: 1px solid;
-        flex-shrink: 0;
-    }
+    /* ── Modules et leçons : façon index ─────────────────────────────────────
+       Un module = un titre en capitales grasses sur un filet Café ; ses leçons
+       = des lignes séparées par un filet fin, numéro et durée en mono. */
+    .adc-module { margin-bottom: 22px; }
+    .adc-module:last-child { margin-bottom: 0; }
+    .adc-module__header { display: flex; align-items: baseline; gap: 10px; padding: 0 0 8px; border-bottom: 1.5px solid var(--cafe); }
+    .adc-module__position { font: 400 11px/1.3 var(--mono); color: var(--ink-mute); flex-shrink: 0; }
+    .adc-module__title { flex: 1; margin: 0; font-family: var(--display); font-weight: 800; font-size: 16px; line-height: 1.1; letter-spacing: -.02em; text-transform: uppercase; }
 
-    .adc-pub-dot--published { background: var(--ok); border-color: var(--ok); }
-    .adc-pub-dot--draft     { background: transparent; border-color: var(--ink-mute); }
+    .adc-lessons { list-style: none; margin: 0; padding: 0; }
+    .adc-lesson { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--line-soft); font-size: 14px; }
+    .adc-lesson__pos { width: 20px; flex-shrink: 0; font: 400 11px/1.3 var(--mono); color: var(--ink-mute); }
+    .adc-lesson__title { flex: 1; min-width: 0; }
+    .adc-lesson__meta { display: flex; align-items: center; gap: 8px; font: 400 11px/1.3 var(--mono); color: var(--ink-mute); }
+    /* « Gratuit » : petite pilule Moutarde. */
+    .adc-lesson__preview { padding: 2px 8px; border-radius: var(--radius-full); background: var(--moutarde); color: var(--cafe); font: 700 9px/1.3 var(--mono); letter-spacing: .08em; text-transform: uppercase; }
 
-    /* ── Section événement (toggle selon type) ───────────────────────────── */
-    .adc-event-block {
-        padding: 14px;
-        background: rgba(var(--accent-rgb, 199,247,81), .07);
-        border: 1px dashed var(--line-soft);
-        display: flex;
-        flex-direction: column;
-        gap: 14px;
-    }
+    /* Ajout d'une leçon : petite zone Papier soutenu arrondie sous les leçons. */
+    .adc-add-lesson-form { margin-top: 10px; padding: 12px 14px; border-radius: var(--radius-md); background: var(--papier-2); }
+    .adc-inline-fields { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; }
+    .adc-inline-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+    .adc-inline-label { font: 400 10px/1.3 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-mute); }
+    .adc-input--sm { min-height: 36px; padding: 6px 10px; font-size: 14px; }
+    .adc-checkbox-row { display: flex; align-items: center; gap: 6px; margin-top: auto; padding-bottom: 9px; }
+    .adc-checkbox-row input[type="checkbox"] { accent-color: var(--cafe); width: 14px; height: 14px; }
+    .adc-checkbox-row label { font: 400 10px/1.3 var(--mono); letter-spacing: .08em; text-transform: uppercase; cursor: pointer; }
 
-    .adc-event-label {
-        font-family: var(--mono);
-        font-size: 8px;
-        font-weight: 700;
-        letter-spacing: .14em;
-        text-transform: uppercase;
-        color: var(--ink-mute);
-    }
+    /* ── Statut de publication : point + libellé mono ── */
+    .adc-pub-status { display: inline-flex; align-items: center; gap: 6px; font: 700 10px/1.3 var(--mono); letter-spacing: .06em; text-transform: uppercase; }
+    .adc-pub-dot { width: 9px; height: 9px; flex-shrink: 0; border: 1px solid; border-radius: 50%; }
+    .adc-pub-dot--published { background: var(--sauge); border-color: var(--cafe); }
+    .adc-pub-dot--draft { background: transparent; border-color: var(--ink-mute); }
 
-    /* Badge type (CONTENU / ÉVÉNEMENT) dans la liste admin */
-    .adc-type-badge {
-        display: inline-block;
-        padding: 1px 6px;
-        font-family: var(--mono);
-        font-size: 8px;
-        font-weight: 700;
-        letter-spacing: .08em;
-        text-transform: uppercase;
-    }
+    /* ── Bloc événement (dates, lieu…) : aplat Papier soutenu arrondi ── */
+    .adc-event-block { display: flex; flex-direction: column; gap: 14px; padding: 16px; border-radius: var(--radius-md); background: var(--papier-2); }
+    .adc-event-label { font: 400 10px/1.3 var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--ink-mute); }
 
-    .adc-type-badge--content { background: var(--bg-alt); border: 1px solid var(--line-soft); color: var(--ink-mute); }
-    .adc-type-badge--event   { background: var(--accent); border: 1px solid var(--accent); color: var(--ink); }
-    </style>
+    /* Type de formation : Vert Bwa = contenu, Bleu Caraïbe = événement (comme dans la liste). */
+    .adc-type-badge { display: inline-flex; padding: 2px 8px; border-radius: var(--radius-full); font: 700 9px/1.3 var(--mono); letter-spacing: .08em; text-transform: uppercase; }
+    .adc-type-badge--content { background: var(--vert-bwa); color: var(--papier); }
+    .adc-type-badge--event   { background: var(--bleu-caraibe); color: var(--marine); }
+
+</style>
 {% endblock %}
 
 {% block content %}
@@ -531,7 +288,7 @@
                         <span class="adc-field__label">Slug URL</span>
                         <code style="font-family: var(--mono); font-size: 11px;
                                      color: var(--ink-mute); padding: 6px 10px;
-                                     background: var(--bg-alt); border: 1px solid var(--line-soft);">
+                                     background: var(--bg-alt); border: 1px solid var(--line-soft); border-radius: var(--radius-sm);">
                             /formations/{{ course.slug|e }}
                         </code>
                         <span class="adc-field__help">
@@ -854,7 +611,7 @@
                          #}
                         <div style="font-family: var(--mono); font-size: 10px; color: var(--ink-mute);
                                     padding: 10px 12px; background: var(--bg-alt);
-                                    border: 1px solid var(--line-soft); margin-bottom: 16px;">
+                                    border: 1px solid var(--line-soft); margin-bottom: 16px; border-radius: var(--radius-sm);">
                             {% if course.eventMode is not null %}
                                 {{ course.eventMode.label() }}
                             {% else %}
@@ -891,7 +648,7 @@
 
                         <div style="font-family: var(--mono); font-size: 10px; color: var(--ink-mute);
                                     padding: 10px 12px; background: var(--bg-alt);
-                                    border: 1px solid var(--line-soft); margin-bottom: 16px;">
+                                    border: 1px solid var(--line-soft); margin-bottom: 16px; border-radius: var(--radius-sm);">
                             {{ modules|length }} module{{ modules|length > 1 ? 's' : '' }}
                             · {{ lessonCount }} leçon{{ lessonCount > 1 ? 's' : '' }}
                         </div>
@@ -964,9 +721,9 @@
          # transmise par AdminCourseController::edit() — on l'ajoute ci-dessous.
          #}
         {% if course.isEvent() %}
-            <div class="adc-card" style="border-color: rgba(200,0,0,.35);">
-                <div class="adc-card__header" style="background: rgba(200,0,0,.08); border-color: rgba(200,0,0,.35);">
-                    <h2 class="adc-card__title" style="color: rgba(200,0,0,.8);">Annulation de l'événement</h2>
+            <div class="adc-card" style="border-color: color-mix(in srgb, var(--piment) 35%, transparent);">
+                <div class="adc-card__header" style="background: color-mix(in srgb, var(--piment) 8%, transparent); border-color: color-mix(in srgb, var(--piment) 35%, transparent);">
+                    <h2 class="adc-card__title" style="color: color-mix(in srgb, var(--piment) 80%, transparent);">Annulation de l'événement</h2>
                 </div>
                 <div class="adc-card__body">
 
@@ -990,7 +747,7 @@
                                value="{{ csrf_token('admin_cancel_event_' ~ course.id) }}">
                         <button type="submit"
                                 class="adc-btn"
-                                style="background: rgba(180,0,0,.85); border-color: rgba(180,0,0,.85); color: #fff; width: 100%; justify-content: center;">
+                                style="background: color-mix(in srgb, var(--piment) 85%, transparent); border-color: color-mix(in srgb, var(--piment) 85%, transparent); color: var(--papier); width: 100%; justify-content: center;">
                             <svg width="13" height="13" viewBox="0 0 24 24" fill="none"
                                  stroke="currentColor" stroke-width="2"
                                  stroke-linecap="round" stroke-linejoin="round"
@@ -1017,7 +774,7 @@
                                   color: var(--ink-mute); margin: 0 0 10px;">
                             Inscrits actifs ({{ enrollments|length }})
                         </p>
-                        <div style="border: 1px solid var(--line-soft);">
+                        <div style="border: 1px solid var(--line-soft); border-radius: var(--radius-sm);">
                             {% for enrollment in enrollments %}
                                 <div style="display: flex; align-items: center; justify-content: space-between;
                                             padding: 8px 12px; gap: 10px; border-bottom: 1px solid var(--line-soft);
@@ -1042,7 +799,7 @@
                                                    value="{{ csrf_token('admin_cancel_enrollment_' ~ enrollment.id) }}">
                                             <button type="submit"
                                                     class="adc-btn adc-btn--sm"
-                                                    style="background: transparent; color: rgba(180,0,0,.8); border-color: rgba(180,0,0,.4);"
+                                                    style="background: transparent; color: color-mix(in srgb, var(--piment) 80%, transparent); border-color: color-mix(in srgb, var(--piment) 40%, transparent);"
                                                     aria-label="Annuler l'inscription de {{ enrollment.user.email|e }}">
                                                 Annuler
                                             </button>

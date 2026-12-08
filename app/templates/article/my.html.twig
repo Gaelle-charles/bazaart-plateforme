@@ -1,7 +1,7 @@
 {% extends 'base_app.html.twig' %}
 
 {#
- # article/my.html.twig — Mes articles (thème Street)
+ # article/my.html.twig — Mes articles (kit du site : lignes d'index + pilules)
  #
  # Variables transmises par ArticleController::my() :
  #   - articles : Article[] — tous les articles de l'utilisateur connecté
@@ -9,7 +9,7 @@
  #
  # Affichage compact : liste de lignes avec statut, titre, date et actions.
  # Contrairement à index.html.twig (lecture), cette page est orientée gestion.
- # Le badge de statut reprend les chip du thème Street (bords francs, mono uppercase).
+ # Le statut est une pilule : pleine Vert Bwa = publié, contour = brouillon.
  #}
 
 {% block title %}Mes articles — BazaArt{% endblock %}
@@ -19,252 +19,69 @@
 {{ parent() }}
 {# Styles préfixés .art-my- pour cette page spécifique #}
 <style>
-
-    /* ── En-tête ──────────────────────────────────────────────────────────── */
-
+    /* En-tête : titre du kit à gauche, bouton « Nouvel article » à droite. */
     .art-my-header {
-        display: flex;
-        align-items: flex-end;
-        justify-content: space-between;
-        gap: 16px;
-        padding: 40px 0 20px;
-        border-bottom: 1px solid var(--ink);
-        margin-bottom: 0;
-        flex-wrap: wrap;
+        display: flex; align-items: flex-end; justify-content: space-between; flex-wrap: wrap; gap: 12px 24px;
+        margin-bottom: 18px;
     }
 
-    .art-my-header__title {
-        font-family: var(--display);
-        font-size: 40px;
-        text-transform: uppercase;
-        letter-spacing: -.02em;
-        color: var(--ink);
-        margin: 0;
-    }
-
-    /* ── Bouton "Nouvel article +" ───────────────────────────────────────── */
-
-    .art-my-btn-new {
-        display: inline-flex;
-        align-items: center;
-        gap: 8px;
-        padding: var(--btn-padding);
-        background: var(--btn-primary-bg);
-        color: var(--btn-primary-color);
-        border: 1px solid var(--ink);
-        font-family: var(--mono);
-        font-size: var(--btn-font-size);
-        font-weight: var(--btn-font-weight);
-        letter-spacing: var(--btn-letter-spacing);
-        text-transform: uppercase;
-        text-decoration: none;
-        transition: background var(--transition-fast), color var(--transition-fast), box-shadow var(--transition-fast);
-    }
-    .art-my-btn-new:hover {
-        background: var(--btn-primary-hover-bg);
-        color: var(--btn-primary-hover-color);
-        box-shadow: var(--shadow-offset-sm);
-    }
-
-    /* ── Liste d'articles ────────────────────────────────────────────────── */
-
-    /*
-     * Pas de gap entre les lignes — les bordures bottom font le travail.
-     * border-left + border-right sur le conteneur → grille fermée.
-     */
-    .art-my-list {
-        border-left: 1px solid var(--ink);
-        border-right: 1px solid var(--ink);
-        border-bottom: 1px solid var(--ink);
-    }
-
-    /* Chaque ligne d'article */
+    /* La liste suit la brique « ligne d'index » du kit : un filet fort en haut,
+       puis un filet sous chaque ligne. Pas de cadre, pas d'ombre. */
+    .art-my-list { border-top: 1.5px solid var(--cafe); }
     .art-my-row {
-        display: flex;
-        align-items: center;
-        gap: 16px;
-        padding: 16px 20px;
-        border-bottom: 1px solid var(--line-soft);
-        background: var(--bg);
-        transition: background var(--transition-fast);
-        flex-wrap: wrap;
-    }
-    .art-my-row:last-child { border-bottom: 0; }
-    .art-my-row:hover { background: var(--bg-alt); }
-
-    /* ── Miniature de couverture ──────────────────────────────────────────── */
-
-    .art-my-thumb {
-        width: 72px;
-        height: 48px;
-        object-fit: cover;
-        flex-shrink: 0;
-        border: 1px solid var(--ink);
-        /* Pas de border-radius — thème Street */
+        display: flex; align-items: center; gap: 16px;
+        padding: 14px 0;
+        border-bottom: 1.5px solid var(--cafe);
     }
 
-    /* Placeholder hachuré si pas d'image */
+    /* Miniature : petite tuile photo arrondie (ou aplat Papier foncé sans image). */
+    .art-my-thumb,
     .art-my-thumb-placeholder {
-        width: 72px;
-        height: 48px;
-        background: var(--placeholder-bg);
-        border: 1px solid var(--ink);
         flex-shrink: 0;
+        width: 84px; height: 62px;
+        border-radius: var(--radius-sm);
+        object-fit: cover;
+        background: var(--papier-2);
     }
 
-    /* ── Infos de l'article (col principale) ─────────────────────────────── */
-
-    .art-my-info {
-        flex: 1;
-        min-width: 0;  /* évite le débordement du titre sur les petits écrans */
-    }
-
-    /* Ligne statut + date */
+    .art-my-info { flex: 1; min-width: 0; } /* min-width:0 : autorise la troncature du titre */
     .art-my-status-row {
-        display: flex;
-        align-items: center;
-        gap: 10px;
-        margin-bottom: 4px;
-        flex-wrap: wrap;
+        display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px;
+        margin-bottom: 6px;
+        font-family: var(--mono); font-size: 11px; letter-spacing: .08em; text-transform: uppercase;
     }
+    .art-my-date { color: var(--ink-mute); }
 
-    /*
-     * Badges de statut — style chip Street (mono uppercase, bords francs).
-     * Publié → fond accent lime (--accent) : signal positif lisible.
-     * Brouillon → fond --bg-alt + border : neutre, discret.
-     */
+    /* Statut en pilule : pleine Vert Bwa = publié, contour = brouillon. */
     .art-my-badge {
-        display: inline-flex;
-        align-items: center;
-        padding: var(--chip-padding);
-        font-family: var(--mono);
-        font-size: var(--chip-font-size);
-        font-weight: var(--chip-font-weight);
-        letter-spacing: var(--chip-letter-spacing);
-        text-transform: uppercase;
-        border-radius: var(--chip-radius);
-    }
-
-    /* Publié = lime — même valeur que --accent */
-    .art-my-badge--published {
-        background: var(--accent);
-        color: var(--ink);
-        border: 1px solid var(--ink);
-    }
-
-    /* Brouillon = fond alternatif + bordure douce */
-    .art-my-badge--draft {
-        background: var(--bg-alt);
-        color: var(--ink-mute);
-        border: 1px solid var(--line-soft);
-    }
-
-    /* Date en mono — après le badge */
-    .art-my-date {
-        font-family: var(--mono);
-        font-size: 10px;
-        letter-spacing: .06em;
-        text-transform: uppercase;
-        color: var(--ink-mute);
-    }
-
-    /* Titre de la ligne — tronqué sur une seule ligne */
-    .art-my-title {
-        font-family: var(--body);
-        font-size: 14px;
-        font-weight: 600;
-        color: var(--ink);
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
-    }
-
-    /* ── Actions (droite) ────────────────────────────────────────────────── */
-
-    .art-my-actions {
-        display: flex;
-        gap: 6px;
-        flex-shrink: 0;
-        flex-wrap: wrap;
-    }
-
-    /* Bouton "Voir" ou "Aperçu" — ghost neutre */
-    .art-my-btn {
-        display: inline-flex;
-        align-items: center;
-        height: 30px;
-        padding: 0 12px;
-        border: 1px solid var(--ink);
-        background: transparent;
-        font-family: var(--mono);
-        font-size: 10px;
+        display: inline-flex; padding: 3px 10px;
+        border: 1px solid var(--cafe); border-radius: 999px;
         font-weight: 700;
-        letter-spacing: .08em;
-        text-transform: uppercase;
-        color: var(--ink);
-        text-decoration: none;
-        cursor: pointer;
-        font-family: var(--mono);
-        transition: background var(--transition-fast), color var(--transition-fast);
     }
-    .art-my-btn:hover {
-        background: var(--ink);
-        color: var(--bg);
+    .art-my-badge--published { background: var(--vert-bwa); border-color: var(--vert-bwa); color: var(--papier); }
+
+    .art-my-title {
+        font-family: var(--display); font-weight: 800;
+        font-size: clamp(16px, 1.45vw, 20px); line-height: 1.08; letter-spacing: -.02em; text-transform: uppercase;
+        overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
     }
 
-    /* Bouton "Modifier" — fond bleu ciel très doux pour distinguer de "Voir" */
-    .art-my-btn--edit {
-        background: rgba(255, 203, 16, .18);
-        border-color: var(--accent);
-        color: var(--ink);
-    }
-    .art-my-btn--edit:hover {
-        background: var(--accent);
-        color: var(--ink);
-    }
+    .art-my-actions { display: flex; flex-wrap: wrap; gap: 6px; flex-shrink: 0; }
+    .art-my-actions form { display: inline-flex; margin: 0; }
+    /* « Supprimer » : contour Piment, plein Piment au survol (signal de danger). */
+    .art-my-btn--delete { color: var(--piment); }
+    button.art-my-btn--delete:hover { background: var(--piment); border-color: var(--piment); color: var(--papier); }
 
-    /* Bouton "Supprimer" — orange tangerine = signal de danger (≠ rouge agressif) */
-    .art-my-btn--delete {
-        background: transparent;
-        border-color: var(--accent-2);
-        color: var(--accent-2);
-    }
-    .art-my-btn--delete:hover {
-        background: var(--accent-2);
-        color: var(--ink);
-    }
+    /* État vide : une tuile en contour, centrée. */
+    .art-my-empty { border: 1px solid var(--cafe); border-radius: var(--radius-lg); padding: 48px 28px; text-align: center; }
+    .art-my-empty p { max-width: 46ch; margin: 12px auto 18px; color: var(--ink-mute); }
 
-    /* ── État vide ───────────────────────────────────────────────────────── */
-
-    .art-my-empty {
-        border: 1px solid var(--ink);
-        padding: 64px 48px;
-        text-align: center;
-    }
-
-    .art-my-empty__title {
-        font-family: var(--display);
-        font-size: 28px;
-        text-transform: uppercase;
-        color: var(--ink);
-        margin: 0 0 10px;
-    }
-
-    .art-my-empty__sub {
-        font-family: var(--mono);
-        font-size: 12px;
-        letter-spacing: .08em;
-        color: var(--ink-mute);
-        margin: 0 0 24px;
-    }
-
-    /* ── Responsive ──────────────────────────────────────────────────────── */
-
-    @media (max-width: 640px) {
-        .art-my-row { flex-direction: column; align-items: flex-start; }
-        .art-my-thumb,
-        .art-my-thumb-placeholder { width: 100%; height: 120px; }
+    /* Mobile : la ligne se replie, les actions passent sous le titre
+       (qui peut alors tenir sur plusieurs lignes au lieu d'être tronqué). */
+    @media (max-width: 767px) {
+        .art-my-row { flex-wrap: wrap; align-items: flex-start; }
         .art-my-title { white-space: normal; }
+        .art-my-actions { flex: 0 0 100%; }
     }
 </style>
 {% endblock %}
@@ -273,8 +90,8 @@
 
 {# ── En-tête : titre + bouton "Nouvel article +" ─────────────────────────── #}
 <div class="art-my-header">
-    <h1 class="art-my-header__title">Mes articles</h1>
-    <a href="{{ path('app_article_new') }}" class="art-my-btn-new">
+    <h1 class="kit-title">Mes <em>articles</em></h1>
+    <a href="{{ path('app_article_new') }}" class="pill pill--lg pill--solid pill--bold">
         + Nouvel article
     </a>
 </div>
@@ -285,9 +102,9 @@
 
     {# État vide — premier article à écrire #}
     <div class="art-my-empty" role="status">
-        <p class="art-my-empty__title">Pas encore d'article</p>
-        <p class="art-my-empty__sub">votre premier article attend d'être écrit</p>
-        <a href="{{ path('app_article_new') }}" class="art-my-btn-new">
+        <h2 class="kit-title kit-title--sm">Pas encore <em>d'article</em></h2>
+        <p>Votre premier article attend d'être écrit.</p>
+        <a href="{{ path('app_article_new') }}" class="pill pill--lg pill--solid">
             Écrire mon premier article →
         </a>
     </div>
@@ -313,7 +130,7 @@
                     {# Ligne statut + date #}
                     <div class="art-my-status-row">
 
-                        {# Badge statut : Publié (lime) ou Brouillon (neutre) #}
+                        {# Pilule de statut : Publié (pleine) ou Brouillon (contour) #}
                         {% if article.isPublished() %}
                             <span class="art-my-badge art-my-badge--published">Publié</span>
                             <span class="art-my-date">
@@ -349,14 +166,14 @@
 
                     {# "Voir" si publié, "Aperçu" si brouillon (auteur peut prévisualiser) #}
                     <a href="{{ path('app_article_show', {slug: article.slug}) }}"
-                       class="art-my-btn"
+                       class="pill art-my-btn"
                        aria-label="{{ article.isPublished() ? 'Voir' : 'Aperçu' }} : {{ article.title }}">
                         {{ article.isPublished() ? 'Voir' : 'Aperçu' }}
                     </a>
 
                     {# Modifier #}
                     <a href="{{ path('app_article_edit', {id: article.id}) }}"
-                       class="art-my-btn art-my-btn--edit"
+                       class="pill art-my-btn art-my-btn--edit"
                        aria-label="Modifier : {{ article.title }}">
                         Modifier
                     </a>
@@ -372,7 +189,7 @@
                         <input type="hidden" name="_token"
                                value="{{ csrf_token('article_delete_' ~ article.id) }}">
                         <button type="submit"
-                                class="art-my-btn art-my-btn--delete"
+                                class="pill art-my-btn art-my-btn--delete"
                                 aria-label="Supprimer : {{ article.title }}">
                             Supprimer
                         </button>

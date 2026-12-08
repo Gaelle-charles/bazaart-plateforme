@@ -1,0 +1,210 @@
+{#
+ # onboarding/_onboarding_kit.html.twig — Styles communs aux 4 étapes d'onboarding
+ # =========================================================================
+ # Inclus dans le bloc `stylesheets` de step1 à step4. Un seul fichier pour les
+ # quatre étapes : avant, chacune recopiait les mêmes règles (.ob-wrap,
+ # .ob-progress, .ob-title…) et une retouche devait être faite quatre fois.
+ #
+ # Design (kit du site) : colonne centrée sur Papier ; progression en quatre
+ # petites pilules ; titre du kit avec un mot en italique ; choix en tuiles
+ # arrondies ; disciplines en pilules ; boutons en pilules (pleine Café =
+ # action principale). Ni ombre, ni dégradé, ni blanc pur.
+ #
+ # Ce fichier stylise aussi les partials matching/_step_*.html.twig QUAND ils
+ # sont inclus dans l'onboarding (classes .ob-disc-*, .ob-option-*, .mf-autre-field).
+ # Sur la page d'accueil, ces mêmes partials sont stylés par vitrine/index.html.twig.
+ #
+ # ⚠️ Ce fichier ne contient QUE du CSS : aucun champ, aucun jeton CSRF.
+ #}
+<style>
+    /* ── Conteneur : une colonne étroite, centrée ────────────────────────── */
+    .ob-wrap { max-width: 640px; margin: 32px auto 48px; }
+
+    /* ── Progression : 4 pilules ─────────────────────────────────────────────
+       faite = pleine Café · en cours = pleine Piment · à venir = contour. */
+    .ob-progress { display: flex; align-items: center; gap: 6px; margin-bottom: 32px; }
+    .ob-step-dot {
+        width: 34px; height: 10px;
+        border: 1px solid var(--cafe); border-radius: 999px;
+        background: transparent;
+    }
+    .ob-step-dot--done   { background: var(--cafe); }
+    .ob-step-dot--active { background: var(--piment); border-color: var(--piment); }
+    .ob-progress__label {
+        margin-left: 8px;
+        font-family: var(--mono); font-size: 11px; letter-spacing: .08em; text-transform: uppercase;
+    }
+
+    /* ── Titre + phrase d'accroche ───────────────────────────────────────── */
+    .ob-title {
+        font-family: var(--display); font-weight: 800; text-transform: uppercase;
+        font-size: clamp(38px, 7vw, 64px); line-height: .9; letter-spacing: -.04em;
+        margin: 0 0 16px;
+    }
+    /* Le mot en italique (<em>) est stylé par le kit : h1 em → Instrument Serif. */
+    .ob-subtitle { font-size: 17px; line-height: 1.45; color: var(--ink-mute); max-width: 52ch; margin: 0 0 28px; }
+
+    /* Pilule « optionnel » à côté du titre (étape 4) : mono, alignée en haut. */
+    .ob-optional-badge {
+        display: inline-flex; vertical-align: middle; margin-left: 8px; padding: 4px 10px;
+        border: 1px solid var(--cafe); border-radius: 999px;
+        font-family: var(--mono); font-size: 11px; font-weight: 400; letter-spacing: .06em; line-height: 1.2;
+    }
+
+    /* Erreur : aplat Piment, encre Papier (comme les messages flash du kit). */
+    .ob-error {
+        padding: 12px 16px; margin-bottom: 20px;
+        border-radius: var(--radius-md);
+        background: var(--piment); color: var(--papier);
+        font-size: 15px; line-height: 1.4;
+    }
+
+    /* ── Étape 1 : deux grandes tuiles à choisir ─────────────────────────────
+       Le bouton radio natif est masqué À L'ŒIL seulement (il reste atteignable
+       au clavier et lu par les lecteurs d'écran) ; c'est le <label> qui dessine
+       la tuile. Tuile choisie : aplat Moutarde. */
+    .ob-choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-bottom: 24px; }
+    .ob-choice { position: relative; }
+    .ob-choice input,
+    .ob-disc-item input,
+    .ob-option-item input { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; }
+    .ob-choice label {
+        display: flex; flex-direction: column; gap: 10px;
+        height: 100%; min-height: 200px; padding: 20px 22px;
+        border: 1px solid var(--cafe); border-radius: var(--radius-lg);
+        cursor: pointer;
+        transition: background .12s ease;
+    }
+    .ob-choice label:hover { background: var(--papier-2); }
+    .ob-choice input:checked + label { background: var(--moutarde); }
+    .ob-choice__icon { display: block; }
+    .ob-choice__title {
+        font-family: var(--display); font-weight: 800; text-transform: uppercase;
+        font-size: 22px; line-height: 1; letter-spacing: -.03em;
+    }
+    .ob-choice__desc { font-size: 15px; line-height: 1.4; }
+
+    /* Focus clavier : le champ étant invisible, on reporte le contour sur son label. */
+    .ob-choice input:focus-visible + label,
+    .ob-disc-item input:focus-visible + label,
+    .ob-option-item input:focus-visible + label { outline: 2px solid var(--piment); outline-offset: 2px; }
+
+    /* ── Champs (étape 2) ────────────────────────────────────────────────── */
+    .ob-field { margin-bottom: 24px; }
+    .ob-label {
+        display: block; margin: 0 0 6px;
+        font-family: var(--mono); font-size: 11px; letter-spacing: .08em; text-transform: uppercase;
+        color: var(--cafe);
+    }
+    .ob-input, .ob-textarea {
+        width: 100%; padding: 11px 14px;
+        border: 1px solid var(--cafe); border-radius: var(--radius-sm);
+        background: var(--color-input-bg);
+        font-family: var(--body); font-size: 16px; /* 16 px mini : pas de zoom automatique sur iOS */
+        color: var(--cafe);
+        box-sizing: border-box;
+    }
+    .ob-input { min-height: 46px; }
+    .ob-textarea { min-height: 130px; resize: vertical; line-height: 1.5; }
+    .ob-input::placeholder, .ob-textarea::placeholder { color: var(--ink-faint); }
+    .ob-input:focus, .ob-textarea:focus { border-color: var(--piment); outline: 2px solid var(--piment); outline-offset: 1px; }
+    .ob-hint { margin: 6px 0 0; font-size: 13px; line-height: 1.4; color: var(--ink-mute); }
+    .ob-row-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+
+    /* ── Disciplines : un nuage de pilules à cocher ──────────────────────────
+       Cochée = pilule pleine Café (même code que les filtres du site). */
+    .ob-disc-grid { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+    .ob-disc-item { position: relative; }
+    .ob-disc-item label {
+        display: inline-flex; align-items: center; gap: 6px;
+        padding: 8px 14px;
+        border: 1px solid var(--cafe); border-radius: 999px;
+        font-family: var(--mono); font-size: 11px; letter-spacing: .06em; text-transform: uppercase; line-height: 1.2;
+        cursor: pointer;
+        transition: background .12s ease, color .12s ease;
+    }
+    .ob-disc-item label:hover { background: var(--papier-2); }
+    .ob-disc-item input:checked + label { background: var(--cafe); color: var(--papier); }
+    /* Les icônes de discipline sont des emojis stockés en base. */
+    .ob-disc-icon { font-size: 14px; flex-shrink: 0; }
+
+    /* ── Options (étapes 3 et 4) : une liste de lignes arrondies à cocher ────
+       Chaque ligne montre une case (étape 3) ou un rond (étape 4) dessiné en CSS.
+       Ligne choisie : fond Papier foncé + case/rond plein Café. */
+    .ob-options { display: flex; flex-direction: column; gap: 8px; }
+    .ob-option-item { position: relative; }
+    .ob-option-item label {
+        display: flex; align-items: center; gap: 12px;
+        padding: 13px 16px;
+        border: 1px solid var(--cafe); border-radius: var(--radius-md);
+        font-size: 16px; line-height: 1.3;
+        cursor: pointer;
+        transition: background .12s ease;
+    }
+    .ob-option-item label:hover,
+    .ob-option-item input:checked + label { background: var(--papier-2); }
+    .ob-option-item input:checked + label { font-weight: 600; }
+
+    .ob-checkbox-visual, .ob-radio-visual {
+        display: grid; place-items: center; flex-shrink: 0;
+        width: 20px; height: 20px;
+        border: 1.5px solid var(--cafe);
+        background: transparent;
+    }
+    .ob-checkbox-visual { border-radius: 6px; }
+    .ob-radio-visual    { border-radius: 50%; }
+    .ob-option-item input:checked + label .ob-checkbox-visual { background: var(--cafe); }
+    .ob-check-icon { display: none; }
+    .ob-option-item input:checked + label .ob-check-icon { display: block; }
+    .ob-radio-dot { display: none; width: 10px; height: 10px; border-radius: 50%; background: var(--cafe); }
+    .ob-option-item input:checked + label .ob-radio-dot { display: block; }
+
+    /* Champ libre « Autre » (étape 3) : masqué tant que la case n'est pas cochée.
+       Le JS de step3.html.twig ajoute/retire la classe .visible. */
+    .mf-autre-field { display: none; margin-top: 16px; }
+    .mf-autre-field.visible { display: block; }
+
+    /* ── Boutons : des pilules ───────────────────────────────────────────── */
+    .ob-actions { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 28px; }
+    .ob-btn, .ob-btn-next, .ob-btn-finish, .ob-btn-back {
+        display: inline-flex; align-items: center; justify-content: center;
+        min-height: 46px; padding: 10px 24px;
+        border: 1px solid var(--cafe); border-radius: 999px;
+        font-family: var(--mono); font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase;
+        text-decoration: none; cursor: pointer;
+        transition: background .12s ease, color .12s ease, border-color .12s ease;
+    }
+    /* Action principale : pilule pleine Café, Piment au survol. */
+    .ob-btn, .ob-btn-next, .ob-btn-finish { background: var(--cafe); color: var(--papier); }
+    .ob-btn:hover, .ob-btn-next:hover, .ob-btn-finish:hover { background: var(--piment); border-color: var(--piment); }
+    .ob-btn { width: 100%; }
+    /* « Retour » : pilule en contour. */
+    .ob-btn-back { background: transparent; color: var(--cafe); font-weight: 400; }
+    .ob-btn-back:hover { background: var(--cafe); color: var(--papier); }
+
+    /* « Passer cette étape » : un simple lien souligné, centré sous les boutons. */
+    .ob-skip-link {
+        display: block; margin: 18px auto 0; padding: 6px;
+        border: 0; background: none;
+        font-family: var(--mono); font-size: 11px; letter-spacing: .06em; text-transform: uppercase;
+        color: var(--ink-mute); text-decoration: underline; text-underline-offset: 3px;
+        cursor: pointer;
+    }
+    .ob-skip-link:hover { color: var(--piment); }
+
+    /* Note de fin (étape 4) : entre deux respirations, sous un filet. */
+    .ob-final-note {
+        margin-top: 28px; padding-top: 14px;
+        border-top: 1.5px solid var(--cafe);
+        font-size: 14px; line-height: 1.45; color: var(--ink-mute);
+    }
+
+    /* ── Mobile : tout s'empile ──────────────────────────────────────────── */
+    @media (max-width: 599px) {
+        .ob-wrap { margin-top: 16px; }
+        .ob-choices, .ob-row-2 { grid-template-columns: minmax(0, 1fr); }
+        .ob-choice label { min-height: 0; }
+        .ob-actions { flex-wrap: wrap; }
+        .ob-btn-next, .ob-btn-finish { flex: 1; }
+    }
+</style>

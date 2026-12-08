@@ -1,458 +1,148 @@
 {% extends 'base_app.html.twig' %}
 
+{#
+ # forum/category.html.twig — Les sujets d'une catégorie du forum
+ #
+ # Design : kit du site, annexe C « Forum & Lives ».
+ #   - En-tête : une TUILE dans la couleur de la catégorie (la même que sur le
+ #     bento de l'accueil du forum), avec le fil d'Ariane, le nom en capitales
+ #     (fin en italique) et « + Nouveau sujet » en pilule pleine.
+ #   - Liste : lignes d'index (.index-row du kit) : titre, auteur, réponses, date.
+ #
+ # Variables (ForumController::category) : category, threads, page, totalPages.
+ # Convention de nommage : préfixe « .fc- » (forum-category).
+ #}
+
 {% block title %}{{ category.name }} — Forum BazaArt{% endblock %}
 {% block page_title %}Forum{% endblock %}
 
-{#
-    ── H1 unique : topbar comme titre principal ───────────────────────────────
-    Cette page n'a pas de hero photo ni de <h1> dans son contenu.
-    On surcharge topbar_element pour que la topbar soit un <h1> (WCAG 1.3.1 / SEO).
-    Le nom de la catégorie est le titre sémantique le plus précis (ex: "Annonces").
-#}
-{% block topbar_element %}<h1 class="topbar__title">{{ category.name|e }}</h1>{% endblock %}
-
 {% block stylesheets %}
 {{ parent() }}
-{#
-    Styles spécifiques à la page liste de threads d'une catégorie.
-    Convention de nommage : préfixe ".fc-" (forum-category).
-
-    Thème Street : bords francs, mono, bordures ink, pas de box-shadow.
-    Style "liste de presse" pour les threads (comme un journal).
-#}
 <style>
+    /* ── EN-TÊTE : la tuile de la catégorie ───────────────────────────────── */
+    .fc-head { min-height: clamp(200px, 22vw, 280px); padding: 22px 26px 24px; margin-bottom: 36px; gap: 18px; }
 
-    /* ══════════════════════════════════════════════════════════════
-       FIL D'ARIANE (BREADCRUMB)
-       Navigation contextuelle en mono, séparateurs discrets.
-    ══════════════════════════════════════════════════════════════ */
+    /* Fil d'Ariane en mono, dans l'encre de la tuile. */
+    .fc-breadcrumb { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-family: var(--mono); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; }
+    .fc-breadcrumb a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+    .fc-breadcrumb a:hover { text-decoration: none; }
 
-    .fc-breadcrumb {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        font-family: var(--mono);
-        font-size: 11px;
-        letter-spacing: .06em;
-        text-transform: uppercase;
-        color: var(--ink-mute);
-        margin-bottom: 24px;
-        flex-wrap: wrap;
-    }
+    .fc-head__body { margin-top: auto; display: flex; align-items: flex-end; justify-content: space-between; gap: 20px 32px; flex-wrap: wrap; }
+    .fc-head__name { font-family: var(--display); font-weight: 800; text-transform: uppercase; font-size: clamp(34px, 6vw, 92px); line-height: .88; letter-spacing: -.045em; margin: 0; overflow-wrap: anywhere; }
+    .fc-head__name em { font-family: var(--serif); font-style: italic; font-weight: 400; text-transform: none; letter-spacing: -.03em; }
+    .fc-head__desc { font-size: 17px; line-height: 1.35; max-width: 52ch; margin: 14px 0 0; }
+    .fc-head__side { display: flex; align-items: center; gap: 14px; flex-shrink: 0; }
+    /* L'icône de la catégorie (un emoji saisi par l'admin) dans un rond Papier,
+       incliné comme les pastilles du kit. */
+    .fc-head__icon { width: 64px; height: 64px; border-radius: 50%; background: var(--papier); display: grid; place-items: center; font-size: 28px; transform: rotate(-6deg); flex-shrink: 0; }
+    /* Sur la tuile colorée, la pilule pleine prend l'ENCRE de la tuile (même
+       règle que dans l'en-tête d'espace du kit). */
+    .fc-head .pill--solid { background: var(--space-ink); border-color: var(--space-ink); color: var(--space-bg); }
+    .fc-head a.pill--solid:hover { background: var(--papier); border-color: var(--papier); color: var(--cafe); }
 
-    .fc-breadcrumb a {
-        color: var(--ink-mute);
-        text-decoration: none;
-        transition: color var(--transition-fast);
-    }
-    .fc-breadcrumb a:hover {
-        color: var(--ink);
-    }
-    .fc-breadcrumb a:focus-visible {
-        outline: 2px solid var(--accent);
-        outline-offset: 2px;
-    }
+    /* ── LIGNES D'INDEX ─────────────────────────────────────────────────────
+       Colonnes : initiales | titre + méta | réponses | date. */
+    .fc-row { --index-cols: 44px minmax(0, 1fr) 124px 86px; align-items: start; }
+    .fc-row .index-row__meta { padding-top: 3px; white-space: nowrap; }
+    .fc-row__title { overflow-wrap: anywhere; }
+    .fc-row__by { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-top: 8px; font-family: var(--mono); font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-mute); }
+    .fc-row__by strong { color: var(--cafe); }
+    .fc-row__by .pill { padding: 2px 8px; font-size: 10px; cursor: inherit; }
+    .fc-row__thumb { margin-top: 10px; }
+    .fc-row__thumb img { display: block; max-width: min(200px, 100%); max-height: 130px; width: auto; height: auto; object-fit: cover; border-radius: var(--radius-sm); }
+    /* Initiales de l'auteur·rice : rond Lavande / encre Prune (couleurs du forum). */
+    .fc-row__avatar { width: 36px; height: 36px; border-radius: 50%; background: var(--lavande); color: var(--prune); display: grid; place-items: center; font-family: var(--mono); font-size: 11px; font-weight: 700; }
 
-    /* Séparateur "›" entre les segments */
-    .fc-breadcrumb__sep {
-        color: var(--line-soft);
-        font-size: 14px;
-    }
+    /* ── ÉTAT VIDE ──────────────────────────────────────────────────────── */
+    .fc-empty { border: 1px solid var(--cafe); border-radius: var(--radius-lg); padding: 44px 24px; text-align: center; }
+    .fc-empty__sub { color: var(--ink-mute); margin: 12px 0 20px; }
 
-    /* Segment courant — plus foncé que les liens */
-    .fc-breadcrumb__current {
-        color: var(--ink);
-        font-weight: 700;
-    }
+    /* ── PAGINATION ─────────────────────────────────────────────────────── */
+    .fc-pagination { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 20px 0; }
+    .fc-pagination__btn--disabled { opacity: .35; pointer-events: none; cursor: default; }
 
-    /* ══════════════════════════════════════════════════════════════
-       EN-TÊTE CATÉGORIE
-       Bande noire pleine largeur avec icône, nom et description.
-       Bouton "Nouveau sujet" aligné à droite.
-    ══════════════════════════════════════════════════════════════ */
-
-    .fc-header {
-        background: var(--ink);
-        color: var(--bg);
-        padding: 24px 28px;
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 24px;
-        margin-bottom: 0;
-        /* Pas de border-radius — bords francs Street */
-    }
-
-    .fc-header__left {
-        display: flex;
-        align-items: center;
-        gap: 16px;
-        min-width: 0;
-    }
-
-    /* Icône dans un carré accent (lime) */
-    .fc-header__icon-wrap {
-        width: 52px;
-        height: 52px;
-        background: var(--accent);
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        font-size: 24px;
-        flex-shrink: 0;
-        /* Carré franc — pas de border-radius */
-    }
-
-    /* Nom de la catégorie en Archivo Black — sur fond noir */
-    .fc-header__name {
-        font-family: var(--display);
-        font-size: clamp(28px, 4vw, 40px);
-        text-transform: uppercase;
-        line-height: .95;
-        color: var(--bg);
-        margin: 0 0 6px;
-    }
-
-    .fc-header__desc {
-        font-family: var(--body);
-        font-size: 13px;
-        color: rgba(242, 239, 230, .65);
-        margin: 0;
-    }
-
-    /* Bouton "Nouveau sujet" — accent lime sur fond noir */
-    .fc-btn-new {
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
-        padding: var(--btn-padding);
-        background: var(--btn-primary-bg);   /* var(--accent) = lime */
-        color: var(--btn-primary-color);     /* var(--ink) = noir */
-        border: none;
-        font-family: var(--body);
-        font-size: var(--btn-font-size);
-        font-weight: var(--btn-font-weight);
-        letter-spacing: var(--btn-letter-spacing);
-        text-transform: uppercase;
-        text-decoration: none;
-        border-radius: var(--btn-radius);    /* 0 dans Street */
-        white-space: nowrap;
-        flex-shrink: 0;
-        transition:
-            background var(--transition-fast),
-            color var(--transition-fast),
-            box-shadow var(--transition-fast);
-    }
-    .fc-btn-new:hover {
-        background: var(--btn-primary-hover-bg);
-        color: var(--btn-primary-hover-color);
-        box-shadow: var(--shadow-offset-sm);
-    }
-    .fc-btn-new:focus-visible {
-        outline: 2px solid var(--bg);
-        outline-offset: 2px;
-    }
-
-    /* ══════════════════════════════════════════════════════════════
-       LISTE DES THREADS
-       Style "liste de presse" — chaque ligne est un article.
-       Bordure pleine entre chaque thread, pas de gap, pas de carte.
-    ══════════════════════════════════════════════════════════════ */
-
-    .fc-thread-list {
-        border: 1px solid var(--ink);
-        /* La bordure top est fournie par .fc-header en dessous duquel
-           on n'a pas de gap — les threads sont collés à l'en-tête */
-        border-top: none;
-        display: flex;
-        flex-direction: column;
-    }
-
-    /* Chaque ligne de thread */
-    .fc-thread-item {
-        display: flex;
-        align-items: center;
-        gap: 16px;
-        padding: 20px 24px;
-        border-bottom: 1px solid var(--ink);
-        text-decoration: none;
-        color: var(--ink);
-        background: var(--bg);
-        transition: background var(--transition-fast);
-    }
-    .fc-thread-item:last-child {
-        border-bottom: none;
-    }
-    .fc-thread-item:hover {
-        background: var(--bg-alt);
-    }
-    .fc-thread-item:focus-visible {
-        outline: 2px solid var(--accent);
-        outline-offset: -2px;
-    }
-
-    /* Zone principale : badges + titre + métas */
-    .fc-thread-item__main {
-        flex: 1;
-        min-width: 0;
-    }
-
-    /* Rangée de badges (épinglé / verrouillé) — au-dessus du titre */
-    .fc-thread-item__badges {
-        display: flex;
-        gap: 6px;
-        margin-bottom: 6px;
-        flex-wrap: wrap;
-    }
-
-    /* Titre du thread — Archivo Black 20px, tronqué si besoin */
-    .fc-thread-item__title {
-        font-family: var(--display);
-        font-size: 20px;
-        text-transform: uppercase;
-        line-height: 1;
-        color: var(--ink);
-        margin: 0 0 8px;
-        /* Pas de text-overflow ici pour garder tout le titre lisible */
-        word-break: break-word;
-    }
-
-    /* Vignette d'image jointe dans la liste de catégorie */
-    .fc-thread-item__thumb {
-        margin: 10px 0 0;
-    }
-    .fc-thread-item__thumb img {
-        display: block;
-        max-width: 220px;
-        max-height: 140px;
-        width: auto;
-        height: auto;
-        object-fit: cover;
-        border: 1px solid var(--ink);
-    }
-
-    /* Métas en mono (auteur, date, réponses, vues) */
-    .fc-thread-item__meta {
-        font-family: var(--mono);
-        font-size: 11px;
-        color: var(--ink-mute);
-        letter-spacing: .04em;
-        display: flex;
-        flex-wrap: wrap;
-        gap: 4px 14px;
-        align-items: center;
-    }
-
-    /* Séparateur "·" entre chaque méta */
-    .fc-thread-item__meta-sep {
-        color: var(--line-soft);
-    }
-
-    /* ── Badges de modération ──────────────────────────────────── */
-
-    /* Base badge — mono uppercase, bords francs */
-    .fc-badge {
-        display: inline-flex;
-        align-items: center;
-        gap: 4px;
-        padding: var(--chip-padding);
-        font-family: var(--mono);
-        font-size: var(--chip-font-size);
-        font-weight: var(--chip-font-weight);
-        letter-spacing: var(--chip-letter-spacing);
-        text-transform: uppercase;
-        /* border-radius: 0 — pas d'arrondi */
-        border-radius: var(--chip-radius);
-    }
-    /* Badge "ÉPINGLÉ" — fond lime */
-    .fc-badge--pinned {
-        background: var(--accent);
-        color: var(--ink);
-    }
-    /* Badge "VERROUILLÉ" — fond orange accent-2 */
-    .fc-badge--locked {
-        background: var(--accent-2);
-        color: var(--ink);
-    }
-
-    /* ── Avatar carré (initiales) à droite ────────────────────── */
-
-    .fc-thread-item__avatar {
-        width: 40px;
-        height: 40px;
-        /* border-radius: 0 → avatar CARRÉ dans Street */
-        background: var(--ink);
-        color: var(--accent);
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        font-family: var(--mono);
-        font-size: 13px;
-        font-weight: 700;
-        letter-spacing: .04em;
-        flex-shrink: 0;
-        border: 1px solid var(--ink);
-    }
-
-    /* ══════════════════════════════════════════════════════════════
-       ÉTAT VIDE
-       Quand la catégorie n'a pas encore de threads.
-    ══════════════════════════════════════════════════════════════ */
-
-    .fc-empty {
-        padding: 60px 24px;
-        text-align: center;
-        border: 1px dashed var(--ink);
-        border-top: none;
-        background: var(--bg);
-    }
-    .fc-empty__title {
-        font-family: var(--display);
-        font-size: 28px;
-        text-transform: uppercase;
-        margin: 0 0 8px;
-    }
-    .fc-empty__sub {
-        font-family: var(--mono);
-        font-size: 11px;
-        color: var(--ink-mute);
-        letter-spacing: .08em;
-        text-transform: uppercase;
-        margin: 0 0 20px;
-    }
-
-    /* ══════════════════════════════════════════════════════════════
-       PAGINATION
-       Ligne d'actions en bas de la liste, style affiche.
-    ══════════════════════════════════════════════════════════════ */
-
-    .fc-pagination {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 12px;
-        padding: 16px 0;
-        border-top: 1px solid var(--ink);
-        margin-top: 0;
-    }
-
-    /* Bouton pagination — outline ink, bords francs */
-    .fc-pagination__btn {
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
-        padding: var(--btn-padding-sm);
-        border: 2px solid var(--ink);
-        background: transparent;
-        color: var(--ink);
-        font-family: var(--body);
-        font-size: var(--btn-font-size-sm);
-        font-weight: var(--btn-font-weight);
-        letter-spacing: var(--btn-letter-spacing);
-        text-transform: uppercase;
-        text-decoration: none;
-        border-radius: 0;
-        transition:
-            background var(--transition-fast),
-            color var(--transition-fast);
-    }
-    .fc-pagination__btn:hover {
-        background: var(--ink);
-        color: var(--accent);
-    }
-    .fc-pagination__btn--disabled {
-        opacity: .3;
-        pointer-events: none;
-    }
-
-    /* Indicateur "Page X / Y" en mono */
-    .fc-pagination__info {
-        font-family: var(--mono);
-        font-size: 11px;
-        letter-spacing: .08em;
-        text-transform: uppercase;
-        color: var(--ink-mute);
-    }
-
-    /* ══════════════════════════════════════════════════════════════
-       RESPONSIVE
-    ══════════════════════════════════════════════════════════════ */
-
-    @media (max-width: 640px) {
-        .fc-header {
-            flex-direction: column;
-            align-items: flex-start;
-            gap: 16px;
-            padding: 20px;
-        }
-        .fc-thread-item {
-            padding: 16px;
-        }
-        .fc-thread-item__avatar {
-            display: none; /* On cache l'avatar sur très petit écran */
-        }
+    @media (max-width: 767px) {
+        .fc-head { padding: 18px; margin-bottom: 24px; }
+        .fc-head__icon { width: 48px; height: 48px; font-size: 22px; }
+        /* Ligne repliée : les initiales disparaissent, le titre prend la largeur,
+           réponses et date passent dessous côte à côte. */
+        .fc-row { grid-template-columns: minmax(0, 1fr) auto; }
+        .fc-row__avatar { display: none; }
+        .fc-row__main { grid-column: 1 / -1; }
+        .fc-row .index-row__meta { order: 4; grid-column: auto; }
+        .fc-row .fc-row__date { text-align: right; }
     }
 </style>
 {% endblock %}
 
 {% block content %}
 
-{# ── FIL D'ARIANE ─────────────────────────────────────────────────────────────
-   Navigation contextuelle : Forum → Nom de la catégorie.
-   Aide l'utilisateur à se repérer et à revenir en arrière.
-#}
-<nav class="fc-breadcrumb" aria-label="Fil d'ariane">
-    <a href="{{ path('app_forum_index') }}">Forum</a>
-    <span class="fc-breadcrumb__sep" aria-hidden="true">›</span>
-    <span class="fc-breadcrumb__current" aria-current="page">{{ category.name }}</span>
-</nav>
+{# Même table de couleurs que forum/index.html.twig : la catégorie garde sa
+   couleur d'une page à l'autre (choisie selon orderPosition). #}
+{# Découpe typographique du nom : « A & B » → « & B » en italique ; sinon le
+   dernier mot en italique ; un seul mot → tout en capitales. #}
+{% set parts = category.name|split(' & ', 2) %}
+{% set words = category.name|split(' ') %}
 
-{# ── EN-TÊTE CATÉGORIE ────────────────────────────────────────────────────────
-   Bande noire avec icône, nom et description.
-   Le bouton "Nouveau sujet" n'est visible que pour les utilisateurs connectés.
-   Note : le controller est protégé par #[IsGranted], mais on masque aussi
-   le bouton ici pour une meilleure expérience utilisateur.
-#}
-<div class="fc-header">
-    <div class="fc-header__left">
-        {% if category.icon %}
-            {# Icône dans un carré lime — visible uniquement si définie.
-               |raw : l'icône est une entité HTML (ex: &#129309; = 🤝) issue du seed
-               (champ admin, NON saisi par l'utilisateur). Sans |raw, Twig échappe le
-               « & » et l'entité s'affiche en texte brut (« &#129309; »). #}
-            <div class="fc-header__icon-wrap" aria-hidden="true">
-                {{ category.icon|raw }}
-            </div>
-        {% endif %}
+{# ── EN-TÊTE DE CATÉGORIE ─────────────────────────────────────────────────────
+   Le <h1> de la page est le nom de la catégorie (un seul h1 par page). #}
+<header class="tile fc-head" data-space="{{ category.kitSpace }}">
+
+    {# Fil d'Ariane : Forum → catégorie. #}
+    <nav class="fc-breadcrumb" aria-label="Fil d'ariane">
+        <a href="{{ path('app_forum_index') }}">Forum</a>
+        <span aria-hidden="true">›</span>
+        <span aria-current="page">{{ category.name }}</span>
+    </nav>
+
+    <div class="fc-head__body">
         <div>
-            <h2 class="fc-header__name">{{ category.name }}</h2>
+            <h1 class="fc-head__name">
+                {%- if parts|length == 2 -%}
+                    {{ parts[0] }} <em>&amp; {{ parts[1]|lower }}</em>
+                {%- elseif words|length > 1 -%}
+                    {{ words|slice(0, words|length - 1)|join(' ') }} <em>{{ words|last|lower }}</em>
+                {%- else -%}
+                    {{ category.name }}
+                {%- endif -%}
+            </h1>
             {% if category.description %}
-                <p class="fc-header__desc">{{ category.description }}</p>
+                <p class="fc-head__desc">{{ category.description }}</p>
+            {% endif %}
+        </div>
+
+        <div class="fc-head__side">
+            {# Le bouton n'est visible que pour les utilisateurs connectés (le
+               contrôleur est de toute façon protégé par #[IsGranted]). #}
+            {% if is_granted('ROLE_USER') %}
+                <a href="{{ path('app_forum_new_thread', { categorySlug: category.slug }) }}"
+                   class="pill pill--lg pill--solid pill--bold fc-btn-new">
+                    + Nouveau sujet
+                </a>
+            {% endif %}
+            {% if category.icon %}
+                {# |raw : l'icône est une entité HTML (ex: &#129309; = 🤝) issue du seed
+                   (champ admin, NON saisi par l'utilisateur). Sans |raw, Twig échappe le
+                   « & » et l'entité s'affiche en texte brut (« &#129309; »). #}
+                <div class="fc-head__icon" aria-hidden="true">
+                    {{ category.icon|raw }}
+                </div>
             {% endif %}
         </div>
     </div>
+</header>
 
-    {% if is_granted('ROLE_USER') %}
-        <a href="{{ path('app_forum_new_thread', { categorySlug: category.slug }) }}"
-           class="fc-btn-new">
-            + Nouveau sujet
-        </a>
-    {% endif %}
-</div>
-
-{# ── LISTE DES THREADS ────────────────────────────────────────────────────────
-   Les threads épinglés arrivent en premier (triés côté serveur par le controller).
-   Chaque ligne est un lien vers le thread complet.
-#}
+{# ── LISTE DES SUJETS ─────────────────────────────────────────────────────────
+   Les sujets épinglés arrivent en premier (tri fait côté serveur). #}
 {% if threads is empty %}
 
     {# État vide — la catégorie existe mais n'a pas encore de discussions #}
     <div class="fc-empty" role="status">
-        <p class="fc-empty__title">Aucun sujet</p>
+        <p class="kit-title kit-title--sm">Aucun <em>sujet</em></p>
         <p class="fc-empty__sub">Soyez le premier à lancer une discussion ici !</p>
         {% if is_granted('ROLE_USER') %}
             <a href="{{ path('app_forum_new_thread', { categorySlug: category.slug }) }}"
-               class="fc-btn-new">
+               class="pill pill--lg pill--solid pill--bold fc-btn-new">
                 + Créer le premier sujet
             </a>
         {% endif %}
@@ -460,75 +150,52 @@
 
 {% else %}
 
-    <div class="fc-thread-list" role="list">
+    <div class="index-list fc-thread-list" role="list">
 
         {% for thread in threads %}
 
-            {#
-                Chaque ligne est un lien vers le thread.
-                On transmet à la fois categorySlug et threadSlug car le controller
-                utilise les deux paramètres pour identifier le thread de façon unique.
-            #}
+            {# Chaque ligne est un lien vers le sujet (categorySlug + threadSlug
+               identifient le sujet de façon unique). #}
             <a href="{{ path('app_forum_thread', { categorySlug: category.slug, threadSlug: thread.slug }) }}"
-               class="fc-thread-item"
+               class="index-row fc-row"
                role="listitem">
 
-                {# Zone principale : badges + titre + métas #}
-                <div class="fc-thread-item__main">
+                {# Initiales : 2 premiers caractères de l'email avant le « @ ». #}
+                <div class="fc-row__avatar" aria-hidden="true">
+                    {{ thread.author.email|split('@')|first|slice(0, 2)|upper }}
+                </div>
 
-                    {# Badges — affichés uniquement si le thread est épinglé ou verrouillé #}
-                    {% if thread.pinned or thread.locked %}
-                        <div class="fc-thread-item__badges">
-                            {% if thread.pinned %}
-                                <span class="fc-badge fc-badge--pinned" aria-label="Sujet épinglé">
-                                    &#9913; Épinglé
-                                </span>
-                            {% endif %}
-                            {% if thread.locked %}
-                                <span class="fc-badge fc-badge--locked" aria-label="Sujet verrouillé">
-                                    &#9746; Verrouillé
-                                </span>
-                            {% endif %}
-                        </div>
-                    {% endif %}
+                <div class="fc-row__main">
+                    <h2 class="index-row__title fc-row__title">{{ thread.title }}</h2>
 
-                    {# Titre en Archivo Black — uppercase via CSS #}
-                    <h3 class="fc-thread-item__title">{{ thread.title }}</h3>
-
-                    {# Métas : auteur · date · réponses · vues — tout en mono #}
-                    <div class="fc-thread-item__meta">
+                    <div class="fc-row__by">
                         <span>par <strong>{{ thread.author.email|split('@')|first }}</strong></span>
-                        <span class="fc-thread-item__meta-sep" aria-hidden="true">·</span>
-                        <span>{{ thread.createdAt|date('d/m/Y') }}</span>
-                        <span class="fc-thread-item__meta-sep" aria-hidden="true">·</span>
-                        <span>{{ thread.repliesCount }} réponse{{ thread.repliesCount > 1 ? 's' : '' }}</span>
-                        <span class="fc-thread-item__meta-sep" aria-hidden="true">·</span>
+                        <span aria-hidden="true">·</span>
                         <span>{{ thread.viewsCount }} vue{{ thread.viewsCount > 1 ? 's' : '' }}</span>
-                        {# Si le thread a reçu une réponse récente, on affiche sa date #}
+                        {# Si le sujet a reçu une réponse récente, on affiche sa date #}
                         {% if thread.lastReplyAt %}
-                            <span class="fc-thread-item__meta-sep" aria-hidden="true">·</span>
+                            <span aria-hidden="true">·</span>
                             <span>dernière rép. le {{ thread.lastReplyAt|date('d/m/Y') }}</span>
+                        {% endif %}
+                        {% if thread.pinned %}
+                            <span class="pill pill--moutarde" aria-label="Sujet épinglé">Épinglé</span>
+                        {% endif %}
+                        {% if thread.locked %}
+                            <span class="pill" aria-label="Sujet verrouillé">Verrouillé</span>
                         {% endif %}
                     </div>
 
                     {# Vignette si image jointe (servie par PHP, cf. ADR-0011) #}
                     {% if thread.imagePath %}
-                        <div class="fc-thread-item__thumb">
+                        <div class="fc-row__thumb">
                             <img src="{{ path('app_forum_image', {type: 'thread', id: thread.id}) }}"
                                  alt="" loading="lazy">
                         </div>
                     {% endif %}
                 </div>
 
-                {# Avatar carré de l'auteur (initiales) — affiché à droite #}
-                {#
-                    On prend les 2 premiers caractères de l'email avant le "@".
-                    Ex : "maïa@bazaart.fr" → "MA"
-                    L'avatar est carré (pas de border-radius) — règle Street.
-                #}
-                <div class="fc-thread-item__avatar" aria-hidden="true">
-                    {{ thread.author.email|split('@')|first|slice(0, 2)|upper }}
-                </div>
+                <span class="index-row__meta">{{ thread.repliesCount }} réponse{{ thread.repliesCount > 1 ? 's' : '' }}</span>
+                <span class="index-row__meta fc-row__date">{{ thread.createdAt|date('d/m/Y') }}</span>
 
             </a>
 
@@ -536,36 +203,33 @@
 
     </div>{# fin fc-thread-list #}
 
-    {# ── PAGINATION ─────────────────────────────────────────────────────────── #}
-    {# N'afficher la pagination que s'il y a plus d'une page #}
+    {# ── PAGINATION ── affichée seulement s'il y a plus d'une page #}
     {% if totalPages is defined and totalPages > 1 %}
         <nav class="fc-pagination" aria-label="Pagination des sujets">
 
-            {# Bouton "Précédent" #}
             {% if page is defined and page > 1 %}
                 <a href="{{ path('app_forum_category', { categorySlug: category.slug, page: page - 1 }) }}"
-                   class="fc-pagination__btn">
+                   class="pill pill--lg fc-pagination__btn">
                     ← Précédent
                 </a>
             {% else %}
-                <span class="fc-pagination__btn fc-pagination__btn--disabled" aria-disabled="true">
+                <span class="pill pill--lg fc-pagination__btn fc-pagination__btn--disabled" aria-disabled="true">
                     ← Précédent
                 </span>
             {% endif %}
 
             {# Indicateur de position : Page X / Y #}
-            <span class="fc-pagination__info" aria-live="polite">
+            <span class="kit-label fc-pagination__info" aria-live="polite">
                 Page {{ page ?? 1 }} / {{ totalPages }}
             </span>
 
-            {# Bouton "Suivant" #}
             {% if page is defined and page < totalPages %}
                 <a href="{{ path('app_forum_category', { categorySlug: category.slug, page: page + 1 }) }}"
-                   class="fc-pagination__btn">
+                   class="pill pill--lg fc-pagination__btn">
                     Suivant →
                 </a>
             {% else %}
-                <span class="fc-pagination__btn fc-pagination__btn--disabled" aria-disabled="true">
+                <span class="pill pill--lg fc-pagination__btn fc-pagination__btn--disabled" aria-disabled="true">
                     Suivant →
                 </span>
             {% endif %}

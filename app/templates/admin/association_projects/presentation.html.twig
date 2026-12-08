@@ -21,31 +21,39 @@
 {{ parent() }}
 {{ include('admin/association_projects/_styles.html.twig') }}
 <style>
+/* Un bloc de présentation = une tuile en contour (coins 22 px, filet Café).
+   Pas d'overflow:hidden : le contour de mise en évidence (:target) doit pouvoir
+   déborder du bloc. */
 .adm-ap-block {
-    border: 1px solid var(--ink);
-    background: var(--bg);
-    padding: 16px;
+    border: 1px solid var(--cafe);
+    border-radius: var(--radius-lg);
+    background: transparent;
+    padding: 18px 20px;
     margin-bottom: 18px;
-    scroll-margin-top: 24px; /* l'ancre #bloc-12 ne colle pas le bloc au bord */
+    scroll-margin-top: 84px; /* l'ancre #bloc-12 ne glisse pas sous la barre du haut (collante) */
 }
-.adm-ap-block:target { outline: 3px solid var(--accent); outline-offset: 2px; }
+/* Bloc qu'on vient d'enregistrer ou de déplacer (ancre dans l'URL) : contour Moutarde. */
+.adm-ap-block:target { outline: 3px solid var(--moutarde); outline-offset: 2px; }
 .adm-ap-block__bar {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 12px;
+    gap: 10px 12px;
     flex-wrap: wrap;
-    margin-bottom: 14px;
+    margin-bottom: 16px;
     padding-bottom: 10px;
-    border-bottom: 1px solid var(--line-soft);
+    border-bottom: 1.5px solid var(--cafe);
 }
+/* Nom du bloc : gras capitales du kit (comme un titre de ligne d'index). */
 .adm-ap-block__name {
-    font-family: var(--mono);
-    font-size: 11px;
-    font-weight: 700;
-    letter-spacing: .1em;
-    text-transform: uppercase;
     margin: 0;
+    font-family: var(--display);
+    font-weight: 800;
+    font-size: 17px;
+    line-height: 1.1;
+    letter-spacing: -.02em;
+    text-transform: uppercase;
+    overflow-wrap: anywhere;
 }
 .adm-ap-block__tools { display: flex; gap: 6px; flex-wrap: wrap; }
 .adm-ap-block__tools form { margin: 0; }
@@ -54,10 +62,13 @@
     grid-template-columns: minmax(0, 1fr) 280px;
     gap: 20px;
 }
-@media (max-width: 960px) { .adm-ap-block__grid { grid-template-columns: 1fr; } }
+@media (max-width: 960px) { .adm-ap-block__grid { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 900px) { .adm-ap-block { padding: 16px; } }
+/* « Ajouter un bloc » : contour en pointillés = emplacement encore vide. */
 .adm-ap-block--new { border-style: dashed; }
 .adm-ap-block .adm-ap-textarea { min-height: 180px; }
 </style>
+
 {% endblock %}
 
 {% block content %}
@@ -70,13 +81,17 @@
     <span>Présentation</span>
 </nav>
 
+{# Grand titre du kit + introduction à gauche, actions en pilules à droite. #}
 <div class="adm-ap-header">
+    <div>
+    <h2 class="kit-title">Présentation de la <em>fiche</em></h2>
     <p class="adm-ap-header__intro">
         Ce que le partenaire lit en descendant sur la fiche, juste après la description.
         Chaque bloc contient un intertitre facultatif, du texte et, si besoin, une image
         avec sa légende. Pour plusieurs images, créez plusieurs blocs.
     </p>
-    <span>
+    </div>
+    <span class="adm-ap-header__actions">
         <a href="{{ path('app_admin_asso_project_edit', {id: project.id}) }}" class="adm-ap-btn adm-ap-btn--ghost">Modifier la fiche</a>
         <a href="{{ path('app_admin_asso_project_preview', {id: project.id}) }}" class="adm-ap-btn adm-ap-btn--ghost" target="_blank" rel="noopener">Aperçu</a>
     </span>

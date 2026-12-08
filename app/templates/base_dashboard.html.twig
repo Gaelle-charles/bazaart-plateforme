@@ -5,7 +5,7 @@
  #
  # Ce layout remplace base_app.html.twig pour les pages de tableau de bord connectées.
  # Il fournit :
- #   - Une sidebar fixe sur fond --ink (noir) avec navigation latérale
+ #   - Une barre latérale fixe Brun (tuile arrondie) avec la navigation
  #   - Une zone principale (.sd-main) avec topbar sticky et zone de contenu
  #   - La gestion des flash messages (success / error / info)
  #   - Le toggle hamburger mobile (JS inline)
@@ -27,13 +27,10 @@
  # CONVENTION CSS : toutes les classes sont préfixées ".sd-" (sidebar-dashboard)
  # pour éviter les conflits avec le reste du projet.
  #
- # DESIGN TOKENS (design-tokens.css) :
- #   --bg (#F2EFE6)    --bg-alt (#EAE6D9)
- #   --ink (#0D0D0D)   --ink-mute (#5b584f)
- #   --accent (#FFCB10) — vert acide, couleur artiste
- #   --accent-2 (#FF6B2C) — orange, couleur structure
- #   --display (Archivo Black)  --body (Space Grotesk)  --mono (JetBrains Mono)
- #   --transition-fast (.12s ease)
+ # DESIGN (kit du site, décembre 2026) :
+ #   Mon espace = Brun Spin Room (--brun), encre Papier, accent Moutarde.
+ #   Les couleurs et polices viennent de design-tokens.css et bazaart-kit.css,
+ #   chargés par base.html.twig (ce layout en hérite, il ne redéfinit rien).
  #}
 
 {#
@@ -69,519 +66,316 @@
 {% block stylesheets %}
 {{ parent() }}
 {#
-    CSS du layout sidebar — commun aux dashboards artiste et structure.
-    Injecté ici plutôt que dans un fichier externe pour simplifier
-    le déploiement (pas de requête HTTP supplémentaire, inline critique).
+    CSS du layout à barre latérale, commun aux pages membres (artiste, structure).
+    {{ parent() }} juste au-dessus garde les feuilles communes de base.html.twig
+    (design-tokens.css, fonts.css, bazaart-kit.css).
 #}
 <style>
 
-/* ── Layout principal : flex row sidebar + contenu ──────────────────────── */
-/*
- * .sd-app : conteneur racine en flex row.
- * La sidebar est positionnée en fixed (sort du flux normal),
- * la zone .sd-main compense avec margin-left: 220px.
- */
+/* ================================================================
+   LAYOUT « MON ESPACE » — barre latérale Brun Spin Room
+   ----------------------------------------------------------------
+   La vision du site dit : « les espaces de travail gardent leur
+   interface et reprennent les couleurs du kit ». On garde donc la
+   structure (barre latérale + zone principale) et on l'habille avec
+   les règles du kit :
+     - Mon espace = Brun (--brun), encre Papier, accent Moutarde ;
+     - liens en mono capitales, l'élément actif en PILULE PLEINE Papier ;
+     - coins arrondis, aucun filet inutile, aucune ombre.
+   Toutes les classes sont préfixées .sd- (sidebar-dashboard).
+   Les polices et couleurs viennent de design-tokens.css / bazaart-kit.css
+   (chargés par base.html.twig) : rien n'est redéfini ici.
+================================================================ */
+
+/* Largeur de la barre + marge autour : réutilisées par .sd-main. */
 .sd-app {
+    --sd-side-w:   228px;
+    --sd-side-gap: 12px;
     display: flex;
     min-height: 100vh;
-    background: var(--bg);
+    background: var(--papier);
     position: relative;
 }
 
-/* ── Sidebar Street ──────────────────────────────────────────────────────── */
-/*
- * Fond ink (#0D0D0D) — contraste maximal, identité Street forte.
- * Largeur fixe 220px, position fixed pour rester visible au scroll.
- * overflow-y: auto → scroll interne si la nav déborde verticalement.
- */
+/* ── La barre latérale : une grande tuile Brun ───────────────────
+   position:fixed → elle reste visible pendant le défilement.
+   Elle « flotte » à 12 px des bords, avec les coins arrondis d'une
+   tuile du bento (22 px) : c'est la même brique que partout ailleurs. */
 .sd-side {
-    width: 220px;
-    min-height: 100vh;
-    background: var(--ink);
+    position: fixed;
+    top: var(--sd-side-gap);
+    left: var(--sd-side-gap);
+    bottom: var(--sd-side-gap);
+    z-index: 200;
+    width: var(--sd-side-w);
     display: flex;
     flex-direction: column;
     flex-shrink: 0;
-    position: fixed;
-    top: 0;
-    left: 0;
-    bottom: 0;
-    z-index: 200;
-    overflow-y: auto;
+    padding-bottom: 6px;
+    border-radius: var(--radius-lg);
+    background: var(--brun);
+    color: var(--papier);
+    overflow-y: auto;          /* défilement interne si le menu est plus haut que l'écran */
     overflow-x: hidden;
-    transition: transform var(--transition-fast);
+    scrollbar-width: thin;
+    scrollbar-color: rgba(245,241,230,.3) transparent;
 }
 
-/* ── Lien du logo (wordmark) ─────────────────────────────────────────────── */
-/*
- * .sd-wordmark-link : supprime l'underline du <a> qui enveloppe le wordmark.
- * display: block assure que le lien occupe tout l'espace du span,
- * sans créer de saut de ligne parasite.
- * Défini ici plutôt que dans chaque template enfant car c'est une règle
- * commune à tous les sidebars (artiste, structure, admin).
- */
-.sd-wordmark-link {
-    text-decoration: none;
-    display: block;
-}
-/* Légère opacité au survol — signal visuel subtil */
-.sd-wordmark-link:hover .sd-wordmark {
-    opacity: .8;
-}
-
-/* ── Logo / wordmark ─────────────────────────────────────────────────────── */
-/*
- * Zone en haut du sidebar : nom "BAZAART" en Archivo Black vert acide
- * + pill de rôle (ARTISTE, STRUCT., ADMIN).
- * Bordure basse discrète (rgba 10%) pour séparer du reste de la nav.
- */
+/* ── Logo + étiquette de rôle ────────────────────────────────── */
 .sd-logo {
     display: flex;
     align-items: center;
+    justify-content: space-between;
     gap: 10px;
-    padding: 20px 20px 16px;
-    border-bottom: 1px solid rgba(242,239,230,.1);
+    padding: 20px 18px 14px;
     flex-shrink: 0;
 }
+.sd-wordmark-link { display: block; text-decoration: none; }
+.sd-wordmark-link:hover .sd-wordmark { background: var(--moutarde); }
 
-/* "BAZAART" en Archivo Black, vert acide */
+/* Le logo est un MASQUE CSS (comme .nav-logo__mark du kit) : le fichier SVG
+   donne la forme, background donne la couleur → un seul fichier, recoloré
+   à volonté (ici Papier sur Brun). Le texte « BazaArt » reste dans le HTML
+   pour les lecteurs d'écran, mais on le sort du cadre (text-indent). */
 .sd-wordmark {
-    font-family: var(--display);
-    font-size: 17px;
-    color: var(--accent);
-    letter-spacing: -.01em;
-    text-transform: uppercase;
+    display: block;
+    width: 112px;
+    height: 16px;
+    overflow: hidden;
+    text-indent: -999px;
+    white-space: nowrap;
+    background: var(--papier);
+    -webkit-mask: url('/images/logo-black.svg') left center / contain no-repeat;
+            mask: url('/images/logo-black.svg') left center / contain no-repeat;
+    transition: background var(--transition-fast);
 }
 
-/*
- * Pill de rôle — carré strict (Street, pas d'arrondi), taille micro.
- * Couleur par défaut : vert acide = artiste
- * Variantes : --struct (orange) et --admin (sable)
- */
+/* Étiquette de rôle (ARTISTE, STRUCT., ADMIN) : petite pilule Moutarde. */
 .sd-role-pill {
-    font-family: var(--mono);
-    font-size: 8px;
-    font-weight: 700;
-    letter-spacing: .1em;
+    padding: 3px 8px;
+    border: 1px solid var(--moutarde);
+    border-radius: 999px;
+    background: var(--moutarde);
+    color: var(--cafe);
+    font: 700 9px/1.2 var(--mono);
+    letter-spacing: .08em;
     text-transform: uppercase;
-    padding: 3px 6px;
-    background: var(--accent);
-    color: var(--ink);
-    border: 1px solid var(--accent);
     white-space: nowrap;
 }
+/* Variantes : en contour pour distinguer structure et admin de l'artiste. */
+.sd-role-pill--struct { background: transparent; color: var(--moutarde); }
+.sd-role-pill--admin  { background: var(--papier); border-color: var(--papier); color: var(--cafe); }
 
-/* Variante structure — fond orange */
-.sd-role-pill--struct {
-    background: var(--accent-2);
-    border-color: var(--accent-2);
-    color: var(--ink);
-}
-
-/* Variante admin — fond sable (inverse par rapport au sidebar sombre) */
-.sd-role-pill--admin {
-    background: var(--bg);
-    color: var(--ink);
-    border-color: var(--bg);
-}
-
-/* ── Sections de navigation ─────────────────────────────────────────────── */
-/*
- * Labels de section (ex: "MON ESPACE", "EXPLORER") :
- * mono uppercase très petit, couleur très atténuée (rgba .35)
- * pour ne pas concurrencer les liens eux-mêmes.
- */
+/* ── Titres de section (« MON ESPACE », « EXPLORER »…) ───────── */
 .sd-section {
-    font-family: var(--mono);
-    font-size: 9px;
-    font-weight: 700;
-    letter-spacing: .12em;
+    padding: 16px 22px 6px;
+    font: 400 10px/1.2 var(--mono);
+    letter-spacing: .1em;
     text-transform: uppercase;
-    color: rgba(242,239,230,.35);
-    padding: 16px 20px 5px;
+    color: var(--moutarde);
     flex-shrink: 0;
 }
 
-/* Conteneur flex vertical des liens de nav */
 .sd-nav {
     display: flex;
     flex-direction: column;
+    gap: 2px;
+    padding: 0 10px;
 }
 
-/* ── Liens de navigation ─────────────────────────────────────────────────── */
-/*
- * Chaque lien a un padding généreux pour faciliter le clic,
- * une bordure gauche de 2px qui sert d'indicateur d'état (active/hover).
- * Pas de border-radius — identité Street.
- */
+/* ── Liens : des pilules, en mono capitales ──────────────────── */
 .sd-link {
+    position: relative;
     display: flex;
     align-items: center;
     gap: 10px;
-    padding: 9px 20px;
-    font: 500 13px/1.3 var(--body);
-    color: rgba(242,239,230,.65);
+    padding: 8px 12px;
+    border-radius: 999px;
+    font: 400 11px/1.25 var(--mono);
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    color: var(--papier);
     text-decoration: none;
     transition: background var(--transition-fast), color var(--transition-fast);
-    border-left: 2px solid transparent;
-    position: relative;
 }
+.sd-link:hover { background: rgba(245,241,230,.14); }
 
-/* Hover : fond très légèrement éclairci + bordure gauche vert semi-transparent */
-.sd-link:hover {
-    background: rgba(242,239,230,.05);
-    color: var(--bg);
-    border-left-color: rgba(255, 203, 16,.5);
-}
-
-/* Lien actif : vert acide + fond légèrement teinté */
-.sd-link--active {
-    color: var(--accent);
-    font-weight: 600;
-    border-left-color: var(--accent);
-    background: rgba(255, 203, 16,.07);
-}
-
+/* Lien actif : pilule PLEINE Papier, texte Brun (comme l'onglet actif du menu). */
+.sd-link--active,
 .sd-link--active:hover {
-    background: rgba(255, 203, 16,.10);
+    background: var(--papier);
+    color: var(--brun);
+    font-weight: 700;
 }
+/* Le focus Piment du kit se voit mal sur Brun : on le passe en Moutarde ici. */
+.sd-side :focus-visible { outline-color: var(--moutarde); }
 
-/* ── Icône SVG dans les liens ────────────────────────────────────────────── */
-/*
- * Classe utilitaire partagée pour toutes les icônes SVG inline du sidebar.
- * Dimensions fixes 16×16, stroke (pas fill) pour le style ligne.
- */
+/* Icône au trait (SVG inline), prend la couleur du lien. */
 .sd-icon {
-    width: 16px;
-    height: 16px;
+    display: block;
+    width: 15px;
+    height: 15px;
     flex-shrink: 0;
     stroke: currentColor;
     fill: none;
-    stroke-width: 1.5;
+    stroke-width: 1.6;
     stroke-linecap: round;
     stroke-linejoin: round;
-    display: block;
 }
 
-/* ── Badges (compteurs, alertes) ────────────────────────────────────────── */
-/*
- * Badges numériques alignés à droite dans les liens.
- * Fond discret (rgba 12%) par défaut, orange vif pour les alertes.
- */
+/* ── Compteurs (notifications, éléments en attente) ──────────── */
 .sd-badge {
     margin-left: auto;
-    font: 700 9px/1 var(--mono);
+    padding: 2px 7px;
+    border-radius: 999px;
+    border: 1px solid currentColor;
+    font: 700 9px/1.2 var(--mono);
     letter-spacing: .04em;
-    padding: 2px 6px;
-    background: rgba(242,239,230,.12);
-    color: rgba(242,239,230,.8);
-    border: 1px solid rgba(242,239,230,.15);
     white-space: nowrap;
 }
+/* Compteur à traiter : pastille Moutarde, lisible sur Brun comme sur Papier. */
+.sd-badge--warn { background: var(--moutarde); border-color: var(--moutarde); color: var(--cafe); }
 
-/* Badge d'alerte — orange vif, lecture prioritaire */
-.sd-badge--warn {
-    background: var(--accent-2);
-    color: var(--ink);
-    border-color: var(--accent-2);
-}
-
-/* ── Utilisateur en bas du sidebar ──────────────────────────────────────── */
-/*
- * Bloc utilisateur collé en bas du sidebar (margin-top: auto).
- * Affiche avatar (initiales), nom (email), rôle et lien de déconnexion.
- */
+/* ── Bloc utilisateur, collé en bas (margin-top:auto) ────────── */
 .sd-user {
-    margin-top: auto;
-    padding: 14px 16px;
-    border-top: 1px solid rgba(242,239,230,.08);
+    margin: auto 10px 4px;
+    padding: 10px;
     display: flex;
     align-items: center;
     gap: 10px;
     flex-shrink: 0;
+    border-radius: var(--radius-md);
+    background: rgba(245,241,230,.1);
 }
 
-/* Avatar carré avec initiales — vert acide par défaut */
+/* Avatar rond : initiales sur Moutarde (ou photo). */
 .sd-avatar {
     width: 32px;
     height: 32px;
-    background: var(--accent);
-    color: var(--ink);
+    border-radius: 50%;
+    background: var(--moutarde);
+    color: var(--cafe);
     display: flex;
     align-items: center;
     justify-content: center;
     font: 700 11px var(--mono);
     letter-spacing: .04em;
-    border: 1px solid rgba(255, 203, 16,.5);
     flex-shrink: 0;
-    /* Street = carré, border-radius: 0 implicite */
+    overflow: hidden;
 }
-
-/* Nom de l'utilisateur — tronqué si trop long */
 .sd-user__name {
     display: block;
-    font-size: 12px;
-    font-weight: 600;
-    color: var(--bg);
+    font-size: 13px;
+    font-weight: 700;
+    line-height: 1.2;
+    color: var(--papier);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
 }
-
-/* Rôle en mono très petit */
 .sd-user__role {
     display: block;
-    font: 600 9px var(--mono);
+    margin-top: 2px;
+    font: 400 9px var(--mono);
     letter-spacing: .08em;
     text-transform: uppercase;
-    color: rgba(242,239,230,.4);
-    margin-top: 1px;
+    color: var(--moutarde);
 }
-
-/* Icône de déconnexion — discrète, rouge au hover */
 .sd-logout {
     margin-left: auto;
     display: flex;
     align-items: center;
-    color: rgba(242,239,230,.35);
+    padding: 6px;
+    border-radius: 50%;
+    color: var(--papier);
     text-decoration: none;
-    transition: color var(--transition-fast);
     flex-shrink: 0;
+    transition: background var(--transition-fast), color var(--transition-fast);
 }
+.sd-logout:hover { background: var(--papier); color: var(--brun); }
 
-.sd-logout:hover { color: var(--accent-2); }
-
-/* ── Zone principale (à droite du sidebar) ──────────────────────────────── */
-/*
- * margin-left: 220px compense la largeur du sidebar fixed.
- * Sur mobile, margin-left: 0 est appliqué (sidebar caché par défaut).
- */
+/* ── Zone principale ─────────────────────────────────────────── */
+/* La marge gauche compense la barre fixe (largeur + ses deux marges). */
 .sd-main {
-    margin-left: 220px;
+    margin-left: calc(var(--sd-side-w) + var(--sd-side-gap) * 2);
     flex: 1;
+    min-width: 0;              /* sinon un tableau large élargit toute la page */
     display: flex;
     flex-direction: column;
     min-height: 100vh;
-    background: var(--bg);
+    background: var(--papier);
 }
 
-/* ── Topbar de la zone principale ───────────────────────────────────────── */
-/*
- * Barre sticky (reste visible au scroll) : titre de la page + hamburger mobile.
- * Hauteur 56px comme la topbar admin pour cohérence.
- * Bordure basse --ink (1px) séparateur Street.
- */
+/* ── Barre de titre : le <h1> de la page + la pastille de l'espace ── */
 .sd-topbar {
-    height: 56px;
-    background: var(--bg);
-    border-bottom: 1px solid var(--ink);
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 0 32px;
     position: sticky;
     top: 0;
     z-index: 50;
+    min-height: 64px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 10px 32px 10px 20px;
+    background: var(--papier);
+    border-bottom: 1.5px solid var(--cafe);
     flex-shrink: 0;
 }
-
-/* Titre de la page courante en Archivo Black */
 .sd-topbar__title {
+    margin: 0;
     font-family: var(--display);
-    font-size: 16px;
-    font-weight: 400;
-    color: var(--ink);
-    letter-spacing: -.01em;
+    font-weight: 800;
+    font-size: clamp(20px, 2vw, 26px);
+    line-height: 1;
+    letter-spacing: -.03em;
+    text-transform: uppercase;
+    color: var(--cafe);
 }
+/* Étiquette mono « MON ESPACE » + pastille picto, à droite du titre. */
+.sd-topbar__space { display: flex; align-items: center; gap: 10px; }
 
-/*
- * Bouton hamburger — visible UNIQUEMENT sur mobile (display: none par défaut).
- * Affiche/masque le sidebar via JS.
- * Pas de border-radius — Street.
- */
-.sd-topbar__hamburger {
-    display: none;
-    background: none;
-    border: 1px solid var(--ink);
-    padding: 6px;
-    cursor: pointer;
-    line-height: 0;
-}
+/* Bouton hamburger : conservé pour le script (ids), mais plus affiché :
+   en mobile c'est la barre du bas (.ubn) qui sert de menu. */
+.sd-topbar__hamburger { display: none; }
 
-.sd-topbar__hamburger:hover { background: var(--bg-alt); }
-
-/* ── Zone de contenu scrollable ─────────────────────────────────────────── */
-/*
- * padding: 28px 32px — identique à base_app.html.twig pour ne pas
- * casser les templates existants qui utilisent les classes .db-banner etc.
- * Le margin négatif de .db-banner (-28px -32px) compense ces valeurs.
- */
+/* ── Contenu ─────────────────────────────────────────────────── */
 .sd-content {
     flex: 1;
-    padding: 28px 32px;
+    padding: 24px 32px 40px 20px;
 }
 
-/* ── Flash messages ──────────────────────────────────────────────────────── */
-/*
- * Affichés entre la topbar et le contenu principal.
- * Pas de border-radius — Street.
- * Couleurs sémantiques standard (vert / rouge / bleu-gris).
- */
+/* ── Messages flash : mêmes aplats que .flash du kit ─────────── */
 .sd-flash {
-    margin: 12px 32px 0;
-    padding: 12px 16px;
-    font-size: 13px;
-    font-weight: 500;
-    border: 1px solid var(--ink);
+    margin: 14px 32px 0 20px;
+    padding: 12px 18px;
+    border-radius: var(--radius-md);
+    font-size: 15px;
 }
+.sd-flash--success { background: var(--sauge);   color: var(--marine); }
+.sd-flash--error   { background: var(--piment);  color: var(--papier); }
+.sd-flash--info    { background: var(--lavande); color: var(--prune); }
 
-.sd-flash--success { background: #d4edda; color: #155724; }
-.sd-flash--error   { background: #f8d7da; color: #721c24; }
-.sd-flash--info    { background: #d1ecf1; color: #0c5460; }
-
-/* ── Overlay mobile ──────────────────────────────────────────────────────── */
-/*
- * Fond semi-transparent affiché derrière le sidebar ouvert sur mobile.
- * z-index 199 : sous le sidebar (200), au-dessus du contenu.
- * Cliquer dessus ferme le sidebar (géré en JS).
- */
-.sd-overlay {
-    display: none;
-    position: fixed;
-    inset: 0;
-    background: rgba(13,13,13,.6);
-    z-index: 199;
-}
-
+/* Voile derrière le panneau mobile (hérité, plus utilisé : cf. hamburger). */
+.sd-overlay { display: none; position: fixed; inset: 0; background: rgba(45,29,32,.6); z-index: 199; }
 .sd-overlay--visible { display: block; }
 
-/* ── Responsive mobile (< 768px) — barre de navigation basse ────────────── */
-/*
- * Sur mobile, la sidebar latérale devient une barre de navigation fixée en bas.
- * Pattern "bottom tab bar" — courant sur iOS/Android.
- *
- * Ce qui change :
- *   - .sd-side : passe de "panneau vertical 220px" à "barre horizontale 60px en bas"
- *   - .sd-nav  : flex-direction row, scrollable si les liens débordent
- *   - .sd-link : colonne icône + label court, border-top en indicateur actif
- *   - .sd-logo / .sd-user / .sd-section : masqués (pas de place dans 60px)
- *   - .sd-topbar__hamburger : masqué (la barre basse remplace le panneau hamburger)
- *   - .sd-overlay : inutile (plus de panneau glissant)
- *   - .sd-content : padding-bottom 60px pour ne pas se cacher sous la barre
- */
-@media (max-width: 767px) {
-
-    /* ── En mobile, la sidebar du dashboard est MASQUÉE ──────────────────────
-       C'est la barre du bas globale .ubn (base.html.twig / _partials/bottom_nav)
-       qui sert de navigation sur mobile, IDENTIQUE sur toutes les pages (dashboard
-       comme communauté). On évite ainsi d'avoir deux barres du bas différentes.
-       La sidebar .sd-side reste la colonne gauche en DESKTOP (hors de ce @media). */
-    .sd-side {
-        display: none;
-    }
-
-    /* Classe --open inutile mais on s'assure qu'elle ne perturbe pas */
-    .sd-side--open {
-        transform: none;
-    }
-
-    /* Logo, labels de section et bloc utilisateur masqués dans la barre basse */
-    .sd-logo,
-    .sd-section,
-    .sd-user {
-        display: none;
-    }
-
-    /* Sections de nav en ligne, sans habillage */
-    .sd-nav {
-        flex-direction: row;
-        align-items: stretch;
-        flex-wrap: nowrap;
-    }
-
-    /* ── Liens : icône au-dessus + label court ── */
-    .sd-link {
-        flex-direction: column;
-        align-items: center;
-        justify-content: center;
-        padding: 6px 10px;
-        gap: 3px;
-        /* Label très court sur mobile */
-        font-size: 9px;
-        letter-spacing: .03em;
-        white-space: nowrap;
-        min-width: 58px;
-        /* Indicateur actif : bordure haute à la place de gauche */
-        border-left: none;
-        border-top: 2px solid transparent;
-        position: relative; /* pour le badge en absolu */
-    }
-
-    .sd-link:hover {
-        background: rgba(242,239,230,.07);
-        border-left-color: transparent;
-    }
-
-    .sd-link--active {
-        border-left-color: transparent;
-        border-top-color: var(--accent); /* vert acide en haut = actif */
-        color: var(--accent);
-        background: rgba(255,203,16,.07);
-    }
-
-    .sd-link--active:hover {
-        background: rgba(255,203,16,.10);
-    }
-
-    /* Badge notifications : repositionné en pastille absolue sur l'icône */
-    .sd-badge {
-        position: absolute;
-        top: 6px;
-        right: 6px;
-        font-size: 7px;
-        padding: 1px 4px;
-        min-width: 14px;
-        text-align: center;
-        margin-left: 0;
-    }
-
-    /* ── Zone principale ── */
-    /* margin-left: 0 car la sidebar n'est plus à gauche */
-    .sd-main {
-        margin-left: 0;
-    }
-
-    /* padding-bottom = hauteur de la barre basse pour ne pas masquer le contenu */
-    .sd-content {
-        padding: 16px 16px 76px; /* 16px normal + 60px barre + petit extra */
-    }
-
-    /* Hamburger masqué — la barre basse remplace le panneau glissant */
-    .sd-topbar__hamburger {
-        display: none;
-    }
-
-    /* Overlay inutile (plus de panneau glissant) */
-    .sd-overlay {
-        display: none !important;
-    }
-
-    /* Paddings topbar et flash réduits */
-    .sd-topbar { padding: 0 16px; }
-    .sd-flash   { margin: 8px 16px 0; }
-}
-
-/* ── TOP NAV GLOBALE sur le dashboard : desktop masquée, mobile affichée ──────
-   But : avoir la MÊME top navbar (.nav de base.html.twig) sur le dashboard en
-   mobile que sur le reste du site. En desktop, le dashboard garde sa sidebar
-   gauche et n'a pas besoin de la top nav. */
+/* ── Desktop : la barre latérale remplace le menu du haut ────── */
 @media (min-width: 768px) {
-    /* Desktop : on cache la top nav globale sur le dashboard (la sidebar suffit). */
     body.is-dashboard .nav { display: none; }
 }
+
+/* ── Mobile (< 768 px) ───────────────────────────────────────────
+   La barre latérale disparaît : on retrouve le menu en pilules du site
+   (en haut) et la barre du bas .ubn (_partials/bottom_nav.html.twig),
+   identiques sur toutes les pages. Le titre (h1) reste affiché, sans
+   être collant, pour garder un titre de page visible. */
 @media (max-width: 767px) {
-    /* Mobile : la top nav globale (.nav) s'affiche (comportement par défaut),
-       et on masque la sd-topbar du dashboard pour ne pas doubler les barres. */
-    body.is-dashboard .sd-topbar { display: none; }
+    .sd-side { display: none; }
+    .sd-overlay { display: none !important; }
+    .sd-main { margin-left: 0; }
+    .sd-topbar { position: static; min-height: 0; padding: 14px 16px 12px; }
+    .sd-content { padding: 16px 16px 32px; }
+    .sd-flash { margin: 10px 16px 0; }
 }
 
 </style>
@@ -612,6 +406,16 @@
             <h1 class="sd-topbar__title">{% block page_title %}{% endblock %}</h1>
 
             {#
+                Rappel de l'espace courant : « un espace = une couleur + un picto ».
+                La pastille lit --space-picto, posé sur <body data-space> par
+                base.html.twig (gobelet pour Mon espace, chaise pour la messagerie…).
+                Décoratif → aria-hidden.
+            #}
+            <span class="sd-topbar__space" aria-hidden="true">
+                <span class="pastille pastille--sm pastille--outline"></span>
+            </span>
+
+            {#
                 Bouton hamburger mobile — toggle sidebar.
                 aria-expanded reflète l'état ouvert/fermé (mis à jour par le JS).
                 aria-label décrit l'action pour les lecteurs d'écran.
@@ -622,9 +426,9 @@
                     aria-expanded="false"
                     type="button">
                 <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true">
-                    <line x1="2" y1="5"  x2="16" y2="5"  stroke="#0d0d0d" stroke-width="1.5" stroke-linecap="square"/>
-                    <line x1="2" y1="9"  x2="16" y2="9"  stroke="#0d0d0d" stroke-width="1.5" stroke-linecap="square"/>
-                    <line x1="2" y1="13" x2="16" y2="13" stroke="#0d0d0d" stroke-width="1.5" stroke-linecap="square"/>
+                    <line x1="2" y1="5"  x2="16" y2="5"  stroke="currentColor" stroke-width="1.5" stroke-linecap="square"/>
+                    <line x1="2" y1="9"  x2="16" y2="9"  stroke="currentColor" stroke-width="1.5" stroke-linecap="square"/>
+                    <line x1="2" y1="13" x2="16" y2="13" stroke="currentColor" stroke-width="1.5" stroke-linecap="square"/>
                 </svg>
             </button>
         </div>

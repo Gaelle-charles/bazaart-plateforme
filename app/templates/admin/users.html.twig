@@ -3,8 +3,9 @@
 {#
  # admin/users.html.twig — Gestion des utilisateurs
  #
- # Thème : Street
- # Layout parent : base_admin.html.twig
+ # Design : kit du site — titre .kit-title, tableau « façon index » .ak-table,
+ #          rôles et statuts en pilules, panneau de création en tuile contour.
+ # Layout parent : base_admin.html.twig (briques .ak-*)
  #
  # Variables disponibles (AdminController::users()) :
  #   - users : User[] — tous les utilisateurs triés par createdAt DESC
@@ -22,351 +23,33 @@
 {% block stylesheets %}
 {{ parent() }}
 <style>
+    /* Le titre, le tableau, les statuts et les pilules viennent du kit et des
+       briques admin (.ak-*, base_admin.html.twig). Il ne reste ici que ce qui
+       est propre à l'écran : le panneau de création et les rôles. */
 
-    /* ── Zone de contenu fond sable ─────────────────────────────────────────── */
-    .app-content {
-        background: var(--bg);
-        font-family: var(--body);
-    }
+    /* ── Panneau de création (masqué par défaut, ouvert par toggleCreatePanel()) ── */
+    .adm-create-panel { margin-bottom: 22px; }
+    .adm-form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px; }
+    .adm-form-footer { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
+    .adm-checkbox-label { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; cursor: pointer; }
+    .adm-form-actions { display: flex; gap: 8px; }
 
-    /* ── Retour dashboard ───────────────────────────────────────────────────── */
-    .adm-back {
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
-        font-family: var(--mono);
-        font-size: 11px;
-        letter-spacing: .06em;
-        color: var(--ink-mute);
-        text-decoration: none;
-        margin-bottom: 20px;
-        transition: color var(--transition-fast);
-    }
-    .adm-back:hover { color: var(--ink); }
+    /* ── Tableau ── */
+    .adm-table { min-width: 880px; }
+    .adm-table strong { font-size: 14px; overflow-wrap: anywhere; }
+    /* « ● vous » : repère le compte connecté (étiquette mono Piment). */
+    .adm-self-tag { margin-left: 6px; font: 700 10px var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--piment); white-space: nowrap; }
 
-    /* ── En-tête de page : titre + bouton créer ─────────────────────────────── */
-    .adm-page-header {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        flex-wrap: wrap;
-        gap: 12px;
-        margin-bottom: 20px;
-    }
-    .adm-page-title {
-        font-family: var(--display);
-        font-size: 24px;
-        text-transform: uppercase;
-        letter-spacing: -.01em;
-        color: var(--ink);
-    }
-    .adm-count {
-        font-family: var(--mono);
-        font-size: 11px;
-        color: var(--ink-mute);
-        letter-spacing: .06em;
-        margin-left: 12px;
-    }
+    /* Rôles : une pilule par rôle, une couleur par rôle (les mêmes que les
+       étiquettes de rôle des barres latérales : Papier/Café admin, Moutarde artiste). */
+    .adm-role-chip--admin     { background: var(--cafe); border-color: var(--cafe); color: var(--papier); }
+    .adm-role-chip--structure { background: var(--bleu-caraibe); border-color: var(--bleu-caraibe); color: var(--marine); }
+    .adm-role-chip--artist    { background: var(--moutarde); border-color: var(--moutarde); color: var(--cafe); }
 
-    /* Bouton "Ajouter" — style bouton primaire Street */
-    .adm-btn-create {
-        height: 36px;
-        padding: 0 18px;
-        background: var(--ink);
-        color: var(--accent);
-        border: 2px solid var(--ink);
-        font-family: var(--mono);
-        font-size: 11px;
-        font-weight: 700;
-        letter-spacing: .08em;
-        text-transform: uppercase;
-        cursor: pointer;
-        transition: box-shadow var(--transition-fast);
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
-    }
-    .adm-btn-create:hover {
-        background: var(--accent);
-        color: var(--ink);
-        box-shadow: var(--shadow-offset-sm);
-    }
+    .adm-cell-empty { font: 400 11px var(--mono); color: var(--ink-mute); }
+    .adm-footnote { margin: 14px 0 0; font: 400 11px/1.5 var(--mono); letter-spacing: .04em; color: var(--ink-mute); }
 
-    /* ── Panneau de création d'utilisateur (masqué par défaut, toggle JS) ────── */
-    .adm-create-panel {
-        border: 1px solid var(--ink);
-        background: var(--bg);
-        margin-bottom: 24px;
-        /* display:none par défaut — affiché via toggleCreatePanel() */
-    }
-    .adm-create-panel__head {
-        padding: 12px 18px;
-        background: var(--ink);
-        border-bottom: 1px solid var(--ink);
-    }
-    .adm-create-panel__heading {
-        font-family: var(--mono);
-        font-size: 11px;
-        font-weight: 700;
-        letter-spacing: .1em;
-        text-transform: uppercase;
-        color: var(--accent);
-    }
-    .adm-create-panel__body {
-        padding: 20px 18px;
-    }
-    /* Grille de formulaire : 2 colonnes côte à côte */
-    .adm-form-grid {
-        display: grid;
-        grid-template-columns: 1fr 1fr;
-        gap: 14px;
-        margin-bottom: 16px;
-    }
-    @media (max-width: 600px) {
-        .adm-form-grid { grid-template-columns: 1fr; }
-    }
-
-    /* Label de formulaire — style Street */
-    .adm-label {
-        display: block;
-        font-family: var(--mono);
-        font-size: 10px;
-        font-weight: 700;
-        letter-spacing: .1em;
-        text-transform: uppercase;
-        color: var(--ink-mute);
-        margin-bottom: 5px;
-    }
-    /* Input de formulaire — bords francs, fond sable */
-    .adm-input {
-        width: 100%;
-        height: 38px;
-        padding: 0 12px;
-        background: var(--bg);
-        border: 1px solid var(--ink);
-        font-family: var(--body);
-        font-size: 13px;
-        color: var(--ink);
-        box-sizing: border-box;
-        transition: border-color var(--transition-fast);
-    }
-    .adm-input:focus {
-        outline: none;
-        border: 2px solid var(--accent);
-    }
-
-    /* Ligne de bas de formulaire : checkbox + boutons */
-    .adm-form-footer {
-        display: flex;
-        align-items: center;
-        gap: 16px;
-        flex-wrap: wrap;
-    }
-    .adm-checkbox-label {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        font-size: 13px;
-        cursor: pointer;
-        color: var(--ink);
-    }
-    .adm-form-actions {
-        display: flex;
-        gap: 8px;
-        margin-left: auto;
-    }
-
-    /* Bouton submit formulaire */
-    .adm-btn-submit {
-        height: 36px;
-        padding: 0 18px;
-        background: var(--accent);
-        color: var(--ink);
-        border: 2px solid var(--ink);
-        font-family: var(--mono);
-        font-size: 11px;
-        font-weight: 700;
-        letter-spacing: .06em;
-        text-transform: uppercase;
-        cursor: pointer;
-        transition: box-shadow var(--transition-fast);
-    }
-    .adm-btn-submit:hover { box-shadow: var(--shadow-offset-sm); }
-
-    /* Bouton annuler */
-    .adm-btn-cancel {
-        height: 36px;
-        padding: 0 18px;
-        background: var(--bg-alt);
-        color: var(--ink-mute);
-        border: 1px solid var(--line-soft);
-        font-family: var(--mono);
-        font-size: 11px;
-        font-weight: 700;
-        letter-spacing: .06em;
-        text-transform: uppercase;
-        cursor: pointer;
-    }
-    .adm-btn-cancel:hover { color: var(--ink); border-color: var(--ink); }
-
-    /* ── Tableau des utilisateurs — style Street ─────────────────────────────── */
-    .adm-table-wrap {
-        border: 1px solid var(--ink);
-        background: var(--bg);
-        overflow-x: auto;
-        -webkit-overflow-scrolling: touch;
-    }
-    .adm-table {
-        width: 100%;
-        border-collapse: collapse;
-        min-width: 720px;
-    }
-    .adm-table thead tr { background: var(--ink); }
-    .adm-table th {
-        padding: 11px 14px;
-        text-align: left;
-        font-family: var(--mono);
-        font-size: 10px;
-        font-weight: 700;
-        letter-spacing: .1em;
-        text-transform: uppercase;
-        color: var(--accent);
-        border-right: 1px solid rgba(255, 203, 16,.15);
-        white-space: nowrap;
-    }
-    .adm-table th:last-child { border-right: none; text-align: center; }
-    .adm-table td {
-        padding: 11px 14px;
-        border-bottom: 1px solid var(--line-soft);
-        font-size: 13px;
-        color: var(--ink);
-        vertical-align: middle;
-    }
-    .adm-table tbody tr:last-child td { border-bottom: none; }
-    /* Zébrage */
-    .adm-table tbody tr:nth-child(even) { background: var(--bg-alt); }
-    .adm-table tbody tr:hover { background: rgba(13,13,13,.04); }
-    /* Ligne surlignée pour le compte de l'admin connecté */
-    .adm-table tbody tr.adm-row--self {
-        background: rgba(255, 203, 16,.08);   /* teinte vert acide très légère */
-    }
-    .adm-table tbody tr.adm-row--self:hover {
-        background: rgba(255, 203, 16,.14);
-    }
-
-    /* ── Chips de rôles — codés par couleur ──────────────────────────────────── */
-    /*
-      Convention de couleurs :
-        ADMIN     → fond noir, texte vert acide (pouvoir maximal)
-        STRUCTURE → fond vert acide (partenaire commercial)
-        ARTIST    → fond orange tangerine (profil créatif)
-        USER      → fond bg-alt (base)
-    */
-    .adm-role-chip {
-        display: inline-flex;
-        align-items: center;
-        padding: 2px 7px;
-        font-family: var(--mono);
-        font-size: 9px;
-        font-weight: 700;
-        letter-spacing: .06em;
-        text-transform: uppercase;
-        white-space: nowrap;
-        margin-right: 3px;
-        margin-bottom: 2px;
-    }
-    .adm-role-chip--admin     { background: var(--ink);     color: var(--accent); }
-    .adm-role-chip--structure { background: var(--accent);  color: var(--ink);    }
-    .adm-role-chip--artist    { background: var(--accent-2);color: var(--ink);    }
-    .adm-role-chip--user      { background: var(--bg-alt);  color: var(--ink-mute); border: 1px solid var(--line-soft); }
-
-    /* ── Badge email : soi-même ─────────────────────────────────────────────── */
-    .adm-self-tag {
-        font-family: var(--mono);
-        font-size: 9px;
-        color: var(--accent);
-        font-weight: 700;
-        letter-spacing: .06em;
-        margin-left: 6px;
-        text-transform: uppercase;
-    }
-
-    /* ── Badge org vérifiée / bouton vérifier ───────────────────────────────── */
-    .adm-badge-ok {
-        display: inline-flex;
-        align-items: center;
-        padding: 2px 7px;
-        font-family: var(--mono);
-        font-size: 9px;
-        font-weight: 700;
-        letter-spacing: .06em;
-        text-transform: uppercase;
-        background: var(--accent);
-        color: var(--ink);
-    }
-    /* Bouton vérifier (petite taille, inline dans la cellule) */
-    .adm-btn-verify-org {
-        height: 22px;
-        padding: 0 8px;
-        background: var(--bg-alt);
-        color: var(--ink-mute);
-        border: 1px solid var(--ink);
-        font-family: var(--mono);
-        font-size: 9px;
-        font-weight: 700;
-        letter-spacing: .04em;
-        text-transform: uppercase;
-        cursor: pointer;
-        transition: background var(--transition-fast);
-    }
-    .adm-btn-verify-org:hover {
-        background: var(--accent);
-        color: var(--ink);
-    }
-
-    /* ── Boutons d'action utilisateur ───────────────────────────────────────── */
-    .adm-user-actions {
-        display: flex;
-        gap: 5px;
-        justify-content: center;
-        flex-wrap: wrap;
-    }
-    /* Style de base partagé */
-    .adm-action-btn {
-        height: 26px;
-        padding: 0 10px;
-        font-family: var(--mono);
-        font-size: 10px;
-        font-weight: 700;
-        letter-spacing: .04em;
-        text-transform: uppercase;
-        border: 1px solid var(--ink);
-        cursor: pointer;
-        white-space: nowrap;
-        transition: box-shadow var(--transition-fast);
-    }
-    .adm-action-btn:hover { box-shadow: var(--shadow-offset-sm); }
-    /* Promouvoir admin : fond vert acide */
-    .adm-action-btn--promote { background: var(--accent); color: var(--ink); }
-    /* Rétrograder : fond bg-alt avec texte orange */
-    .adm-action-btn--demote  { background: var(--bg-alt); color: var(--ink-mute); border-color: var(--line-soft); }
-    .adm-action-btn--demote:hover { border-color: var(--ink); color: var(--ink); }
-    /* Supprimer : fond danger, action irréversible */
-    .adm-action-btn--delete {
-        background: var(--danger);
-        color: #fff;
-        border-color: var(--danger);
-    }
-    .adm-action-btn--delete:hover { box-shadow: 4px 4px 0 var(--danger); }
-
-    /* ── Note de bas de page ────────────────────────────────────────────────── */
-    .adm-footnote {
-        font-family: var(--mono);
-        font-size: 10px;
-        color: var(--ink-mute);
-        letter-spacing: .06em;
-        margin-top: 14px;
-    }
+    @media (max-width: 600px) { .adm-form-grid { grid-template-columns: 1fr; } }
 
 </style>
 {% endblock %}
@@ -374,27 +57,28 @@
 {% block content %}
 
 {# ── Retour dashboard ─────────────────────────────────────────────────────── #}
-<a href="{{ path('app_admin_dashboard') }}" class="adm-back">← Tableau de bord</a>
+<a href="{{ path('app_admin_dashboard') }}" class="ak-back">← Tableau de bord</a>
 
 {# ── En-tête : titre + compteur + bouton créer ────────────────────────────── #}
-<div class="adm-page-header">
+<div class="ak-head">
     <div>
-        <span class="adm-page-title">Utilisateurs</span>
-        <span class="adm-count">{{ users|length }} au total</span>
+        {# Titre du kit : capitales grasses + UN mot en italique (<em>). #}
+        <h2 class="kit-title">Tous les <em>utilisateurs</em></h2>
+        <p class="kit-label" style="margin:8px 0 0;">{{ users|length }} au total</p>
     </div>
     {# Le bouton bascule la visibilité du panneau de création (JS ci-dessous) #}
-    <button class="adm-btn-create" onclick="toggleCreatePanel()">
+    <button type="button" class="pill pill--lg pill--solid pill--bold" onclick="toggleCreatePanel()">
         + Ajouter un utilisateur
     </button>
 </div>
 
 {# ── Panneau de création d'utilisateur (masqué par défaut) ───────────────── #}
 {# Ce panneau est affiché/masqué via JS sans rechargement de page #}
-<div id="create-panel" class="adm-create-panel" style="display:none;">
-    <div class="adm-create-panel__head">
-        <span class="adm-create-panel__heading">Créer un nouvel utilisateur</span>
+<div id="create-panel" class="ak-panel adm-create-panel" style="display:none;">
+    <div class="ak-panel__title">
+        <span>Créer un nouvel utilisateur</span>
     </div>
-    <div class="adm-create-panel__body">
+    <div>
         <form method="post" action="{{ path('app_admin_users') }}">
             {# Token CSRF — protège contre les attaques cross-site request forgery #}
             <input type="hidden" name="_token" value="{{ csrf_token('user_create') }}">
@@ -402,15 +86,15 @@
             {# Champs email + mot de passe côte à côte #}
             <div class="adm-form-grid">
                 <div>
-                    <label class="adm-label" for="new_email">Email *</label>
-                    <input class="adm-input" type="email" id="new_email" name="email"
+                    <label class="ak-label" for="new_email">Email *</label>
+                    <input class="ak-input" type="email" id="new_email" name="email"
                            required placeholder="email@exemple.com">
                 </div>
                 <div>
-                    <label class="adm-label" for="new_password">
+                    <label class="ak-label" for="new_password">
                         Mot de passe * <span style="font-weight:400; text-transform:none; letter-spacing:0;">(min. 10 caractères)</span>
                     </label>
-                    <input class="adm-input" type="password" id="new_password" name="password"
+                    <input class="ak-input" type="password" id="new_password" name="password"
                            required minlength="10" placeholder="••••••••••">
                 </div>
             </div>
@@ -419,12 +103,12 @@
                 {# Case à cocher pour attribuer le rôle ADMIN directement #}
                 <label class="adm-checkbox-label">
                     <input type="checkbox" name="is_admin" value="1"
-                           style="accent-color:var(--accent); width:15px; height:15px;">
+                           style="accent-color:var(--cafe); width:15px; height:15px;">
                     Donner le rôle administrateur
                 </label>
                 <div class="adm-form-actions">
-                    <button type="submit" class="adm-btn-submit">Créer</button>
-                    <button type="button" class="adm-btn-cancel" onclick="toggleCreatePanel()">
+                    <button type="submit" class="pill pill--lg pill--solid pill--bold">Créer</button>
+                    <button type="button" class="pill pill--lg" onclick="toggleCreatePanel()">
                         Annuler
                     </button>
                 </div>
@@ -434,8 +118,8 @@
 </div>
 
 {# ── Tableau des utilisateurs ─────────────────────────────────────────────── #}
-<div class="adm-table-wrap">
-    <table class="adm-table">
+<div class="ak-table-wrap">
+    <table class="ak-table adm-table">
         <thead>
             <tr>
                 <th>Email</th>
@@ -453,11 +137,11 @@
                 {% set isSelf  = (app.user.id == user.id) %}
                 {% set isAdmin = 'ROLE_ADMIN' in user.roles %}
 
-                <tr class="{{ isSelf ? 'adm-row--self' : '' }}">
+                <tr>
 
                     {# Email — en gras + label "(vous)" si c'est le compte connecté #}
                     <td>
-                        <strong style="font-size:13px;">{{ user.email }}</strong>
+                        <strong>{{ user.email }}</strong>
                         {% if isSelf %}
                             <span class="adm-self-tag">● vous</span>
                         {% endif %}
@@ -470,19 +154,19 @@
                       On affiche uniquement les rôles non génériques.
                     #}
                     <td>
-                        <div style="display:flex; flex-wrap:wrap; gap:3px; align-items:center;">
+                        <div class="ak-actions" style="gap:4px;">
                             {% if isAdmin %}
-                                <span class="adm-role-chip adm-role-chip--admin">Admin</span>
+                                <span class="ak-status adm-role-chip--admin">Admin</span>
                             {% endif %}
                             {% if 'ROLE_STRUCTURE' in user.roles %}
-                                <span class="adm-role-chip adm-role-chip--structure">Structure</span>
+                                <span class="ak-status adm-role-chip--structure">Structure</span>
                             {% endif %}
                             {% if 'ROLE_ARTIST' in user.roles %}
-                                <span class="adm-role-chip adm-role-chip--artist">Artiste</span>
+                                <span class="ak-status adm-role-chip--artist">Artiste</span>
                             {% endif %}
                             {# ROLE_USER est affiché uniquement si l'utilisateur n'a pas d'autre rôle #}
                             {% if not isAdmin and 'ROLE_STRUCTURE' not in user.roles and 'ROLE_ARTIST' not in user.roles %}
-                                <span class="adm-role-chip adm-role-chip--user">User</span>
+                                <span class="ak-status ak-status--off">User</span>
                             {% endif %}
                         </div>
                     </td>
@@ -490,11 +174,11 @@
                     {# Profil artiste (si existant) #}
                     <td>
                         {% if user.artistProfile %}
-                            <span style="color:var(--ok); font-size:12px; font-weight:600;">
+                            <span style="font-size:13px; font-weight:600;">
                                 ✓ {{ user.artistProfile.displayName }}
                             </span>
                         {% else %}
-                            <span style="color:var(--line-soft); font-family:var(--mono); font-size:11px;">—</span>
+                            <span class="adm-cell-empty">—</span>
                         {% endif %}
                     </td>
 
@@ -502,9 +186,9 @@
                     <td>
                         {% if user.organizationProfile %}
                             <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
-                                <span style="font-size:12px; font-weight:500;">{{ user.organizationProfile.name }}</span>
+                                <span style="font-size:13px; font-weight:500;">{{ user.organizationProfile.name }}</span>
                                 {% if user.organizationProfile.isVerified %}
-                                    <span class="adm-badge-ok">✓ Vérifiée</span>
+                                    <span class="ak-status ak-status--ok">✓ Vérifiée</span>
                                 {% else %}
                                     {#
                                       Formulaire de vérification manuelle de l'organisation.
@@ -514,25 +198,23 @@
                                           style="display:inline;">
                                         <input type="hidden" name="_token"
                                                value="{{ csrf_token('org_verify_' ~ user.organizationProfile.id) }}">
-                                        <button type="submit" class="adm-btn-verify-org">Vérifier</button>
+                                        <button type="submit" class="pill pill--sm pill--moutarde">Vérifier</button>
                                     </form>
                                 {% endif %}
                             </div>
                         {% else %}
-                            <span style="color:var(--line-soft); font-family:var(--mono); font-size:11px;">—</span>
+                            <span class="adm-cell-empty">—</span>
                         {% endif %}
                     </td>
 
                     {# Date d'inscription en monospace #}
-                    <td>
-                        <span style="font-family:var(--mono); font-size:11px; color:var(--ink-mute); white-space:nowrap;">
-                            {{ user.createdAt ? user.createdAt|date('d/m/Y') : '—' }}
-                        </span>
+                    <td class="ak-table__mono">
+                        {{ user.createdAt ? user.createdAt|date('d/m/Y') : '—' }}
                     </td>
 
                     {# Boutons d'action : bloqués pour son propre compte #}
                     <td>
-                        <div class="adm-user-actions">
+                        <div class="ak-actions">
                             {% if not isSelf %}
 
                                 {#
@@ -543,7 +225,7 @@
                                 <form method="post" action="{{ path('app_admin_user_toggle_admin', {id: user.id}) }}">
                                     <input type="hidden" name="_token" value="{{ csrf_token('user_toggle_' ~ user.id) }}">
                                     <button type="submit"
-                                            class="adm-action-btn {{ isAdmin ? 'adm-action-btn--demote' : 'adm-action-btn--promote' }}"
+                                            class="pill pill--sm"
                                             title="{{ isAdmin ? 'Retirer les droits admin' : 'Promouvoir administrateur' }}">
                                         {{ isAdmin ? '↓ Admin' : '↑ Admin' }}
                                     </button>
@@ -557,7 +239,7 @@
                                 <form method="post" action="{{ path('app_admin_user_delete', {id: user.id}) }}"
                                       onsubmit="return confirm('Supprimer « {{ user.email|e('js') }} » ?\nCette action est IRRÉVERSIBLE : profil, ressources et données associées seront effacés.')">
                                     <input type="hidden" name="_token" value="{{ csrf_token('user_delete_' ~ user.id) }}">
-                                    <button type="submit" class="adm-action-btn adm-action-btn--delete"
+                                    <button type="submit" class="pill pill--sm pill--piment"
                                             title="Supprimer cet utilisateur définitivement">
                                         Supprimer
                                     </button>
@@ -565,7 +247,7 @@
 
                             {% else %}
                                 {# Compte connecté : on ne peut pas se supprimer soi-même #}
-                                <span style="font-family:var(--mono); font-size:10px; color:var(--ink-mute); letter-spacing:.04em;">
+                                <span class="ak-table__mono" style="color:var(--ink-mute);">
                                     Votre compte
                                 </span>
                             {% endif %}
@@ -575,7 +257,7 @@
                 </tr>
             {% else %}
                 <tr>
-                    <td colspan="6" style="padding:32px; text-align:center; font-family:var(--mono); font-size:11px; color:var(--ink-mute); letter-spacing:.08em; text-transform:uppercase;">
+                    <td colspan="6" class="ak-table__mono" style="padding:32px 0; text-align:center; color:var(--ink-mute);">
                         Aucun utilisateur.
                     </td>
                 </tr>

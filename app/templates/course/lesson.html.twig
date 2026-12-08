@@ -24,296 +24,98 @@
 
 {% block page_title %}{{ lesson.title|e }}{% endblock %}
 
-{#
-    ── H1 unique : topbar comme titre principal ───────────────────────────────
-    Cette page n'a pas de hero photo ni de <h1> dans son contenu.
-    On surcharge topbar_element pour que la topbar soit un <h1> (WCAG 1.3.1 / SEO).
-    Le titre est dynamique (titre de la leçon en cours).
-#}
-{% block topbar_element %}<h1 class="topbar__title">{{ lesson.title|e }}</h1>{% endblock %}
-
 {% block stylesheets %}
     {{ parent() }}
     <style>
     /*
-     * ── LECTEUR DE LEÇON — Styles ────────────────────────────────────────────
-     * Préfixe .cf- (course-formation)
-     * border-radius: 0 partout
+     * ── LECTEUR DE LEÇON ─────────────────────────────────────────────────────
+     * Préfixe .cf- (course-formation). Page de travail : une colonne centrée
+     * de 960 px, la vidéo dans un cadre arrondi, puis la lecture sur Papier.
      */
+    .cf-lesson-wrap { max-width: 960px; margin: 0 auto; }
 
-    /* ── Fil d'Ariane / navigation contextuelle ─────────────────────────── */
+    /* ── Fil d'Ariane en mono ───────────────────────────────────────────── */
     .cf-breadcrumb {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        flex-wrap: wrap;
-        margin-bottom: 20px;
-        font-family: var(--mono);
-        font-size: 10px;
-        letter-spacing: .04em;
-        text-transform: uppercase;
+        display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 18px;
+        font-family: var(--mono); font-size: 11px; letter-spacing: .08em; text-transform: uppercase;
         color: var(--ink-mute);
     }
+    .cf-breadcrumb a { color: var(--ink-mute); text-decoration: none; }
+    .cf-breadcrumb a:hover { color: var(--cafe); text-decoration: underline; }
+    .cf-breadcrumb [aria-current] { color: var(--cafe); }
 
-    .cf-breadcrumb a {
-        color: var(--ink-mute);
-        text-decoration: none;
-        transition: color var(--transition-fast);
+    /* ── Lecteur vidéo : cadre 16/9 arrondi (rayon des tuiles) ──────────── */
+    .cf-player { margin-bottom: 26px; border-radius: var(--radius-lg); overflow: hidden; }
+    /* Fond Café derrière la vidéo (jamais de noir pur dans le kit). */
+    .cf-player__embed { position: relative; aspect-ratio: 16 / 9; background: var(--cafe); }
+    .cf-player__embed iframe { position: absolute; top: 0; left: 0; width: 100%; height: 100%; border: none; }
+
+    /* Messages « vidéo non disponible » / « en cours de mise en ligne ». */
+    .cf-player__unavailable, .cf-video-placeholder {
+        aspect-ratio: 16 / 9; display: flex; flex-direction: column; align-items: center; justify-content: center;
+        gap: 12px; padding: 20px; text-align: center;
+        background: var(--papier-2); color: var(--ink-mute);
+    }
+    .cf-player__unavailable p, .cf-video-placeholder p {
+        font-family: var(--mono); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; margin: 0;
     }
 
-    .cf-breadcrumb a:hover { color: var(--ink); }
-
-    .cf-breadcrumb__sep { opacity: .4; }
-
-    /* ── Lecteur vidéo ───────────────────────────────────────────────────── */
-    .cf-player {
-        margin-bottom: 24px;
-        border: 1px solid var(--ink);
-    }
-
-    /* Wrapper responsive 16/9 */
-    .cf-player__embed {
-        position: relative;
-        padding-bottom: 56.25%;
-        height: 0;
-        overflow: hidden;
-        background: #000;
-    }
-
-    .cf-player__embed iframe {
-        position: absolute;
-        top: 0; left: 0;
-        width: 100%; height: 100%;
-        border: none;
-    }
-
-    /* Message "vidéo non disponible" */
-    .cf-player__unavailable {
-        aspect-ratio: 16 / 9;
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        justify-content: center;
-        gap: 12px;
-        background: var(--bg-alt);
-        color: var(--ink-mute);
-    }
-
-    .cf-player__unavailable p {
-        font-family: var(--mono);
-        font-size: 11px;
-        letter-spacing: .04em;
-        text-transform: uppercase;
-        margin: 0;
-    }
-
-    /*
-     * Placeholder vidéo Bunny Stream (intégration player prévue en V2).
-     * Remplace l'ancien bloc qui affichait l'identifiant technique brut.
-     * L'identifiant Bunny ne doit JAMAIS apparaître dans le HTML visible.
-     * border-radius: 0 conformément aux conventions de design du projet.
-     */
-    .cf-video-placeholder {
-        aspect-ratio: 16 / 9;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        background: var(--bg-alt);
-        border: 1px solid var(--ink);
-    }
-
-    .cf-video-placeholder p {
-        font-family: var(--mono);
-        font-size: 11px;
-        letter-spacing: .04em;
-        text-transform: uppercase;
-        color: var(--ink-mute);
-        margin: 0;
-    }
-
-    /* ── Infos de la leçon ───────────────────────────────────────────────── */
-    .cf-lesson-info {
-        margin-bottom: 20px;
-    }
-
+    /* ── Infos de la leçon ──────────────────────────────────────────────── */
+    .cf-lesson-info { margin-bottom: 24px; }
     .cf-lesson-title {
-        font-family: var(--display);
-        font-size: clamp(1.1rem, 2.5vw, 1.6rem);
-        letter-spacing: -.02em;
-        text-transform: uppercase;
-        margin: 0 0 8px;
-        line-height: 1.2;
+        font-family: var(--display); font-weight: 800; text-transform: uppercase;
+        font-size: clamp(26px, 3.4vw, 44px); letter-spacing: -.03em; line-height: .98;
+        margin: 0 0 14px; overflow-wrap: break-word;
     }
-
     .cf-lesson-meta {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: 10px;
-        font-family: var(--mono);
-        font-size: 10px;
-        color: var(--ink-mute);
-        letter-spacing: .04em;
+        display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px;
+        font-family: var(--mono); font-size: 11px; letter-spacing: .08em; text-transform: uppercase;
     }
+    .cf-lesson-meta svg { display: inline; vertical-align: -1px; margin-right: 3px; }
+    .cf-lesson-meta__done { color: var(--vert-bwa); }
+    .cf-lesson-description { margin-top: 20px; max-width: 70ch; font-size: 17px; line-height: 1.55; white-space: pre-line; }
 
-    .cf-lesson-description {
-        margin-top: 16px;
-        font-size: 14px;
-        line-height: 1.7;
-        color: var(--ink);
-        white-space: pre-line;
-    }
-
-    /* ── Bouton "Marquer comme terminée" ─────────────────────────────────── */
+    /* ── Bouton « Marquer comme terminée » : grande pilule ──────────────── */
+    .cf-complete { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 16px; margin-bottom: 28px; }
     .cf-complete-btn {
-        display: inline-flex;
-        align-items: center;
-        gap: 8px;
-        padding: 10px 18px;
-        font-family: var(--mono);
-        font-size: 11px;
-        font-weight: 700;
-        letter-spacing: .06em;
-        text-transform: uppercase;
-        border: 1px solid var(--ink);
-        background: transparent;
-        color: var(--ink);
-        cursor: pointer;
+        display: inline-flex; align-items: center; gap: 8px; padding: 12px 20px; border-radius: 999px;
+        font-family: var(--mono); font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase;
+        border: 1px solid var(--cafe); background: var(--cafe); color: var(--papier); cursor: pointer;
+        transition: background var(--transition-fast), color var(--transition-fast), border-color var(--transition-fast);
+    }
+    .cf-complete-btn:hover:not(:disabled) { background: var(--piment); border-color: var(--piment); }
+    /* État « déjà terminée » : Vert Bwa plein, non cliquable. La classe --done
+       est aussi ajoutée par le JavaScript après la réponse du serveur. */
+    .cf-complete-btn--done { background: var(--vert-bwa); border-color: var(--vert-bwa); color: var(--papier); cursor: default; }
+    .cf-complete__error { flex-basis: 100%; margin: 0; color: var(--piment); }
+
+    /* ── Ressources à télécharger : lignes d'index ──────────────────────── */
+    .cf-resources { margin-top: 28px; border-top: 1.5px solid var(--cafe); }
+    .cf-resources__header { padding: 12px 0; }
+    .cf-resources__title { font-family: var(--mono); font-size: 11px; font-weight: 400; letter-spacing: .08em; text-transform: uppercase; margin: 0; }
+    .cf-resources__list { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--cafe); }
+    .cf-resources__item { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line-soft); font-size: 16px; }
+    .cf-resources__link { color: var(--cafe); flex: 1; min-width: 0; text-decoration: underline; text-underline-offset: 3px; }
+    .cf-resources__link:hover { color: var(--piment); }
+    .cf-resources__size { font-family: var(--mono); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; white-space: nowrap; }
+
+    /* ── Navigation précédente / suivante : deux tuiles en contour ──────── */
+    .cf-nav { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-top: 36px; }
+    .cf-nav__btn {
+        display: flex; align-items: center; gap: 12px; padding: 16px 18px; min-width: 0;
+        border: 1px solid var(--cafe); border-radius: var(--radius-md);
+        color: var(--cafe); text-decoration: none;
         transition: background var(--transition-fast), color var(--transition-fast);
     }
-
-    .cf-complete-btn:hover:not(:disabled) {
-        background: var(--accent);
-        border-color: var(--accent);
-    }
-
-    /* État "déjà terminée" */
-    .cf-complete-btn--done {
-        background: var(--accent);
-        border-color: var(--accent);
-        color: var(--ink);
-        cursor: default;
-    }
-
-    /* ── Ressources téléchargeables ──────────────────────────────────────── */
-    .cf-resources {
-        margin-top: 24px;
-        border: 1px solid var(--ink);
-    }
-
-    .cf-resources__header {
-        padding: 10px 16px;
-        background: var(--ink);
-        color: var(--bg);
-    }
-
-    .cf-resources__title {
-        font-family: var(--mono);
-        font-size: 9px;
-        font-weight: 700;
-        letter-spacing: .12em;
-        text-transform: uppercase;
-        margin: 0;
-    }
-
-    .cf-resources__list {
-        list-style: none;
-        margin: 0;
-        padding: 0;
-    }
-
-    .cf-resources__item {
-        display: flex;
-        align-items: center;
-        gap: 10px;
-        padding: 10px 16px;
-        border-bottom: 1px solid var(--line-soft);
-        font-size: 13px;
-    }
-
-    .cf-resources__item:last-child { border-bottom: none; }
-
-    .cf-resources__link {
-        color: var(--ink);
-        text-decoration: none;
-        flex: 1;
-        transition: color var(--transition-fast);
-    }
-
-    .cf-resources__link:hover { color: var(--ink-mute); }
-
-    .cf-resources__size {
-        font-family: var(--mono);
-        font-size: 9px;
-        color: var(--ink-mute);
-        letter-spacing: .04em;
-    }
-
-    /* ── Navigation prev/next ────────────────────────────────────────────── */
-    .cf-nav {
-        display: flex;
-        gap: 0;
-        margin-top: 32px;
-        border: 1px solid var(--ink);
-    }
-
-    .cf-nav__btn {
-        flex: 1;
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        padding: 14px 16px;
-        font-family: var(--mono);
-        font-size: 10px;
-        letter-spacing: .04em;
-        text-transform: uppercase;
-        color: var(--ink);
-        text-decoration: none;
-        transition: background var(--transition-fast);
-        border: none;
-    }
-
-    .cf-nav__btn:hover {
-        background: var(--bg-alt);
-    }
-
-    /* Bouton "précédent" — aligné à gauche */
-    .cf-nav__btn--prev {
-        border-right: 1px solid var(--ink);
-    }
-
-    /* Bouton "suivant" — aligné à droite */
-    .cf-nav__btn--next {
-        justify-content: flex-end;
-    }
-
-    /* Bouton désactivé (première/dernière leçon) */
-    .cf-nav__btn--disabled {
-        opacity: .3;
-        pointer-events: none;
-    }
-
-    .cf-nav__label {
-        display: flex;
-        flex-direction: column;
-        gap: 2px;
-    }
-
-    .cf-nav__direction {
-        font-size: 8px;
-        letter-spacing: .1em;
-        color: var(--ink-mute);
-    }
-
-    .cf-nav__title {
-        font-size: 11px;
-        font-weight: 600;
-        color: var(--ink);
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        max-width: 200px;
-    }
+    .cf-nav__btn:hover { background: var(--cafe); color: var(--papier); }
+    .cf-nav__btn svg { flex-shrink: 0; }
+    .cf-nav__btn--next { justify-content: flex-end; }
+    .cf-nav__btn--disabled { opacity: .35; pointer-events: none; }
+    .cf-nav__label { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+    .cf-nav__direction { font-family: var(--mono); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; }
+    /* Le titre de la leçon voisine tient sur une ligne, coupé par « … » si besoin. */
+    .cf-nav__title { font-family: var(--display); font-weight: 800; font-size: 16px; letter-spacing: -.02em; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    @media (max-width: 560px) { .cf-nav { grid-template-columns: minmax(0, 1fr); } }
     </style>
 {% endblock %}
 
@@ -456,6 +258,9 @@
 
 {% block content %}
 
+{# Colonne centrée de 960 px : toute la page de leçon vit dedans. #}
+<div class="cf-lesson-wrap">
+
 {# ── FIL D'ARIANE ─────────────────────────────────────────────────────────── #}
 <nav class="cf-breadcrumb" aria-label="Fil d'Ariane">
     <a href="{{ path('app_course_index') }}">Formations</a>
@@ -518,7 +323,7 @@
                  stroke="currentColor" stroke-width="1.5"
                  stroke-linecap="round" stroke-linejoin="round"
                  aria-hidden="true">
-                <rect x="2" y="2" width="20" height="20"/>
+                <rect x="2" y="2" width="20" height="20" rx="3"/>
                 <line x1="2" y1="9" x2="22" y2="9"/>
                 <line x1="9" y1="2" x2="9" y2="22"/>
             </svg>
@@ -531,8 +336,9 @@
 {# ── INFOS DE LA LEÇON ────────────────────────────────────────────────────── #}
 <div class="cf-lesson-info">
 
-    {# Titre de la leçon — affiché en grand sous le player #}
-    <h2 class="cf-lesson-title">{{ lesson.title|e }}</h2>
+    {# Titre de la leçon : c'est le <h1> de la page (l'ancienne barre de titre
+       du layout, qui portait le h1, a été retirée). #}
+    <h1 class="cf-lesson-title">{{ lesson.title|e }}</h1>
 
     {# Méta : durée + statut isFreePreview #}
     <div class="cf-lesson-meta">
@@ -540,7 +346,7 @@
             <span>
                 <svg width="11" height="11" viewBox="0 0 24 24" fill="none"
                      stroke="currentColor" stroke-width="2"
-                     stroke-linecap="round" aria-hidden="true" style="display:inline;vertical-align:middle;margin-right:2px;">
+                     stroke-linecap="round" aria-hidden="true">
                     <circle cx="12" cy="12" r="10"/>
                     <polyline points="12 6 12 12 16 14"/>
                 </svg>
@@ -549,10 +355,7 @@
         {% endif %}
 
         {% if lesson.isFreePreview %}
-            <span style="background: var(--accent); color: var(--ink);
-                         padding: 2px 6px; font-size: 8px; font-weight: 700;">
-                APERÇU GRATUIT
-            </span>
+            <span class="pill pill--moutarde pill--static">Aperçu gratuit</span>
         {% endif %}
 
         {#
@@ -561,11 +364,11 @@
          #}
         {% if lessonProgress is not null %}
             {% if lessonProgress.isCompleted() %}
-                <span style="color: var(--ok);">
+                <span class="cf-lesson-meta__done">
                     <svg width="11" height="11" viewBox="0 0 24 24" fill="none"
                          stroke="currentColor" stroke-width="2.5"
                          stroke-linecap="round" stroke-linejoin="round"
-                         aria-hidden="true" style="display:inline;vertical-align:middle;margin-right:2px;">
+                         aria-hidden="true">
                         <path d="M20 6L9 17l-5-5"/>
                     </svg>
                     Terminée le {{ lessonProgress.completedAt|date('d/m/Y') }}
@@ -598,7 +401,7 @@
            id="cf-progress-url"
            value="{{ path('app_course_lesson_progress', {slug: course.slug, lessonId: lesson.id}) }}">
 
-    <div style="margin-bottom: 24px;">
+    <div class="cf-complete">
         {% if lessonProgress is not null and lessonProgress.isCompleted() %}
             {# Déjà terminée → bouton "done" non cliquable #}
             <button type="button"
@@ -633,8 +436,7 @@
             </button>
 
             {# Affichage du pourcentage global (mis à jour par JS) #}
-            <span style="margin-left: 12px; font-family: var(--mono); font-size: 10px;
-                         color: var(--ink-mute); letter-spacing: .04em; text-transform: uppercase;">
+            <span class="kit-label">
                 Progression globale :
                 <span id="cf-progress-percent">
                     {{ enrollment.progressPercent }}%
@@ -645,16 +447,12 @@
              # Zone de message d'erreur AJAX — masquée par défaut (attribut hidden).
              # Le JavaScript la rend visible uniquement si le serveur répond
              # success: false ou si une erreur réseau survient (catch).
-             # Pas d'emoji, pas de rounded-*, couleur via --accent-2 (erreur).
+             # Couleur Piment (erreur) via la classe .cf-complete__error.
              #}
             <p id="cf-complete-error"
                hidden
                role="alert"
-               style="margin-top: 8px;
-                      font-family: var(--mono);
-                      font-size: 10px;
-                      letter-spacing: .04em;
-                      color: var(--accent-2);">
+               class="kit-label cf-complete__error">
             </p>
         {% endif %}
     </div>
@@ -669,14 +467,14 @@
 
     <div class="cf-resources">
         <div class="cf-resources__header">
-            <h3 class="cf-resources__title">Ressources à télécharger</h3>
+            <h2 class="cf-resources__title">Ressources à télécharger</h2>
         </div>
         <ul class="cf-resources__list">
             {% for resource in lesson.resources %}
                 <li class="cf-resources__item">
                     {# Icône fichier générique #}
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none"
-                         stroke="var(--ink-mute)" stroke-width="1.5"
+                         stroke="currentColor" stroke-width="1.5"
                          stroke-linecap="round" stroke-linejoin="round"
                          aria-hidden="true">
                         <path d="M13 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/>
@@ -778,5 +576,7 @@
     {% endif %}
 
 </nav>
+
+</div>{# /.cf-lesson-wrap #}
 
 {% endblock %}

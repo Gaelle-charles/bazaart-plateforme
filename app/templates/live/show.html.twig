@@ -24,200 +24,69 @@
 {% block stylesheets %}
 {{ parent() }}
 <style>
-/* ── Styles page de détail live — préfixe .lv- ─────────────────────────────── */
+/* ── Page de détail d'un live — préfixe .lv- ───────────────────────────────────
+   Design (kit, annexe C) : espace Lives = Prune / encre Lavande / picto vinyle.
+   Le live est présenté dans une grande tuile Prune ; la description et les
+   actions reviennent sur Papier pour la lecture. */
 
-/* Fil d'Ariane (breadcrumb) */
-.lv-breadcrumb {
-    font-family: var(--mono);
-    font-size: 11px;
-    color: var(--ink-mute);
-    margin-bottom: 20px;
-}
-.lv-breadcrumb a { color: var(--ink-mute); text-decoration: none; }
-.lv-breadcrumb a:hover { color: var(--ink); }
+/* Fil d'Ariane en mono */
+.lv-breadcrumb { margin-bottom: 16px; font-family: var(--mono); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-mute); }
+.lv-breadcrumb a { color: var(--cafe); text-decoration: underline; text-underline-offset: 3px; }
+.lv-breadcrumb a:hover { text-decoration: none; }
 .lv-breadcrumb span { margin: 0 6px; }
 
-/* Layout : image à gauche, infos à droite (sur écrans larges) */
-.lv-detail {
-    display: grid;
-    grid-template-columns: 1fr;
-    gap: 28px;
-}
-@media (min-width: 768px) {
-    .lv-detail {
-        grid-template-columns: 360px 1fr;
-    }
-}
+/* Deux colonnes sur grand écran : la tuile du live | la description + actions.
+   Avec une image de couverture, la photo forme une 2e tuile au-dessus des infos. */
+.lv-detail { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+@media (min-width: 900px) { .lv-detail { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); align-items: start; } }
 
-/* Image de couverture */
-.lv-detail__cover {
-    width: 100%;
-    aspect-ratio: 16/9;
-    object-fit: cover;
-    border: 1px solid var(--ink);
-    display: block;
-}
-.lv-detail__cover-placeholder {
-    width: 100%;
-    aspect-ratio: 16/9;
-    background: var(--ink);
-    border: 1px solid var(--ink);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-}
-.lv-detail__cover-placeholder-text {
-    font-family: var(--display);
-    font-size: 48px;
-    color: var(--accent);
-}
+.lv-detail__hero { min-height: clamp(260px, 30vw, 380px); padding: 24px 26px; gap: 18px; }
+.lv-detail__title { font-family: var(--display); font-weight: 800; text-transform: uppercase; font-size: clamp(30px, 4.4vw, 60px); line-height: .92; letter-spacing: -.04em; margin: auto 0 0; padding-right: 8px; overflow-wrap: anywhere; hyphens: manual; -webkit-hyphens: manual; }
+/* Couverture : photo seule, jamais de texte dessus. */
+.lv-detail__cover { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: var(--radius-lg); margin-bottom: 14px; }
 
-/* Colonne de droite */
-.lv-detail__info { display: flex; flex-direction: column; gap: 16px; }
+/* Statut : un point + le libellé, en mono. */
+.lv-badge { display: inline-flex; align-items: center; gap: 6px; font-family: var(--mono); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; }
+.lv-badge::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.lv-badge--scheduled::before { background: var(--moutarde); }
+.lv-badge--live::before      { background: var(--piment); }
+.lv-badge--ended             { opacity: .8; }
+.lv-badge--cancelled         { text-decoration: line-through; opacity: .8; }
 
-/* Badge statut */
-.lv-badge {
-    display: inline-block;
-    font-family: var(--mono);
-    font-size: 9px;
-    font-weight: 700;
-    letter-spacing: .1em;
-    text-transform: uppercase;
-    padding: 3px 10px;
-    border: 1px solid currentColor;
-}
-.lv-badge--scheduled { color: var(--accent); border-color: var(--accent); background: rgba(255, 203, 16,.12); }
-.lv-badge--live      { color: var(--accent-2); border-color: var(--accent-2); background: rgba(255,107,44,.12); }
-.lv-badge--ended     { color: var(--ink-mute); }
-.lv-badge--cancelled { color: #999; text-decoration: line-through; }
+/* Fiche en mono (date, hôte, inscrits) : une ligne, un filet Lavande léger. */
+.lv-meta { display: flex; flex-direction: column; padding-right: 84px; }
+.lv-meta__item { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid color-mix(in srgb, currentColor 30%, transparent); font-family: var(--mono); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; }
+.lv-meta__icon { width: 15px; height: 15px; stroke: currentColor; fill: none; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
+.lv-meta__label { font-weight: 700; }
 
-/* Titre principal */
-.lv-detail__title {
-    font-family: var(--display);
-    font-size: 24px;
-    font-weight: 400;
-    color: var(--ink);
-    margin: 0;
-    line-height: 1.2;
-}
+.lv-detail__info { display: flex; flex-direction: column; gap: 18px; padding: 4px 6px; }
 
-/* Méta-données (date, hôte) */
-.lv-meta {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-}
-.lv-meta__item {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    font-size: 13px;
-    font-family: var(--body);
-    color: var(--ink-mute);
-}
-.lv-meta__icon {
-    width: 16px;
-    height: 16px;
-    stroke: currentColor;
-    fill: none;
-    stroke-width: 1.5;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-    flex-shrink: 0;
-}
-.lv-meta__label { font-weight: 600; color: var(--ink); }
+/* Description longue : texte courant ; pre-wrap préserve les sauts de ligne. */
+.lv-description { font-size: 17px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; padding-bottom: 18px; border-bottom: 1.5px solid var(--cafe); }
 
-/* Description longue */
-.lv-description {
-    background: var(--bg-alt);
-    border: 1px solid rgba(13,13,13,.12);
-    padding: 16px;
-    font-family: var(--body);
-    font-size: 14px;
-    line-height: 1.7;
-    color: var(--ink);
-    white-space: pre-wrap; /* préserve les sauts de ligne */
-}
+/* Zone d'action (inscription + lien externe) */
+.lv-actions { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
+.lv-note { font-size: 15px; color: var(--ink-mute); margin: 0; }
+/* Désinscription : pilule contour Piment. */
+.lv-btn--unregister { color: var(--piment); border-color: var(--piment); }
+button.lv-btn--unregister:hover { background: var(--piment); border-color: var(--piment); color: var(--papier); }
+/* Lien vers la plateforme externe : souligné, l'URL peut être longue → on coupe. */
+.lv-external-link { display: inline-flex; align-items: center; gap: 8px; font-size: 15px; color: var(--cafe); text-decoration: underline; text-underline-offset: 3px; overflow-wrap: anywhere; word-break: break-word; }
+.lv-external-link svg { flex-shrink: 0; }
+.lv-external-link:hover { color: var(--piment); }
 
-/* Zone d'action (bouton inscription + lien externe) */
-.lv-actions {
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-}
+/* Replay : bloc Moutarde (carte 16 px). */
+.lv-replay { align-self: stretch; padding: 18px 20px; border-radius: var(--radius-md); background: var(--moutarde); color: var(--cafe); }
+.lv-replay__label { font-family: var(--mono); font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; margin-bottom: 8px; }
+.lv-replay__title { font-size: 15px; margin: 0 0 14px; }
 
-/* Bouton principal */
-.lv-btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-    font-family: var(--body);
-    font-size: 14px;
-    font-weight: 600;
-    padding: 12px 24px;
-    border: 1px solid var(--ink);
-    background: var(--ink);
-    color: var(--bg);
-    text-decoration: none;
-    cursor: pointer;
-    transition: background .12s ease, color .12s ease;
-    text-align: center;
-}
-.lv-btn:hover { background: var(--accent); color: var(--ink); border-color: var(--accent); }
+/* Annulation : simple encadré en contour. */
+.lv-cancelled-notice { align-self: stretch; padding: 14px 18px; border: 1px solid var(--cafe); border-radius: var(--radius-md); font-size: 15px; color: var(--ink-mute); }
 
-/* Bouton désinscription — variante orange */
-.lv-btn--unregister {
-    background: transparent;
-    color: var(--accent-2);
-    border-color: var(--accent-2);
-}
-.lv-btn--unregister:hover { background: var(--accent-2); color: var(--ink); }
-
-/* Lien vers le live externe */
-.lv-external-link {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    font-family: var(--body);
-    font-size: 13px;
-    color: var(--ink);
-    text-decoration: underline;
-    text-underline-offset: 2px;
-    padding: 8px 0;
-}
-.lv-external-link:hover { color: var(--accent-2); }
-
-/* Zone replay */
-.lv-replay {
-    border: 2px solid var(--accent);
-    padding: 16px;
-    background: rgba(255, 203, 16,.06);
-}
-.lv-replay__label {
-    font-family: var(--mono);
-    font-size: 10px;
-    font-weight: 700;
-    letter-spacing: .1em;
-    text-transform: uppercase;
-    color: var(--accent);
-    margin-bottom: 8px;
-}
-.lv-replay__title {
-    font-family: var(--body);
-    font-size: 13px;
-    color: var(--ink);
-    margin-bottom: 12px;
-}
-
-/* Message annulation */
-.lv-cancelled-notice {
-    border: 1px solid #ccc;
-    padding: 14px 16px;
-    background: #f8f8f8;
-    font-family: var(--body);
-    font-size: 13px;
-    color: #666;
+@media (max-width: 767px) {
+    .lv-detail__hero { padding: 18px; }
+    .lv-meta { padding-right: 0; }
+    .lv-detail__hero .pastille { display: none; }
 }
 </style>
 {% endblock %}
@@ -234,30 +103,24 @@
 {# ── Contenu principal en deux colonnes ────────────────────────────────────── #}
 <div class="lv-detail">
 
-    {# ── Colonne gauche : image de couverture ───────────────────────────────── #}
+    {# ── Colonne gauche : la tuile Prune du live (statut, titre, fiche) ─────── #}
     <div>
+        {# Couverture (optionnelle) : une photo seule, au-dessus de la tuile. #}
         {% if live.coverImageUrl %}
             <img src="{{ live.coverImageUrl|e }}"
                  alt="Couverture de {{ live.title|e }}"
                  class="lv-detail__cover">
-        {% else %}
-            <div class="lv-detail__cover-placeholder" aria-hidden="true">
-                <span class="lv-detail__cover-placeholder-text">
-                    {{ live.title|upper|slice(0, 2) }}
-                </span>
-            </div>
         {% endif %}
-    </div>
 
-    {# ── Colonne droite : informations et actions ────────────────────────────── #}
-    <div class="lv-detail__info">
+        <div class="tile lv-detail__hero" data-space="lives">
 
         {# Badge de statut — ex: "PLANIFIÉ", "EN DIRECT", "TERMINÉ", "ANNULÉ" #}
         <span class="{{ live.status.badgeClass() }} lv-badge">
             {{ live.status.label() }}
         </span>
 
-        <h1 class="lv-detail__title">{{ live.title|e }}</h1>
+        {# <h2> : le <h1> de la page est fourni par le layout (block page_title). #}
+        <h2 class="lv-detail__title">{{ live.title|e }}</h2>
 
         {# Méta-données : date et hôte #}
         <div class="lv-meta">
@@ -307,6 +170,14 @@
 
         </div>
 
+        {# Le vinyle, picto de l'espace Lives (décoratif). #}
+        <span class="pastille" aria-hidden="true"></span>
+        </div>{# fin .lv-detail__hero #}
+    </div>
+
+    {# ── Colonne droite : description et actions ─────────────────────────────── #}
+    <div class="lv-detail__info">
+
         {# Description longue — si renseignée #}
         {% if live.description %}
             <div class="lv-description">{{ live.description|e }}</div>
@@ -344,7 +215,7 @@
                         Formulaire POST avec token CSRF.
                         Le token correspond à 'live_unattend_{id}' vérifié dans le controller.
                     #}
-                    <p style="font-size: 13px; color: var(--ink-mute); font-family: var(--body);">
+                    <p class="lv-note">
                         Vous êtes inscrit(e) — vous recevrez un rappel email 24h avant le live.
                     </p>
                     <form method="post"
@@ -352,7 +223,7 @@
                           onsubmit="return confirm('Confirmer la désinscription de ce live ?');">
                         <input type="hidden" name="_token"
                                value="{{ csrf_token('live_unattend_' ~ live.id) }}">
-                        <button type="submit" class="lv-btn lv-btn--unregister">
+                        <button type="submit" class="pill pill--lg pill--bold lv-btn lv-btn--unregister">
                             Se désinscrire
                         </button>
                     </form>
@@ -366,7 +237,7 @@
                           action="{{ path('app_live_attend', {id: live.id}) }}">
                         <input type="hidden" name="_token"
                                value="{{ csrf_token('live_attend_' ~ live.id) }}">
-                        <button type="submit" class="lv-btn">
+                        <button type="submit" class="pill pill--lg pill--solid pill--bold lv-btn">
                             S'inscrire — recevoir un rappel
                         </button>
                     </form>
@@ -375,13 +246,12 @@
             {% elseif live.status.value == 'live' %}
                 {#
                     Live en cours → lien direct vers la plateforme externe.
-                    Le bouton est orange (--accent-2) pour signaler l'urgence.
+                    Le bouton est en Piment pour signaler l'urgence.
                 #}
                 <a href="{{ live.externalUrl|e }}"
                    target="_blank"
                    rel="noopener noreferrer"
-                   class="lv-btn"
-                   style="background: var(--accent-2); border-color: var(--accent-2);">
+                   class="pill pill--lg pill--piment pill--bold lv-btn">
                     Rejoindre le live maintenant
                 </a>
 
@@ -396,12 +266,12 @@
                         <a href="{{ live.replayUrl|e }}"
                            target="_blank"
                            rel="noopener noreferrer"
-                           class="lv-btn">
+                           class="pill pill--lg pill--solid pill--bold lv-btn">
                             Regarder le replay
                         </a>
                     </div>
                 {% else %}
-                    <p style="font-size: 13px; color: var(--ink-mute); font-family: var(--body);">
+                    <p class="lv-note">
                         Ce live est terminé. Le replay sera disponible prochainement.
                     </p>
                 {% endif %}

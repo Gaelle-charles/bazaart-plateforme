@@ -1,0 +1,172 @@
+{% extends 'base_app.html.twig' %}
+
+{#
+ # support/index.html.twig — Espace « Accompagnement » (Hub 02 · Ingénierie culturelle)
+ # ===========================================================================
+ # Route : /accompagnement (app_support_index), page PUBLIQUE.
+ # Contrôleur : SupportController::index() (aucune donnée : page éditoriale).
+ #
+ # Design (« Vision du site », page 04 Architecture : Ingénierie culturelle,
+ # Montage de projets, Contact) :
+ #   01 En-tête plein Sauge, encre Marine, picto prise (_page_hero). La couleur
+ #      vient de <body data-space="accompagnement">, posé par base.html.twig
+ #      parce que la route commence par app_support.
+ #   02 Deux tuiles : Ingénierie culturelle / Montage de projets.
+ #   03 Un appel « Contact » en pilule pleine.
+ #
+ # RÈGLE DE CONTENU : page courte et honnête. Le seul texte de fond est celui
+ # du hub, tel qu'il est écrit sur la page d'accueil (vitrine/index.html.twig,
+ # section « Les trois hubs de l'asso ») :
+ #   « On structure. Conseil aux artistes et aux structures sur le montage de
+ #     projets, les financements croisés, et la conduite d'une production de A à Z. »
+ # Il est simplement réparti sur les deux tuiles. Aucune offre, aucun tarif,
+ # aucune étape : rien de tout cela n'est défini dans le projet pour l'instant.
+ # → Quand Gaëlle aura rédigé le détail de l'accompagnement, l'ajouter ici.
+ #
+ # LE CONTACT : la route app_contact (/contact) n'accepte que l'ENVOI d'un
+ # formulaire (méthode POST) ; il n'existe pas de page de contact à afficher.
+ # On propose donc l'adresse de l'association, déjà publiée dans les mentions
+ # légales (bonjourbazaart@gmail.com), en lien « mailto: ».
+ #}
+
+{% block title %}Accompagnement — Bazaart{% endblock %}
+{% block page_title %}Accompagnement{% endblock %}
+
+{% block stylesheets %}
+{{ parent() }}
+<style>
+    /* Le dessin vient du kit (bazaart-kit.css) : .space-head, .bento, .tile, .pill. */
+
+    /* « Accompagnement » est le plus long nom d'espace du site (14 lettres) :
+       à la taille standard de l'en-tête il déborderait de l'écran. On réduit
+       un peu le corps du titre sur cette page seulement ; sur mobile il se
+       coupe en deux lignes à l'endroit choisi (le &shy; du titre), comme sur
+       la maquette d'architecture : « ACCOMPA- / GNEMENT ». */
+    .space-head__title { font-size: clamp(44px, 9.4vw, 156px); }
+
+    .sp-bento { margin-bottom: 14px; }
+    .sp-bento .tile { min-height: 240px; }
+    .sp-bento .tile__text { font-size: 17px; max-width: 40ch; }
+    /* Laisse la place de la pastille posée en bas à droite de la première tuile. */
+    .sp-tile--picto .tile__text { padding-right: 84px; }
+
+    /* Bloc contact : tuile en contour, le texte à gauche, la pilule à droite. */
+    .sp-contact { min-height: 0; flex-direction: row; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 16px 28px; padding: 26px 28px; margin-bottom: 12px; }
+    .sp-contact__mail { font-family: var(--mono); font-size: 12px; letter-spacing: .06em; margin-top: 8px; }
+
+    @media (max-width: 767px) {
+        .sp-bento .tile { min-height: 200px; }
+        .sp-tile--picto .tile__text { padding-right: 0; padding-bottom: 72px; }
+        .sp-contact { flex-direction: column; align-items: flex-start; padding: 22px 20px; }
+    }
+    /* Présentation : titre à gauche, texte à droite (empilés sur mobile). */
+    .sp-intro { display: grid; gap: 14px 40px; grid-template-columns: minmax(0, 1fr); margin: 30px 0 26px; }
+    @media (min-width: 900px) { .sp-intro { grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); } }
+    .sp-intro__text p { font-size: clamp(18px, 1.6vw, 22px); line-height: 1.35; max-width: 52ch; margin: 0 0 12px; }
+    .sp-refs { margin: 30px 0 14px; }
+    /* Ligne de référence : type · année, nom, puis la phrase en texte courant.
+       La phrase est longue : on la laisse passer sur plusieurs lignes. */
+    .sp-ref { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px 24px; align-items: start; padding-block: 16px; }
+    @media (min-width: 900px) { .sp-ref { grid-template-columns: 230px minmax(0, 4fr) minmax(0, 6fr); align-items: baseline; } }
+    .sp-ref__text { text-transform: none; letter-spacing: 0; font-family: var(--body); font-size: 15px; line-height: 1.4; white-space: normal; text-align: left; }
+    /* Appel à l'action : tuile Café, texte à gauche, pilule Moutarde à droite. */
+    .sp-cta { min-height: 0; flex-direction: row; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 18px 28px; padding: 30px 32px; margin: 14px 0 12px; }
+    .sp-cta .tile__text { margin-top: 10px; }
+    @media (max-width: 767px) { .sp-cta { flex-direction: column; align-items: flex-start; padding: 24px 20px; } }
+</style>
+{% endblock %}
+
+{% block content %}
+
+{# ── 01 · EN-TÊTE PLEIN SAUGE ──────────────────────────────────────────────────
+     &shy; = « trait d'union conditionnel » : invisible tant que le mot tient sur
+     la ligne, il indique au navigateur OÙ couper s'il doit le faire (mobile). #}
+{% include '_page_hero.html.twig' with {
+    title_html: 'ACCOMPA&shy;<em>gnement</em>',
+    eyebrow:    'Hub 02 · Ingénierie culturelle',
+    actions:    [{ label: 'Être accompagné·e →', url: path('app_contact', {sujet: 'accompagnement'}), solid: true }]
+} only %}
+
+{# ── 02 · PRÉSENTATION ─────────────────────────────────────────────────────────
+     Texte de présentation de l'ingénierie culturelle. PREMIÈRE VERSION rédigée à
+     partir de la phrase du hub de la page d'accueil (« On structure. Conseil aux
+     artistes et aux structures… ») : à relire et compléter par Gaëlle. Aucun
+     chiffre, tarif ou promesse de résultat. #}
+<section class="sp-intro" aria-labelledby="sp-intro-title">
+    <h2 class="kit-title kit-title--sm" id="sp-intro-title">L'ingénierie <em>culturelle</em></h2>
+    <div class="sp-intro__text">
+        <p>BazaArt accompagne les artistes et les structures qui portent un projet culturel, de l'idée à sa réalisation.</p>
+        <p>On t'aide à le structurer : clarifier le projet, monter le dossier, croiser les financements, puis conduire la production de A à Z.</p>
+        {# Phrase reprise du site actuel bazaart.fr (hub « Bazaart Lab »). #}
+        <p>Nous outillons les artistes sur les enjeux économiques, juridiques et organisationnels.</p>
+    </div>
+</section>
+
+{# ── 03 · CE QU'ON FAIT : trois tuiles, reprises du texte du hub ────────────── #}
+<section class="bento sp-bento" aria-label="Ce que couvre l'accompagnement">
+    <article class="tile span-4 sp-tile--picto" data-space="accompagnement">
+        <span class="tile__label"><span>01</span><span>Conseil</span></span>
+        <h3 class="tile__title">Montage <em>de projets</em></h3>
+        <p class="tile__text">Structurer l'idée, le calendrier et le budget, pour les artistes comme pour les structures.</p>
+        <span class="pastille" aria-hidden="true"></span>
+    </article>
+    <article class="tile tile--outline span-4">
+        <span class="tile__label"><span>02</span><span>Financement</span></span>
+        <h3 class="tile__title">Financements <em>croisés</em></h3>
+        <p class="tile__text">Identifier les aides et les partenaires qui correspondent au projet, et préparer les dossiers.</p>
+    </article>
+    <article class="tile tile--outline span-4">
+        <span class="tile__label"><span>03</span><span>Production</span></span>
+        <h3 class="tile__title">Conduite <em>de production</em></h3>
+        <p class="tile__text">Suivre la production de A à Z, jusqu'à la restitution.</p>
+    </article>
+</section>
+
+{# ── 04 · PROJETS DÉJÀ ACCOMPAGNÉS ─────────────────────────────────────────────
+     Liste des structures et artistes accompagnés, en lignes d'index.
+     Références fournies par Gaëlle (décembre 2026). Les phrases reprennent ce
+     qui est déjà publié sur bazaart.fr (sections « Nos projets phares » et
+     événements) : rien d'ajouté. La synthèse MansA vient de Gaëlle.
+     Titre « Ils ont travaillé avec nous » : MansA et Evok Project sont des
+     partenariats, pas des accompagnements au sens strict.
+     Pour ajouter une référence, il suffit d'ajouter une ligne au tableau. #}
+{# Masonn est un collectif DE l'association (précision de Gaëlle) : résidences,
+   exposition d'Abidjan et clips sont bien les siens. #}
+{% set supportedProjects = [
+    { name: 'Collectif Masonn', kind: 'Collectif de l\'association', year: '2024-2025',
+      text: 'Trois résidences de co-création au Brésil (2024, 2025, dont deux mois avec Arapuca Arte Cultura) et en Côte d\'Ivoire (2025), en arts visuels, musique et performance. Exposition à l\'Institut français d\'Abidjan en avril 2025 et deux clips vidéo réalisés en 2024.' },
+    { name: 'MansA, Maison des Mondes Africains', kind: 'Partenariat', year: '2026',
+      text: 'Table ronde « Entreprendre, innover et se structurer dans les industries culturelles et créatives en Guadeloupe », le 16 avril 2026 au Mémorial ACTe, puis rédaction de la synthèse du groupe de travail.' },
+    { name: 'Evok Project', kind: 'Co-programmation', year: '2026',
+      text: 'DIMÉ : trois rendez-vous à Paris en mai 2026 autour des mémoires afro-descendantes (ciné-débat, radio, atelier parents-enfants), avec le soutien de la Fondation pour la Mémoire de l\'Esclavage.' },
+] %}
+{% if supportedProjects is not empty %}
+<section class="sp-refs" aria-labelledby="sp-refs-title">
+    <div class="kit-section-head">
+        <h2 class="kit-title kit-title--sm" id="sp-refs-title">Ils ont travaillé <em>avec nous</em></h2>
+        <span class="kit-label">{{ supportedProjects|length }} projet{{ supportedProjects|length > 1 ? 's' : '' }}</span>
+    </div>
+    <ul class="index-list" role="list">
+        {% for project in supportedProjects %}
+            <li class="index-row sp-ref">
+                <span class="index-row__type">{{ project.kind }}{% if project.year %} · {{ project.year }}{% endif %}</span>
+                <span class="index-row__title">{{ project.name }}</span>
+                <span class="index-row__meta sp-ref__text">{{ project.text }}</span>
+            </li>
+        {% endfor %}
+    </ul>
+</section>
+{% endif %}
+
+{# ── 05 · APPEL À L'ACTION : vers le formulaire de contact, sujet présélectionné.
+     Un seul formulaire pour tout le site (/contact) : ?sujet=accompagnement
+     sélectionne d'avance le bon sujet dans la liste déroulante. #}
+<section class="tile sp-cta" data-space="cafe" aria-labelledby="sp-cta-title">
+    <div>
+        <h2 class="tile__title" id="sp-cta-title">Un projet à <em>faire accompagner</em>&nbsp;?</h2>
+        <p class="tile__text">Présente-le-nous en quelques lignes : on revient vers toi par e-mail.</p>
+    </div>
+    <a class="pill pill--lg pill--moutarde" href="{{ path('app_contact', {sujet: 'accompagnement'}) }}">Nous présenter ton projet <span aria-hidden="true">→</span></a>
+</section>
+
+{% endblock %}

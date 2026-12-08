@@ -1,5 +1,9 @@
 twig:
     file_name_pattern: '*.twig'
+    # Variables disponibles dans TOUS les gabarits (voir config/services.yaml).
+    globals:
+        lives_enabled: '%app.lives_enabled%'
+        contact_email: '%app.contact_email%'
 
 when@test:
     twig:

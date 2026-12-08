@@ -3,12 +3,18 @@
 {#
  # artist_profile/show.html.twig — Profil public d'un artiste
  #
- # Thème : Street (--ink, --accent lime, Archivo Black, border-radius 0)
+ # DESIGN : kit du site (annexe F « un portrait » pour la fiche artiste).
+ #   - En-tête en tuile Brun (Mon espace) : le nom de l'artiste en très grand,
+ #     en italique serif (« Instrument Serif : noms d'artistes »), disciplines
+ #     en pilules, ville en étiquette mono.
+ #   - Dessous, sur Papier : la FICHE ARTISTE en mono (.kit-sheet) à gauche,
+ #     la biographie en colonne de lecture à droite, avec une lettrine.
+ #
  # Utilisé pour deux routes :
  #   - app_artist_profile_show   → profil du membre connecté
  #   - app_artist_profile_public → profil vu par un autre membre ({id})
  #
- # Le template détecte lui-même si l'utilisateur consulte son propre profil
+ # Le gabarit détecte lui-même si l'utilisateur consulte son propre profil
  # en comparant app.user avec profile.user.
  #
  # Variables reçues du contrôleur :
@@ -16,7 +22,7 @@
  #}
 
 {% block sidebar %}
-    {# Sidebar commune à toutes les pages du dashboard artiste — voir _partials/sidebar_artiste.html.twig #}
+    {# Barre latérale commune aux pages membres — voir _partials/sidebar_artiste.html.twig #}
     {% include '_partials/sidebar_artiste.html.twig' %}
 {% endblock %}
 
@@ -26,461 +32,248 @@
 {% block stylesheets %}
 {{ parent() }}
 {#
-   Préfixe CSS : .ap- (artist-profile)
-   Toutes les classes de ce template commencent par .ap- pour éviter
-   les collisions avec les styles globaux de base_app.html.twig.
+   Préfixe CSS : .ap- (artist-profile), pour éviter tout conflit avec les
+   classes du layout (.sd-*) et du kit (.tile, .pill, .kit-sheet…).
 #}
 <style>
 
-/* ============================================================
-   LAYOUT GÉNÉRAL
-   Bande hero pleine largeur + contenu centré en dessous
-   ============================================================ */
+/* Lien de retour vers l'annuaire : une pilule, au-dessus de l'en-tête. */
+.ap-back { margin-bottom: 14px; }
 
-/* La zone .ap-hero couvre toute la largeur disponible (après sidebar).
-   Le fond noir (#0D0D0D = var(--ink)) crée le contraste fort
-   caractéristique du thème Street. */
-.ap-hero {
-    background: var(--ink);
-    color: var(--bg);
-    padding: var(--space-2xl) var(--space-xl);
-    border-bottom: 2px solid var(--ink);
-    /* On utilise display flex pour aligner les éléments horizontalement
-       sur desktop, puis on bascule en colonne sur mobile */
-    display: flex;
-    align-items: flex-start;
-    gap: var(--space-xl);
-}
+/* ── EN-TÊTE : tuile Brun ─────────────────────────────────────── */
+.ap-hero { min-height: clamp(240px, 26vw, 340px); padding: 22px 26px; margin-bottom: 36px; }
+.ap-hero__top { display: flex; align-items: center; gap: 14px; }
 
-/* Carré d'initiales — 64×64px, fond lime, coins francs (thème Street) */
+/* Avatar rond : initiales sur Moutarde. */
 .ap-hero__avatar {
     width: 64px;
     height: 64px;
-    flex-shrink: 0;
-    background: var(--accent);     /* vert lime #FFCB10 */
-    color: var(--ink);
+    border-radius: 50%;
+    background: var(--moutarde);
+    color: var(--cafe);
+    font-family: var(--display);
+    font-weight: 800;
+    font-size: 22px;
     display: flex;
     align-items: center;
     justify-content: center;
-    font-family: var(--mono);
-    font-size: 22px;
-    font-weight: 700;
-    letter-spacing: .04em;
-    /* border-radius: 0 → bords francs, signature du thème Street */
-    /* On ne spécifie pas border-radius car le défaut navigateur est 0 ici */
+    flex-shrink: 0;
 }
 
-/* Zone texte à droite de l'avatar */
-.ap-hero__info {
-    flex: 1;
-    min-width: 0; /* évite que le flex child déborde son parent */
-}
-
-/* Nom de l'artiste en très grand Archivo Black — style "affiche" */
+/* Le nom : en italique serif, très grand. Les noms d'artistes sont LE mot en
+   italique du kit. overflow-wrap évite qu'un pseudo très long déborde. */
 .ap-hero__name {
-    font-family: var(--display);   /* 'Archivo Black' défini dans design-tokens.css */
-    font-size: clamp(28px, 6vw, 72px); /* min réduit 36 -> 28 pour les noms longs en mobile */
+    margin: auto 0 0;
+    font-family: var(--serif);
+    font-style: italic;
+    font-weight: 400;
+    font-size: clamp(48px, 7.4vw, 120px);
     line-height: .9;
-    text-transform: uppercase;
-    color: var(--bg);              /* crème sur fond noir */
-    margin: 0 0 var(--space-md) 0;
-    letter-spacing: -.01em;
-    /* Coupure douce uniquement en dernier recours (pas de coupure lettre par lettre).
-       La taille réduite ci-dessus (min 28px) suffit pour la plupart des noms. */
-    overflow-wrap: break-word;
+    letter-spacing: -.03em;
+    text-transform: none;
+    hyphens: manual; -webkit-hyphens: manual;
+    overflow-wrap: anywhere;
+}
+/* Rangée du bas : disciplines + actions. La pastille occupe le coin droit. */
+.ap-hero__foot { margin-top: 0; justify-content: space-between; align-items: center; flex-wrap: wrap; padding-right: 84px; }
+/* Sur Brun, la pilule pleine prend l'encre Papier (comme .space-head du kit). */
+.ap-hero .pill--solid,
+.ap-hero a.pill:hover { background: var(--papier); border-color: var(--papier); color: var(--brun); }
+
+/* ── CORPS : fiche en mono + biographie ───────────────────────── */
+.ap-body { display: grid; grid-template-columns: 280px minmax(0, 1fr); gap: 32px 56px; align-items: start; }
+.ap-section-label { display: block; margin-bottom: 10px; }
+
+/* Fiche artiste : clé adoucie à gauche, valeur à droite. */
+.ap-sheet > div { display: flex; justify-content: space-between; align-items: baseline; gap: 14px; }
+.ap-link__label { color: var(--ink-mute); flex-shrink: 0; }
+.ap-sheet__val { text-align: right; min-width: 0; overflow-wrap: anywhere; font-weight: 700; }
+.ap-sheet__val a { text-decoration: underline; text-underline-offset: 3px; }
+.ap-sheet__val a:hover { color: var(--piment); }
+.ap-sheet__socials { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+
+/* Biographie : texte courant 17–18 px, colonne étroite, lettrine (.kit-dropcap). */
+.ap-bio { max-width: 62ch; margin: 0; font-size: 18px; line-height: 1.55; overflow-wrap: anywhere; }
+.ap-bio-empty { margin: 0; color: var(--ink-mute); }
+.ap-bio-empty a { color: var(--cafe); font-weight: 700; }
+
+/* ── Mobile : tout s'empile ───────────────────────────────────── */
+@media (max-width: 899px) {
+    .ap-body { grid-template-columns: minmax(0, 1fr); }
+    .ap-bio-col { order: -1; }       /* la bio d'abord, la fiche ensuite */
+}
+@media (max-width: 767px) {
+    .ap-hero { min-height: 0; padding: 20px; gap: 18px; margin-bottom: 28px; }
+    .ap-hero__name { margin-top: 12px; }
 }
 
-/* Rangée de chips de disciplines + ville */
-.ap-hero__meta {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-sm);
-}
-
-/* Chip de discipline — fond lime, texte noir, mono uppercase */
-.ap-chip {
-    display: inline-block;
-    padding: var(--chip-padding);           /* 5px 9px */
-    font-family: var(--mono);
-    font-size: var(--chip-font-size);       /* 11px */
-    font-weight: var(--chip-font-weight);   /* 600 */
-    letter-spacing: var(--chip-letter-spacing); /* .04em */
-    text-transform: uppercase;
-    background: var(--accent);             /* lime */
-    color: var(--ink);
-    /* border-radius 0 implicite */
-}
-
-/* Ville — mono clair sur fond noir */
-.ap-hero__location {
-    font-family: var(--mono);
-    font-size: 12px;
-    color: rgba(242, 239, 230, .55);        /* crème à 55% d'opacité = texte secondaire */
-    letter-spacing: .06em;
-}
-
-/* Zone des boutons CTA dans le hero */
-.ap-hero__actions {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-sm);
-    flex-shrink: 0;
-    align-self: flex-start;
-    margin-top: 4px;
-}
-
-/* Bouton "Envoyer un message" — fond blanc transparent, bordure blanche */
-.ap-btn-ghost {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    padding: var(--btn-padding);
-    font-family: var(--body);
-    font-size: var(--btn-font-size);
-    font-weight: var(--btn-font-weight);
-    letter-spacing: var(--btn-letter-spacing);
-    text-transform: uppercase;
-    text-decoration: none;
-    background: transparent;
-    color: var(--bg);
-    border: 1px solid rgba(242, 239, 230, .4);
-    cursor: pointer;
-    transition: background var(--transition-fast), color var(--transition-fast);
-}
-.ap-btn-ghost:hover {
-    background: rgba(242, 239, 230, .1);
-    color: var(--accent);
-}
-
-/* Bouton "Modifier mon profil" — fond accent (lime), texte noir */
-.ap-btn-edit {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    padding: var(--btn-padding);
-    font-family: var(--body);
-    font-size: var(--btn-font-size);
-    font-weight: var(--btn-font-weight);
-    letter-spacing: var(--btn-letter-spacing);
-    text-transform: uppercase;
-    text-decoration: none;
-    background: var(--accent);
-    color: var(--ink);
-    border: 1px solid var(--accent);
-    cursor: pointer;
-    transition: background var(--transition-fast), box-shadow var(--transition-fast);
-}
-.ap-btn-edit:hover {
-    /* Décalage "offset shadow" — signature hover du thème Street */
-    box-shadow: var(--shadow-offset-sm);
-}
-
-
-/* ============================================================
-   ZONE CONTENU PRINCIPAL (sous le hero)
-   ============================================================ */
-
-.ap-body {
-    padding: var(--space-xl);
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-lg);
-}
-
-/* Label de section type "EYEBROW" — point lime + texte mono uppercase */
-.ap-section-label {
-    display: flex;
-    align-items: center;
-    gap: var(--eyebrow-gap);        /* 8px */
-    font-family: var(--mono);
-    font-size: var(--eyebrow-font-size);        /* 11px */
-    font-weight: var(--eyebrow-font-weight);    /* 700 */
-    letter-spacing: var(--eyebrow-letter-spacing); /* .12em */
-    text-transform: uppercase;
-    color: var(--ink-mute);
-    margin-bottom: var(--space-sm);
-}
-/* Le point carré lime est ajouté via ::before */
-.ap-section-label::before {
-    content: '';
-    display: inline-block;
-    width: var(--eyebrow-dot-size);    /* 8px */
-    height: var(--eyebrow-dot-size);
-    background: var(--accent);
-    flex-shrink: 0;
-}
-
-/* Encadré générique — bordure 1px encre, fond crème, coins francs */
-.ap-card {
-    border: var(--card-border);        /* 1px solid var(--ink) */
-    background: var(--card-bg);        /* var(--bg) = #F2EFE6 */
-    padding: var(--space-lg);
-}
-
-/* Texte de bio — Space Grotesk, interligne généreux */
-.ap-bio {
-    font-family: var(--body);
-    font-size: 15px;
-    line-height: 1.75;
-    color: var(--ink);
-    /* white-space: pre-wrap permet de respecter les sauts de ligne
-       mais nl2br insère des <br> donc on garde le défaut */
-}
-
-/* Lien externe (site, portfolio, réseau social) */
-.ap-link {
-    display: flex;
-    align-items: center;
-    gap: var(--space-md);
-    padding: var(--space-sm) 0;
-    border-bottom: 1px solid var(--line-soft);
-    font-size: 13px;
-}
-.ap-link:last-child { border-bottom: none; }
-.ap-link__label {
-    font-family: var(--mono);
-    font-size: 10px;
-    font-weight: 700;
-    letter-spacing: .08em;
-    text-transform: uppercase;
-    color: var(--ink-mute);
-    min-width: 90px;
-}
-.ap-link a {
-    color: var(--ink);
-    text-decoration: underline;
-    text-underline-offset: 3px;
-    font-size: 13px;
-    word-break: break-all;
-}
-.ap-link a:hover { color: var(--accent-2); } /* orange au survol */
-
-/* Chips réseaux sociaux dans la section liens */
-.ap-social-chip {
-    display: inline-block;
-    padding: 4px 10px;
-    font-family: var(--mono);
-    font-size: 10px;
-    font-weight: 700;
-    letter-spacing: .06em;
-    text-transform: uppercase;
-    text-decoration: none;
-    background: var(--ink);
-    color: var(--accent);
-    margin: 2px;
-    transition: background var(--transition-fast);
-}
-.ap-social-chip:hover {
-    background: var(--accent);
-    color: var(--ink);
-}
-
-/* Lien "Voir tous les artistes" */
-.ap-back-link {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    font-family: var(--mono);
-    font-size: 11px;
-    font-weight: 700;
-    letter-spacing: .08em;
-    text-transform: uppercase;
-    text-decoration: none;
-    color: var(--ink-mute);
-    transition: color var(--transition-fast);
-}
-.ap-back-link:hover { color: var(--ink); }
-
-/* ============================================================
-   RESPONSIVE — Mobile
-   Le hero passe en colonne, les boutons passent en ligne
-   ============================================================ */
-@media (max-width: 640px) {
-    .ap-hero {
-        flex-direction: column;
-        gap: var(--space-md);
-        padding: var(--space-lg);
-    }
-    .ap-hero__actions {
-        flex-direction: row;
-        flex-wrap: wrap;
-        width: 100%;
-    }
-    .ap-body {
-        padding: var(--space-md);
-    }
-}
 </style>
 {% endblock %}
 
 {% block content %}
 
-{# ── Lien retour vers l'annuaire ── #}
-<div style="margin-bottom: var(--space-md);">
-    <a href="{{ path('app_artist_profile_directory') }}" class="ap-back-link">
+{# Retour à l'annuaire #}
+<div class="ap-back">
+    <a href="{{ path('app_artist_profile_directory') }}" class="pill ap-back-link">
         ← Tous les artistes
     </a>
 </div>
 
-{# ── HERO BANDE ───────────────────────────────────────────────────────────── #}
 {#
-   La bande hero occupe toute la largeur.
-   Avatar = carré 64px fond lime avec les 2 premières lettres du nom.
-   On prend les 2 premières lettres de displayName, en majuscules.
+   ═══ EN-TÊTE ═══
+   Tuile Brun : avatar (initiales), ville, nom, disciplines, action.
+   Le nom est un <h2> : le <h1> de la page est « Profil artiste », dans la barre
+   de titre du layout (un seul H1 par page).
 #}
-<div class="ap-hero">
+<header class="tile ap-hero" data-space="espace">
 
-    {# Carré initiales — 2 premières lettres du nom d'affichage #}
-    <div class="ap-hero__avatar" aria-hidden="true">
-        {{ profile.displayName|slice(0, 2)|upper }}
-    </div>
+    <div class="ap-hero__top">
+        {# Avatar décoratif : 2 premières lettres du nom, en majuscules #}
+        <div class="ap-hero__avatar" aria-hidden="true">
+            {{ profile.displayName|slice(0, 2)|upper }}
+        </div>
 
-    {# Bloc info : nom + disciplines + ville #}
-    <div class="ap-hero__info">
-
-        {# Nom en très grand Archivo Black #}
-        <h1 class="ap-hero__name">{{ profile.displayName }}</h1>
-
-        {# Disciplines en chips lime + ville en mono #}
-        <div class="ap-hero__meta">
-
-            {#
-               profile.disciplines est une collection Doctrine (ArrayCollection).
-               Si l'artiste n'a pas encore renseigné ses disciplines, la boucle
-               ne produit simplement rien — pas besoin de condition préalable.
-            #}
-            {% for discipline in profile.disciplines %}
-                <span class="ap-chip">{{ discipline.name }}</span>
-            {% endfor %}
-
-            {# Ville en mono si renseignée #}
+        <div class="tile__label" style="justify-content:flex-start; flex-wrap:wrap;">
+            <span>Fiche artiste</span>
+            {# Localisation — affichée seulement si renseignée #}
             {% if profile.location %}
-                <span class="ap-hero__location">{{ profile.location }}</span>
+                <span class="ap-hero__location">· {{ profile.location }}</span>
             {% endif %}
-
         </div>
     </div>
 
-    {# Boutons d'action — conditionnels selon l'utilisateur connecté #}
-    <div class="ap-hero__actions">
+    <h2 class="ap-hero__name">{{ profile.displayName }}</h2>
 
-        {#
-           app.user == profile.user compare les références PHP des objets User.
-           C'est équivalent à comparer les IDs, mais Twig/Doctrine supportent
-           l'opérateur == pour les entités (comparaison d'identité d'objet).
-        #}
-        {% if app.user == profile.user %}
-            {# L'utilisateur consulte son propre profil → bouton "Modifier" #}
-            <a href="{{ path('app_artist_profile_edit') }}" class="ap-btn-edit">
-                Modifier mon profil
-            </a>
-        {% else %}
+    <div class="tile__foot ap-hero__foot">
+
+        {# Disciplines : relation ManyToMany, une pilule par discipline #}
+        <div class="pill-row ap-hero__meta">
+            {% for discipline in profile.disciplines %}
+                <span class="pill pill--static ap-chip">{{ discipline.name }}</span>
+            {% endfor %}
+        </div>
+
+        <div class="ap-hero__actions">
             {#
-               L'utilisateur regarde le profil de quelqu'un d'autre.
-               Bouton "Envoyer un message" → route messagerie à implémenter.
-               On vérifie d'abord que l'utilisateur est connecté (toujours vrai
-               ici car IsGranted ROLE_USER, mais bonne pratique de le noter).
+               app.user == profile.user : Doctrine compare les identités (même id).
+               - Propriétaire : « Modifier mon profil ».
+               - Autre membre connecté : « Envoyer un message ».
             #}
-            {% if app.user %}
-                {#
-                    La route app_messaging_new prend l'ID de l'utilisateur cible (userId),
-                    pas l'ID du profil artiste. profile.user.id = ID de l'User propriétaire
-                    du profil artiste.
-                    Le MessagingController vérifie que la conversation n'existe pas déjà
-                    avant d'en créer une nouvelle (pas de doublons).
-                #}
-                <a href="{{ path('app_messaging_new', {userId: profile.user.id}) }}" class="ap-btn-ghost">
-                    Envoyer un message
+            {% if app.user == profile.user %}
+                <a href="{{ path('app_artist_profile_edit') }}" class="pill pill--lg pill--solid pill--bold ap-btn-edit">
+                    Modifier mon profil
                 </a>
+            {% else %}
+                {#
+                   La route app_messaging_new attend le paramètre {userId} :
+                   l'id de l'utilisateur à qui l'on écrit.
+                #}
+                {% if app.user %}
+                    <a href="{{ path('app_messaging_new', {userId: profile.user.id}) }}" class="pill pill--lg pill--solid pill--bold ap-btn-ghost">
+                        Envoyer un message
+                    </a>
+                {% endif %}
             {% endif %}
-        {% endif %}
+        </div>
 
     </div>
 
-</div>
-{# /hero #}
+    {# La pastille : picto de l'espace (gobelet), en bas à droite. #}
+    <span class="pastille" aria-hidden="true"></span>
+</header>
 
-
-{# ── CORPS DU PROFIL ─────────────────────────────────────────────────────── #}
+{# ═══ CORPS ═══ #}
 <div class="ap-body">
 
-    {# ── Biographie ── #}
-    <div>
-        <div class="ap-section-label">Biographie</div>
+    {# ── Fiche artiste en mono : une ligne, un filet ── #}
+    <aside aria-label="Fiche artiste">
+        <span class="kit-label ap-section-label">Fiche artiste</span>
 
-        <div class="ap-card">
-            {% if profile.bio %}
-                {#
-                   |nl2br convertit les sauts de ligne (\n) en balises <br>.
-                   Jamais |raw sur un champ utilisateur — risque XSS.
-                   nl2br est sûr car Twig auto-échappe d'abord le HTML,
-                   puis insère les <br> (qui sont du HTML de confiance).
-                #}
-                <p class="ap-bio">{{ profile.bio|nl2br }}</p>
-            {% else %}
-                <p style="font-family: var(--mono); font-size: 12px; color: var(--ink-mute); font-style: italic;">
-                    Aucune biographie renseignée.
-                    {% if app.user == profile.user %}
-                        — <a href="{{ path('app_artist_profile_edit') }}"
-                             style="color: var(--accent-2); text-decoration: underline;">Ajouter une bio</a>
-                    {% endif %}
-                </p>
+        <div class="kit-sheet ap-sheet">
+
+            {% if profile.disciplines|length > 0 %}
+                <div>
+                    <span class="ap-link__label">Disciplines</span>
+                    <span class="ap-sheet__val">
+                        {% for discipline in profile.disciplines %}{{ discipline.name }}{{ not loop.last ? ', ' }}{% endfor %}
+                    </span>
+                </div>
             {% endif %}
-        </div>
-    </div>
 
-    {# ── Liens & réseaux ── #}
-    {% if profile.websiteUrl or profile.portfolioUrl or profile.socialLinks %}
-        <div>
-            <div class="ap-section-label">Liens</div>
+            {% if profile.location %}
+                <div>
+                    <span class="ap-link__label">Basé·e</span>
+                    <span class="ap-sheet__val">{{ profile.location }}</span>
+                </div>
+            {% endif %}
 
-            <div class="ap-card">
-
-                {# Site web #}
-                {% if profile.websiteUrl %}
-                    <div class="ap-link">
-                        <span class="ap-link__label">Site web</span>
+            {# Site web personnel #}
+            {% if profile.websiteUrl %}
+                <div class="ap-link">
+                    <span class="ap-link__label">Site web</span>
+                    <span class="ap-sheet__val">
                         <a href="{{ profile.websiteUrl }}" target="_blank" rel="noopener noreferrer">
                             {{ profile.websiteUrl }}
                         </a>
-                    </div>
-                {% endif %}
+                    </span>
+                </div>
+            {% endif %}
 
-                {# Portfolio #}
-                {% if profile.portfolioUrl %}
-                    <div class="ap-link">
-                        <span class="ap-link__label">Portfolio</span>
+            {# Portfolio en ligne #}
+            {% if profile.portfolioUrl %}
+                <div class="ap-link">
+                    <span class="ap-link__label">Portfolio</span>
+                    <span class="ap-sheet__val">
                         <a href="{{ profile.portfolioUrl }}" target="_blank" rel="noopener noreferrer">
                             {{ profile.portfolioUrl }}
                         </a>
-                    </div>
-                {% endif %}
+                    </span>
+                </div>
+            {% endif %}
 
-                {# Réseaux sociaux — sous forme de chips noirs cliquables #}
-                {% if profile.socialLinks %}
-                    <div class="ap-link">
-                        <span class="ap-link__label">Réseaux</span>
-                        <div>
-                            {#
-                               profile.socialLinks est un tableau associatif
-                               [network => url] (ex: ['instagram' => 'https://...'])
-                            #}
-                            {% for network, url in profile.socialLinks %}
-                                {% if url %}
-                                    <a href="{{ url }}" target="_blank" rel="noopener noreferrer"
-                                       class="ap-social-chip">{{ network }}</a>
-                                {% endif %}
-                            {% endfor %}
-                        </div>
-                    </div>
-                {% endif %}
+            {# Réseaux sociaux : tableau associatif réseau → URL #}
+            {% if profile.socialLinks %}
+                <div class="ap-link">
+                    <span class="ap-link__label">Réseaux</span>
+                    <span class="ap-sheet__val ap-sheet__socials">
+                        {#
+                           profile.socialLinks est un tableau PHP ['instagram' => 'https://…'].
+                           On itère avec la syntaxe Twig « for clé, valeur in tableau ».
+                        #}
+                        {% for network, url in profile.socialLinks %}
+                            {% if url %}
+                                <a href="{{ url }}" target="_blank" rel="noopener noreferrer"
+                                   class="pill ap-social-chip">{{ network }}</a>
+                            {% endif %}
+                        {% endfor %}
+                    </span>
+                </div>
+            {% endif %}
 
-            </div>
         </div>
-    {% endif %}
+    </aside>
+
+    {# ── Biographie ── #}
+    <section class="ap-bio-col" aria-label="Biographie">
+        <span class="kit-label ap-section-label">Biographie</span>
+
+        {% if profile.bio %}
+            {#
+               nl2br convertit les retours à la ligne (\n) en <br>.
+               Twig échappe automatiquement le HTML AVANT nl2br : pas de risque XSS,
+               les balises saisies dans la bio s'affichent comme du texte.
+            #}
+            <p class="ap-bio kit-dropcap">{{ profile.bio|nl2br }}</p>
+        {% else %}
+            <p class="ap-bio-empty">
+                Aucune biographie renseignée.
+                {% if app.user == profile.user %}
+                    — <a href="{{ path('app_artist_profile_edit') }}">Ajouter une bio</a>
+                {% endif %}
+            </p>
+        {% endif %}
+    </section>
 
 </div>
-{# /ap-body #}
 
 {% endblock %}

@@ -185,6 +185,16 @@ security:
         # Objectif : un visiteur non connecté peut parcourir l'offre de formations
         # (donner envie + indexation SEO) avant de créer un compte.
         - { path: ^/formations, roles: PUBLIC_ACCESS }
+        # ── Événements et Accompagnement — PUBLICS ───────────────────────────
+        # Deux espaces de présentation (agenda des rendez-vous, hub d'ingénierie
+        # culturelle) consultables sans compte, comme le catalogue /formations.
+        # Le « $» final limite la règle à la page elle-même : une future sous-route
+        # (ex. /evenements/xxx/inscription) restera protégée par la règle finale
+        # tant qu'on ne l'ouvre pas volontairement ici.
+        - { path: ^/evenements/?$, roles: PUBLIC_ACCESS }
+        # Fiche d'un événement (/evenements/{slug}) : publique comme /formations/{slug}.
+        - { path: '^/evenements/[^/]+/?$', roles: PUBLIC_ACCESS }
+        - { path: ^/accompagnement/?$, roles: PUBLIC_ACCESS }
         # ── Page « Projets en cours » de l'association : PUBLIQUE (ADR-0039) ──
         # Envoyée aux partenaires (structures, financeurs) qui n'ont pas de compte :
         # aucune connexion demandée. La protection est le JETON SECRET dans l'adresse

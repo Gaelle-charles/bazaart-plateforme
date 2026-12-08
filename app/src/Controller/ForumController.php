@@ -8,10 +8,12 @@ use App\Entity\ForumThread;
 use App\Entity\ForumReply;
 use App\Entity\User;
 use App\Enum\ForumReactionType;
+use App\Enum\ForumThreadSort;
 use App\Repository\ForumCategoryRepository;
 use App\Repository\ForumReactionRepository;
 use App\Repository\ForumReplyRepository;
 use App\Repository\ForumThreadRepository;
+use App\Repository\LiveRepository;
 use App\Security\Voter\ForumVoter;
 use App\Service\ForumImageService;
 use App\Service\ForumService;
@@ -51,39 +53,55 @@ class ForumController extends AbstractController
         private readonly ForumReactionRepository $reactionRepository,
         // Pour résoudre et servir les fichiers image (servis par PHP — cf. image())
         private readonly ForumImageService $forumImageService,
+        // Pour la tuile « prochain live » de l'accueil du forum (cf. index())
+        private readonly LiveRepository $liveRepository,
     ) {}
 
     // ─── Page d'accueil du forum ──────────────────────────────────────────────
 
     /**
-     * Affiche la liste de toutes les catégories actives du forum
-     * ainsi que le feed des threads récents (toutes catégories confondues).
+     * Accueil du forum (annexe C du kit) : catégories en tuiles, prochain live,
+     * puis « Derniers sujets » en lignes d'index.
      *
-     * Avant : on chargeait 3 threads par catégorie dans une boucle PHP,
-     * puis le template aplatissait tout via `merge` — tri par catégorie,
-     * pas chronologique global.
+     * Le contrôleur reste fin, il ne fait que trois lectures :
+     *   1. les catégories actives (tuiles + sélecteur du compositeur) ;
+     *   2. les 20 sujets de la liste, selon la pilule choisie dans l'URL :
+     *        /forum                    → récents (par défaut)
+     *        /forum?tri=populaires     → le plus de réponses d'abord
+     *        /forum?tri=sans-reponse   → sujets sans aucune réponse
+     *      La validation de `tri` est dans l'enum (ForumThreadSort::fromQuery :
+     *      valeur inconnue → récents), la requête dans ForumThreadRepository.
+     *   3. le prochain live planifié (ou null) pour la tuile Prune.
      *
-     * Maintenant : on délègue le tri à la BDD via findRecent(20).
-     * Le template reçoit `threads` directement — plus besoin de `merge`.
+     * Pourquoi un paramètre d'URL et pas du JavaScript ?
+     *   Le filtre marche sans JS, le lien se partage, et le bouton « retour »
+     *   du navigateur fonctionne naturellement.
      *
      * Route : GET /forum
      */
     #[Route('', name: 'index', methods: ['GET'])]
-    public function index(): Response
+    public function index(Request $request): Response
     {
         // Charge toutes les catégories actives, triées par orderPosition
-        // (utilisé pour la colonne gauche et le bouton "Nouveau post")
         $categories = $this->categoryRepository->findAllActive();
 
-        // Charge les 20 threads les plus récents, toutes catégories confondues,
-        // triés par updatedAt DESC (activité récente en tête du feed).
-        // findRecent() fait un FETCH JOIN sur category et author → pas de N+1.
-        $threads = $this->threadRepository->findRecent(20);
+        // getString() lit ?tri=… et garantit une chaîne (vide si le paramètre est
+        // absent) : types propres pour PHPStan. Chaîne vide ou inconnue → RECENT.
+        $sort = ForumThreadSort::fromQuery($request->query->getString('tri'));
+
+        // findForIndex() fait un FETCH JOIN sur category et author → pas de N+1.
+        $threads = $this->threadRepository->findForIndex($sort, 20);
 
         return $this->render('forum/index.html.twig', [
             'categories' => $categories,
-            // Variable plate, triée côté BDD — le template l'utilise directement
+            // Variable plate, triée/filtrée côté BDD — le template l'utilise directement
             'threads'    => $threads,
+            // Tri actif (pilule pleine) + liste des tris possibles (une pilule chacun)
+            'sort'       => $sort,
+            'sorts'      => ForumThreadSort::cases(),
+            // Live|null : le gabarit n'affiche la tuile que s'il y a un live à venir
+            // Lives en pause (paramètre app.lives_enabled) : pas de tuile « prochain live ».
+            'nextLive'   => $this->getParameter('app.lives_enabled') ? $this->liveRepository->findNextUpcoming() : null,
         ]);
     }
 

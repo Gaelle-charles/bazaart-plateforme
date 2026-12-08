@@ -1,0 +1,628 @@
+/* ============================================================
+   BAZAART — Le kit du site (décembre 2026)
+   Source : « BazaArt — Vision du site », page 03 « Le système du site ».
+
+   « Six briques suffisent à construire toutes les pages » :
+     01 TUILE PHOTO    .tile.tile--photo   une photo plein cadre, coins arrondis,
+                                           jamais de texte posé dessus
+     02 TUILE ESPACE   .tile[data-space]   aplat de la couleur de l'espace, un chiffre
+                                           ou un titre, le picto en pastille
+     03 LIGNE D'INDEX  .index-row          filet, type en mono, échéance en pastille, titre
+     04 PASTILLES      .pastille / .sticker  ronds inclinés, comme des stickers
+     05 PILULES        .pill               menu, filtres, statuts
+     06 NOM GÉANT      .giant-name         le logo bord à bord (pied de chaque page)
+
+   + l'en-tête d'espace (.space-head), la navigation (.nav) et le pied de page.
+
+   Ce fichier est chargé sur TOUTES les pages, après design-tokens.css et fonts.css.
+   Les couleurs viennent uniquement des variables du kit (--papier, --cafe…).
+   ============================================================ */
+
+
+/* ------------------------------------------------------------
+   0. UN ESPACE = UNE COULEUR + UNE ENCRE + UN PICTO
+   ------------------------------------------------------------
+   On pose data-space="…" sur <body> (toute la page appartient à l'espace) ou sur
+   n'importe quel bloc (une tuile du bento). Les briques lisent ensuite ces trois
+   variables, sans connaître l'espace : « la couleur et le picto changent, pas la
+   structure ». */
+:root {
+  --space-bg:    var(--papier);
+  --space-ink:   var(--cafe);
+  --space-picto: none;
+}
+[data-space="opportunites"]   { --space-bg: var(--moutarde);     --space-ink: var(--cafe);   --space-picto: url('/images/pictos/classeur.svg'); }
+[data-space="forum"]          { --space-bg: var(--lavande);      --space-ink: var(--prune);  --space-picto: url('/images/pictos/chaise.svg'); }
+[data-space="formations"]     { --space-bg: var(--vert-bwa);     --space-ink: var(--papier); --space-picto: url('/images/pictos/lampe.svg'); }
+[data-space="evenements"]     { --space-bg: var(--bleu-caraibe); --space-ink: var(--marine); --space-picto: url('/images/pictos/verres.svg'); }
+[data-space="accompagnement"] { --space-bg: var(--sauge);        --space-ink: var(--marine); --space-picto: url('/images/pictos/prise.svg'); }
+[data-space="lives"]          { --space-bg: var(--prune);        --space-ink: var(--lavande);--space-picto: url('/images/pictos/vinyle.svg'); }
+[data-space="media"]          { --space-bg: var(--piment);       --space-ink: var(--papier); --space-picto: url('/images/pictos/marmite.svg'); }
+[data-space="espace"]         { --space-bg: var(--brun);         --space-ink: var(--papier); --space-picto: url('/images/pictos/gobelet.svg'); }
+[data-space="cafe"]           { --space-bg: var(--cafe);         --space-ink: var(--papier); }
+
+/* Rubriques du média (App\Enum\ArticleRubrique::space()) : une couleur = une rubrique.
+   Même mécanique que les espaces ; le picto reste la marmite, picto du Média. */
+[data-space^="rubrique-"]          { --space-picto: url('/images/pictos/marmite.svg'); }
+[data-space="rubrique-ta-dose"]    { --space-bg: var(--piment);       --space-ink: var(--papier); }
+[data-space="rubrique-portraits"]  { --space-bg: var(--bleu-caraibe); --space-ink: var(--marine); }
+[data-space="rubrique-agenda"]     { --space-bg: var(--moutarde);     --space-ink: var(--cafe); }
+[data-space="rubrique-parole"]     { --space-bg: var(--vert-bwa);     --space-ink: var(--papier); }
+[data-space="rubrique-ecran-son"]  { --space-bg: var(--lavande);      --space-ink: var(--prune); }
+[data-space="rubrique-collabs"]    { --space-bg: var(--sauge);        --space-ink: var(--marine); }
+[data-space="rubrique-bazaart"]    { --space-bg: var(--brun);         --space-ink: var(--papier); }
+
+
+/* ------------------------------------------------------------
+   1. BASE : papier, encre, grain
+   ------------------------------------------------------------ */
+html { -webkit-text-size-adjust: 100%; }
+
+body {
+  background: var(--papier);
+  color: var(--cafe);
+  font-family: var(--body);
+  font-size: var(--text-base);
+  line-height: var(--leading-normal);
+  font-optical-sizing: auto;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Le grain léger, « côté fanzine » : un bruit SVG posé par-dessus toute la page.
+   - position:fixed + pointer-events:none : il ne gêne ni le défilement ni les clics ;
+   - mix-blend-mode:multiply : il assombrit très légèrement les aplats de couleur
+     au lieu de les voiler (c'est ce qui donne l'aspect « imprimé »). */
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 2147483000;
+  pointer-events: none;
+  opacity: .16;
+  mix-blend-mode: multiply;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .18  0 0 0 0 .11  0 0 0 0 .12  0 0 0 .55 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+}
+@media print { body::after { display: none; } }
+
+a { color: inherit; }
+::selection { background: var(--moutarde); color: var(--cafe); }
+
+/* Focus clavier visible partout (accessibilité) : contour Piment, décalé. */
+:focus-visible { outline: 2px solid var(--piment); outline-offset: 2px; }
+
+/* Titres : capitales grasses très serrées + UN mot en italique (balise <em>). */
+h1, h2, h3, h4 { font-family: var(--display); font-weight: 800; letter-spacing: -.02em; line-height: 1.02; }
+h1 em, h2 em, h3 em, h4 em,
+.kit-title em, .accent-word {
+  font-family: var(--serif);
+  font-style: italic;
+  font-weight: 400;
+  text-transform: none;
+  letter-spacing: -.01em;
+}
+
+/* .kit-title : le gros titre du kit, à poser sur n'importe quelle balise. */
+.kit-title {
+  font-family: var(--display);
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: -.03em;
+  line-height: .92;
+  font-size: clamp(34px, 4.4vw, 64px);
+  margin: 0;
+}
+.kit-title--xl { font-size: clamp(52px, 9.5vw, 168px); letter-spacing: -.045em; line-height: .86; }
+.kit-title--sm { font-size: clamp(22px, 2.2vw, 30px); letter-spacing: -.02em; line-height: 1; }
+
+/* Étiquette mono capitales : type, échéance, lieu, prix, numéro. */
+.kit-label {
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 400;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  line-height: 1.3;
+}
+
+.kit-container { max-width: var(--container-max); margin: 0 auto; padding-inline: var(--container-px); }
+.kit-rule { border: 0; border-top: 1px solid var(--cafe); margin: 0; }
+
+
+/* ------------------------------------------------------------
+   2. BRIQUE 05 — PILULES (menu, filtres, statuts, boutons)
+   ------------------------------------------------------------
+   Contour par défaut ; « pleine » quand active ou pour l'action principale.
+   currentColor : la pilule prend l'encre de son contexte (Café sur Papier,
+   Prune sur Lavande, Papier sur Piment…). */
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 400;
+  letter-spacing: .06em;
+  line-height: 1.2;
+  text-transform: uppercase;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background .12s ease, color .12s ease, border-color .12s ease;
+}
+a.pill:hover, button.pill:hover { background: var(--cafe); border-color: var(--cafe); color: var(--papier); }
+
+/* Pilule pleine : état actif, ou action principale (« Rejoindre »). */
+.pill--solid, .pill[aria-current="page"], .pill[aria-pressed="true"], .pill.is-active {
+  background: var(--cafe); border-color: var(--cafe); color: var(--papier);
+}
+a.pill--solid:hover, button.pill--solid:hover { background: var(--piment); border-color: var(--piment); color: var(--papier); }
+
+.pill--moutarde { background: var(--moutarde); border-color: var(--cafe); color: var(--cafe); }
+.pill--piment   { background: var(--piment);   border-color: var(--piment); color: var(--papier); }
+.pill--bold     { font-weight: 700; }
+.pill--lg       { padding: 11px 18px; font-size: 12px; }
+.pill--static   { cursor: default; }
+
+/* Rangée de pilules qui passe à la ligne (filtres)… */
+.pill-row { display: flex; flex-wrap: wrap; gap: 6px; }
+/* …ou qui défile à l'horizontale sur mobile (menu). */
+.pill-scroll { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+.pill-scroll::-webkit-scrollbar { display: none; }
+.pill-scroll > * { flex-shrink: 0; }
+
+/* Échéance : l'urgence par la couleur.
+   Piment à J-1 et moins, Moutarde sous 10 jours, contour ensuite. */
+.pill-deadline { font-weight: 700; min-width: 52px; justify-content: center; cursor: default; }
+.pill-deadline--urgent { background: var(--piment);   border-color: var(--piment); color: var(--papier); }
+.pill-deadline--soon   { background: var(--moutarde); border-color: var(--moutarde); color: var(--cafe); }
+.pill-deadline--past   { opacity: .55; }
+
+
+/* ------------------------------------------------------------
+   3. BRIQUE 04 — PASTILLES (stickers ronds inclinés)
+   ------------------------------------------------------------ */
+/* .pastille : un rond Papier avec le picto de l'espace, en Café.
+   Le picto est un masque CSS (mask-image) : l'image donne la FORME, la couleur
+   vient de background → un seul fichier par picto, recoloré à volonté. */
+.pastille {
+  --pastille-size: 64px;
+  position: relative;
+  display: inline-block;
+  flex-shrink: 0;
+  width: var(--pastille-size);
+  height: var(--pastille-size);
+  border-radius: 50%;
+  background: var(--papier);
+}
+.pastille::before {
+  content: "";
+  position: absolute;
+  inset: 20%;
+  background: var(--cafe);
+  -webkit-mask: var(--space-picto) center / contain no-repeat;
+          mask: var(--space-picto) center / contain no-repeat;
+  transform: rotate(-6deg);
+}
+.pastille--sm { --pastille-size: 40px; }
+.pastille--lg { --pastille-size: 96px; }
+.pastille--xl { --pastille-size: clamp(72px, 9vw, 132px); }
+.pastille--outline { box-shadow: inset 0 0 0 1px var(--cafe); }
+
+/* .sticker : la pastille à TEXTE (« NEW », « GRATUIT », « LIRE → »). */
+.sticker {
+  --sticker-size: 64px;
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: var(--sticker-size);
+  height: var(--sticker-size);
+  border-radius: 50%;
+  background: var(--piment);
+  color: var(--papier);
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: calc(var(--sticker-size) * .17);
+  line-height: 1;
+  letter-spacing: 0;
+  text-align: center;
+  text-transform: uppercase;
+  text-decoration: none;
+  transform: rotate(-12deg);
+}
+.sticker em { font-family: var(--serif); font-style: italic; font-weight: 400; text-transform: none; font-size: 1.25em; }
+.sticker--moutarde { background: var(--moutarde); color: var(--cafe); }
+.sticker--papier   { background: var(--papier);   color: var(--cafe); }
+.sticker--sm { --sticker-size: 44px; }
+.sticker--lg { --sticker-size: 96px; }
+a.sticker { transition: transform .15s ease; }
+a.sticker:hover { transform: rotate(0deg) scale(1.05); }
+
+
+/* ------------------------------------------------------------
+   4. BRIQUES 01 & 02 — TUILES (le bento)
+   ------------------------------------------------------------ */
+.bento { display: grid; gap: 14px; grid-template-columns: repeat(12, minmax(0, 1fr)); }
+.bento > * { grid-column: span 12; }                       /* mobile : tout s'empile */
+@media (min-width: 768px) {
+  .bento > .span-3 { grid-column: span 3; }
+  .bento > .span-4 { grid-column: span 4; }
+  .bento > .span-5 { grid-column: span 5; }
+  .bento > .span-6 { grid-column: span 6; }
+  .bento > .span-7 { grid-column: span 7; }
+  .bento > .span-8 { grid-column: span 8; }
+  .bento > .span-9 { grid-column: span 9; }
+  .bento > .row-2  { grid-row: span 2; }
+}
+
+/* Tuile espace : aplat de la couleur de l'espace + son encre. */
+.tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 190px;
+  padding: 20px 22px;
+  border-radius: var(--radius-lg);
+  background: var(--space-bg);
+  color: var(--space-ink);
+  text-decoration: none;
+  overflow: hidden;
+}
+a.tile { transition: transform .18s ease; }
+a.tile:hover { transform: translateY(-3px); }
+@media (prefers-reduced-motion: reduce) { a.tile, a.sticker { transition: none; } a.tile:hover { transform: none; } }
+
+.tile__label { display: flex; justify-content: space-between; gap: 12px; font-family: var(--mono); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; opacity: .9; }
+.tile__title { font-family: var(--display); font-weight: 800; text-transform: uppercase; letter-spacing: -.03em; line-height: .95; font-size: clamp(26px, 2.6vw, 40px); margin: 0; }
+.tile__title em { font-family: var(--serif); font-style: italic; font-weight: 400; text-transform: none; letter-spacing: -.01em; }
+.tile__figure { font-family: var(--display); font-weight: 800; letter-spacing: -.04em; line-height: .85; font-size: clamp(56px, 6.4vw, 100px); }
+.tile__figure em { font-family: var(--serif); font-style: italic; font-weight: 400; letter-spacing: -.02em; font-size: .62em; }
+.tile__text  { font-size: 15px; line-height: 1.35; max-width: 46ch; margin: 0; }
+.tile__foot  { margin-top: auto; display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; }
+.tile__list  { list-style: none; margin: 0; padding: 0; font-family: var(--mono); font-size: 12px; letter-spacing: .06em; text-transform: uppercase; line-height: 2; }
+.tile .pastille { position: absolute; right: 16px; bottom: 16px; }
+.tile .sticker  { position: absolute; right: 16px; bottom: 16px; }
+
+/* Tuile en contour (« Bientôt ») : donne envie sans fausse promesse. */
+.tile--outline { background: transparent; color: var(--cafe); border: 1px solid var(--cafe); }
+
+/* Tuile photo : une seule photo, plein cadre. JAMAIS de texte posé dessus ;
+   seule une petite légende mono est tolérée, dans une pilule en bas à gauche. */
+.tile--photo { padding: 0; background: var(--papier-2); min-height: 240px; }
+.tile--photo > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.tile__caption {
+  position: absolute; left: 12px; bottom: 12px;
+  padding: 3px 9px; border-radius: 999px;
+  background: rgba(45,29,32,.55); color: var(--papier);
+  font-family: var(--mono); font-size: 10px; letter-spacing: .08em; text-transform: uppercase;
+}
+
+/* Bichromie : la photo est passée en niveaux de gris, puis teintée par la
+   couleur de l'espace (mix-blend-mode). Aucun fichier à retoucher : la même
+   photo peut être bleue sur une page et verte sur une autre. */
+.duotone { position: relative; isolation: isolate; background: var(--duo, var(--marine)); }
+.duotone > img { filter: grayscale(1) contrast(1.08); mix-blend-mode: luminosity; opacity: .92; }
+.duotone--bleu   { --duo: #2E4A8A; }
+.duotone--vert   { --duo: #2F6B47; }
+.duotone--piment { --duo: #B8371D; }
+.duotone--prune  { --duo: #6B1B45; }
+.duotone--moutarde { --duo: #D9A520; }
+.duotone--brun   { --duo: #7A5232; }
+
+
+/* ------------------------------------------------------------
+   5. BRIQUE 03 — LIGNE D'INDEX (opportunités, forum, catalogue, articles)
+   ------------------------------------------------------------
+   Une ligne = un filet + des colonnes : type en mono, échéance en pastille,
+   titre en capitales grasses, puis date · lieu en mono et une flèche. */
+.index-head {
+  display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;
+  padding-bottom: 12px;
+  font-family: var(--mono); font-size: 11px; letter-spacing: .08em; text-transform: uppercase;
+}
+.index-list { list-style: none; margin: 0; padding: 0; border-top: 1.5px solid var(--cafe); }
+.index-row {
+  display: grid;
+  grid-template-columns: var(--index-cols, 150px 64px minmax(0, 1fr) auto 20px);
+  align-items: center;
+  column-gap: 18px;
+  padding: 15px 0;
+  border-bottom: 1.5px solid var(--cafe);
+  color: var(--cafe);
+  text-decoration: none;
+}
+a.index-row { transition: background .12s ease, padding .12s ease; }
+a.index-row:hover { background: var(--papier-2); padding-inline: 10px; }
+.index-row__type  { font-family: var(--mono); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; }
+.index-row__title { font-family: var(--display); font-weight: 800; font-size: clamp(16px, 1.45vw, 20px); line-height: 1.08; letter-spacing: -.02em; text-transform: uppercase; margin: 0; hyphens: manual; -webkit-hyphens: manual; }
+.index-row__meta  { font-family: var(--mono); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; text-align: right; }
+.index-row__arrow { font-family: var(--mono); font-size: 13px; }
+/* Point de couleur devant une catégorie (forum). */
+.index-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--dot, var(--cafe)); margin-right: 8px; vertical-align: 1px; }
+
+@media (max-width: 767px) {
+  /* Mobile : la ligne se replie sur deux étages (étiquettes, puis titre). */
+  .index-row { grid-template-columns: 1fr auto; row-gap: 6px; padding: 14px 0; }
+  .index-row__title { grid-column: 1 / -1; order: 3; }
+  .index-row__meta  { grid-column: 1 / -1; order: 4; text-align: left; }
+  .index-row__arrow { display: none; }
+}
+
+
+/* ------------------------------------------------------------
+   6. EN-TÊTE D'ESPACE
+   ------------------------------------------------------------
+   Règle 1 du kit : « Un fond, une encre. Chaque espace prend sa couleur en tête
+   de page, puis revient au Papier pour la lecture. » */
+
+/* 6a. En-tête PLEIN (opportunités, forum, média…) : bord à bord, nom en très grand. */
+.space-head {
+  background: var(--space-bg);
+  color: var(--space-ink);
+  /* Bord à bord même à l'intérieur de .app-content (qui a un max-width et un padding) :
+     on élargit le bloc à 100vw puis on le recentre. */
+  width: 100vw;
+  margin-left: calc(50% - 50vw);
+  margin-top: -28px;              /* annule le padding haut de .app-content */
+  margin-bottom: 28px;
+}
+.space-head__inner {
+  max-width: var(--container-max);
+  margin: 0 auto;
+  padding: 8px var(--container-px) 30px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 16px 28px;
+}
+.space-head__eyebrow { grid-column: 1 / -1; font-family: var(--mono); font-size: 11px; letter-spacing: .1em; text-transform: uppercase; }
+.space-head__title {
+  font-family: var(--display); font-weight: 800; text-transform: uppercase;
+  font-size: clamp(54px, 11.5vw, 190px);
+  line-height: .84; letter-spacing: -.05em; margin: 0;
+  hyphens: manual; -webkit-hyphens: manual; overflow-wrap: normal;
+}
+.space-head__title em { font-family: var(--serif); font-style: italic; font-weight: 400; text-transform: none; letter-spacing: -.03em; }
+.space-head__side { display: flex; flex-direction: column; align-items: flex-end; gap: 16px; padding-bottom: 6px; }
+.space-head__lead { max-width: 34ch; font-size: 17px; line-height: 1.35; margin: 0; }
+.space-head__actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+/* Sur un en-tête coloré, la pilule pleine prend l'ENCRE de l'espace (Prune sur
+   Lavande, Papier sur Piment…) au lieu du Café. */
+.space-head .pill--solid { background: var(--space-ink); border-color: var(--space-ink); color: var(--space-bg); }
+.space-head a.pill:hover { background: var(--space-ink); border-color: var(--space-ink); color: var(--space-bg); }
+
+@media (max-width: 767px) {
+  .space-head { margin-top: -16px; margin-bottom: 20px; }
+  .space-head__inner { grid-template-columns: minmax(0, 1fr); padding: 6px 16px 22px; }
+  .space-head__side { align-items: flex-start; flex-direction: row-reverse; justify-content: space-between; width: 100%; }
+  .space-head__side .pastille { --pastille-size: 64px; }
+}
+
+/* 6b. En-tête EN DEUX TUILES (formations, portraits) : le titre sur aplat à gauche,
+   la photo à droite. « Le texte et les photos se répondent, sans se superposer. » */
+.duo-head { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 14px; margin-bottom: 32px; }
+.duo-head__tile { min-height: clamp(260px, 30vw, 400px); padding: 24px 28px; }
+.duo-head__title { font-family: var(--display); font-weight: 800; text-transform: uppercase; font-size: clamp(40px, 6.6vw, 104px); line-height: .88; letter-spacing: -.045em; margin: auto 0 0; }
+.duo-head__title em { font-family: var(--serif); font-style: italic; font-weight: 400; text-transform: none; letter-spacing: -.03em; }
+.duo-head__lead { font-size: 17px; line-height: 1.35; max-width: 44ch; margin: 0; }
+@media (max-width: 767px) { .duo-head { grid-template-columns: 1fr; } .duo-head__tile { min-height: 220px; padding: 20px; } }
+
+
+/* ------------------------------------------------------------
+   7. NAVIGATION — le menu en pilules
+   ------------------------------------------------------------
+   La barre prend la couleur de l'espace quand la page s'ouvre sur un en-tête
+   plein (body:has(.space-head)) : l'en-tête et le menu ne font qu'un. */
+.nav {
+  position: sticky; top: 0; z-index: 100;
+  background: var(--papier);
+  color: var(--cafe);
+  --nav-ink: var(--cafe);
+  --nav-bg:  var(--papier);
+}
+body:has(.space-head) .nav { background: var(--space-bg); color: var(--space-ink); --nav-ink: var(--space-ink); --nav-bg: var(--space-bg); }
+
+.nav-inner {
+  display: flex; align-items: center; gap: 14px;
+  max-width: var(--container-max); margin: 0 auto;
+  min-height: var(--nav-height);
+  padding: 12px var(--container-px);
+}
+.nav-logo { display: flex; align-items: center; flex-shrink: 0; text-decoration: none; margin-right: 6px; }
+/* Le logo est lui aussi un masque : il prend l'encre de la barre (Café, Prune, Papier…). */
+.nav-logo__mark {
+  display: block; width: 140px; height: 19px;
+  background: var(--nav-ink);
+  -webkit-mask: url('/images/logo-black.svg') left center / contain no-repeat;
+          mask: url('/images/logo-black.svg') left center / contain no-repeat;
+}
+.nav-tabs { display: flex; align-items: center; gap: 5px; flex: 1; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.nav-tabs::-webkit-scrollbar { display: none; }
+.nav-side { display: flex; align-items: center; gap: 5px; flex-shrink: 0; }
+
+/* Une pilule du menu. */
+.nav-tab, .nav-btn {
+  display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0;
+  padding: 6px 12px;
+  border: 1px solid var(--nav-ink); border-radius: 999px;
+  background: transparent; color: var(--nav-ink);
+  font: 400 11px/1.2 var(--mono); letter-spacing: .06em; text-transform: uppercase;
+  text-decoration: none; white-space: nowrap; cursor: pointer;
+  transition: background .12s ease, color .12s ease;
+}
+.nav-tab:hover, .nav-btn:hover,
+.nav-tab[data-active="true"] { background: var(--nav-ink); color: var(--nav-bg); }
+.nav-tab .dot { display: none; }
+/* « Rejoindre » : toujours en pilule pleine, toujours au même endroit. */
+.nav-btn--solid, .nav-btn--lime { background: var(--cafe); border-color: var(--cafe); color: var(--papier); font-weight: 700; }
+.nav-btn--solid:hover, .nav-btn--lime:hover { background: var(--papier); border-color: var(--cafe); color: var(--cafe); }
+
+/* Avatar (initiales) + menu déroulant. */
+.nav-user { position: relative; }
+.nav-avatar {
+  width: 30px; height: 30px; border-radius: 50%;
+  border: 1px solid var(--nav-ink); background: var(--nav-ink); color: var(--nav-bg);
+  display: grid; place-items: center;
+  font: 700 11px var(--mono); letter-spacing: .04em; cursor: pointer;
+}
+.nav-user-menu {
+  display: none; position: absolute; top: calc(100% + 8px); right: 0; min-width: 220px; z-index: 200;
+  padding: 6px; border: 1px solid var(--cafe); border-radius: var(--radius-md);
+  background: var(--papier); color: var(--cafe);
+}
+.nav-user-menu.is-open { display: block; }
+.nav-user-item {
+  display: block; padding: 9px 12px; border-radius: 10px;
+  font: 400 11px/1.3 var(--mono); letter-spacing: .06em; text-transform: uppercase;
+  color: var(--cafe); text-decoration: none;
+}
+.nav-user-item:hover { background: var(--papier-2); }
+.nav-user-item.danger { color: var(--piment); }
+
+/* Mobile : « le menu devient une rangée de pilules qui défile ».
+   Ligne 1 : logo + Rejoindre / avatar. Ligne 2 : les pilules, au doigt. */
+@media (max-width: 767px) {
+  .nav-inner { flex-wrap: wrap; gap: 10px 8px; padding: 10px 16px; }
+  .nav-logo { margin-right: auto; }
+  .nav-logo__mark { width: 112px; height: 16px; }
+  .nav-side { order: 2; }
+  .nav-tabs { order: 3; flex: 0 0 100%; margin-inline: -16px; padding-inline: 16px; }
+  .nav-side .nav-btn--ghost, .nav-side .nav-tab--side { display: none; }
+}
+
+
+/* ------------------------------------------------------------
+   8. BRIQUE 06 — NOM GÉANT + PIED DE PAGE
+   ------------------------------------------------------------ */
+.kit-footer { background: var(--cafe); color: var(--papier); margin-top: 64px; overflow: hidden; }
+.kit-footer__bar {
+  max-width: var(--container-max); margin: 0 auto; padding: 22px var(--container-px) 0;
+  display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px 32px;
+  font-family: var(--mono); font-size: 11px; letter-spacing: .08em; text-transform: uppercase;
+}
+.kit-footer__links { display: flex; flex-wrap: wrap; gap: 4px 0; list-style: none; margin: 0; padding: 0; }
+.kit-footer__links li + li::before { content: "·"; margin: 0 9px; opacity: .6; }
+.kit-footer a { color: inherit; text-decoration: none; }
+.kit-footer a:hover { color: var(--moutarde); }
+.kit-footer__legal { opacity: .72; padding-top: 6px; padding-bottom: 0; }
+
+/* Le logo BazaArt bord à bord. Volontairement coupé en bas (comme sur les maquettes) :
+   la hauteur visible vaut ~70 % de la hauteur du logo. */
+.giant-name { display: block; max-width: var(--container-max); margin: 26px auto 0; padding-inline: var(--container-px); }
+.giant-name__mark {
+  display: block; width: 100%;
+  aspect-ratio: 1120 / 108;          /* logo : 1120 × 152 → on n'en montre que le haut */
+  background: currentColor;
+  -webkit-mask: url('/images/logo-black.svg') center top / 100% auto no-repeat;
+          mask: url('/images/logo-black.svg') center top / 100% auto no-repeat;
+}
+.giant-name--full .giant-name__mark { aspect-ratio: 1120 / 152; }
+/* Pied de page : le logo est montré EN ENTIER (demande de Gaëlle ; le recadrage
+   visible sur certaines maquettes venait de la capture). La marge du bas le
+   décolle du bord de la page pour qu'on voie bien qu'il n'est pas coupé. */
+.giant-name--full { padding-bottom: 30px; }
+@media (max-width: 767px) { .kit-footer__bar { padding-inline: 16px; } .giant-name { padding-inline: 16px; } }
+
+
+/* ------------------------------------------------------------
+   9. BLOCS RÉCURRENTS
+   ------------------------------------------------------------ */
+/* Bloc Brun « pour toi » : matching, « Sur BazaArt », « Voir les opportunités liées ». */
+.for-you {
+  position: relative; display: block; padding: 18px 20px; border-radius: var(--radius-md);
+  background: var(--brun); color: var(--papier); text-decoration: none;
+}
+.for-you__label  { font-family: var(--mono); font-size: 10px; letter-spacing: .1em; text-transform: uppercase; color: var(--moutarde); }
+.for-you__figure { font-family: var(--display); font-weight: 800; font-size: 56px; line-height: .9; letter-spacing: -.04em; margin: 8px 0 6px; }
+.for-you__text   { font-size: 14px; line-height: 1.3; margin: 0; }
+.for-you .sticker { position: absolute; top: -8px; right: -6px; --sticker-size: 48px; }
+
+/* Citation entre deux filets : capitales + un mot en italique. */
+.kit-quote {
+  margin: 32px 0; padding: 22px 0;
+  border-top: 1.5px solid var(--cafe); border-bottom: 1.5px solid var(--cafe);
+  font-family: var(--display); font-weight: 800; text-transform: uppercase;
+  font-size: clamp(24px, 2.6vw, 36px); line-height: 1; letter-spacing: -.03em;
+}
+.kit-quote em { font-family: var(--serif); font-style: italic; font-weight: 400; text-transform: none; }
+
+/* Fiche en mono (fiche artiste, infos pratiques) : une ligne, un filet. */
+.kit-sheet { list-style: none; margin: 0; padding: 0; border-top: 1.5px solid var(--cafe); font-family: var(--mono); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; }
+.kit-sheet > li, .kit-sheet > div { padding: 9px 0; border-bottom: 1px solid var(--line-soft); }
+
+/* Lettrine en serif italique (première lettre d'un article). */
+.kit-dropcap::first-letter {
+  float: left; font-family: var(--serif); font-style: italic; font-weight: 400;
+  font-size: 3.4em; line-height: .8; padding: .08em .12em 0 0;
+}
+
+/* Titre de section : capitales + italique, et les filtres en pilules à droite. */
+.kit-section-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px 24px; flex-wrap: wrap; margin: 0 0 14px; }
+.kit-section-head .kit-label { padding-bottom: 6px; }
+
+
+/* ------------------------------------------------------------
+   10. HARMONISATION DES PAGES EXISTANTES
+   ------------------------------------------------------------
+   Les pages écrites avant le kit ont leurs propres classes. Plutôt que de les
+   réécrire une à une, on aligne ici les éléments HTML de base sur le kit. */
+
+/* Champs de formulaire : coins arrondis, filet Café, focus Piment. */
+input[type="text"], input[type="email"], input[type="password"], input[type="search"],
+input[type="url"], input[type="tel"], input[type="number"], input[type="date"],
+input[type="datetime-local"], input[type="time"], select, textarea {
+  font-family: var(--body);
+  border-radius: var(--radius-sm);
+}
+input:focus, select:focus, textarea:focus { outline-color: var(--piment); }
+
+/* Tout bouton ou lien-bouton hérité : en pilule, étiquette mono. */
+.btn, button.btn, a.btn, input[type="submit"] {
+  border-radius: 999px;
+  font-family: var(--mono);
+  font-weight: 700;
+  font-size: 12px;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  box-shadow: none;
+}
+.btn-primary { background: var(--cafe); color: var(--papier); border: 1px solid var(--cafe); }
+.btn-primary:hover { background: var(--piment); border-color: var(--piment); opacity: 1; }
+.btn-outline { background: transparent; color: var(--cafe); border: 1px solid var(--cafe); }
+.btn-outline:hover { background: var(--cafe); color: var(--papier); opacity: 1; }
+
+/* Messages flash : aplats du kit (plus de vert/rouge/bleu « Bootstrap »). */
+.flash { border-radius: var(--radius-md); border: 1px solid var(--cafe); font-size: 15px; padding: 12px 18px; }
+.flash--success { background: var(--sauge);    border-color: var(--sauge);    color: var(--marine); }
+.flash--error   { background: var(--piment);   border-color: var(--piment);   color: var(--papier); }
+.flash--info    { background: var(--lavande);  border-color: var(--lavande);  color: var(--prune); }
+
+/* Compléments navigation. */
+.nav.is-scrolled { border-bottom: 1px solid var(--nav-ink); }   /* filet posé au défilement (script de base.html.twig) */
+.nav-tab--mobile { display: none; }
+@media (max-width: 767px) { .nav-tab--mobile { display: inline-flex; } }
+
+/* Composants hérités de base.html.twig (anciennes pages). */
+.btn { display: inline-flex; align-items: center; justify-content: center; padding: 0 20px; height: 42px; cursor: pointer; text-decoration: none; border: 1px solid transparent; transition: background .12s ease, color .12s ease; }
+.btn-full { width: 100%; }
+.card { background: var(--papier); border: 1px solid var(--cafe); border-radius: var(--radius-md); }
+.form-group { margin-bottom: 18px; }
+.form-label { display: block; margin-bottom: 6px; font-family: var(--mono); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-mute); }
+.form-input { width: 100%; height: 44px; padding: 0 14px; background: var(--color-input-bg); border: 1px solid var(--cafe); border-radius: var(--radius-sm); font-family: var(--body); font-size: 16px; color: var(--cafe); outline: none; }
+.form-input:focus { border-color: var(--piment); box-shadow: inset 0 0 0 1px var(--piment); }
+.form-input::placeholder { color: var(--ink-faint); }
+.badge { display: inline-flex; align-items: center; padding: 3px 10px; border-radius: 999px; border: 1px solid currentColor; font-family: var(--mono); font-size: 10px; letter-spacing: .06em; text-transform: uppercase; }
+.badge-red    { background: var(--piment);   border-color: var(--piment);   color: var(--papier); }
+.badge-green  { background: var(--vert-bwa); border-color: var(--vert-bwa); color: var(--papier); }
+.badge-orange { background: var(--moutarde); border-color: var(--moutarde); color: var(--cafe); }
+.divider { display: flex; align-items: center; gap: 12px; font-family: var(--mono); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-mute); }
+.divider::before, .divider::after { content: ''; flex: 1; height: 1px; background: var(--cafe); }
+
+/* Bannière cookies (markup dans base.html.twig, styles en ligne historiques) :
+   on aligne seulement la forme sur le kit — boutons en pilules, bandeau arrondi. */
+#cookie-banner button { border-radius: 999px !important; }

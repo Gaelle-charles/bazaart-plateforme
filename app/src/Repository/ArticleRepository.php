@@ -6,6 +6,7 @@ namespace App\Repository;
 
 use App\Entity\Article;
 use App\Entity\User;
+use App\Enum\ArticleRubrique;
 use App\Enum\ArticleStatus;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\Persistence\ManagerRegistry;
@@ -26,16 +27,47 @@ class ArticleRepository extends ServiceEntityRepository
      *
      * @return Article[]
      */
-    public function findPublished(): array
-    {
-        return $this->createQueryBuilder('a')
+    public function findPublished(
+        ?ArticleRubrique $rubrique = null,
+        ?int $disciplineId = null,
+        ?int $artistId = null,
+        ?\DateTimeImmutable $month = null,
+    ): array {
+        $qb = $this->createQueryBuilder('a')
             ->leftJoin('a.author', 'u')->addSelect('u')
             ->leftJoin('u.artistProfile', 'ap')->addSelect('ap')
+            // Discipline et artiste présenté : chargés avec l'article pour
+            // éviter une requête par ligne dans la liste (problème N+1).
+            ->leftJoin('a.discipline', 'd')->addSelect('d')
+            ->leftJoin('a.featuredArtist', 'fa')->addSelect('fa')
             ->where('a.status = :status')
             ->setParameter('status', ArticleStatus::Published)
-            ->orderBy('a.publishedAt', 'DESC')
-            ->getQuery()
-            ->getResult();
+            ->orderBy('a.publishedAt', 'DESC');
+
+        // Page rubrique : on ne garde que les articles de cette rubrique.
+        // Sans rubrique (index général), tous les articles publiés sortent,
+        // y compris ceux qui n'ont pas de rubrique.
+        if ($rubrique !== null) {
+            $qb->andWhere('a.rubrique = :rubrique')
+               ->setParameter('rubrique', $rubrique);
+        }
+        if ($disciplineId !== null) {
+            $qb->andWhere('d.id = :disciplineId')->setParameter('disciplineId', $disciplineId);
+        }
+        if ($artistId !== null) {
+            $qb->andWhere('fa.id = :artistId')->setParameter('artistId', $artistId);
+        }
+        // Filtre par date = un mois de publication : du 1er du mois (inclus)
+        // au 1er du mois suivant (exclu). Une comparaison de bornes utilise
+        // l'index et évite les fonctions de date propres à PostgreSQL.
+        if ($month !== null) {
+            $start = $month->modify('first day of this month')->setTime(0, 0);
+            $qb->andWhere('a.publishedAt >= :monthStart AND a.publishedAt < :monthEnd')
+               ->setParameter('monthStart', $start)
+               ->setParameter('monthEnd', $start->modify('+1 month'));
+        }
+
+        return $qb->getQuery()->getResult();
     }
 
     /**

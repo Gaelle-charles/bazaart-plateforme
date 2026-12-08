@@ -12,86 +12,37 @@
  # le webhook Stripe (checkout.session.completed). Il peut y avoir un délai de
  # quelques secondes. On l'indique subtilement à l'utilisateur.
  #
- # Design : page centrée, max-width 640px, paddingTop 80px, thème Street.
+ # Design : kit du site — une tuile Brun (couleur de « Mon espace », comme
+ # l'en-tête de la page Tarifs) centrée, avec une pastille Moutarde « OK ».
  #}
 
 {% block page_title %}Abonnement activé{% endblock %}
-
-{#
-    ── H1 unique : topbar comme titre principal ───────────────────────────────
-    Cette page n'a pas de hero photo ni de <h1> dans son contenu.
-    On surcharge topbar_element pour que la topbar soit un <h1> (WCAG 1.3.1 / SEO).
-#}
-{% block topbar_element %}<h1 class="topbar__title">Abonnement activé</h1>{% endblock %}
 
 {% block stylesheets %}
     {{ parent() }}
     <style>
     /*
-     * Préfixe CSS : .ss- (subscription-success)
-     * Page centrée de confirmation — sobre, lisible, rassurante.
+     * Préfixe CSS : .ss- — page de confirmation, kit du site.
+     * Une seule TUILE centrée (640 px max) : étiquette mono, titre en capitales
+     * avec un mot en italique, pastille à texte inclinée, puis les actions en pilules.
+     * Les quatre pages de retour de paiement (formation / abonnement, réussi /
+     * annulé) partagent volontairement cette même structure.
      */
-
-    /* ── Conteneur centré ─────────────────────────────────────────────────── */
-    .ss-container {
-        max-width: 640px;
-        margin: 0 auto;
-        padding-top: 80px;
-        padding-bottom: 80px;
-        text-align: center;
-    }
-
-    /*
-     * Grand symbole de validation.
-     * Arquivo Black 120px en couleur lime : visible immédiatement,
-     * cohérent avec le vert "succès" du design system.
-     */
-    .ss-check {
-        font-family: var(--display, 'Archivo Black', sans-serif);
-        font-size: 120px;
-        line-height: 1;
-        color: var(--accent, #FFCB10);
-        display: block;
-        margin-bottom: 24px;
-    }
-
-    /* ── Titre principal ──────────────────────────────────────────────────── */
-    .ss-title {
-        font-family: var(--display, 'Archivo Black', sans-serif);
-        font-size: 48px;
-        line-height: 0.92;
-        text-transform: uppercase;
-        color: var(--ink);
-        margin: 0 0 24px 0;
-    }
-
-    /* ── Texte de confirmation ────────────────────────────────────────────── */
-    .ss-text {
-        font-size: 16px;
-        line-height: 1.6;
-        color: var(--ink);
-        margin-bottom: 8px;
-    }
-
-    /* Note secondaire sur le délai webhook (plus petite, atténuée) */
-    .ss-note {
-        font-family: var(--mono, 'JetBrains Mono', monospace);
-        font-size: 11px;
-        color: var(--ink-mute, #555);
-        margin-bottom: 40px;
-    }
-
-    /* ── Groupe de boutons CTA ────────────────────────────────────────────── */
-    /*
-     * Les deux boutons sont alignés côte à côte (flex).
-     * Sur mobile, ils passent en colonne.
-     */
-    .ss-actions {
-        display: flex;
-        gap: 16px;
-        justify-content: center;
-        flex-wrap: wrap;
-    }
+    .ss-container { max-width: 640px; margin: 0 auto; padding: 40px 0 56px; }
+    .ss-tile { min-height: 0; padding: 26px 28px 28px; gap: 16px; overflow: visible; }
+    /* La pastille dépasse du coin haut-droit de la tuile, comme un sticker collé. */
+    .ss-tile .sticker { top: -18px; right: 18px; bottom: auto; --sticker-size: 76px; }
+    /* hyphens:manual : pas de césure automatique au milieu d'un mot du titre. */
+    .ss-title { margin: 26px 0 4px; font-size: clamp(36px, 6vw, 60px); hyphens: manual; -webkit-hyphens: manual; }
+    .ss-tile .tile__label { padding-right: 90px; }   /* place de la pastille */
+    .ss-text { font-size: 17px; line-height: 1.45; margin: 0; max-width: 44ch; }
+    .ss-note { margin: 0; max-width: 60ch; opacity: .85; }
+    .ss-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+    /* Sur la tuile colorée, les pilules prennent l'ENCRE de l'espace (Papier) :
+       pleine = fond Papier, contour = filet Papier. Survol : Moutarde. */
+    .ss-tile .pill--solid { background: var(--space-ink); border-color: var(--space-ink); color: var(--space-bg); }
+    .ss-tile a.pill:hover { background: var(--moutarde); border-color: var(--moutarde); color: var(--cafe); }
+    @media (max-width: 767px) { .ss-container { padding: 28px 0 40px; } .ss-tile { padding: 22px 20px 24px; } }
     </style>
 {% endblock %}
 
@@ -99,40 +50,40 @@
 
 <div class="ss-container">
 
-    {# Grand symbole check en couleur lime — retour visuel immédiat positif #}
-    <span class="ss-check" aria-hidden="true">&#10003;</span>
+    {# data-space="espace" : la tuile prend le Brun et l'encre Papier. #}
+    <section class="tile ss-tile" data-space="espace">
 
-    {# Titre de confirmation — uppercase style affiche #}
-    <h2 class="ss-title">ABONNEMENT ACTIVE.</h2>
+        <p class="tile__label"><span>Abonnement · Paiement</span></p>
 
-    {# Message de bienvenue #}
-    <p class="ss-text">
-        Bienvenue dans la communaute Bazaart. Ton acces est actif immediatement.
-    </p>
+        {# Pastille décorative (le titre porte l'information) → aria-hidden. #}
+        <span class="sticker sticker--moutarde" aria-hidden="true">OK&nbsp;✓</span>
 
-    {#
-     # Note technique sur la latence du webhook Stripe.
-     # On informe l'utilisateur sans l'inquiéter : le délai est de quelques secondes,
-     # pas de plusieurs minutes.
-     #}
-    <p class="ss-note">
-        Si ton abonnement n'apparait pas encore dans ton espace membre, patiente quelques secondes et rafraichis la page.
-    </p>
+        {# <h1> : titre principal de la page (l'ancienne barre de titre a été retirée). #}
+        <h1 class="kit-title ss-title">Abonnement <em>activé</em></h1>
 
-    {# Deux CTA principaux pour guider l'utilisateur vers les fonctionnalités phares #}
-    <div class="ss-actions">
+        {# Message de bienvenue #}
+        <p class="ss-text">
+            Bienvenue dans la communauté BazaArt. Ton accès est actif immédiatement.
+        </p>
 
-        {# CTA principal : accès direct au forum communautaire #}
-        <a href="{{ path('app_forum_index') }}" class="btn btn-primary">
-            Rejoindre le forum
-        </a>
+        {#
+         # Note technique sur la latence du webhook Stripe.
+         # On informe l'utilisateur sans l'inquiéter : le délai est de quelques secondes,
+         # pas de plusieurs minutes.
+         #}
+        <p class="kit-label ss-note">
+            Si ton abonnement n'apparaît pas encore dans ton espace membre, patiente quelques secondes et rafraîchis la page.
+        </p>
 
-        {# CTA secondaire : explorer la ressourcerie #}
-        <a href="{{ path('app_resource_index') }}" class="btn btn-ghost">
-            Explorer les opportunites
-        </a>
+        {# Deux actions pour guider vers les fonctionnalités phares #}
+        <div class="ss-actions">
+            {# Action principale (pilule pleine) : le forum communautaire #}
+            <a href="{{ path('app_forum_index') }}" class="pill pill--lg pill--solid pill--bold">Rejoindre le forum</a>
+            {# Action secondaire (pilule en contour) : les opportunités #}
+            <a href="{{ path('app_resource_index') }}" class="pill pill--lg">Explorer les opportunités</a>
+        </div>
 
-    </div>
+    </section>
 
 </div>
 

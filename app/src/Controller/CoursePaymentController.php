@@ -170,7 +170,11 @@ class CoursePaymentController extends AbstractController
      * (checkout.session.completed) — un court délai est possible avant que l'accès
      * soit effectif. On le signale dans le template.
      */
-    #[Route('/formations/paiement-succes', name: 'app_course_payment_success', methods: ['GET'])]
+    // priority: 1 — sans cela, la route /formations/{slug} (CourseController::show)
+    // attrape cette adresse en premier et cherche une formation dont le slug
+    // serait « paiement-succes » : le retour de Stripe tombait sur une page 404.
+    // Une priorité plus haute fait tester CETTE route avant les autres.
+    #[Route('/formations/paiement-succes', name: 'app_course_payment_success', methods: ['GET'], priority: 1)]
     #[IsGranted('ROLE_USER')]
     public function paymentSuccess(Request $request): Response
     {
@@ -205,7 +209,11 @@ class CoursePaymentController extends AbstractController
      * Aucun CoursePayment ni CourseEnrollment n'est créé.
      * On récupère la formation depuis ?session_id pour afficher son titre.
      */
-    #[Route('/formations/paiement-annule', name: 'app_course_payment_cancel', methods: ['GET'])]
+    // priority: 1 — sans cela, la route /formations/{slug} (CourseController::show)
+    // attrape cette adresse en premier et cherche une formation dont le slug
+    // serait « paiement-annule » : le retour de Stripe tombait sur une page 404.
+    // Une priorité plus haute fait tester CETTE route avant les autres.
+    #[Route('/formations/paiement-annule', name: 'app_course_payment_cancel', methods: ['GET'], priority: 1)]
     #[IsGranted('ROLE_USER')]
     public function paymentCancel(Request $request): Response
     {

@@ -11,7 +11,7 @@
  #   - users    : App\Entity\User[]   — liste des utilisateurs pour le sélecteur d'hôte
  #   - statuses : App\Enum\LiveStatus[] — tous les cas de l'enum pour le sélecteur de statut
  #
- # Thème Street : border-radius 0, tokens CSS, préfixe .adm-lf- (admin live form)
+ # Kit du site : tokens CSS, préfixe .adm-lf- (admin live form)
  #}
 
 {% set isEdit = live is not null %}
@@ -28,137 +28,69 @@
 {% block stylesheets %}
 {{ parent() }}
 <style>
-/* ── Styles du formulaire admin live — préfixe .adm-lf- ───────────────────── */
+/* ── Formulaire d'un live — kit du site ──────────────────────────────────────
+   Deux colonnes : les champs principaux et le panneau « Paramètres ». Chacune
+   est une TUILE EN CONTOUR (.ak-panel de base_admin : filet Café, coins 22 px,
+   aucune ombre). Champs arrondis sur fond Papier, actions en pilules. */
 
-/* Fil d'Ariane */
-.adm-lf-breadcrumb {
-    font-family: var(--mono);
-    font-size: 11px;
-    color: var(--ink-mute);
-    margin-bottom: 24px;
-}
+/* Fil d'Ariane : étiquette mono discrète. */
+.adm-lf-breadcrumb { margin-bottom: 14px; font: 400 11px/1.3 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-mute); }
 .adm-lf-breadcrumb a { color: var(--ink-mute); text-decoration: none; }
-.adm-lf-breadcrumb a:hover { color: var(--ink); }
+.adm-lf-breadcrumb a:hover { color: var(--cafe); text-decoration: underline; }
 .adm-lf-breadcrumb span { margin: 0 6px; }
 
-/* Layout du formulaire — deux colonnes sur écran large */
-.adm-lf-layout {
-    display: grid;
-    grid-template-columns: 1fr;
-    gap: 24px;
-}
+/* Une colonne sur mobile, deux à partir de 900 px. */
+.adm-lf-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
 @media (min-width: 900px) {
-    .adm-lf-layout {
-        grid-template-columns: 2fr 1fr;
-        align-items: start;
-    }
+    .adm-lf-layout { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); align-items: start; }
 }
 
-/* Groupes de champs */
-.adm-lf-group {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    margin-bottom: 18px;
-}
+.adm-lf-group { display: flex; flex-direction: column; gap: 6px; margin-bottom: 18px; }
+.adm-lf-label { font: 400 11px/1.3 var(--mono); letter-spacing: .08em; text-transform: uppercase; }
+.adm-lf-label--required::after { content: ' *'; color: var(--piment); }
+.adm-lf-hint { font-size: 13px; line-height: 1.4; color: var(--ink-mute); }
 
-/* Label */
-.adm-lf-label {
-    font-family: var(--mono);
-    font-size: 10px;
-    font-weight: 700;
-    letter-spacing: .1em;
-    text-transform: uppercase;
-    color: var(--ink);
-}
-.adm-lf-label--required::after {
-    content: ' *';
-    color: var(--accent-2);
-}
-
-/* Hint / aide contextuelle sous le label */
-.adm-lf-hint {
-    font-family: var(--body);
-    font-size: 11px;
-    color: var(--ink-mute);
-    margin-top: 2px;
-}
-
-/* Champs de saisie */
-.adm-lf-input,
-.adm-lf-select,
-.adm-lf-textarea {
+/* Champs : coins de 10 px, fond Papier (pas de blanc pur), filet Piment au focus. */
+.adm-lf-input, .adm-lf-select, .adm-lf-textarea {
     width: 100%;
-    padding: 10px 12px;
-    border: 1px solid var(--ink);
-    background: #fff;
-    color: var(--ink);
+    min-height: 42px;
+    padding: 9px 14px;
+    border: 1px solid var(--cafe);
+    border-radius: var(--radius-sm);
+    background: var(--papier);
+    color: var(--cafe);
     font-family: var(--body);
-    font-size: 13px;
-    border-radius: 0; /* Street — pas d'arrondi */
-    box-sizing: border-box;
-    transition: border-color .12s ease;
-}
-.adm-lf-input:focus,
-.adm-lf-select:focus,
-.adm-lf-textarea:focus {
+    font-size: 15px;
+    line-height: 1.4;
     outline: none;
-    border-color: var(--accent);
-    box-shadow: 0 0 0 2px rgba(255, 203, 16,.25);
+    box-sizing: border-box;
 }
-.adm-lf-textarea {
-    resize: vertical;
-    min-height: 120px;
-}
+.adm-lf-input:focus, .adm-lf-select:focus, .adm-lf-textarea:focus { border-color: var(--piment); box-shadow: inset 0 0 0 1px var(--piment); }
+.adm-lf-textarea { resize: vertical; min-height: 130px; line-height: 1.55; }
 
-/* Panneau latéral (statut, hôte, image) */
-.adm-lf-panel {
-    background: var(--bg-alt);
-    border: 1px solid rgba(13,13,13,.14);
-    padding: 20px;
-}
-.adm-lf-panel__title {
-    font-family: var(--mono);
-    font-size: 10px;
-    font-weight: 700;
-    letter-spacing: .1em;
-    text-transform: uppercase;
-    color: var(--ink-mute);
-    margin-bottom: 16px;
-    padding-bottom: 8px;
-    border-bottom: 1px solid rgba(13,13,13,.12);
-}
+/* Titre du panneau latéral : étiquette mono + filet Café (cf. .ak-panel__title). */
+.adm-lf-panel__title { margin-bottom: 16px; padding-bottom: 10px; border-bottom: 1.5px solid var(--cafe); font: 400 11px/1.3 var(--mono); letter-spacing: .08em; text-transform: uppercase; }
 
-/* Boutons du bas de formulaire */
-.adm-lf-actions {
-    display: flex;
-    gap: 12px;
+/* Actions : pilules, séparées des champs par un filet Café. */
+.adm-lf-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding-top: 16px; border-top: 1.5px solid var(--cafe); }
+.adm-lf-submit, .adm-lf-cancel {
+    display: inline-flex;
     align-items: center;
-    padding-top: 16px;
-    border-top: 1px solid rgba(13,13,13,.1);
-    flex-wrap: wrap;
-}
-.adm-lf-submit {
-    font-family: var(--body);
-    font-size: 14px;
-    font-weight: 600;
-    padding: 12px 28px;
-    background: var(--ink);
-    color: var(--bg);
-    border: 1px solid var(--ink);
-    cursor: pointer;
-    transition: background .12s ease, color .12s ease;
-    border-radius: 0;
-}
-.adm-lf-submit:hover { background: var(--accent); color: var(--ink); border-color: var(--accent); }
-
-.adm-lf-cancel {
-    font-family: var(--body);
-    font-size: 13px;
-    color: var(--ink-mute);
+    padding: 11px 18px;
+    border: 1px solid var(--cafe);
+    border-radius: var(--radius-full);
+    font: 400 12px/1.2 var(--mono);
+    letter-spacing: .06em;
+    text-transform: uppercase;
     text-decoration: none;
+    cursor: pointer;
+    transition: background var(--transition-fast), color var(--transition-fast), border-color var(--transition-fast);
 }
-.adm-lf-cancel:hover { color: var(--ink); text-decoration: underline; }
+.adm-lf-submit { background: var(--cafe); color: var(--papier); font-weight: 700; }
+.adm-lf-submit:hover { background: var(--piment); border-color: var(--piment); }
+.adm-lf-cancel { background: transparent; color: var(--cafe); }
+.adm-lf-cancel:hover { background: var(--cafe); color: var(--papier); }
+
 </style>
 {% endblock %}
 
@@ -182,8 +114,8 @@
 
     <div class="adm-lf-layout">
 
-        {# ── Colonne principale : champs principaux ─────────────────────────── #}
-        <div>
+        {# ── Colonne principale : champs principaux (tuile en contour) ──────── #}
+        <div class="ak-panel">
 
             {# Titre #}
             <div class="adm-lf-group">
@@ -280,7 +212,7 @@
 
         {# ── Panneau latéral : publication, hôte, image ─────────────────────── #}
         <div>
-            <div class="adm-lf-panel">
+            <div class="ak-panel adm-lf-panel">
                 <div class="adm-lf-panel__title">Paramètres</div>
 
                 {#
@@ -348,9 +280,9 @@
                     pour informer l'admin avant d'annuler ou modifier.
                 #}
                 {% if isEdit %}
-                    <div style="padding-top: 12px; border-top: 1px solid rgba(13,13,13,.1);">
+                    <div style="padding-top: 12px; border-top: 1px solid var(--line-soft);">
                         <div class="adm-lf-hint" style="margin-bottom: 4px;">Inscrits actuels :</div>
-                        <div style="font-family: var(--display); font-size: 24px; color: var(--ink);">
+                        <div style="font-family: var(--display); font-weight: 800; font-size: 34px; line-height: 1; letter-spacing: -.03em;">
                             {{ live.attendees|length }}
                         </div>
                         {% if live.attendees|length > 0 %}

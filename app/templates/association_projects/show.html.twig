@@ -200,7 +200,7 @@
         {# ── Bloc mis en valeur ──────────────────────────────────────────── #}
         {% if project.partnerContribution %}
             <section class="ap-contribution" aria-labelledby="ap-contribution-title">
-                <h2 class="ap-contribution__title" id="ap-contribution-title">Ce qu'un partenaire peut apporter</h2>
+                <h2 class="ap-contribution__title" id="ap-contribution-title">Ce qu'un partenaire peut <em>apporter</em></h2>
                 <p class="ap-contribution__text">{{ project.partnerContribution|nl2br }}</p>
             </section>
         {% endif %}

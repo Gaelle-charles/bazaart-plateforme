@@ -6,372 +6,84 @@
 {% block stylesheets %}
 {{ parent() }}
 {#
-    Styles spécifiques à la page de création d'un nouveau thread.
-    Convention de nommage : préfixe ".fn-" (forum-new).
+    forum/new_thread.html.twig — Créer un nouveau sujet
+    Convention de nommage : préfixe « .fn- » (forum-new).
 
     Ce formulaire est un formulaire HTML natif (sans Symfony Form Component) :
     le controller vérifie le token CSRF manuellement avec isCsrfTokenValid().
     Les erreurs de validation (titre trop court, contenu vide…) sont
     transmises via les messages flash 'error'.
 
-    Thème Street : bords francs, inputs 1px ink, focus accent lime.
+    Design (kit du site) : en-tête en tuile Lavande / encre Prune (l'espace
+    Forum), champs à coins 10 px et filet Café, action principale en pilule pleine.
 #}
 <style>
+    /* Colonne étroite et centrée : plus confortable pour saisir un long texte. */
+    .fn-container { max-width: 760px; margin: 0 auto; }
 
-    /* ══════════════════════════════════════════════════════════════
-       FIL D'ARIANE
-    ══════════════════════════════════════════════════════════════ */
+    /* ── EN-TÊTE : tuile de l'espace Forum (couleurs lues sur <body data-space>) ── */
+    .fn-page-head { min-height: 0; padding: 22px 26px 24px; margin-bottom: 24px; gap: 14px; }
+    .fn-breadcrumb { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-family: var(--mono); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; }
+    .fn-breadcrumb a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+    .fn-breadcrumb a:hover { text-decoration: none; }
+    .fn-page-title { font-family: var(--display); font-weight: 800; text-transform: uppercase; font-size: clamp(38px, 6.4vw, 76px); line-height: .88; letter-spacing: -.045em; margin: 18px 0 0; }
+    .fn-page-title em { font-family: var(--serif); font-style: italic; font-weight: 400; text-transform: none; letter-spacing: -.03em; }
+    .fn-page-context { display: flex; align-items: center; gap: 8px; font-family: var(--mono); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; }
 
-    .fn-breadcrumb {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        font-family: var(--mono);
-        font-size: 11px;
-        letter-spacing: .06em;
-        text-transform: uppercase;
-        color: var(--ink-mute);
-        margin-bottom: 24px;
-        flex-wrap: wrap;
-    }
-    .fn-breadcrumb a {
-        color: var(--ink-mute);
-        text-decoration: none;
-        transition: color var(--transition-fast);
-    }
-    .fn-breadcrumb a:hover { color: var(--ink); }
-    .fn-breadcrumb a:focus-visible {
-        outline: 2px solid var(--accent);
-        outline-offset: 2px;
-    }
-    .fn-breadcrumb__sep { color: var(--line-soft); font-size: 14px; }
-    .fn-breadcrumb__current { color: var(--ink); font-weight: 700; }
+    /* ── FORMULAIRE ───────────────────────────────────────────────────────── */
+    .fn-form-card__body { padding: 4px 0 8px; }
+    .fn-field { margin-bottom: 24px; }
 
-    /* ══════════════════════════════════════════════════════════════
-       CONTAINER CENTRÉ (MAX 760PX)
-       Le formulaire de création n'a pas besoin de toute la largeur.
-       max-width: 760px est cohérent avec la lisibilité des longs textes.
-    ══════════════════════════════════════════════════════════════ */
+    /* Étiquette de champ : mono capitales (comme toutes les étiquettes du kit). */
+    .fn-label { display: block; margin-bottom: 4px; font-family: var(--mono); font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--cafe); }
+    .fn-label__required { color: var(--piment); margin-left: 2px; }
+    .fn-label__optional { font-weight: 400; font-size: 10px; text-transform: none; color: var(--ink-mute); margin-left: 4px; }
+    .fn-hint { margin-bottom: 8px; font-size: 14px; color: var(--ink-mute); }
 
-    .fn-container {
-        max-width: 760px;
-        /* Pas de margin auto — l'app-content a déjà son padding */
-    }
-
-    /* ══════════════════════════════════════════════════════════════
-       EN-TÊTE DE PAGE
-       Lien retour + titre en Archivo Black.
-    ══════════════════════════════════════════════════════════════ */
-
-    .fn-page-head {
-        margin-bottom: 28px;
-    }
-
-    /* Lien "← Retour" en mono — discret mais accessible */
-    .fn-back-link {
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
-        font-family: var(--mono);
-        font-size: 11px;
-        letter-spacing: .1em;
-        text-transform: uppercase;
-        color: var(--ink-mute);
-        text-decoration: none;
-        margin-bottom: 14px;
-        transition: color var(--transition-fast);
-    }
-    .fn-back-link:hover { color: var(--ink); }
-    .fn-back-link:focus-visible {
-        outline: 2px solid var(--accent);
-        outline-offset: 2px;
-    }
-
-    /* Titre de la page en Archivo Black */
-    .fn-page-title {
-        font-family: var(--display);
-        font-size: clamp(36px, 6vw, 56px);
-        text-transform: uppercase;
-        line-height: .95;
-        color: var(--ink);
-        margin: 0 0 8px;
-    }
-
-    /* Contexte de la catégorie cible en mono */
-    .fn-page-context {
-        font-family: var(--mono);
-        font-size: 11px;
-        letter-spacing: .08em;
-        text-transform: uppercase;
-        color: var(--ink-mute);
-        display: flex;
-        align-items: center;
-        gap: 8px;
-    }
-    .fn-page-context strong {
-        color: var(--ink);
-    }
-
-    /* ══════════════════════════════════════════════════════════════
-       FORMULAIRE
-       Encadré bordure ink, bords francs.
-    ══════════════════════════════════════════════════════════════ */
-
-    .fn-form-card {
-        border: 1px solid var(--ink);
-        background: var(--bg);
-    }
-
-    .fn-form-card__body {
-        padding: 28px 28px 20px;
-    }
-
-    /* ── Groupe de champ ──────────────────────────────────────────
-       Chaque groupe = label + (hint?) + input/textarea + (compteur?)
-    ─────────────────────────────────────────────────────────────── */
-
-    .fn-field {
-        margin-bottom: 24px;
-    }
-    .fn-field:last-child {
-        margin-bottom: 0;
-    }
-
-    /* Label en mono uppercase — convention Street pour les formulaires */
-    .fn-label {
-        display: block;
-        font-family: var(--body);
-        font-size: var(--label-font-size);
-        font-weight: var(--label-font-weight);
-        letter-spacing: var(--label-letter-spacing);
-        text-transform: uppercase;
-        color: var(--label-color);
-        margin-bottom: 4px;
-    }
-    /* Astérisque obligatoire — en orange pour visibilité */
-    .fn-label__required {
-        color: var(--accent-2);
-        margin-left: 2px;
-    }
-    /* Mention "(optionnel)" — discrète, en gris mono */
-    .fn-label__optional {
-        font-family: var(--mono);
-        font-size: 10px;
-        font-weight: 400;
-        letter-spacing: .04em;
-        text-transform: none;
-        color: var(--ink-mute);
-        margin-left: 4px;
-    }
-
-    /* Champ d'upload de fichier — bords francs cohérents avec les autres inputs.
-       On stylise le bouton natif via ::file-selector-button (pseudo-élément standard). */
-    .fn-file {
-        display: block;
-        width: 100%;
-        font-family: var(--mono);
-        font-size: 12px;
-        color: var(--ink);
-        background: var(--input-bg);
-        border: var(--input-border);
-        padding: 8px;
-        box-sizing: border-box;
-        cursor: pointer;
-    }
-    .fn-file::file-selector-button {
-        font-family: var(--body);
-        font-size: 11px;
-        font-weight: 700;
-        letter-spacing: .06em;
-        text-transform: uppercase;
-        color: var(--ink);
-        background: var(--accent);
-        border: 1px solid var(--ink);
-        padding: 6px 12px;
-        margin-right: 12px;
-        cursor: pointer;
-        border-radius: 0;
-        transition: background var(--transition-fast), color var(--transition-fast);
-    }
-    .fn-file::file-selector-button:hover {
-        background: var(--ink);
-        color: var(--accent);
-    }
-    .fn-file:focus-visible {
-        outline: 2px solid var(--accent);
-        outline-offset: 2px;
-    }
-
-    /* Texte d'aide sous le label */
-    .fn-hint {
-        font-family: var(--mono);
-        font-size: 10px;
-        color: var(--ink-mute);
-        letter-spacing: .04em;
-        margin-bottom: 8px;
-        text-transform: uppercase;
-    }
-
-    /* Input texte — bords francs, fond crème, focus accent lime */
-    .fn-input {
-        display: block;
-        width: 100%;
-        padding: var(--input-padding);
-        border: var(--input-border);          /* 1px solid var(--line) */
-        border-radius: var(--input-radius);   /* 0 */
-        font-family: var(--body);
-        font-size: var(--input-font-size);
-        color: var(--ink);
-        background: var(--input-bg);
-        box-sizing: border-box;
-        transition: border var(--transition-fast);
-    }
-    .fn-input:focus {
-        outline: none;
-        border: var(--input-border-focus);    /* 2px solid var(--accent) */
-    }
-    /* Placeholder discret */
-    .fn-input::placeholder {
-        color: var(--ink-mute);
-        font-style: italic;
-    }
-
-    /* Textarea — hérite de fn-input + hauteur min */
-    .fn-textarea {
-        min-height: 220px;
-        resize: vertical;
-        line-height: 1.6;
-    }
-
-    /* Select de catégorie (si présent dans le formulaire) */
+    .fn-input { display: block; width: 100%; box-sizing: border-box; padding: 12px 14px; border: 1px solid var(--cafe); border-radius: var(--radius-sm); background: var(--color-input-bg); color: var(--cafe); font-family: var(--body); font-size: 16px; }
+    .fn-input::placeholder { color: var(--ink-faint); }
+    .fn-textarea { min-height: 220px; resize: vertical; line-height: 1.55; }
+    /* Select : on remplace la flèche native par un chevron Café (SVG en ligne). */
     .fn-select {
-        appearance: none;
-        -webkit-appearance: none;
-        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%230D0D0D' stroke-width='2'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
-        background-repeat: no-repeat;
-        background-position: right 12px center;
-        padding-right: 36px;
-        cursor: pointer;
+        appearance: none; -webkit-appearance: none; cursor: pointer; padding-right: 36px;
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%232D1D20' stroke-width='2'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+        background-repeat: no-repeat; background-position: right 14px center;
     }
+    /* Champ fichier : le bouton natif est stylé via ::file-selector-button. */
+    .fn-file { display: block; width: 100%; box-sizing: border-box; padding: 8px; border: 1px solid var(--cafe); border-radius: var(--radius-sm); background: var(--color-input-bg); color: var(--cafe); font-family: var(--mono); font-size: 12px; cursor: pointer; }
+    .fn-file::file-selector-button { margin-right: 12px; padding: 6px 12px; border: 1px solid var(--cafe); border-radius: 999px; background: transparent; color: var(--cafe); font-family: var(--mono); font-size: 11px; letter-spacing: .06em; text-transform: uppercase; cursor: pointer; }
 
-    /* Compteur de caractères pour le titre */
-    .fn-char-counter {
-        font-family: var(--mono);
-        font-size: 10px;
-        color: var(--ink-mute);
-        letter-spacing: .04em;
-        text-align: right;
-        margin-top: 4px;
-        transition: color var(--transition-fast);
-    }
-    /* Passe en orange-danger quand on approche de la limite */
-    .fn-char-counter--warn {
-        color: var(--accent-2);
-    }
+    /* Compteur de caractères du titre ; Piment à l'approche de la limite (JS). */
+    .fn-char-counter { margin-top: 4px; text-align: right; font-family: var(--mono); font-size: 10px; letter-spacing: .06em; color: var(--ink-mute); }
+    .fn-char-counter--warn { color: var(--piment); }
 
-    /* ══════════════════════════════════════════════════════════════
-       PIED DU FORMULAIRE
-       Bouton "Publier" pleine largeur + lien annuler.
-    ══════════════════════════════════════════════════════════════ */
-
-    .fn-form-card__footer {
-        padding: 20px 28px;
-        border-top: 1px solid var(--ink);
-        background: var(--bg-alt);
-        display: flex;
-        flex-direction: column;
-        gap: 12px;
-    }
-
-    /* Bouton "Publier" — plein accent lime, uppercase, pleine largeur */
-    .fn-btn-submit {
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        gap: 8px;
-        width: 100%;
-        padding: 14px 24px;
-        background: var(--btn-primary-bg);       /* var(--accent) = lime */
-        color: var(--btn-primary-color);         /* var(--ink) = noir */
-        border: none;
-        font-family: var(--body);
-        font-size: 14px;
-        font-weight: var(--btn-font-weight);
-        letter-spacing: var(--btn-letter-spacing);
-        text-transform: uppercase;
-        cursor: pointer;
-        border-radius: 0;
-        transition:
-            background var(--transition-fast),
-            color var(--transition-fast),
-            box-shadow var(--transition-fast);
-    }
-    .fn-btn-submit:hover {
-        background: var(--btn-primary-hover-bg);
-        color: var(--btn-primary-hover-color);
-        box-shadow: var(--shadow-offset-md);
-    }
-    .fn-btn-submit:focus-visible {
-        outline: 2px solid var(--ink);
-        outline-offset: 2px;
-    }
-
-    /* Lien d'annulation — discret, centré */
-    .fn-cancel {
-        font-family: var(--mono);
-        font-size: 11px;
-        letter-spacing: .08em;
-        text-transform: uppercase;
-        color: var(--ink-mute);
-        text-decoration: none;
-        text-align: center;
-        transition: color var(--transition-fast);
-    }
-    .fn-cancel:hover { color: var(--ink); }
-
-    /* ══════════════════════════════════════════════════════════════
-       RESPONSIVE
-    ══════════════════════════════════════════════════════════════ */
+    /* ── PIED : « Publier » en pilule pleine + « Annuler » en pilule contour ── */
+    .fn-form-card__footer { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding-top: 20px; border-top: 1.5px solid var(--cafe); }
 
     @media (max-width: 640px) {
-        .fn-form-card__body {
-            padding: 20px;
-        }
-        .fn-form-card__footer {
-            padding: 16px 20px;
-        }
-        .fn-page-title {
-            font-size: 36px;
-        }
+        .fn-page-head { padding: 18px; }
     }
 </style>
 {% endblock %}
 
 {% block content %}
 
-{# ── FIL D'ARIANE ─────────────────────────────────────────────────────────────
-   Forum → Catégorie → Nouveau sujet
-#}
-<nav class="fn-breadcrumb" aria-label="Fil d'ariane">
-    <a href="{{ path('app_forum_index') }}">Forum</a>
-    <span class="fn-breadcrumb__sep" aria-hidden="true">›</span>
-    <a href="{{ path('app_forum_category', { categorySlug: category.slug }) }}">{{ category.name }}</a>
-    <span class="fn-breadcrumb__sep" aria-hidden="true">›</span>
-    <span class="fn-breadcrumb__current" aria-current="page">Nouveau sujet</span>
-</nav>
-
-{# ── FORMULAIRE CENTRÉ (MAX 760PX) ────────────────────────────────────────────
+{# ── MISE EN PAGE CENTRÉE (MAX 760PX) ─────────────────────────────────────────
    La largeur réduite améliore la lisibilité pour la saisie de texte long.
 #}
 <div class="fn-container">
 
-    {# En-tête : lien retour + titre de la page #}
-    <div class="fn-page-head">
-        <a href="{{ path('app_forum_category', { categorySlug: category.slug }) }}"
-           class="fn-back-link">
-            ← Retour au forum
-        </a>
-        <h1 class="fn-page-title">Nouveau sujet</h1>
+    {# En-tête : tuile Lavande avec le fil d'Ariane, le titre (seul <h1> de la
+       page) et la catégorie visée. Le fil d'Ariane sert aussi de lien retour. #}
+    <header class="tile fn-page-head">
+        <nav class="fn-breadcrumb" aria-label="Fil d'ariane">
+            <a href="{{ path('app_forum_index') }}">Forum</a>
+            <span aria-hidden="true">›</span>
+            <a href="{{ path('app_forum_category', { categorySlug: category.slug }) }}">{{ category.name }}</a>
+            <span aria-hidden="true">›</span>
+            <span aria-current="page">Nouveau sujet</span>
+        </nav>
+        <h1 class="fn-page-title">Nouveau <em>sujet</em></h1>
         {# Contexte : icône + nom de la catégorie cible #}
         <div class="fn-page-context">
             dans
@@ -381,7 +93,7 @@
             {% endif %}
             <strong>{{ category.name }}</strong>
         </div>
-    </div>
+    </header>
 
     {# ── FORMULAIRE ─────────────────────────────────────────────────────────── #}
     <div class="fn-form-card">
@@ -511,14 +223,14 @@
             </div>{# fin fn-form-card__body #}
 
             {# ── Pied du formulaire ────────────────────────────────────────────
-               Bouton "Publier" pleine largeur + lien "Annuler".
+               Bouton « Publier » (pilule pleine) + lien « Annuler » (pilule contour).
             #}
             <div class="fn-form-card__footer">
-                <button type="submit" class="fn-btn-submit">
+                <button type="submit" class="pill pill--lg pill--solid pill--bold fn-btn-submit">
                     Publier le sujet →
                 </button>
                 <a href="{{ path('app_forum_category', { categorySlug: category.slug }) }}"
-                   class="fn-cancel">
+                   class="pill pill--lg fn-cancel">
                     Annuler
                 </a>
             </div>
@@ -551,7 +263,7 @@
 <script>
 /*
  * Compteur de caractères en temps réel pour le champ titre.
- * Passe en orange-danger (classe fn-char-counter--warn) quand on dépasse 220 caractères.
+ * Passe en Piment (classe fn-char-counter--warn) quand on dépasse 220 caractères.
  * L'attribut aria-live="polite" sur le compteur assure que les lecteurs d'écran
  * annoncent le changement de valeur sans interrompre la saisie.
  */

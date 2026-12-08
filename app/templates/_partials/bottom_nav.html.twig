@@ -11,8 +11,9 @@
  # Pattern "bottom tab bar" (iOS/Android) : visible UNIQUEMENT en mobile (< 768px).
  # Sur desktop, la navigation principale (top nav) suffit → la barre est masquée.
  #
- # Cohérence visuelle avec la barre basse du dashboard (.sd-side mobile) :
- #   fond --ink, 60px de haut, icône au-dessus d'un label court, indicateur actif doré.
+ # Même habillage que la barre latérale de « Mon espace » (base_dashboard.html.twig) :
+ #   fond Brun, encre Papier, étiquettes en mono capitales, onglet actif en pilule
+ #   pleine Papier, compteur en pastille Moutarde.
  #}
 {% set route = app.request.attributes.get('_route') %}
 
@@ -125,77 +126,88 @@
     le reste du code (styles inline déjà utilisés partout, CSP les autorise).
 #}
 <style>
-    /* Masquée par défaut (desktop) : la top nav suffit sur grand écran. */
+    /* Masquée par défaut (desktop) : le menu du haut ou la barre latérale suffisent. */
     .ubn { display: none; }
 
     @media (max-width: 767px) {
-        /* Barre fixe en bas de l'écran, façon bottom tab bar mobile. */
+        /* Barre flottante en bas de l'écran : une tuile Brun aux coins arrondis,
+           décollée des bords (comme la barre latérale sur ordinateur). Elle défile
+           au doigt si les 9 onglets ne tiennent pas dans la largeur. */
         .ubn {
             display: flex;
+            gap: 2px;
             position: fixed;
-            left: 0;
-            right: 0;
-            bottom: 0;
+            left: 8px;
+            right: 8px;
+            bottom: 8px;
             z-index: 900;
             height: 60px;
-            background: var(--ink, #0D0D0D);
-            border-top: 1px solid rgba(242, 239, 230, .2);
+            padding: 5px;
+            border-radius: var(--radius-lg);
+            background: var(--brun);
+            color: var(--papier);
             overflow-x: auto;
             overflow-y: hidden;
+            scrollbar-width: none;            /* pas de barre de défilement visible */
         }
-        /* Chaque onglet : icône au-dessus d'un label court. */
+        .ubn::-webkit-scrollbar { display: none; }
+
+        /* Chaque onglet : icône au-dessus d'une étiquette courte en mono capitales. */
         .ubn__link {
+            position: relative;
             flex: 1 0 auto;
-            min-width: 64px;
+            min-width: 60px;
             display: flex;
             flex-direction: column;
             align-items: center;
             justify-content: center;
             gap: 3px;
-            padding: 6px 8px;
-            color: var(--bg, #F2EFE6);
+            padding: 4px 8px;
+            border-radius: 17px;              /* rayon de la barre (22) moins son padding (5) */
+            color: var(--papier);
             text-decoration: none;
-            font-size: 9px;
-            letter-spacing: .03em;
+            font: 400 9px/1.1 var(--mono);
+            letter-spacing: .04em;
+            text-transform: uppercase;
             white-space: nowrap;
-            border-top: 2px solid transparent;
-            position: relative;
         }
         .ubn__icon {
-            width: 20px;
-            height: 20px;
+            width: 19px;
+            height: 19px;
             fill: none;
             stroke: currentColor;
             stroke-width: 1.6;
             stroke-linecap: round;
             stroke-linejoin: round;
         }
-        /* Onglet actif : texte + indicateur haut en jaune doré (charte). */
+        /* Onglet actif : pilule pleine Papier, texte Brun (comme .sd-link--active). */
         .ubn__link--active {
-            color: var(--accent, #FFCB10);
-            border-top-color: var(--accent, #FFCB10);
+            background: var(--papier);
+            color: var(--brun);
+            font-weight: 700;
         }
-        /* Badge de notifications non lues (orange charte). */
+        .ubn :focus-visible { outline-color: var(--moutarde); outline-offset: -2px; }
+
+        /* Compteur de notifications non lues : pastille Moutarde. */
         .ubn__badge {
             position: absolute;
-            top: 5px;
-            right: 14px;
+            top: 3px;
+            right: 10px;
             min-width: 15px;
             height: 15px;
-            padding: 0 3px;
+            padding: 0 4px;
             display: flex;
             align-items: center;
             justify-content: center;
-            background: var(--accent-2, #FF6B2C);
-            color: #fff;
-            font-size: 8px;
-            font-weight: 700;
-            border-radius: 8px;
-            line-height: 1;
+            border-radius: 999px;
+            background: var(--moutarde);
+            color: var(--cafe);
+            font: 700 8px/1 var(--mono);
         }
-        /* On réserve la hauteur de la barre en bas du contenu (anti-recouvrement). */
+        /* On réserve la hauteur de la barre (60 + 8 de marge + un peu d'air) en bas
+           de la page, pour qu'elle ne recouvre jamais la fin du contenu. */
         body {
-            padding-bottom: 60px;
+            padding-bottom: 76px;
         }
     }
 </style>

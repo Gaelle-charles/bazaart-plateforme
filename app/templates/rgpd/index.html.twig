@@ -32,33 +32,24 @@
 
 {% block content %}
 
-{# ── Bannière d'introduction ─────────────────────────────────────────────── #}
+{# ── Bandeau d'introduction ─────────────────────────────────────────────── #}
 {#
-    db-banner : bannière pleine largeur (même style que le reste du dashboard).
-    Marges négatives compensées par le padding .sd-content pour toucher les bords.
+    Tuile Brun (.tile du kit + data-space="espace") : elle pose le sujet de la
+    page avec la couleur de « Mon espace ». Les styles sont dans .rgpd-banner.
 #}
-<div class="db-banner" style="
-    background: var(--ink);
-    color: var(--bg);
-    padding: 24px 32px;
-    margin: -28px -32px 28px;
-    display: flex;
-    align-items: center;
-    gap: 16px;
-    border-bottom: 1px solid var(--ink);
-">
+<div class="tile rgpd-banner" data-space="espace">
     {# Icône bouclier — symbolise la confidentialité / protection des données #}
     <svg width="32" height="32" viewBox="0 0 24 24" fill="none"
-         stroke="var(--accent)" stroke-width="1.5"
+         stroke="currentColor" stroke-width="1.5"
          stroke-linecap="round" stroke-linejoin="round"
          aria-hidden="true">
         <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
     </svg>
     <div>
-        <p style="font-family: var(--display); font-size: 18px; letter-spacing: -.01em; margin-bottom: 4px;">
+        <p class="tile__title rgpd-banner__title">
             Vos données personnelles
         </p>
-        <p style="font-size: 13px; opacity: .7;">
+        <p class="rgpd-banner__text">
             Conformément au RGPD (UE 2016/679), vous pouvez accéder à vos données,
             les exporter ou demander la suppression de votre compte.
         </p>
@@ -66,12 +57,12 @@
 </div>
 
 {# ── Grille deux colonnes : export + suppression ─────────────────────────── #}
-<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 24px;">
+<div class="rgpd-grid">
 
     {# ════════════════════════════════════════════════════════════════════════
      # CARTE 1 : Export des données
      # ════════════════════════════════════════════════════════════════════════ #}
-    <div class="rgpd-card">
+    <div class="tile tile--outline rgpd-card">
 
         <div class="rgpd-card__icon">
             {# Icône téléchargement #}
@@ -99,8 +90,8 @@
         </p>
 
         <div class="rgpd-card__rights">
-            <span class="rgpd-badge">Art. 15 : Droit d'accès</span>
-            <span class="rgpd-badge">Art. 20 : Droit à la portabilité</span>
+            <span class="pill pill--static rgpd-badge">Art. 15 : Droit d'accès</span>
+            <span class="pill pill--static rgpd-badge">Art. 20 : Droit à la portabilité</span>
         </div>
 
         {#
@@ -109,7 +100,7 @@
             download="" indique au navigateur de télécharger plutôt qu'afficher.
         #}
         <a href="{{ path('app_rgpd_export') }}"
-           class="rgpd-btn rgpd-btn--primary"
+           class="pill pill--lg pill--solid pill--bold rgpd-btn rgpd-btn--primary"
            download>
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none"
                  stroke="currentColor" stroke-width="1.5"
@@ -127,9 +118,9 @@
     {# ════════════════════════════════════════════════════════════════════════
      # CARTE 2 : Demande de suppression
      # ════════════════════════════════════════════════════════════════════════ #}
-    <div class="rgpd-card rgpd-card--danger">
+    <div class="tile tile--outline rgpd-card rgpd-card--danger">
 
-        <div class="rgpd-card__icon" style="color: var(--accent-2, #FF6B2C);">
+        <div class="rgpd-card__icon">
             {# Icône corbeille — suppression #}
             <svg width="24" height="24" viewBox="0 0 24 24" fill="none"
                  stroke="currentColor" stroke-width="1.5"
@@ -162,7 +153,7 @@
         </ul>
 
         <div class="rgpd-card__rights">
-            <span class="rgpd-badge rgpd-badge--danger">Art. 17 : Droit à l'effacement</span>
+            <span class="pill pill--static rgpd-badge rgpd-badge--danger">Art. 17 : Droit à l'effacement</span>
         </div>
 
         {#
@@ -189,7 +180,7 @@
             #}
             <input type="hidden" name="_token" value="{{ csrf_token('rgpd_delete') }}">
 
-            <button type="submit" class="rgpd-btn rgpd-btn--danger">
+            <button type="submit" class="pill pill--lg pill--piment pill--bold rgpd-btn rgpd-btn--danger">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none"
                      stroke="currentColor" stroke-width="1.5"
                      stroke-linecap="round" stroke-linejoin="round"
@@ -211,16 +202,16 @@
 
     <h2 class="rgpd-info-title">Vos droits RGPD en résumé</h2>
 
-    <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px;">
+    <div class="rgpd-rights">
 
         <div class="rgpd-right-item">
-            <span class="rgpd-right-badge">Art. 15</span>
+            <span class="pill pill--static rgpd-right-badge">Art. 15</span>
             <h3 class="rgpd-right-title">Droit d'accès</h3>
             <p class="rgpd-right-desc">Obtenez une copie de toutes vos données personnelles que nous détenons.</p>
         </div>
 
         <div class="rgpd-right-item">
-            <span class="rgpd-right-badge">Art. 16</span>
+            <span class="pill pill--static rgpd-right-badge">Art. 16</span>
             <h3 class="rgpd-right-title">Droit de rectification</h3>
             <p class="rgpd-right-desc">
                 Modifiez vos informations depuis vos
@@ -229,28 +220,28 @@
         </div>
 
         <div class="rgpd-right-item">
-            <span class="rgpd-right-badge">Art. 17</span>
+            <span class="pill pill--static rgpd-right-badge">Art. 17</span>
             <h3 class="rgpd-right-title">Droit à l'effacement</h3>
             <p class="rgpd-right-desc">Demandez l'anonymisation de votre compte via le formulaire ci-dessus.</p>
         </div>
 
         <div class="rgpd-right-item">
-            <span class="rgpd-right-badge">Art. 20</span>
+            <span class="pill pill--static rgpd-right-badge">Art. 20</span>
             <h3 class="rgpd-right-title">Droit à la portabilité</h3>
             <p class="rgpd-right-desc">Téléchargez vos données dans un format structuré et lisible par machine (JSON).</p>
         </div>
 
         <div class="rgpd-right-item">
-            <span class="rgpd-right-badge">Art. 21</span>
+            <span class="pill pill--static rgpd-right-badge">Art. 21</span>
             <h3 class="rgpd-right-title">Droit d'opposition</h3>
             <p class="rgpd-right-desc">
                 Opposez-vous à certains traitements en nous écrivant à
-                <a href="mailto:contact@bazaart.fr">contact@bazaart.fr</a>.
+                <a href="mailto:bonjourbazaart@gmail.com">bonjourbazaart@gmail.com</a>.
             </p>
         </div>
 
         <div class="rgpd-right-item">
-            <span class="rgpd-right-badge">CNIL</span>
+            <span class="pill pill--static rgpd-right-badge">CNIL</span>
             <h3 class="rgpd-right-title">Réclamation</h3>
             <p class="rgpd-right-desc">
                 Si vos droits ne sont pas respectés, vous pouvez saisir la
@@ -262,7 +253,7 @@
 
     <p class="rgpd-contact-note">
         Pour toute demande relative à vos données :
-        <a href="mailto:contact@bazaart.fr">contact@bazaart.fr</a>
+        <a href="mailto:bonjourbazaart@gmail.com">bonjourbazaart@gmail.com</a>
         — Délai de réponse : 30 jours maximum (délai légal RGPD).
     </p>
 
@@ -274,207 +265,88 @@
 {{ parent() }}
 <style>
 /*
- * Styles de la page RGPD utilisateur.
+ * PAGE « MES DONNÉES » (RGPD) — kit du site
  * Toutes les classes sont préfixées ".rgpd-" pour éviter les conflits.
- * Thème Street : bordures 1px, pas de border-radius, tokens CSS V2.
+ * En haut, une tuile Brun (Mon espace) qui pose le sujet ; dessous, deux
+ * tuiles à contour (exporter / supprimer) ; puis le rappel des droits en
+ * petites fiches séparées par des filets. Ni ombre ni dégradé.
  */
 
-/* ── Cartes principales ─────────────────────────────────────────────────── */
-.rgpd-card {
-    background: var(--bg, #F2EFE6);
-    border: 1px solid var(--ink, #0D0D0D);
-    padding: 24px;
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
+/* ── Bandeau d'introduction : tuile Brun, pictogramme + texte ── */
+.rgpd-banner {
+    flex-direction: row;
+    align-items: flex-start;
+    gap: 18px;
+    min-height: 0;
+    padding: 24px 26px;
+    margin-bottom: 14px;
 }
+.rgpd-banner svg { flex-shrink: 0; color: var(--moutarde); margin-top: 4px; }
+.rgpd-banner__title { margin: 0 0 8px; }
+.rgpd-banner__text { margin: 0; max-width: 62ch; font-size: 16px; line-height: 1.45; }
 
-/* Variante "danger" — cartes de suppression avec bordure orange */
-.rgpd-card--danger {
-    border-color: var(--accent-2, #FF6B2C);
-    border-width: 2px;
-}
+/* ── Les deux actions, côte à côte ── */
+.rgpd-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
 
-.rgpd-card__icon {
-    color: var(--accent, #FFCB10);
-}
+.rgpd-card { gap: 12px; min-height: 0; }
+/* La suppression est une action grave : contour Piment, plus épais. */
+.rgpd-card--danger { border-color: var(--piment); border-width: 2px; }
+.rgpd-card__icon { color: var(--cafe); }
+.rgpd-card--danger .rgpd-card__icon { color: var(--piment); }
 
 .rgpd-card__title {
-    font-family: var(--display, 'Archivo Black', sans-serif);
-    font-size: 16px;
-    color: var(--ink, #0D0D0D);
-    letter-spacing: -.01em;
-}
-
-.rgpd-card__desc {
-    font-size: 13px;
-    line-height: 1.6;
-    color: var(--ink, #0D0D0D);
-}
-
-.rgpd-list {
-    padding-left: 18px;
     margin: 0;
-}
-
-.rgpd-list li {
-    font-size: 12px;
-    line-height: 1.6;
-    color: var(--ink, #0D0D0D);
-    margin-bottom: 4px;
-}
-
-/* ── Badges droits RGPD (dans les cartes) ──────────────────────────────── */
-.rgpd-card__rights {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-    margin-top: 4px;
-}
-
-.rgpd-badge {
-    font-family: var(--mono, 'JetBrains Mono', monospace);
-    font-size: 9px;
-    font-weight: 700;
-    letter-spacing: .06em;
+    font-family: var(--display);
+    font-weight: 800;
+    font-size: clamp(22px, 2.2vw, 30px);
+    line-height: 1;
+    letter-spacing: -.03em;
     text-transform: uppercase;
-    padding: 3px 8px;
-    background: rgba(13,13,13,.08);
-    color: var(--ink, #0D0D0D);
-    border: 1px solid rgba(13,13,13,.2);
+    hyphens: manual; -webkit-hyphens: manual;
 }
+.rgpd-card__desc { margin: 0; font-size: 16px; line-height: 1.5; }
+.rgpd-list { margin: 0; padding-left: 20px; }
+.rgpd-list li { font-size: 15px; line-height: 1.5; margin-bottom: 4px; }
 
-.rgpd-badge--danger {
-    background: rgba(255,107,44,.1);
-    color: var(--accent-2, #FF6B2C);
-    border-color: var(--accent-2, #FF6B2C);
-}
+/* Articles de loi cités : pilules non cliquables. */
+.rgpd-card__rights { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.rgpd-badge--danger { border-color: var(--piment); color: var(--piment); }
 
-/* ── Boutons d'action ─────────────────────────────────────────────────────── */
-.rgpd-btn {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    padding: 10px 16px;
-    font: 700 12px/1 var(--body, 'Space Grotesk', sans-serif);
-    letter-spacing: .04em;
-    text-transform: uppercase;
-    text-decoration: none;
-    border: 1px solid var(--ink, #0D0D0D);
-    cursor: pointer;
-    background: none;
-    transition: background .12s, color .12s;
-    margin-top: auto; /* pousse le bouton en bas de la carte */
-}
+/* Bouton d'action : pilule du kit, poussée en bas de la tuile pour que les
+   deux boutons soient alignés même si les textes n'ont pas la même longueur. */
+.rgpd-btn { margin-top: auto; align-self: flex-start; gap: 8px; }
+.rgpd-card form { margin-top: auto; }
 
-/* Bouton primaire — fond vert acide */
-.rgpd-btn--primary {
-    background: var(--accent, #FFCB10);
-    color: var(--ink, #0D0D0D);
-    border-color: var(--accent, #FFCB10);
-}
-
-.rgpd-btn--primary:hover {
-    background: var(--ink, #0D0D0D);
-    color: var(--accent, #FFCB10);
-    border-color: var(--ink, #0D0D0D);
-}
-
-/* Bouton danger — fond orange (suppression) */
-.rgpd-btn--danger {
-    background: var(--accent-2, #FF6B2C);
-    color: var(--bg, #F2EFE6);
-    border-color: var(--accent-2, #FF6B2C);
-}
-
-.rgpd-btn--danger:hover {
-    background: var(--ink, #0D0D0D);
-    border-color: var(--ink, #0D0D0D);
-}
-
-/* ── Section informative (droits RGPD) ──────────────────────────────────── */
-.rgpd-info-section {
-    margin-top: 40px;
-    padding-top: 32px;
-    border-top: 1px solid rgba(13,13,13,.15);
-}
-
+/* ── Rappel des droits ── */
+.rgpd-info-section { margin-top: 44px; }
 .rgpd-info-title {
-    font-family: var(--display, 'Archivo Black', sans-serif);
-    font-size: 16px;
-    color: var(--ink, #0D0D0D);
-    letter-spacing: -.01em;
-    margin-bottom: 20px;
-}
-
-.rgpd-right-item {
-    background: rgba(13,13,13,.04);
-    border: 1px solid rgba(13,13,13,.1);
-    padding: 16px;
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-}
-
-.rgpd-right-badge {
-    font-family: var(--mono, 'JetBrains Mono', monospace);
-    font-size: 9px;
-    font-weight: 700;
-    letter-spacing: .1em;
+    margin: 0 0 14px;
+    font-family: var(--display);
+    font-weight: 800;
+    font-size: clamp(26px, 3vw, 40px);
+    line-height: 1;
+    letter-spacing: -.03em;
     text-transform: uppercase;
-    color: var(--accent, #FFCB10);
-    background: var(--ink, #0D0D0D);
-    padding: 2px 6px;
-    align-self: flex-start;
 }
+.rgpd-rights { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 32px; }
+/* Chaque droit : un filet au-dessus, l'article en pilule, un titre, une phrase. */
+.rgpd-right-item { display: flex; flex-direction: column; gap: 8px; padding: 14px 0 22px; border-top: 1.5px solid var(--cafe); }
+.rgpd-right-badge { align-self: flex-start; background: var(--cafe); color: var(--papier); }
+.rgpd-right-title { margin: 0; font-family: var(--display); font-weight: 800; font-size: 18px; line-height: 1.1; letter-spacing: -.01em; text-transform: uppercase; }
+.rgpd-right-desc { margin: 0; font-size: 15px; line-height: 1.5; color: var(--ink-mute); }
 
-.rgpd-right-title {
-    font: 700 12px var(--body, 'Space Grotesk', sans-serif);
-    text-transform: uppercase;
-    letter-spacing: .04em;
-    color: var(--ink, #0D0D0D);
+.rgpd-info-section a { color: var(--cafe); text-decoration: underline; text-underline-offset: 3px; }
+.rgpd-info-section a:hover { color: var(--piment); }
+.rgpd-contact-note { margin: 8px 0 0; padding-top: 14px; border-top: 1.5px solid var(--cafe); font-size: 15px; color: var(--ink-mute); }
+
+/* ── Mobile : tout s'empile ── */
+@media (max-width: 899px) {
+    .rgpd-rights { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
-
-.rgpd-right-desc {
-    font-size: 12px;
-    line-height: 1.5;
-    color: var(--ink, #0D0D0D);
-    opacity: .75;
-}
-
-.rgpd-right-desc a,
-.rgpd-info-section a {
-    color: var(--ink, #0D0D0D);
-    text-decoration: underline;
-    text-decoration-color: var(--accent, #FFCB10);
-}
-
-.rgpd-contact-note {
-    margin-top: 20px;
-    font-size: 12px;
-    color: var(--ink, #0D0D0D);
-    opacity: .7;
-    font-style: italic;
-}
-
-.rgpd-contact-note a {
-    color: var(--ink, #0D0D0D);
-    text-decoration: underline;
-    opacity: 1;
-}
-
-/* ── Responsive ───────────────────────────────────────────────────────────── */
 @media (max-width: 767px) {
-    /* Grille deux colonnes → une colonne sur mobile */
-    div[style*="grid-template-columns: 1fr 1fr"] {
-        grid-template-columns: 1fr !important;
-    }
-    /* Grille 3 colonnes des droits → une colonne sur mobile */
-    div[style*="grid-template-columns: repeat(3, 1fr)"] {
-        grid-template-columns: 1fr !important;
-    }
-    /* Bannière : padding réduit */
-    .db-banner { padding: 16px !important; margin: -16px -16px 16px !important; }
+    .rgpd-grid, .rgpd-rights { grid-template-columns: minmax(0, 1fr); }
+    .rgpd-banner { padding: 20px; }
+    .rgpd-btn { align-self: stretch; justify-content: center; }
 }
 </style>
 {% endblock %}

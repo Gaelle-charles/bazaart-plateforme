@@ -4,80 +4,77 @@ declare(strict_types=1);
 
 namespace App\Controller;
 
+use App\Enum\ContactSubject;
+use App\Service\ContactService;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
-use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
-use Symfony\Component\Mailer\MailerInterface;
-use Symfony\Component\Mime\Email;
+use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
 
 /**
- * Gère l'envoi du formulaire de contact de la vitrine.
+ * Page de contact : un seul formulaire pour toutes les demandes.
  *
- * Le formulaire est soumis en AJAX (fetch) depuis vitrine.js.
- * La réponse est un JSON { success: true } ou { error: '...' }.
+ * Le sujet se choisit dans une liste déroulante (enum ContactSubject). La page
+ * Accompagnement renvoie ici avec ?sujet=accompagnement, ce qui présélectionne
+ * le sujet : c'est le même formulaire, pas un second à maintenir.
+ *
+ * Le contrôleur reste fin : la validation et l'envoi sont dans ContactService.
  */
 class ContactController extends AbstractController
 {
-    /**
-     * Route POST /contact
-     * Valide le token CSRF, puis envoie un email à l'équipe BazaArt.
-     */
-    #[Route('/contact', name: 'app_contact', methods: ['POST'])]
-    public function send(Request $request, MailerInterface $mailer): JsonResponse
+    public function __construct(private readonly ContactService $contactService)
     {
-        // ── 1. Vérification du token CSRF ──────────────────────────
-        // Le token est généré dans le template Twig avec {{ csrf_token('contact') }}
-        // Cela protège contre les attaques CSRF (formulaires soumis depuis d'autres sites)
-        $token = $request->request->get('_token');
-        if (!$this->isCsrfTokenValid('contact', $token)) {
-            return new JsonResponse(['error' => 'Token de sécurité invalide.'], 400);
+    }
+
+    /**
+     * GET  /contact : affiche le formulaire.
+     * POST /contact : valide, envoie, puis redirige (schéma « Post/Redirect/Get » :
+     * après un envoi réussi on redirige, pour qu'un rechargement de page ne
+     * renvoie pas le message une deuxième fois).
+     */
+    #[Route('/contact', name: 'app_contact', methods: ['GET', 'POST'])]
+    public function index(Request $request): Response
+    {
+        // Sujet présélectionné par l'URL (?sujet=accompagnement). tryFrom()
+        // renvoie null pour une valeur inconnue : la liste reste alors sur « Choisir ».
+        $data = [
+            'name'         => '',
+            'email'        => '',
+            'organization' => '',
+            'subject'      => ContactSubject::tryFrom((string) $request->query->get('sujet', '')),
+            'message'      => '',
+        ];
+        $errors = [];
+
+        if ($request->isMethod('POST')) {
+            // Jeton CSRF : prouve que le formulaire vient bien de notre page.
+            if (!$this->isCsrfTokenValid('contact', (string) $request->request->get('_token'))) {
+                $errors['_form'] = 'La page a expiré. Recharge-la et renvoie ton message.';
+            }
+
+            $result = $this->contactService->validate($request->request->all());
+            $data   = $result['data'];
+            $errors += $result['errors'];
+
+            // « Pot de miel » : un champ invisible pour un humain. Un robot qui
+            // remplit tous les champs se trahit ; on fait alors comme si tout
+            // s'était bien passé, sans rien envoyer.
+            $isBot = trim((string) $request->request->get('website', '')) !== '';
+
+            if ($errors === []) {
+                if ($isBot || $this->contactService->send($data)) {
+                    $this->addFlash('contact_success', 'Message envoyé. On te répond dès que possible.');
+
+                    return $this->redirectToRoute('app_contact');
+                }
+                $errors['_form'] = 'L\'envoi a échoué. Réessaie dans un instant, ou écris-nous directement par e-mail.';
+            }
         }
 
-        // ── 2. Récupération et nettoyage des champs ────────────────
-        $name    = trim($request->request->get('name', ''));
-        $email   = trim($request->request->get('email', ''));
-        $subject = trim($request->request->get('subject', ''));
-        $message = trim($request->request->get('message', ''));
-
-        // ── 3. Validation basique ──────────────────────────────────
-        if (empty($name) || empty($email) || empty($message)) {
-            return new JsonResponse(['error' => 'Veuillez remplir tous les champs obligatoires.'], 422);
-        }
-
-        if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
-            return new JsonResponse(['error' => 'Adresse email invalide.'], 422);
-        }
-
-        // ── 4. Envoi de l'email ────────────────────────────────────
-        $emailContent = sprintf(
-            "Nouveau message reçu depuis bazaart.fr\n\n".
-            "Nom     : %s\n".
-            "Email   : %s\n".
-            "Sujet   : %s\n\n".
-            "Message :\n%s",
-            $name,
-            $email,
-            $subject ?: '(non précisé)',
-            $message
-        );
-
-        $mail = (new Email())
-            ->from('noreply@bazaart.fr')          // Expéditeur (domaine de ton serveur)
-            ->to('bonjourbazaart@gmail.com')        // Destinataire : l'équipe BazaArt
-            ->replyTo($email)                        // Répondre directement à l'expéditeur
-            ->subject(sprintf('[BazaArt Contact] %s — %s', $name, $subject ?: 'Nouveau message'))
-            ->text($emailContent);
-
-        try {
-            $mailer->send($mail);
-        } catch (\Exception $e) {
-            // Si l'envoi échoue (mailer mal configuré), on retourne quand même
-            // un JSON d'erreur au lieu de laisser Symfony générer une page HTML
-            return new JsonResponse(['error' => 'Impossible d\'envoyer l\'email. Contactez-nous directement à bonjourbazaart@gmail.com'], 500);
-        }
-
-        // ── 5. Réponse succès ──────────────────────────────────────
-        return new JsonResponse(['success' => true]);
+        return $this->render('contact/index.html.twig', [
+            'data'     => $data,
+            'errors'   => $errors,
+            'subjects' => ContactSubject::cases(),
+        ], new Response(null, $errors === [] ? Response::HTTP_OK : Response::HTTP_UNPROCESSABLE_ENTITY));
     }
 }

@@ -3,7 +3,7 @@
 {#
  # admin/scraping_source_edit.html.twig — Modification d'une source de scraping
  #
- # Thème : Street (tokens CSS depuis design-tokens.css, border-radius: 0 partout)
+ # Thème : kit du site (tokens CSS depuis design-tokens.css, coins arrondis et pilules du kit)
  # Layout parent : base_admin.html.twig
  #
  # Variables disponibles (AdminScrapingSourceController::edit()) :
@@ -28,296 +28,120 @@
 {% block stylesheets %}
 {{ parent() }}
 <style>
+    /* ── Formulaire d'édition admin — kit du site ────────────────────────────
+       Deux colonnes : le formulaire (tuile en contour) et une fiche en lecture
+       seule (deuxième tuile en contour). Même dessin que .tile--outline /
+       .ak-panel : filet Café 1 px, coins 22 px, PAS d'en-tête sombre ni d'ombre.
+       Le titre de chaque tuile est une étiquette mono soulignée d'un filet.
+       (Mêmes règles dans resource_edit.html.twig : garder les deux en phase.) */
 
-    /* ── Fond de page ───────────────────────────────────────────────────────── */
-    .app-content {
-        background: var(--bg);
-        font-family: var(--body);
-    }
-
-    /* ── Lien retour — style mono compact (repris de scraped_opportunity_edit) ─ */
+    /* Fil de retour : étiquette mono discrète. */
     .adm-back {
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
-        font-family: var(--mono);
-        font-size: 11px;
-        letter-spacing: .06em;
+        display: inline-block;
+        margin-bottom: 14px;
+        font: 400 11px/1.3 var(--mono);
+        letter-spacing: .08em;
+        text-transform: uppercase;
         color: var(--ink-mute);
         text-decoration: none;
-        margin-bottom: 20px;
-        transition: color var(--transition-fast);
     }
-    .adm-back:hover { color: var(--ink); }
+    .adm-back:hover { color: var(--cafe); text-decoration: underline; }
 
-    /* ── En-tête de page ────────────────────────────────────────────────────── */
-    .adm-edit-header {
-        margin-bottom: 28px;
-    }
-    .adm-edit-title {
-        font-family: var(--display);
-        font-size: 22px;
-        text-transform: uppercase;
-        letter-spacing: -.01em;
-        color: var(--ink);
-        margin-bottom: 6px;
-    }
-    .adm-edit-subtitle {
-        font-family: var(--mono);
-        font-size: 11px;
-        color: var(--ink-mute);
-        letter-spacing: .04em;
-    }
+    /* Titre de l'écran : .kit-title (capitales + un mot en italique), taille admin. */
+    .adm-edit-header { margin-bottom: 20px; }
+    .adm-edit-title { font-size: clamp(26px, 3vw, 42px); }
+    .adm-edit-subtitle { margin: 8px 0 0; font: 400 11px/1.4 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-mute); }
 
-    /* ── Grille : formulaire à gauche, métadonnées à droite ─────────────────── */
-    .adm-edit-grid {
-        display: grid;
-        grid-template-columns: 1fr 280px;
-        gap: 24px;
-        align-items: start;
-    }
-    @media (max-width: 800px) {
-        .adm-edit-grid { grid-template-columns: 1fr; }
-    }
+    .adm-edit-grid { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 14px; align-items: start; }
 
-    /* ── Bloc formulaire ────────────────────────────────────────────────────── */
-    .adm-form {
-        border: 1px solid var(--ink);
-        background: var(--bg);
-    }
-    .adm-form-header {
-        padding: 12px 18px;
-        background: var(--ink);
-        font-family: var(--mono);
-        font-size: 10px;
-        font-weight: 700;
-        letter-spacing: .12em;
-        text-transform: uppercase;
-        /* Accent vert acide — repris de scraped_opportunity_edit */
-        color: var(--accent);
-    }
-    .adm-form-body {
-        padding: 22px 18px;
-    }
-
-    /* ── Champs individuels ─────────────────────────────────────────────────── */
-    .adm-field {
+    /* Les deux tuiles en contour */
+    .adm-form, .adm-meta-bloc { border: 1px solid var(--cafe); border-radius: var(--radius-lg); padding: 20px 22px; }
+    .adm-form-header, .adm-meta-header {
         margin-bottom: 18px;
-    }
-    .adm-field:last-child { margin-bottom: 0; }
-
-    .adm-label {
-        display: block;
-        font-family: var(--mono);
-        font-size: 10px;
-        font-weight: 700;
-        letter-spacing: .10em;
+        padding-bottom: 10px;
+        border-bottom: 1.5px solid var(--cafe);
+        font: 400 11px/1.3 var(--mono);
+        letter-spacing: .08em;
         text-transform: uppercase;
-        color: var(--ink);
-        margin-bottom: 6px;
-    }
-    /* Astérisque rouge sur les champs obligatoires */
-    .adm-label--required::after {
-        content: ' *';
-        color: var(--accent-2);
     }
 
-    /* Inputs, selects — pas d'arrondi (thème Street) */
-    .adm-input,
-    .adm-select {
+    /* Champs : étiquette mono au-dessus, champ à coins de 10 px sur fond Papier
+       (pas de blanc pur), filet Piment au focus (règle du kit). */
+    .adm-field { margin-bottom: 18px; }
+    .adm-field:last-child { margin-bottom: 0; }
+    .adm-label { display: block; margin-bottom: 6px; font: 400 11px/1.3 var(--mono); letter-spacing: .08em; text-transform: uppercase; }
+    .adm-label--required::after { content: ' *'; color: var(--piment); }
+    .adm-input, .adm-textarea, .adm-select {
         width: 100%;
-        padding: 9px 12px;
+        min-height: 42px;
+        padding: 9px 14px;
+        border: 1px solid var(--cafe);
+        border-radius: var(--radius-sm);
+        background: var(--papier);
+        color: var(--cafe);
         font-family: var(--body);
-        font-size: 13px;
-        color: var(--ink);
-        background: var(--bg-alt);
-        border: 1px solid var(--ink);
-        border-radius: 0;
+        font-size: 15px;
+        line-height: 1.4;
         outline: none;
-        transition: border-color var(--transition-fast), background var(--transition-fast);
         box-sizing: border-box;
     }
-    .adm-input:focus,
-    .adm-select:focus {
-        border-color: var(--accent);
-        background: #fff;
-    }
+    .adm-input:focus, .adm-textarea:focus, .adm-select:focus { border-color: var(--piment); box-shadow: inset 0 0 0 1px var(--piment); }
+    .adm-textarea { min-height: 180px; resize: vertical; line-height: 1.55; }
+    .adm-field-hint { margin-top: 6px; font-size: 13px; line-height: 1.4; color: var(--ink-mute); }
 
-    /* Note d'aide sous un champ */
-    .adm-field-hint {
-        font-family: var(--mono);
-        font-size: 10px;
-        color: var(--ink-mute);
-        letter-spacing: .04em;
-        margin-top: 5px;
-        line-height: 1.5;
-    }
-
-    /* ── Grille deux colonnes dans le formulaire (discipline + zone) ────────── */
-    .adm-fields-row {
-        display: grid;
-        grid-template-columns: 1fr 1fr;
-        gap: 16px;
-        margin-bottom: 18px;
-    }
-    @media (max-width: 600px) {
-        .adm-fields-row { grid-template-columns: 1fr; }
-    }
-
-    /* ── Cases à cocher style Street ────────────────────────────────────────── */
-    .adm-checkbox-row {
-        display: flex;
-        align-items: center;
-        gap: 10px;
-        margin-bottom: 16px;
-    }
-    /* Checkbox native — on garde le look natif mais dans la cohérence du thème */
-    .adm-checkbox {
-        width: 16px;
-        height: 16px;
-        accent-color: var(--accent);
-        cursor: pointer;
-        flex-shrink: 0;
-    }
-    .adm-checkbox-label {
-        font-family: var(--mono);
-        font-size: 11px;
-        font-weight: 700;
-        letter-spacing: .06em;
-        text-transform: uppercase;
-        color: var(--ink);
-        cursor: pointer;
-    }
-    .adm-checkbox-desc {
-        font-family: var(--mono);
-        font-size: 10px;
-        color: var(--ink-mute);
-        letter-spacing: .03em;
-        margin-top: 3px;
-    }
-
-    /* ── Séparateur de section ───────────────────────────────────────────────── */
-    .adm-section-sep {
-        border: none;
-        border-top: 1px solid var(--line-soft);
-        margin: 22px 0 20px;
-    }
-
-    /* ── Barre d'actions (bas du formulaire) ────────────────────────────────── */
-    .adm-form-actions {
-        display: flex;
-        align-items: center;
-        gap: 10px;
-        padding: 16px 18px;
-        border-top: 1px solid var(--ink);
-        background: var(--bg-alt);
-    }
-    /* Bouton "Enregistrer" — fond vert acide (accent) */
-    .adm-btn-save {
-        height: 36px;
-        padding: 0 22px;
-        background: var(--accent);
-        color: var(--ink);
-        border: 1px solid var(--ink);
-        font-family: var(--mono);
-        font-size: 11px;
-        font-weight: 700;
-        letter-spacing: .08em;
-        text-transform: uppercase;
-        cursor: pointer;
-        transition: box-shadow var(--transition-fast);
-    }
-    .adm-btn-save:hover { box-shadow: var(--shadow-offset-sm); }
-    /* Lien "Annuler" — discret */
-    .adm-btn-cancel {
-        height: 36px;
-        padding: 0 18px;
+    /* Actions : pilules, séparées du formulaire par un filet Café. */
+    .adm-form-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 22px; padding-top: 16px; border-top: 1.5px solid var(--cafe); }
+    .adm-btn-save, .adm-btn-cancel {
         display: inline-flex;
         align-items: center;
-        background: var(--bg);
-        color: var(--ink-mute);
-        border: 1px solid var(--ink);
-        font-family: var(--mono);
-        font-size: 11px;
-        font-weight: 700;
-        letter-spacing: .08em;
+        padding: 11px 18px;
+        border: 1px solid var(--cafe);
+        border-radius: var(--radius-full);
+        font: 400 12px/1.2 var(--mono);
+        letter-spacing: .06em;
         text-transform: uppercase;
         text-decoration: none;
         cursor: pointer;
-        transition: color var(--transition-fast), box-shadow var(--transition-fast);
+        transition: background var(--transition-fast), color var(--transition-fast), border-color var(--transition-fast);
     }
-    .adm-btn-cancel:hover { color: var(--ink); box-shadow: var(--shadow-offset-sm); }
+    /* Enregistrer : pilule pleine Café (action principale), Piment au survol comme .pill--solid. */
+    .adm-btn-save { background: var(--cafe); color: var(--papier); font-weight: 700; }
+    .adm-btn-save:hover { background: var(--piment); border-color: var(--piment); }
+    .adm-btn-cancel { background: transparent; color: var(--cafe); }
+    .adm-btn-cancel:hover { background: var(--cafe); color: var(--papier); }
 
-    /* ── Bloc métadonnées (lecture seule, colonne droite) ───────────────────── */
-    .adm-meta-bloc {
-        border: 1px solid var(--ink);
-        background: var(--bg);
-    }
-    .adm-meta-header {
-        padding: 12px 18px;
-        background: var(--ink);
-        font-family: var(--mono);
-        font-size: 10px;
-        font-weight: 700;
-        letter-spacing: .12em;
-        text-transform: uppercase;
-        color: var(--accent);
-    }
-    .adm-meta-body {
-        padding: 16px 18px;
-    }
-    .adm-meta-row {
-        margin-bottom: 14px;
-    }
-    .adm-meta-row:last-child { margin-bottom: 0; }
-    .adm-meta-label {
-        font-family: var(--mono);
-        font-size: 9px;
-        font-weight: 700;
-        letter-spacing: .12em;
-        text-transform: uppercase;
-        color: var(--ink-mute);
-        margin-bottom: 3px;
-    }
-    .adm-meta-value {
-        font-size: 13px;
-        color: var(--ink);
-        font-weight: 500;
-    }
+    /* Fiche en lecture seule : une ligne = une étiquette mono + sa valeur, un filet fin entre deux. */
+    .adm-meta-row { padding: 10px 0; border-bottom: 1px solid var(--line-soft); }
+    .adm-meta-row:first-child { padding-top: 0; }
+    .adm-meta-row:last-child { padding-bottom: 0; border-bottom: 0; }
+    .adm-meta-label { margin-bottom: 3px; font: 400 10px/1.3 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-mute); }
+    .adm-meta-value { font-size: 14px; font-weight: 500; overflow-wrap: anywhere; }
 
-    /* ── Chip de type (lecture seule dans la sidebar) ───────────────────────── */
-    .ss-chip {
-        display: inline-block;
-        padding: 2px 8px;
-        font-family: var(--mono);
-        font-size: 9px;
-        font-weight: 700;
-        letter-spacing: .08em;
-        text-transform: uppercase;
-        border: 1px solid var(--ink);
-        border-radius: 0;
-        white-space: nowrap;
-    }
-    .ss-chip--rss      { background: var(--accent);   color: var(--ink); }
-    .ss-chip--html_llm { background: var(--accent-2); color: var(--ink); }
-    .ss-chip--html_css { background: var(--bg-alt);   color: var(--ink); }
+    /* Deux champs côte à côte */
+    .adm-fields-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 18px; }
+    @media (max-width: 600px) { .adm-fields-row { grid-template-columns: 1fr; } }
 
-    /* ── Badge de statut dernier run (lecture seule dans la sidebar) ────────── */
-    .ss-status {
-        display: inline-block;
-        padding: 2px 8px;
-        font-family: var(--mono);
-        font-size: 9px;
-        font-weight: 700;
-        letter-spacing: .06em;
-        text-transform: uppercase;
-        border: 1px solid;
-        border-radius: 0;
-        white-space: nowrap;
-    }
-    .ss-status--never_run { background: var(--bg-alt); color: var(--ink-mute); border-color: var(--line-soft); }
-    .ss-status--success   { background: rgba(255, 203, 16,.2); color: #2a6e00; border-color: var(--accent); }
-    .ss-status--error     { background: rgba(246, 43, 28,.15); color: #c4400c; border-color: var(--accent-2); }
+    /* Cases à cocher : libellé mono + explication dessous. */
+    .adm-checkbox-row { display: flex; align-items: flex-start; gap: 10px; margin-bottom: 16px; }
+    .adm-checkbox { width: 16px; height: 16px; margin-top: 1px; accent-color: var(--cafe); cursor: pointer; flex-shrink: 0; }
+    .adm-checkbox-label { font: 700 11px/1.3 var(--mono); letter-spacing: .06em; text-transform: uppercase; cursor: pointer; }
+    .adm-checkbox-desc { margin-top: 3px; font-size: 13px; line-height: 1.4; color: var(--ink-mute); }
+    .adm-section-sep { border: 0; border-top: 1.5px solid var(--cafe); margin: 22px 0 20px; }
+
+    /* Commandes et slugs cités dans les aides : pastille Papier soutenu. */
+    .adm-form code, .adm-meta-bloc code { padding: 1px 6px; border-radius: 6px; background: var(--papier-2); font: 400 11px/1.5 var(--mono); overflow-wrap: anywhere; }
+
+    /* Type et statut de la source : mêmes couleurs que dans la liste des sources
+       (RSS = Moutarde, HTML → LLM = Lavande ; Sauge = succès, Piment = erreur). */
+    .ss-chip, .ss-status { display: inline-flex; padding: 3px 9px; border: 1px solid var(--cafe); border-radius: var(--radius-full); font: 700 10px/1.3 var(--mono); letter-spacing: .06em; text-transform: uppercase; }
+    .ss-chip--rss      { background: var(--moutarde); border-color: var(--moutarde); color: var(--cafe); }
+    .ss-chip--html_llm { background: var(--lavande);  border-color: var(--lavande);  color: var(--prune); }
+    .ss-status--success   { background: var(--sauge);  border-color: var(--sauge);  color: var(--marine); }
+    .ss-status--error     { background: var(--piment); border-color: var(--piment); color: var(--papier); }
+    .ss-status--never_run { border-color: var(--ink-mute); color: var(--ink-mute); }
+
+    /* Sous 900 px : la fiche passe sous le formulaire. */
+    @media (max-width: 900px) { .adm-edit-grid { grid-template-columns: minmax(0, 1fr); } }
 
 </style>
 {% endblock %}
@@ -331,7 +155,8 @@
 
 {# ── En-tête de la page ───────────────────────────────────────────────────── #}
 <div class="adm-edit-header">
-    <h2 class="adm-edit-title">Modifier la source</h2>
+    {# Titre du kit : capitales grasses + UN mot en italique (<em>). #}
+    <h2 class="kit-title adm-edit-title">Modifier la <em>source</em></h2>
     {# Sous-titre : affiche l'ID et l'URL courante pour s'y retrouver facilement #}
     <p class="adm-edit-subtitle">
         #{{ source.id }}
@@ -408,7 +233,7 @@
                            placeholder="https://exemple.org/rss.xml">
                     <p class="adm-field-hint">
                         Optionnel. URL du flux RSS ou Atom, distincte de l'URL de la page ci-dessus.<br>
-                        Renseignée manuellement ou suggérée par <code style="background: var(--bg-alt); border: 1px solid var(--line-soft); padding: 1px 4px; font-size: 10px;">app:detect-feeds</code> (à venir).
+                        Renseignée manuellement ou suggérée par <code>app:detect-feeds</code> (à venir).
                     </p>
                 </div>
 
@@ -431,7 +256,7 @@
                     <p class="adm-field-hint">
                         Seuls RSS et HTML → LLM sont éditables ici.
                         Pour HTML → CSS (sélecteurs CSS), utilisez
-                        <code style="background: var(--ink); color: var(--accent); padding: 1px 4px; font-size: 10px;">app:seed-scraping-sources</code>.
+                        <code>app:seed-scraping-sources</code>.
                     </p>
                 </div>
 
@@ -484,7 +309,7 @@
                         Laisser vide pour utiliser GenericScraper (conseillé pour RSS et HTML_LLM simples).<br>
                         Slugs connus (classes PHP déployées) :
                         {% if known_slugs is not empty %}
-                            <code style="background: var(--bg-alt); border: 1px solid var(--line-soft); padding: 1px 4px;">{{ known_slugs|join(', ')|e }}</code>
+                            <code>{{ known_slugs|join(', ')|e }}</code>
                         {% else %}
                             <em>aucun slug custom enregistré</em>
                         {% endif %}
@@ -594,9 +419,9 @@
                                 font-weight: 700;
                                 letter-spacing: .06em;
                                 text-transform: uppercase;
-                                border: 1px solid var(--accent-2);
-                                color: var(--accent-2);
-                                vertical-align: middle;
+                                border: 1px solid var(--cafe);
+                                color: var(--cafe);
+                                vertical-align: middle; border-radius: 999px;
                             ">préparatoire</span>
                         </label>
                         <div class="adm-checkbox-desc">
@@ -715,7 +540,7 @@
                         {#
                            Seuil d'alerte : 5 échecs → désactivation automatique (WS3).
                            On colore le badge selon le niveau de risque :
-                             0-2  : vert acide (normal)
+                             0-2  : Moutarde (normal)
                              3-4  : orange d'avertissement
                              ≥5   : rouge (seuil critique atteint)
                         #}
@@ -728,19 +553,16 @@
                             font-weight: 700;
                             letter-spacing: .06em;
                             border: 1px solid;
-                            border-radius: 0;
-                            {% if failures >= 5 %}
-                                background: rgba(220,53,69,.15);
-                                color: #a71d2a;
-                                border-color: var(--danger, #dc3545);
-                            {% elseif failures >= 3 %}
-                                background: rgba(246, 43, 28,.15);
-                                color: #c4400c;
-                                border-color: var(--accent-2);
+                            border-radius: 999px;
+                            {# Aplats du kit (pas de teinte translucide) : Piment dès 3 échecs, Moutarde en dessous. #}
+                            {% if failures >= 3 %}
+                                background: var(--piment);
+                                color: var(--papier);
+                                border-color: var(--piment);
                             {% else %}
-                                background: rgba(255, 203, 16,.15);
-                                color: #2a6e00;
-                                border-color: var(--accent);
+                                background: var(--moutarde);
+                                color: var(--cafe);
+                                border-color: var(--moutarde);
                             {% endif %}
                         ">
                             {{ failures }}

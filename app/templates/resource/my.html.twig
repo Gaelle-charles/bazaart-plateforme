@@ -3,9 +3,11 @@
 {#
  # resource/my.html.twig — Mes ressources soumises
  #
- # Thème : Street (app connectée)
- # Layout : liste verticale compacte avec filtre par statut
- # Référence : section "Candidatures" du dashboard artiste (screens-dash.jsx, ArtistPrivate)
+ # DESIGN : kit du site. Page de travail de « Mon espace » (barre latérale Brun) :
+ #   - filtres par statut en PILULES (active = pilule pleine) ;
+ #   - « l'index pour lire » : une ligne par soumission (statut en pilule, titre
+ #     en capitales grasses, type et dates en mono, action en bout de ligne).
+ #   Le <h1> de la page est celui de la barre de titre du layout (block page_title).
  #
  # Variables Twig disponibles :
  #   resources      — collection de Resource soumises par l'utilisateur connecté
@@ -13,7 +15,7 @@
  #}
 
 {% block sidebar %}
-    {# Sidebar commune à toutes les pages du dashboard artiste — voir _partials/sidebar_artiste.html.twig #}
+    {# Barre latérale commune aux pages membres — voir _partials/sidebar_artiste.html.twig #}
     {% include '_partials/sidebar_artiste.html.twig' %}
 {% endblock %}
 
@@ -23,450 +25,100 @@
 {% block stylesheets %}
 {{ parent() }}
 <style>
-    /* ═══════════════════════════════════════════════════════════════════════
-       MES SOUMISSIONS — styles thème Street
-       Liste compacte d'opportunités soumises, avec filtres pills par statut.
-    ═══════════════════════════════════════════════════════════════════════ */
+    /* Colonnes de la ligne d'index : statut | titre + type | dates | action.
+       (--index-cols est lue par .index-row, dans bazaart-kit.css.) */
+    .my-list { --index-cols: 118px minmax(0, 1fr) auto 84px; }
+    .my-row { align-items: start; }
+    .my-row__link { color: inherit; text-decoration: none; }
+    .my-row__link:hover { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; }
+    .my-row__type { display: block; margin-top: 6px; font-family: var(--mono); font-size: 11px; font-weight: 400; letter-spacing: .08em; }
+    .my-row__actions { display: flex; justify-content: flex-end; }
 
-    /* ── Barre d'en-tête (titre + bouton CTA) ──────────────────────────── */
+    /* Statut : une pilule, colorée par les aplats du kit.
+       Publiée = Sauge (encre Marine) · En attente = Moutarde · Rejetée = Piment. */
+    .status-badge { cursor: default; font-weight: 700; justify-content: center; justify-self: start; /* ne s'étire pas dans sa case de grille */ }
+    .status-badge--published { background: var(--sauge);    border-color: var(--sauge);    color: var(--marine); }
+    .status-badge--pending   { background: var(--moutarde); border-color: var(--moutarde); color: var(--cafe); }
+    .status-badge--rejected  { background: var(--piment);   border-color: var(--piment);   color: var(--papier); }
+    .status-badge--draft,
+    .status-badge--archived  { color: var(--ink-mute); }
 
-    /* Ligne flex : info à gauche, bouton soumettre à droite */
-    .myresources-header {
-        display: flex;
-        align-items: flex-start;
-        justify-content: space-between;
-        gap: var(--space-md);
-        flex-wrap: wrap;
-        margin-bottom: var(--space-xl);
-        padding-bottom: var(--space-lg);
-        border-bottom: 1px solid var(--ink);
-    }
-
-    /* Eyebrow au-dessus du titre */
-    .myresources-eyebrow {
-        display: inline-flex;
-        align-items: center;
-        gap: var(--space-sm);
-        font-family: var(--mono);
-        font-size: 10px;
-        font-weight: 700;
-        letter-spacing: .12em;
-        text-transform: uppercase;
-        color: var(--ink-mute);
-        margin-bottom: var(--space-xs);
-    }
-    .myresources-eyebrow::before {
-        content: '';
-        display: inline-block;
-        width: 8px;
-        height: 8px;
-        background: var(--accent);
-    }
-
-    /* Titre section */
-    .myresources-title {
-        font-family: var(--display);
-        font-size: clamp(28px, 4vw, 48px);
-        text-transform: uppercase;
-        line-height: .92;
-        color: var(--ink);
-        margin: 0;
-    }
-
-    /* Bouton "Soumettre une nouvelle ressource" en haut à droite */
-    .btn-new-resource {
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
-        padding: var(--btn-padding);
-        background: var(--accent);
-        color: var(--ink);
-        border: 2px solid var(--ink);
-        font-family: var(--body);
-        font-size: var(--btn-font-size);
-        font-weight: var(--btn-font-weight);
-        letter-spacing: var(--btn-letter-spacing);
-        text-transform: uppercase;
-        text-decoration: none;
-        border-radius: var(--btn-radius);
-        white-space: nowrap;
-        flex-shrink: 0;
-        transition: background var(--transition-fast), color var(--transition-fast);
-    }
-    .btn-new-resource:hover {
-        background: var(--ink);
-        color: var(--accent);
-    }
-
-    /* ── Filtres statut (pills horizontaux) ────────────────────────────── */
-
-    /* Rangée de boutons-filtres = tabs façon jobboard */
-    .status-filters {
-        display: flex;
-        gap: 0;
-        border: 1px solid var(--ink);
-        margin-bottom: var(--space-xl);
-        flex-wrap: wrap;
-    }
-
-    /* Chaque pill = lien GET avec paramètre status dans l'URL */
-    .status-filter-btn {
-        display: inline-flex;
-        align-items: center;
-        gap: var(--space-xs);
-        padding: var(--btn-padding-sm);
-        background: transparent;
-        color: var(--ink);
-        border: none;
-        border-right: 1px solid var(--ink);
-        font-family: var(--mono);
-        font-size: 11px;
-        font-weight: 700;
-        letter-spacing: .06em;
-        text-transform: uppercase;
-        text-decoration: none;
-        cursor: pointer;
-        transition: background var(--transition-fast), color var(--transition-fast);
-        white-space: nowrap;
-    }
-    .status-filter-btn:last-child { border-right: none; }
-
-    /* État actif : fond encre, texte accent = onglet sélectionné */
-    .status-filter-btn--active {
-        background: var(--ink);
-        color: var(--accent);
-    }
-
-    .status-filter-btn:not(.status-filter-btn--active):hover {
-        background: var(--bg-alt);
-    }
-
-    /* ── Liste de soumissions ──────────────────────────────────────────── */
-
-    /* Tableau bordé : toutes les cartes se touchent, séparées par 1px */
-    .submissions-list {
-        border: 1px solid var(--ink);
-    }
-
-    /* ── Ligne d'en-tête du tableau (style jobboard du prototype) ── */
-    .submissions-header-row {
-        display: grid;
-        grid-template-columns: 1fr 130px 140px 120px;
-        background: var(--ink);
-        color: var(--accent);
-        font-family: var(--mono);
-        font-size: 10px;
-        font-weight: 700;
-        letter-spacing: .1em;
-        text-transform: uppercase;
-    }
-
-    /* Cachée sur mobile (pas assez de place pour le tableau complet) */
-    @media (max-width: 639px) {
-        .submissions-header-row { display: none; }
-    }
-
-    .submissions-header-row .col {
-        padding: var(--space-sm) var(--space-md);
-        border-right: 1px solid rgba(255, 203, 16, .2);
-    }
-    .submissions-header-row .col:last-child { border-right: none; }
-
-    /* ── Ligne de soumission ── */
-
-    /* La carte est un div flex-colonne sur mobile, grille 4 colonnes sur desktop */
-    .submission-card {
-        display: flex;
-        flex-direction: column;
-        gap: var(--space-sm);
-        padding: var(--space-md) var(--space-lg);
-        border-top: 1px solid var(--line-soft);
-        background: var(--bg);
-        transition: background var(--transition-fast);
-        position: relative;
-    }
-    .submission-card:first-of-type { border-top: none; }
-    .submission-card:hover { background: var(--bg-alt); }
-
-    /* Grille 4 colonnes sur desktop */
-    @media (min-width: 640px) {
-        .submission-card {
-            display: grid;
-            grid-template-columns: 1fr 130px 140px 120px;
-            align-items: center;
-            gap: 0;
-            padding: 0;
-            flex-direction: unset;
-        }
-
-        .submission-card .card-col {
-            padding: var(--space-md) var(--space-md);
-            border-right: 1px solid var(--line-soft);
-            align-self: stretch;
-            display: flex;
-            flex-direction: column;
-            justify-content: center;
-        }
-        .submission-card .card-col:last-child { border-right: none; }
-    }
-
-    /* ── Éléments dans chaque colonne ── */
-
-    /* Titre de la ressource : lien si publiée, texte simple sinon */
-    .submission-title-link {
-        font-family: var(--body);
-        font-size: 15px;
-        font-weight: 700;
-        color: var(--ink);
-        text-decoration: none;
-        display: block;
-        transition: color var(--transition-fast);
-    }
-    .submission-title-link:hover { color: var(--accent-2); }
-
-    .submission-title-plain {
-        font-family: var(--body);
-        font-size: 15px;
-        font-weight: 700;
-        color: var(--ink);
-    }
-
-    /* Type badge compact sous le titre */
-    .submission-type {
-        font-family: var(--mono);
-        font-size: 10px;
-        font-weight: 600;
-        letter-spacing: .06em;
-        color: var(--ink-mute);
-        margin-top: 3px;
-        text-transform: uppercase;
-    }
-
-    /* Badges de statut — les couleurs signalent l'état de manière universelle */
-
-    .status-badge {
-        display: inline-flex;
-        align-items: center;
-        gap: 4px;
-        padding: var(--chip-padding);
-        font-family: var(--mono);
-        font-size: 10px;
-        font-weight: 700;
-        letter-spacing: .06em;
-        text-transform: uppercase;
-        border-radius: var(--chip-radius);
-        white-space: nowrap;
-    }
-
-    /* Publié : fond accent vert lime = statut positif fort */
-    .status-badge--published {
-        background: var(--accent);
-        color: var(--ink);
-    }
-
-    /* En attente : fond orange = en cours / action requise */
-    .status-badge--pending {
-        background: var(--accent-2);
-        color: var(--ink);
-    }
-
-    /* Rejeté : fond quasi-blanc + couleur danger rouge = attention */
-    .status-badge--rejected {
-        background: rgba(229, 72, 77, .12);
-        color: var(--danger);
-        border: 1px solid var(--danger);
-    }
-
-    /* Brouillon : gris neutre */
-    .status-badge--draft {
-        background: var(--bg-alt);
-        color: var(--ink-mute);
-        border: 1px solid var(--line-soft);
-    }
-
-    /* Ressource archivée : grisée, visiblement inactive */
-    .status-badge--archived {
-        background: var(--bg);
-        color: var(--ink);
-        border: 1px solid var(--line, #ccc);
-        opacity: 0.6;
-    }
-
-    /* Date de soumission */
-    .submission-date {
-        font-family: var(--mono);
-        font-size: 11px;
-        color: var(--ink-mute);
-        letter-spacing: .04em;
-    }
-
-    /* Actions : lien "Voir" ou "Modifier" */
-    .submission-actions {
-        display: flex;
-        flex-direction: column;
-        gap: 4px;
-    }
-
-    .btn-action-sm {
-        display: inline-flex;
-        align-items: center;
-        gap: 4px;
-        padding: 5px 10px;
-        font-family: var(--mono);
-        font-size: 10px;
-        font-weight: 700;
-        letter-spacing: .06em;
-        text-transform: uppercase;
-        text-decoration: none;
-        border: 1px solid var(--line-soft);
-        background: transparent;
-        color: var(--ink-mute);
-        cursor: pointer;
-        border-radius: var(--btn-radius);
-        transition: all var(--transition-fast);
-    }
-    .btn-action-sm:hover {
-        border-color: var(--ink);
-        color: var(--ink);
-    }
-
-    /* Notice inline (en attente ou rejetée) — sur mobile sous la carte */
+    /* Message d'explication sous une soumission en attente ou rejetée. */
     .submission-notice {
-        padding: var(--space-sm) var(--space-md);
-        font-family: var(--body);
-        font-size: 12px;
-        line-height: 1.5;
-        border-top: 1px solid var(--line-soft);
-    }
-    .submission-notice--pending {
-        background: rgba(255, 107, 44, .06);
+        grid-column: 2 / -1;
+        margin: 0;
+        font-size: 15px;
+        line-height: 1.4;
         color: var(--ink-mute);
     }
-    .submission-notice--rejected {
-        background: rgba(229, 72, 77, .06);
-        color: var(--danger);
-    }
+    .submission-notice strong { color: var(--cafe); }
+    .submission-notice--rejected strong { color: var(--piment); }
 
-    /* ── État vide ─────────────────────────────────────────────────────── */
+    /* État vide : tuile en contour. */
+    .my-empty { border: 1px solid var(--cafe); border-radius: var(--radius-lg); padding: 40px 28px; text-align: center; }
+    .my-empty p { max-width: 46ch; margin: 12px auto 18px; color: var(--ink-mute); }
 
-    .empty-state {
-        border: 1px solid var(--ink);
-        padding: var(--space-3xl) var(--space-2xl);
-        text-align: center;
-        background: var(--bg);
-    }
-
-    .empty-state__icon {
-        font-family: var(--display);
-        font-size: 72px;
-        color: var(--ink-mute);
-        opacity: .2;
-        line-height: 1;
-        margin-bottom: var(--space-md);
-    }
-
-    .empty-state__title {
-        font-family: var(--display);
-        font-size: 22px;
-        text-transform: uppercase;
-        color: var(--ink);
-        margin-bottom: var(--space-sm);
-    }
-
-    .empty-state__text {
-        font-family: var(--body);
-        font-size: 14px;
-        color: var(--ink-mute);
-        line-height: 1.6;
-        margin-bottom: var(--space-lg);
-    }
-
-    .empty-state__cta {
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
-        padding: var(--btn-padding);
-        background: var(--accent);
-        color: var(--ink);
-        border: 2px solid var(--ink);
-        font-family: var(--body);
-        font-size: var(--btn-font-size);
-        font-weight: var(--btn-font-weight);
-        letter-spacing: var(--btn-letter-spacing);
-        text-transform: uppercase;
-        text-decoration: none;
-        border-radius: var(--btn-radius);
-        transition: background var(--transition-fast), color var(--transition-fast);
-    }
-    .empty-state__cta:hover {
-        background: var(--ink);
-        color: var(--accent);
+    @media (max-width: 767px) {
+        /* Mobile : statut et action sur la première rangée, puis titre, puis dates. */
+        .my-list { --index-cols: 1fr auto; }
+        .my-row__actions { order: 2; }
+        .my-row .index-row__title { order: 3; }
+        .my-row .index-row__meta { order: 4; }
+        .submission-notice { grid-column: 1 / -1; order: 5; }
     }
 </style>
 {% endblock %}
 
 {% block content %}
 
-{# ── En-tête de page ──────────────────────────────────────────────────────── #}
-<div class="myresources-header">
-    <div>
-        <div class="myresources-eyebrow">Mon espace</div>
-        <h1 class="myresources-title">Mes soumissions</h1>
-    </div>
-    {# CTA "Soumettre une nouvelle ressource" — accessible depuis toute la page #}
+{# ── Rangée d'en-tête : filtres par statut + bouton « Nouvelle soumission » ── #}
+{#
+   Les filtres sont de simples liens GET (?status=…) : aucun JavaScript.
+   Le filtre actif reçoit aria-current="page" ; le kit en fait une pilule pleine.
+#}
+<div class="kit-section-head">
+    <nav class="pill-row status-filters" aria-label="Filtrer par statut">
+
+        <a href="{{ path('app_resource_my') }}"
+           class="pill status-filter-btn {{ statusFilter is null or statusFilter == '' ? 'status-filter-btn--active' : '' }}"
+           aria-current="{{ statusFilter is null or statusFilter == '' ? 'page' : 'false' }}">
+            Toutes
+        </a>
+
+        <a href="{{ path('app_resource_my', {status: 'published'}) }}"
+           class="pill status-filter-btn {{ statusFilter == 'published' ? 'status-filter-btn--active' : '' }}"
+           aria-current="{{ statusFilter == 'published' ? 'page' : 'false' }}">
+            Publiées
+        </a>
+
+        <a href="{{ path('app_resource_my', {status: 'pending'}) }}"
+           class="pill status-filter-btn {{ statusFilter == 'pending' ? 'status-filter-btn--active' : '' }}"
+           aria-current="{{ statusFilter == 'pending' ? 'page' : 'false' }}">
+            En attente
+        </a>
+
+        <a href="{{ path('app_resource_my', {status: 'rejected'}) }}"
+           class="pill status-filter-btn {{ statusFilter == 'rejected' ? 'status-filter-btn--active' : '' }}"
+           aria-current="{{ statusFilter == 'rejected' ? 'page' : 'false' }}">
+            Rejetées
+        </a>
+    </nav>
+
+    {# Action principale : pilule pleine. #}
     <a href="{{ path('app_resource_submit') }}"
-       class="btn-new-resource"
+       class="pill pill--lg pill--solid pill--bold btn-new-resource"
        title="Proposer une nouvelle ressource">
-        <svg width="13" height="13" viewBox="0 0 24 24" fill="none"
-             stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true">
-            <path d="M12 5v14M5 12h14"/>
-        </svg>
-        Nouvelle soumission
+        + Nouvelle soumission
     </a>
 </div>
 
-{# ── Filtres par statut ───────────────────────────────────────────────────── #}
-{#
-   Filtres = liens GET avec paramètre ?status= dans l'URL.
-   Le statut actif est mis en surbrillance (fond encre).
-   "Toutes" = sans paramètre status (ou status vide).
-   Les libellés correspondent aux valeurs de l'enum ResourceStatus côté back.
-#}
-<nav class="status-filters" aria-label="Filtrer par statut">
-    {# Filtre "Toutes" : pas de paramètre status dans l'URL #}
-    <a href="{{ path('app_resource_my') }}"
-       class="status-filter-btn {{ statusFilter is null or statusFilter == '' ? 'status-filter-btn--active' : '' }}"
-       aria-current="{{ statusFilter is null or statusFilter == '' ? 'page' : 'false' }}">
-        Toutes
-    </a>
-    {# Filtre "Publiées" #}
-    <a href="{{ path('app_resource_my', {status: 'published'}) }}"
-       class="status-filter-btn {{ statusFilter == 'published' ? 'status-filter-btn--active' : '' }}"
-       aria-current="{{ statusFilter == 'published' ? 'page' : 'false' }}">
-        Publiées
-    </a>
-    {# Filtre "En attente" #}
-    <a href="{{ path('app_resource_my', {status: 'pending'}) }}"
-       class="status-filter-btn {{ statusFilter == 'pending' ? 'status-filter-btn--active' : '' }}"
-       aria-current="{{ statusFilter == 'pending' ? 'page' : 'false' }}">
-        En attente
-    </a>
-    {# Filtre "Rejetées" #}
-    <a href="{{ path('app_resource_my', {status: 'rejected'}) }}"
-       class="status-filter-btn {{ statusFilter == 'rejected' ? 'status-filter-btn--active' : '' }}"
-       aria-current="{{ statusFilter == 'rejected' ? 'page' : 'false' }}">
-        Rejetées
-    </a>
-</nav>
-
-{# ── Liste des soumissions ────────────────────────────────────────────────── #}
+{# ── Contenu : liste ou état vide ── #}
 {% if resources is empty %}
 
-    {# ── État vide ── #}
-    <div class="empty-state">
-        <div class="empty-state__icon">◳</div>
-        <div class="empty-state__title">Aucune soumission</div>
-        <p class="empty-state__text">
+    {# État vide : aucune soumission (avec ou sans filtre actif) #}
+    <div class="my-empty">
+        <h2 class="kit-title kit-title--sm">Aucune <em>soumission</em></h2>
+        <p>
             {% if statusFilter %}
                 Aucune ressource avec ce statut pour l'instant.<br>
                 Essaie un autre filtre ou consulte toutes tes soumissions.
@@ -476,67 +128,30 @@
             {% endif %}
         </p>
         <a href="{{ statusFilter ? path('app_resource_my') : path('app_resource_submit') }}"
-           class="empty-state__cta">
+           class="pill pill--lg pill--solid">
             {% if statusFilter %}
                 Voir toutes mes soumissions
             {% else %}
-                Soumettre ma première ressource
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none"
-                     stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
-                    <path d="M5 12h14M13 5l7 7-7 7"/>
-                </svg>
+                Soumettre ma première ressource →
             {% endif %}
         </a>
     </div>
 
 {% else %}
 
-    {# ── Tableau des soumissions ── #}
-    <div class="submissions-list" role="list">
+    {# ── Une ligne par soumission ── #}
+    <ul class="index-list my-list submissions-list" role="list">
 
-        {# En-tête du tableau — visible sur desktop uniquement #}
-        <div class="submissions-header-row" aria-hidden="true">
-            <div class="col">Ressource</div>
-            <div class="col">Statut</div>
-            <div class="col">Date</div>
-            <div class="col">Actions</div>
-        </div>
-
-        {# ── Boucle sur les soumissions ── #}
         {% for resource in resources %}
-            <div class="submission-card" role="listitem">
+            <li>
+                <div class="index-row my-row submission-card">
 
-                {# ── Colonne 1 : Titre + type ── #}
-                <div class="card-col">
-                    {# Si publiée, le titre est cliquable (lien vers le détail) #}
-                    {# La méthode isPublished() est définie sur l'entité Resource #}
-                    {% if resource.isPublished() %}
-                        <a href="{{ path('app_resource_show', {id: resource.id}) }}"
-                           class="submission-title-link">
-                            {{ resource.title }}
-                        </a>
-                    {% else %}
-                        <span class="submission-title-plain">{{ resource.title }}</span>
-                    {% endif %}
-
-                    {# Type de ressource en petit sous le titre #}
-                    <span class="submission-type">
-                        {{ resource.resourceType.icon ? resource.resourceType.icon ~ ' ' : '' }}{{ resource.resourceType.name }}
-                    </span>
-                </div>
-
-                {# ── Colonne 2 : Badge de statut ── #}
-                {#
-                   resource.status est un enum ResourceStatus (PHP 8.1 backed enum).
-                   .value retourne la chaîne ('pending', 'published', 'rejected', 'draft', etc.)
-                   On l'utilise pour construire la classe CSS et conditionner le texte.
-                #}
-                <div class="card-col">
-                    <span class="status-badge status-badge--{{ resource.status.value }}">
-                        {# Petite puce de statut avant le texte #}
-                        <svg width="6" height="6" viewBox="0 0 6 6" fill="currentColor" aria-hidden="true">
-                            <circle cx="3" cy="3" r="3"/>
-                        </svg>
+                    {#
+                       Statut en pilule. Les classes status-badge--{valeur} correspondent
+                       aux valeurs de l'enum ResourceStatus : pending, published, rejected
+                       (+ draft, archived).
+                    #}
+                    <span class="pill status-badge status-badge--{{ resource.status.value }}">
                         {% if resource.isPending() %}
                             En attente
                         {% elseif resource.isPublished() %}
@@ -547,61 +162,68 @@
                             {{ resource.status.value|capitalize }}
                         {% endif %}
                     </span>
-                </div>
 
-                {# ── Colonne 3 : Date de soumission ── #}
-                <div class="card-col">
-                    <span class="submission-date">
-                        {# Soumise le : date de création #}
+                    {# Titre : cliquable seulement si la ressource est publiée #}
+                    <h2 class="index-row__title">
+                        {% if resource.isPublished() %}
+                            <a href="{{ path('app_resource_show', {id: resource.id}) }}"
+                               class="my-row__link submission-title-link">
+                                {{ resource.title }}
+                            </a>
+                        {% else %}
+                            <span class="submission-title-plain">{{ resource.title }}</span>
+                        {% endif %}
+
+                        {# Type de ressource, en mono sous le titre #}
+                        <span class="my-row__type submission-type">
+                            {{ resource.resourceType.icon ? resource.resourceType.icon ~ ' ' : '' }}{{ resource.resourceType.name }}
+                        </span>
+                    </h2>
+
+                    {# Dates : soumission, puis deadline (DL) si elle existe #}
+                    <span class="index-row__meta submission-date">
                         <span style="display:block;">
                             {{ resource.createdAt|date('d/m/Y') }}
                         </span>
-                        {# Deadline si renseignée #}
                         {% if resource.deadline %}
                             <span style="display:block; margin-top:2px; color:var(--ink-mute);">
                                 DL : {{ resource.deadline|date('d/m/Y') }}
                             </span>
                         {% endif %}
                     </span>
-                </div>
 
-                {# ── Colonne 4 : Actions ── #}
-                <div class="card-col">
-                    <div class="submission-actions">
-                        {# Lien "Voir" : visible si la ressource est publiée #}
+                    {# Action : « Voir » seulement si publiée #}
+                    <div class="my-row__actions submission-actions">
                         {% if resource.isPublished() %}
                             <a href="{{ path('app_resource_show', {id: resource.id}) }}"
-                               class="btn-action-sm">
-                                Voir
-                                <svg width="10" height="10" viewBox="0 0 24 24" fill="none"
-                                     stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
-                                    <path d="M5 12h14M13 5l7 7-7 7"/>
-                                </svg>
+                               class="pill btn-action-sm">
+                                Voir →
                             </a>
                         {% endif %}
                     </div>
-                </div>
 
-            </div>
+                    {#
+                       Message contextuel sous la ligne, pour les soumissions en attente
+                       ou rejetées. role="status" / role="alert" : annoncé par les
+                       lecteurs d'écran.
+                    #}
+                    {% if resource.isPending() %}
+                        <p class="submission-notice submission-notice--pending" role="status">
+                            <strong>En cours d'examen.</strong>
+                            Notre équipe va examiner ta soumission. Tu seras notifié·e dès la décision prise.
+                        </p>
+                    {% elseif resource.isRejected() %}
+                        <p class="submission-notice submission-notice--rejected" role="alert">
+                            <strong>Soumission rejetée.</strong>
+                            Contacte-nous si tu souhaites modifier et resoumettre cette ressource.
+                        </p>
+                    {% endif %}
 
-            {# ── Notices informatives (sous la ligne) ── #}
-            {# Ces notices sont des messages contextuels pour aider l'utilisateur
-               à comprendre le statut de sa soumission. #}
-            {% if resource.isPending() %}
-                <div class="submission-notice submission-notice--pending" role="status">
-                    <strong>En cours d'examen.</strong>
-                    Notre équipe va examiner ta soumission. Tu seras notifié·e dès la décision prise.
                 </div>
-            {% elseif resource.isRejected() %}
-                <div class="submission-notice submission-notice--rejected" role="alert">
-                    <strong>Soumission rejetée.</strong>
-                    Contacte-nous si tu souhaites modifier et resoumettre cette ressource.
-                </div>
-            {% endif %}
-
+            </li>
         {% endfor %}
 
-    </div>
+    </ul>
 
 {% endif %}
 

@@ -15,82 +15,37 @@
  #
  # En V1 : page de confirmation générique invitant à aller dans "Mes formations".
  #
- # Design : page centrée max-width 640px, paddingTop 80px, thème Street.
+ # Design : kit du site — une tuile Vert Bwa (couleur de l'espace Formations)
+ # centrée, avec une pastille Moutarde « OK ».
  #}
 
-{% block page_title %}Formation debloquee{% endblock %}
-
-{#
-    ── H1 unique : topbar comme titre principal ───────────────────────────────
-    Cette page n'a pas de hero photo ni de <h1> dans son contenu.
-    On surcharge topbar_element pour que la topbar soit un <h1> (WCAG 1.3.1 / SEO).
-#}
-{% block topbar_element %}<h1 class="topbar__title">Formation débloquée</h1>{% endblock %}
+{% block page_title %}Formation débloquée{% endblock %}
 
 {% block stylesheets %}
     {{ parent() }}
     <style>
     /*
-     * Préfixe CSS : .cps- (course-payment-success)
-     * Structure similaire à subscription/success.html.twig.
+     * Préfixe CSS : .cps- — page de confirmation, kit du site.
+     * Une seule TUILE centrée (640 px max) : étiquette mono, titre en capitales
+     * avec un mot en italique, pastille à texte inclinée, puis les actions en pilules.
+     * Les quatre pages de retour de paiement (formation / abonnement, réussi /
+     * annulé) partagent volontairement cette même structure.
      */
-
-    /* ── Conteneur centré ─────────────────────────────────────────────────── */
-    .cps-container {
-        max-width: 640px;
-        margin: 0 auto;
-        padding-top: 80px;
-        padding-bottom: 80px;
-        text-align: center;
-    }
-
-    /*
-     * Grand symbole de validation en lime.
-     * 120px comme sur subscription/success.html.twig : cohérence visuelle
-     * entre tous les écrans de confirmation positive.
-     */
-    .cps-check {
-        font-family: var(--display, 'Archivo Black', sans-serif);
-        font-size: 120px;
-        line-height: 1;
-        color: var(--accent, #FFCB10);
-        display: block;
-        margin-bottom: 24px;
-    }
-
-    /* ── Titre principal ──────────────────────────────────────────────────── */
-    .cps-title {
-        font-family: var(--display, 'Archivo Black', sans-serif);
-        font-size: 48px;
-        line-height: 0.92;
-        text-transform: uppercase;
-        color: var(--ink);
-        margin: 0 0 24px 0;
-    }
-
-    /* ── Texte de confirmation ────────────────────────────────────────────── */
-    .cps-text {
-        font-size: 16px;
-        line-height: 1.6;
-        color: var(--ink);
-        margin-bottom: 8px;
-    }
-
-    /* Note secondaire sur le délai webhook (plus petite, atténuée) */
-    .cps-note {
-        font-family: var(--mono, 'JetBrains Mono', monospace);
-        font-size: 11px;
-        color: var(--ink-mute, #555);
-        margin-bottom: 40px;
-    }
-
-    /* ── Groupe de boutons CTA ────────────────────────────────────────────── */
-    .cps-actions {
-        display: flex;
-        gap: 16px;
-        justify-content: center;
-        flex-wrap: wrap;
-    }
+    .cps-container { max-width: 640px; margin: 0 auto; padding: 40px 0 56px; }
+    .cps-tile { min-height: 0; padding: 26px 28px 28px; gap: 16px; overflow: visible; }
+    /* La pastille dépasse du coin haut-droit de la tuile, comme un sticker collé. */
+    .cps-tile .sticker { top: -18px; right: 18px; bottom: auto; --sticker-size: 76px; }
+    /* hyphens:manual : pas de césure automatique au milieu d'un mot du titre. */
+    .cps-title { margin: 26px 0 4px; font-size: clamp(36px, 6vw, 60px); hyphens: manual; -webkit-hyphens: manual; }
+    .cps-tile .tile__label { padding-right: 90px; }   /* place de la pastille */
+    .cps-text { font-size: 17px; line-height: 1.45; margin: 0; max-width: 44ch; }
+    .cps-note { margin: 0; max-width: 60ch; opacity: .85; }
+    .cps-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+    /* Sur la tuile colorée, les pilules prennent l'ENCRE de l'espace (Papier) :
+       pleine = fond Papier, contour = filet Papier. Survol : Moutarde. */
+    .cps-tile .pill--solid { background: var(--space-ink); border-color: var(--space-ink); color: var(--space-bg); }
+    .cps-tile a.pill:hover { background: var(--moutarde); border-color: var(--moutarde); color: var(--cafe); }
+    @media (max-width: 767px) { .cps-container { padding: 28px 0 40px; } .cps-tile { padding: 22px 20px 24px; } }
     </style>
 {% endblock %}
 
@@ -98,37 +53,40 @@
 
 <div class="cps-container">
 
-    {# Grand check lime — confirmation visuelle immédiate #}
-    <span class="cps-check" aria-hidden="true">&#10003;</span>
+    {# data-space="formations" : la tuile prend le Vert Bwa et l'encre Papier. #}
+    <section class="tile cps-tile" data-space="formations">
 
-    {# Titre — uppercase Archivo Black 48px #}
-    <h2 class="cps-title">FORMATION DEBLOQUEE.</h2>
+        <p class="tile__label"><span>Formations · Paiement</span></p>
 
-    {#
-     # En V1 : message générique car le slug de la formation n'est pas disponible.
-     # En V2 : utiliser ?session_id= + API Stripe pour récupérer le titre exact.
-     #}
-    <p class="cps-text">
-        Tu as maintenant acces a ta formation. Retrouve-la dans ton espace formations.
-    </p>
+        {# Pastille décorative (le titre porte l'information) → aria-hidden. #}
+        <span class="sticker sticker--moutarde" aria-hidden="true">OK&nbsp;✓</span>
 
-    {#
-     # Rappel sur la latence du webhook Stripe.
-     # Le CourseEnrollment est créé par le webhook checkout.session.completed,
-     # pas immédiatement à l'arrivée sur cette page.
-     #}
-    <p class="cps-note">
-        Si la formation n'apparait pas encore dans ton espace, patiente quelques secondes et rafraichis la page.
-    </p>
+        {# <h1> : titre principal de la page (l'ancienne barre de titre a été retirée). #}
+        <h1 class="kit-title cps-title">Formation <em>débloquée</em></h1>
 
-    {# CTA : accéder directement au catalogue pour retrouver la formation #}
-    <div class="cps-actions">
+        {#
+         # En V1 : message générique car le slug de la formation n'est pas disponible.
+         # En V2 : utiliser ?session_id= + API Stripe pour récupérer le titre exact.
+         #}
+        <p class="cps-text">
+            Tu as maintenant accès à ta formation. Retrouve-la dans ton espace formations.
+        </p>
 
-        <a href="{{ path('app_course_index') }}" class="btn btn-primary">
-            Mes formations
-        </a>
+        {#
+         # Rappel sur la latence du webhook Stripe.
+         # Le CourseEnrollment est créé par le webhook checkout.session.completed,
+         # pas immédiatement à l'arrivée sur cette page.
+         #}
+        <p class="kit-label cps-note">
+            Si la formation n'apparaît pas encore dans ton espace, patiente quelques secondes et rafraîchis la page.
+        </p>
 
-    </div>
+        {# Action : accéder au catalogue pour retrouver la formation #}
+        <div class="cps-actions">
+            <a href="{{ path('app_course_index') }}" class="pill pill--lg pill--solid pill--bold">Mes formations</a>
+        </div>
+
+    </section>
 
 </div>
 

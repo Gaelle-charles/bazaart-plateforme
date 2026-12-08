@@ -6,746 +6,155 @@
 {% block stylesheets %}
 {{ parent() }}
 {#
-    Styles spécifiques à la page d'affichage d'un thread.
-    Convention de nommage : préfixe ".ft-" (forum-thread).
+    forum/thread.html.twig — Un sujet du forum et ses réponses
+    Convention de nommage : préfixe « .ft- » (forum-thread).
 
-    Structure :
-    - Post original (avec actions de modération si droits accordés)
-    - Séparateur "N réponses"
-    - Liste des réponses (avec suppression si autorisé)
-    - Formulaire de réponse (ou message verrouillé)
+    Design (kit du site, annexe C « Forum & Lives ») :
+    - en-tête du sujet = une TUILE dans la couleur de sa catégorie (la même que
+      sur l'accueil du forum), titre en capitales ;
+    - le texte revient sur Papier pour la lecture (« un fond, une encre ») ;
+    - réponses séparées par des filets, comme des lignes d'index ;
+    - toutes les actions (réactions, modération, signalement) en pilules.
 
-    Points de sécurité conservés depuis le template original :
+    Points de sécurité (inchangés) :
     - CSRF sur chaque formulaire d'action (pin, lock, delete, reply)
-    - Ordre : vérification de permission AVANT l'action (is_granted / canModerate)
+    - vérification de permission AVANT l'action (is_granted / canModerate)
     - |nl2br sur tout contenu utilisateur (thread.content, reply.content)
-    - Jamais |raw sur du contenu utilisateur
+    - jamais |raw sur du contenu utilisateur
 #}
 <style>
+    /* La colonne de lecture : on borne la largeur pour garder des lignes
+       confortables (~75 caractères), centrée dans la page. */
+    .ft-page { max-width: 920px; margin: 0 auto; }
 
-    /* ══════════════════════════════════════════════════════════════
-       FIL D'ARIANE
-    ══════════════════════════════════════════════════════════════ */
+    /* ── FIL D'ARIANE ─────────────────────────────────────────────────────── */
+    .ft-breadcrumb { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 16px; font-family: var(--mono); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-mute); }
+    .ft-breadcrumb a { color: var(--cafe); text-decoration: underline; text-underline-offset: 3px; }
+    .ft-breadcrumb a:hover { text-decoration: none; }
+    /* Le titre du sujet est tronqué dans le fil d'Ariane s'il est très long. */
+    .ft-breadcrumb__current { max-width: min(300px, 100%); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-    .ft-breadcrumb {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        font-family: var(--mono);
-        font-size: 11px;
-        letter-spacing: .06em;
-        text-transform: uppercase;
-        color: var(--ink-mute);
-        margin-bottom: 24px;
-        flex-wrap: wrap;
-    }
-    .ft-breadcrumb a {
-        color: var(--ink-mute);
-        text-decoration: none;
-        transition: color var(--transition-fast);
-    }
-    .ft-breadcrumb a:hover { color: var(--ink); }
-    .ft-breadcrumb a:focus-visible {
-        outline: 2px solid var(--accent);
-        outline-offset: 2px;
-    }
-    .ft-breadcrumb__sep {
-        color: var(--line-soft);
-        font-size: 14px;
-    }
-    .ft-breadcrumb__current {
-        color: var(--ink);
-        font-weight: 700;
-        /* Tronque le titre du thread dans le breadcrumb s'il est très long */
-        max-width: 300px;
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
-    }
-
-    /* ══════════════════════════════════════════════════════════════
-       POST ORIGINAL
-       Encadré bordure ink, fond blanc.
-       Divisé en sections : en-tête, contenu, actions modération.
-    ══════════════════════════════════════════════════════════════ */
-
-    .ft-post {
-        border: 1px solid var(--ink);
-        background: var(--bg);
-        margin-bottom: 0;
-        /* border-radius: 0 — bords francs Street */
-    }
-
-    /* En-tête du post : avatar + auteur + date + badges */
+    /* ── SUJET D'ORIGINE ──────────────────────────────────────────────────── */
+    /* En-tête : la tuile de la catégorie (couleur et encre viennent de data-space). */
     .ft-post__header {
-        display: flex;
-        align-items: flex-start;
-        justify-content: space-between;
-        gap: 16px;
-        padding: 20px 24px;
-        border-bottom: 1px solid var(--ink);
-        background: var(--bg-alt);
-        flex-wrap: wrap;
+        display: flex; align-items: flex-end; justify-content: space-between; gap: 18px 24px; flex-wrap: wrap;
+        padding: 24px 26px;
+        border-radius: var(--radius-lg);
+        background: var(--space-bg); color: var(--space-ink);
     }
+    .ft-post__header > div:first-child { min-width: 0; flex: 1 1 420px; }
+    .ft-post__title { font-family: var(--display); font-weight: 800; text-transform: uppercase; font-size: clamp(28px, 4.2vw, 56px); line-height: .95; letter-spacing: -.035em; margin: 0 0 20px; overflow-wrap: anywhere; }
+    .ft-post__author-row { display: flex; align-items: center; gap: 12px; }
 
-    .ft-post__author-row {
-        display: flex;
-        align-items: center;
-        gap: 14px;
-    }
+    /* Avatar : rond Papier, initiales en Café (lisible sur toutes les tuiles). */
+    .ft-avatar { width: 42px; height: 42px; flex-shrink: 0; border-radius: 50%; background: var(--papier); color: var(--cafe); display: grid; place-items: center; font-family: var(--mono); font-size: 12px; font-weight: 700; }
+    /* Dans les réponses (fond Papier) : rond Lavande / encre Prune, plus petit. */
+    .ft-avatar--sm { width: 36px; height: 36px; font-size: 11px; background: var(--lavande); color: var(--prune); }
 
-    /* Avatar carré de l'auteur — fond noir, initiales lime */
-    .ft-avatar {
-        width: 44px;
-        height: 44px;
-        /* border-radius: 0 → avatar CARRÉ dans Street */
-        background: var(--ink);
-        color: var(--accent);
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        font-family: var(--mono);
-        font-size: 14px;
-        font-weight: 700;
-        letter-spacing: .04em;
-        flex-shrink: 0;
-        border: 1px solid var(--ink);
-    }
-    /* Variante plus petite pour les réponses */
-    .ft-avatar--sm {
-        width: 32px;
-        height: 32px;
-        font-size: 10px;
-    }
+    .ft-post__author-name { font-size: 15px; font-weight: 700; }
+    .ft-post__meta, .ft-post__stat { font-family: var(--mono); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; }
+    .ft-post__meta { margin-top: 2px; }
+    .ft-post__stats { display: flex; flex-wrap: wrap; gap: 6px 14px; }
+    .ft-post__stat { display: flex; align-items: center; gap: 5px; }
 
-    .ft-post__author-name {
-        font-family: var(--body);
-        font-size: 14px;
-        font-weight: 700;
-        color: var(--ink);
-    }
-    .ft-post__meta {
-        font-family: var(--mono);
-        font-size: 11px;
-        color: var(--ink-mute);
-        letter-spacing: .04em;
-        margin-top: 3px;
-        display: flex;
-        flex-wrap: wrap;
-        gap: 4px 12px;
-    }
+    /* Badges d'état (épinglé, verrouillé, solution) : des pilules du kit. */
+    .ft-badges { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
+    .ft-badge, .ft-badge--solution { padding: 3px 9px; font-size: 10px; cursor: default; }
+    .ft-post__header .ft-badge { background: var(--papier); border-color: var(--papier); color: var(--cafe); }
 
-    /* Titre du thread en Archivo Black */
-    .ft-post__title {
-        font-family: var(--display);
-        font-size: clamp(24px, 4vw, 40px);
-        text-transform: uppercase;
-        line-height: 1;
-        color: var(--ink);
-        margin: 0 0 16px;
-        word-break: break-word;
-    }
+    /* Texte du sujet. PAS de white-space: pre-wrap : le filtre Twig |nl2br échappe
+       le HTML (protection XSS) puis convertit chaque \n en <br>. */
+    .ft-post__content { padding: 26px 4px 18px; font-size: 17px; line-height: 1.6; max-width: 72ch; overflow-wrap: anywhere; }
 
-    /* ── Badges d'état ──────────────────────────────────────────── */
+    /* Images jointes : bornées pour ne pas dominer la page, coins arrondis. */
+    .ft-post__image { padding: 0 4px 20px; }
+    .ft-reply__image { padding: 0 0 14px; }
+    .ft-post__image img, .ft-reply__image img { display: block; width: auto; height: auto; border-radius: var(--radius-md); }
+    .ft-post__image img { max-width: min(100%, 560px); max-height: 480px; }
+    .ft-reply__image img { max-width: min(100%, 420px); max-height: 340px; }
 
-    .ft-badges {
-        display: flex;
-        gap: 6px;
-        flex-wrap: wrap;
-        margin-bottom: 12px;
+    /* ── RÉACTIONS (emojis) ───────────────────────────────────────────────────
+       Des pilules à bascule : contour au repos, Moutarde quand j'ai réagi.
+       (.is-active est posé par le JS en bas de page.) */
+    .ft-reactions { display: flex; flex-wrap: wrap; gap: 6px; padding: 4px 4px 16px; }
+    .ft-reactions--reply { padding: 0 0 12px; }
+    .ft-reaction {
+        display: inline-flex; align-items: center; gap: 6px;
+        padding: 4px 11px;
+        border: 1px solid var(--line-soft); border-radius: 999px;
+        background: transparent; color: var(--ink-mute);
+        font-family: var(--mono); font-size: 12px; cursor: pointer;
+        transition: border-color var(--transition-fast), background var(--transition-fast), color var(--transition-fast);
     }
+    .ft-reaction:hover { border-color: var(--cafe); color: var(--cafe); }
+    .ft-reaction.is-active { border-color: var(--cafe); background: var(--moutarde); color: var(--cafe); }
+    .ft-reaction[disabled] { opacity: .5; cursor: default; }
+    .ft-reaction__emoji { font-size: 15px; line-height: 1; }
+    .ft-reaction__count { font-weight: 700; min-width: 8px; text-align: left; }
 
-    .ft-badge {
-        display: inline-flex;
-        align-items: center;
-        gap: 4px;
-        padding: var(--chip-padding);
-        font-family: var(--mono);
-        font-size: var(--chip-font-size);
-        font-weight: var(--chip-font-weight);
-        letter-spacing: var(--chip-letter-spacing);
-        text-transform: uppercase;
-        border-radius: var(--chip-radius);  /* 0 */
-    }
-    .ft-badge--pinned {
-        background: var(--accent);
-        color: var(--ink);
-    }
-    .ft-badge--locked {
-        background: var(--accent-2);
-        color: var(--ink);
-    }
+    /* ── MODÉRATION / SIGNALEMENT ─────────────────────────────────────────── */
+    .ft-post__actions { display: flex; flex-wrap: wrap; gap: 8px; padding: 14px 4px; border-top: 1px solid var(--line-soft); }
+    /* Variante danger : Piment au survol. */
+    .ft-btn-mod--danger:hover { background: var(--piment) !important; border-color: var(--piment) !important; color: var(--papier) !important; }
+    .ft-report-bar { display: flex; justify-content: flex-end; padding: 6px 0 0; }
+    .ft-btn-report { color: var(--ink-mute); border-color: var(--line-soft); font-size: 10px; padding: 4px 10px; }
+    .ft-btn-report:hover { background: transparent !important; color: var(--piment) !important; border-color: var(--piment) !important; }
 
-    /* Contenu textuel du post original */
-    .ft-post__content {
-        padding: 24px;
-        font-family: var(--body);
-        font-size: 15px;
-        line-height: 1.7;
-        color: var(--ink);
-        /*
-         * PAS de white-space: pre-wrap ici.
-         * Le filtre Twig |nl2br échappe le HTML (protection XSS) puis
-         * convertit chaque \n en <br>. C'est l'approche correcte.
-         */
-    }
+    /* ── TITRE « N RÉPONSES » ─────────────────────────────────────────────── */
+    .ft-replies-header { display: flex; align-items: baseline; gap: 10px; margin-top: 36px; padding-bottom: 12px; border-bottom: 1.5px solid var(--cafe); font-family: var(--serif); font-style: italic; font-size: 30px; line-height: 1; }
+    .ft-replies-header strong { font-family: var(--display); font-style: normal; font-weight: 800; font-size: 40px; letter-spacing: -.04em; }
 
-    /* Stats inline (vues, réponses) — affichées dans l'en-tête */
-    .ft-post__stats {
-        display: flex;
-        gap: 12px;
-        flex-wrap: wrap;
-    }
-    .ft-post__stat {
-        font-family: var(--mono);
-        font-size: 11px;
-        letter-spacing: .06em;
-        text-transform: uppercase;
-        color: var(--ink-mute);
-        display: flex;
-        align-items: center;
-        gap: 4px;
-    }
+    /* ── RÉPONSES : une ligne, un filet ───────────────────────────────────── */
+    .ft-reply { display: grid; grid-template-columns: 52px minmax(0, 1fr); padding: 18px 0 6px; border-bottom: 1.5px solid var(--cafe); scroll-margin-top: 90px; /* l'ancre #reply-{id} reste visible sous le menu */ }
+    .ft-reply__rail { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+    .ft-reply__rail-check { font-size: 16px; padding-left: 11px; }
+    /* Réponse marquée « solution » : légère teinte Sauge, coins arrondis. */
+    .ft-reply--solution { background: color-mix(in srgb, var(--sauge) 22%, transparent); padding-inline: 14px; border-radius: var(--radius-md) var(--radius-md) 0 0; }
+    .ft-reply__header { display: flex; align-items: center; justify-content: space-between; gap: 6px 12px; flex-wrap: wrap; margin-bottom: 8px; }
+    .ft-reply__author-row { display: flex; align-items: center; gap: 10px; }
+    .ft-reply__author { font-size: 15px; font-weight: 700; }
+    .ft-reply__date { font-family: var(--mono); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-mute); }
+    .ft-reply__content { font-size: 16px; line-height: 1.55; padding-bottom: 14px; max-width: 72ch; overflow-wrap: anywhere; }
+    .ft-reply__delete { display: flex; justify-content: flex-end; padding-bottom: 12px; }
+    .ft-replies-empty { padding: 26px 0; border-bottom: 1.5px solid var(--cafe); font-family: var(--mono); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-mute); }
 
-    /* ── Actions de modération ──────────────────────────────────── */
+    /* Lien vers le profil public de l'auteur·rice : souligné discret. */
+    .ft-author-link { color: inherit; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+    .ft-author-link:hover { text-decoration-thickness: 2px; }
 
-    .ft-post__actions {
-        display: flex;
-        gap: 8px;
-        flex-wrap: wrap;
-        padding: 14px 24px;
-        border-top: 1px solid var(--line-soft);
-        background: var(--bg-alt);
-    }
+    /* ── FORMULAIRE DE RÉPONSE : une carte Papier foncé ───────────────────── */
+    .ft-reply-form { margin-top: 32px; padding: 20px 22px; background: var(--papier-2); border-radius: var(--radius-md); }
+    .ft-reply-form__head { margin-bottom: 14px; font-family: var(--mono); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-mute); }
+    .ft-reply-form__label { display: block; margin-bottom: 6px; font-family: var(--mono); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--cafe); }
+    .ft-reply-form__textarea { display: block; width: 100%; box-sizing: border-box; min-height: 140px; padding: 12px 14px; border: 1px solid var(--cafe); border-radius: var(--radius-sm); background: var(--color-input-bg); color: var(--cafe); font-family: var(--body); font-size: 16px; line-height: 1.5; resize: vertical; }
+    .ft-reply-form__hint { margin-top: 6px; font-family: var(--mono); font-size: 10px; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-mute); }
+    .ft-reply-form__optional { font-size: 10px; text-transform: none; color: var(--ink-mute); }
+    .ft-reply-form__image-field { margin-top: 16px; }
+    .ft-file { display: block; width: 100%; box-sizing: border-box; padding: 8px; border: 1px solid var(--cafe); border-radius: var(--radius-sm); background: var(--color-input-bg); color: var(--cafe); font-family: var(--mono); font-size: 12px; cursor: pointer; }
+    .ft-file::file-selector-button { margin-right: 12px; padding: 6px 12px; border: 1px solid var(--cafe); border-radius: 999px; background: transparent; color: var(--cafe); font-family: var(--mono); font-size: 11px; letter-spacing: .06em; text-transform: uppercase; cursor: pointer; }
+    .ft-reply-form__footer { display: flex; justify-content: flex-end; margin-top: 16px; }
 
-    /* Bouton de modération — outline ink, bords francs, taille réduite */
-    .ft-btn-mod {
-        display: inline-flex;
-        align-items: center;
-        gap: 5px;
-        padding: 6px 12px;
-        border: 1px solid var(--ink);
-        background: transparent;
-        color: var(--ink);
-        font-family: var(--body);
-        font-size: 11px;
-        font-weight: 700;
-        letter-spacing: .06em;
-        text-transform: uppercase;
-        cursor: pointer;
-        border-radius: 0;
-        transition: background var(--transition-fast), color var(--transition-fast);
-    }
-    .ft-btn-mod:hover {
-        background: var(--ink);
-        color: var(--accent);
-    }
-    /* Variante danger — bord orange au survol */
-    .ft-btn-mod--danger:hover {
-        background: var(--accent-2);
-        color: var(--ink);
-        border-color: var(--accent-2);
-    }
-
-    /* ══════════════════════════════════════════════════════════════
-       SÉPARATEUR "N RÉPONSES"
-       Barre mono sur fond alt — sépare le post des réponses.
-    ══════════════════════════════════════════════════════════════ */
-
-    .ft-replies-header {
-        border-top: 1px solid var(--ink);
-        border-bottom: 1px solid var(--ink);
-        padding: 12px 24px;
-        background: var(--bg-alt);
-        font-family: var(--mono);
-        font-size: 11px;
-        letter-spacing: .12em;
-        text-transform: uppercase;
-        color: var(--ink-mute);
-        display: flex;
-        align-items: center;
-        gap: 10px;
-        margin-top: 24px;
-    }
-    /* Compteur mis en avant */
-    .ft-replies-header strong {
-        font-family: var(--display);
-        font-size: 20px;
-        color: var(--ink);
-        line-height: 1;
-    }
-
-    /* ══════════════════════════════════════════════════════════════
-       LISTE DES RÉPONSES
-       Chaque réponse = encadré bordure soft, fond alterné pair/impair.
-    ══════════════════════════════════════════════════════════════ */
-
-    .ft-reply {
-        display: grid;
-        /* 48px pour le rail vote (inspiré prototype) | reste pour le contenu */
-        grid-template-columns: 48px 1fr;
-        border: 1px solid var(--line-soft);
-        border-top: none;
-        background: var(--bg);
-        scroll-margin-top: 80px; /* Pour que l'ancre #reply-{id} soit visible */
-    }
-    /* Fond légèrement différent sur les réponses paires — alternance subtile */
-    .ft-reply:nth-child(even) {
-        background: var(--bg-alt);
-    }
-
-    /* Rail gauche — avatar + indicateur solution */
-    .ft-reply__rail {
-        background: var(--bg-alt);
-        border-right: 1px solid var(--line-soft);
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        padding: 14px 0;
-        gap: 6px;
-    }
-    /* Quand la réponse est marquée "solution" — rail lime */
-    .ft-reply--solution .ft-reply__rail {
-        background: var(--accent);
-    }
-
-    /* Contenu de la réponse */
-    .ft-reply__body {
-        padding: 0;
-        min-width: 0;
-    }
-
-    .ft-reply__header {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 12px;
-        padding: 12px 16px;
-        border-bottom: 1px solid var(--line-soft);
-        flex-wrap: wrap;
-    }
-
-    .ft-reply__author-row {
-        display: flex;
-        align-items: center;
-        gap: 10px;
-    }
-
-    .ft-reply__author {
-        font-family: var(--body);
-        font-size: 13px;
-        font-weight: 700;
-        color: var(--ink);
-    }
-
-    .ft-reply__date {
-        font-family: var(--mono);
-        font-size: 10px;
-        color: var(--ink-mute);
-        letter-spacing: .04em;
-    }
-
-    .ft-reply__content {
-        padding: 16px;
-        font-family: var(--body);
-        font-size: 14px;
-        line-height: 1.6;
-        color: var(--ink);
-        /* |nl2br gère les sauts de ligne — pas de white-space: pre-wrap */
-    }
-
-    /* Zone de suppression d'une réponse */
-    .ft-reply__delete {
-        padding: 10px 16px;
-        border-top: 1px solid var(--line-soft);
-        display: flex;
-        justify-content: flex-end;
-    }
-
-    /* Indicateur "Solution" dans le header d'une réponse */
-    .ft-badge--solution {
-        background: var(--accent);
-        color: var(--ink);
-        padding: var(--chip-padding);
-        font-family: var(--mono);
-        font-size: var(--chip-font-size);
-        font-weight: 700;
-        letter-spacing: var(--chip-letter-spacing);
-        text-transform: uppercase;
-        border-radius: 0;
-    }
-
-    /* ══════════════════════════════════════════════════════════════
-       FORMULAIRE DE RÉPONSE
-       Encadré bordure ink, fond blanc.
-    ══════════════════════════════════════════════════════════════ */
-
-    .ft-reply-form {
-        border: 1px solid var(--ink);
-        border-top: none;
-        background: var(--bg);
-        margin-top: 24px;
-    }
-
-    .ft-reply-form__head {
-        padding: 14px 20px;
-        border-bottom: 1px solid var(--ink);
-        background: var(--ink);
-        font-family: var(--mono);
-        font-size: 10px;
-        letter-spacing: .12em;
-        text-transform: uppercase;
-        color: var(--accent);
-    }
-
-    .ft-reply-form__body {
-        padding: 20px;
-    }
-
-    /* Textarea — bords francs, focus accent */
-    .ft-reply-form__textarea {
-        display: block;
-        width: 100%;
-        min-height: 140px;
-        padding: var(--input-padding);
-        border: var(--input-border);
-        border-radius: var(--input-radius);   /* 0 */
-        font-family: var(--body);
-        font-size: var(--input-font-size);
-        line-height: 1.6;
-        color: var(--ink);
-        background: var(--input-bg);
-        resize: vertical;
-        box-sizing: border-box;
-        transition: border var(--transition-fast);
-    }
-    .ft-reply-form__textarea:focus {
-        outline: none;
-        border: var(--input-border-focus);   /* 2px solid var(--accent) */
-    }
-
-    /* Label du textarea */
-    .ft-reply-form__label {
-        display: block;
-        font-family: var(--body);
-        font-size: var(--label-font-size);
-        font-weight: var(--label-font-weight);
-        letter-spacing: var(--label-letter-spacing);
-        text-transform: uppercase;
-        color: var(--label-color);
-        margin-bottom: 8px;
-    }
-
-    .ft-reply-form__footer {
-        display: flex;
-        justify-content: flex-end;
-        padding: 14px 20px;
-        border-top: 1px solid var(--line-soft);
-    }
-
-    /* Bouton "Répondre →" — plein accent lime */
-    .ft-btn-submit {
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
-        padding: var(--btn-padding);
-        background: var(--btn-primary-bg);
-        color: var(--btn-primary-color);
-        border: none;
-        font-family: var(--body);
-        font-size: var(--btn-font-size);
-        font-weight: var(--btn-font-weight);
-        letter-spacing: var(--btn-letter-spacing);
-        text-transform: uppercase;
-        cursor: pointer;
-        border-radius: 0;
-        transition:
-            background var(--transition-fast),
-            color var(--transition-fast),
-            box-shadow var(--transition-fast);
-    }
-    .ft-btn-submit:hover {
-        background: var(--btn-primary-hover-bg);
-        color: var(--btn-primary-hover-color);
-        box-shadow: var(--shadow-offset-sm);
-    }
-
-    /* ══════════════════════════════════════════════════════════════
-       NOTICES (VERROUILLÉ / NON CONNECTÉ)
-    ══════════════════════════════════════════════════════════════ */
-
-    .ft-notice {
-        margin-top: 24px;
-        padding: 18px 24px;
-        border: 1px solid var(--ink);
-        background: var(--bg-alt);
-        font-family: var(--mono);
-        font-size: 12px;
-        letter-spacing: .06em;
-        text-transform: uppercase;
-        color: var(--ink-mute);
-        display: flex;
-        align-items: center;
-        gap: 14px;
-    }
-    /* Icône notice en gros */
-    .ft-notice__icon {
-        font-size: 24px;
-        flex-shrink: 0;
-    }
-    /* Notice "verrouillé" — accentuation orange */
-    .ft-notice--locked {
-        border-color: var(--accent-2);
-    }
-    .ft-notice--locked .ft-notice__icon {
-        color: var(--accent-2);
-    }
-
-    /* Lien "se connecter" dans la notice non-connecté */
-    .ft-notice a {
-        color: var(--ink);
-        font-weight: 700;
-        text-decoration: underline;
-        text-underline-offset: 3px;
-    }
-    .ft-notice a:hover {
-        color: var(--accent-2);
-    }
-
-    /* ══════════════════════════════════════════════════════════════
-       MESSAGE "AUCUNE RÉPONSE"
-       Correction 6 : style extrait depuis l'attribut inline `style=""`
-       vers une classe CSS nommée, conformément à la convention du projet.
-       Préfixe : .ft- (forum-thread), suffixe : -empty (état vide).
-    ══════════════════════════════════════════════════════════════ */
-
-    .ft-replies-empty {
-        padding: 32px 24px;
-        font-family: var(--mono);
-        font-size: 11px;
-        color: var(--ink-mute);
-        letter-spacing: .08em;
-        text-transform: uppercase;
-        border: 1px solid var(--line-soft);
-        border-top: none;
-        background: var(--bg);
-    }
-
-    /* ══════════════════════════════════════════════════════════════
-       BOUTON SIGNALEMENT
-       Discret (outline + petite taille), visible uniquement pour
-       les membres authentifiés qui ne sont pas auteurs du thread.
-       Préfixe : .ft-btn-report (forum-thread-button-report).
-    ══════════════════════════════════════════════════════════════ */
-
-    .ft-btn-report {
-        display: inline-flex;
-        align-items: center;
-        gap: 4px;
-        padding: 4px 10px;
-        border: 1px solid var(--line-soft);
-        background: transparent;
-        color: var(--ink-mute);
-        font-family: var(--mono);
-        font-size: 10px;
-        font-weight: 700;
-        letter-spacing: .06em;
-        text-transform: uppercase;
-        cursor: pointer;
-        border-radius: 0;
-        transition: color var(--transition-fast), border-color var(--transition-fast);
-    }
-    .ft-btn-report:hover {
-        color: var(--accent-2);
-        border-color: var(--accent-2);
-    }
-
-    /* Wrapper du bouton de signalement — aligné à droite, discret */
-    .ft-report-bar {
-        display: flex;
-        justify-content: flex-end;
-        padding: 8px 0 4px;
-    }
-
-    /* ══════════════════════════════════════════════════════════════
-       RESPONSIVE
-    ══════════════════════════════════════════════════════════════ */
+    /* ── NOTICES (verrouillé / non connecté) ──────────────────────────────── */
+    .ft-notice { display: flex; align-items: center; gap: 14px; margin-top: 28px; padding: 16px 20px; border: 1px solid var(--cafe); border-radius: var(--radius-md); font-family: var(--mono); font-size: 12px; letter-spacing: .06em; text-transform: uppercase; }
+    .ft-notice__icon { font-size: 22px; flex-shrink: 0; }
+    .ft-notice--locked { border-color: var(--piment); }
+    .ft-notice--locked .ft-notice__icon { color: var(--piment); }
+    .ft-notice a { color: var(--cafe); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
 
     @media (max-width: 640px) {
-        .ft-post__header {
-            padding: 16px;
-        }
-        .ft-post__content {
-            padding: 16px;
-        }
-        .ft-post__title {
-            font-size: 24px;
-        }
-        /* Sur mobile : rail toujours présent mais plus étroit */
-        .ft-reply {
-            grid-template-columns: 32px 1fr;
-        }
-        .ft-reply-form__body {
-            padding: 14px;
-        }
-    }
-
-/* ── Lien vers le profil public de l'auteur ─────────────────────
-   Discret par défaut : hérite de la couleur du texte parent (--ink),
-   sans décoration, seulement un soulignement bas-de-caisse très atténué.
-   Au survol : couleur --accent (vert acide) + bordure pleine.
-   --transition-fast est défini dans design-tokens.css (.15s ease). */
-.ft-author-link {
-    color: inherit;
-    text-decoration: none;
-    border-bottom: 1px solid rgba(242, 239, 230, .3);
-    transition: border-color var(--transition-fast, .15s ease);
-}
-.ft-author-link:hover {
-    border-bottom-color: var(--accent);
-    color: var(--accent);
-}
-
-    /* ══════════════════════════════════════════════════════════════
-       IMAGES JOINTES (sujet + réponses)
-       Bords francs cohérents avec le thème Street.
-    ══════════════════════════════════════════════════════════════ */
-
-    .ft-post__image {
-        padding: 0 24px 20px;
-    }
-    .ft-reply__image {
-        padding: 0 16px 16px;
-    }
-    /* Image du sujet : bornée pour ne pas dominer la page.
-       max-width: min(100%, 560px) → plafonnée à 560px sur grand écran,
-       mais ne dépasse jamais la largeur dispo sur mobile (100%).
-       max-height plafonne la hauteur ; width/height auto préservent le ratio. */
-    .ft-post__image img {
-        display: block;
-        max-width: min(100%, 560px);
-        max-height: 480px;
-        width: auto;
-        height: auto;
-        border: 1px solid var(--ink);
-    }
-    /* Image de réponse : un peu plus petite que celle du sujet */
-    .ft-reply__image img {
-        display: block;
-        max-width: min(100%, 420px);
-        max-height: 340px;
-        width: auto;
-        height: auto;
-        border: 1px solid var(--ink);
-    }
-
-    /* ══════════════════════════════════════════════════════════════
-       BARRE DE RÉACTIONS (emojis)
-       Boutons toggle : gris au repos, fond lime quand l'utilisateur a réagi.
-    ══════════════════════════════════════════════════════════════ */
-
-    .ft-reactions {
-        display: flex;
-        gap: 6px;
-        flex-wrap: wrap;
-        padding: 12px 24px;
-        border-top: 1px solid var(--line-soft);
-        background: var(--bg);
-    }
-    /* Variante réponse : padding réduit, aligné sur le contenu des réponses */
-    .ft-reactions--reply {
-        padding: 10px 16px;
-    }
-
-    .ft-reaction {
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
-        padding: 4px 10px;
-        border: 1px solid var(--line-soft);
-        background: transparent;
-        cursor: pointer;
-        border-radius: 0;
-        font-family: var(--mono);
-        font-size: 12px;
-        color: var(--ink-mute);
-        transition:
-            border-color var(--transition-fast),
-            background var(--transition-fast),
-            color var(--transition-fast);
-    }
-    .ft-reaction:hover {
-        border-color: var(--ink);
-        color: var(--ink);
-    }
-    /* État actif : l'utilisateur a posé cette réaction → fond lime */
-    .ft-reaction.is-active {
-        border-color: var(--ink);
-        background: var(--accent);
-        color: var(--ink);
-    }
-    .ft-reaction:focus-visible {
-        outline: 2px solid var(--accent);
-        outline-offset: 2px;
-    }
-    .ft-reaction[disabled] {
-        opacity: .5;
-        cursor: default;
-    }
-    .ft-reaction__emoji {
-        font-size: 15px;
-        line-height: 1;
-    }
-    .ft-reaction__count {
-        font-weight: 700;
-        min-width: 8px;
-        text-align: left;
-    }
-
-    /* Champ d'upload de fichier dans le formulaire de réponse */
-    .ft-reply-form__image-field {
-        margin-top: 16px;
-    }
-    .ft-file {
-        display: block;
-        width: 100%;
-        font-family: var(--mono);
-        font-size: 12px;
-        color: var(--ink);
-        background: var(--input-bg);
-        border: var(--input-border);
-        padding: 8px;
-        box-sizing: border-box;
-        cursor: pointer;
-        margin-top: 8px;
-    }
-    .ft-file::file-selector-button {
-        font-family: var(--body);
-        font-size: 11px;
-        font-weight: 700;
-        letter-spacing: .06em;
-        text-transform: uppercase;
-        color: var(--ink);
-        background: var(--accent);
-        border: 1px solid var(--ink);
-        padding: 6px 12px;
-        margin-right: 12px;
-        cursor: pointer;
-        border-radius: 0;
-        transition: background var(--transition-fast), color var(--transition-fast);
-    }
-    .ft-file::file-selector-button:hover {
-        background: var(--ink);
-        color: var(--accent);
-    }
-    .ft-file:focus-visible {
-        outline: 2px solid var(--accent);
-        outline-offset: 2px;
+        .ft-post__header { padding: 18px; }
+        .ft-reply { grid-template-columns: 44px minmax(0, 1fr); }
+        .ft-reply-form { padding: 16px; }
     }
 </style>
 {% endblock %}
 
 {% block content %}
+
+{# Même table de couleurs que forum/index.html.twig : le sujet prend la couleur
+   de sa catégorie (choisie selon orderPosition). #}
+
+<div class="ft-page">
 
 {# ── FIL D'ARIANE ─────────────────────────────────────────────────────────────
    Forum → Catégorie → Titre du thread (tronqué si trop long).
@@ -766,30 +175,30 @@
 <article class="ft-post" id="top">
 
     {# En-tête : titre + badges + auteur + stats #}
-    <div class="ft-post__header">
+    <div class="ft-post__header" data-space="{{ category.kitSpace }}">
         <div>
             {# Badges d'état affichés au-dessus du titre #}
             {% if thread.pinned or thread.locked %}
                 <div class="ft-badges">
                     {% if thread.pinned %}
-                        <span class="ft-badge ft-badge--pinned" aria-label="Sujet épinglé">
-                            &#9913; Épinglé
+                        <span class="pill ft-badge ft-badge--pinned" aria-label="Sujet épinglé">
+                            Épinglé
                         </span>
                     {% endif %}
                     {% if thread.locked %}
-                        <span class="ft-badge ft-badge--locked" aria-label="Sujet verrouillé">
-                            &#9746; Verrouillé
+                        <span class="pill ft-badge ft-badge--locked" aria-label="Sujet verrouillé">
+                            Verrouillé
                         </span>
                     {% endif %}
                 </div>
             {% endif %}
 
-            {# Titre en Archivo Black — uppercase via CSS #}
+            {# Titre du sujet : le seul <h1> de la page (capitales via CSS) #}
             <h1 class="ft-post__title">{{ thread.title }}</h1>
 
             {# Auteur + date + statistiques #}
             <div class="ft-post__author-row">
-                {# Avatar carré avec initiales de l'email #}
+                {# Avatar rond avec les initiales de l'email #}
                 <div class="ft-avatar" aria-hidden="true">
                     {{ thread.author.email|slice(0, 2)|upper }}
                 </div>
@@ -900,8 +309,8 @@
                 <form action="{{ path('app_forum_pin', { id: thread.id }) }}" method="post">
                     {# CSRF unique par thread et par action (forum_pin_{id}) #}
                     <input type="hidden" name="_token" value="{{ csrf_token('forum_pin_' ~ thread.id) }}">
-                    <button type="submit" class="ft-btn-mod">
-                        &#9913; {{ thread.pinned ? 'Désépingler' : 'Épingler' }}
+                    <button type="submit" class="pill ft-btn-mod">
+                        {{ thread.pinned ? 'Désépingler' : 'Épingler' }}
                     </button>
                 </form>
             {% endif %}
@@ -909,8 +318,8 @@
             {# Verrouiller / déverrouiller — admins et modérateurs #}
             <form action="{{ path('app_forum_lock', { id: thread.id }) }}" method="post">
                 <input type="hidden" name="_token" value="{{ csrf_token('forum_lock_' ~ thread.id) }}">
-                <button type="submit" class="ft-btn-mod">
-                    &#9746; {{ thread.locked ? 'Déverrouiller' : 'Verrouiller' }}
+                <button type="submit" class="pill ft-btn-mod">
+                    {{ thread.locked ? 'Déverrouiller' : 'Verrouiller' }}
                 </button>
             </form>
 
@@ -918,7 +327,7 @@
             <form action="{{ path('app_forum_delete_thread', { id: thread.id }) }}" method="post"
                   onsubmit="return confirm('Supprimer ce sujet et toutes ses réponses ? Cette action est irréversible.')">
                 <input type="hidden" name="_token" value="{{ csrf_token('forum_delete_thread_' ~ thread.id) }}">
-                <button type="submit" class="ft-btn-mod ft-btn-mod--danger">
+                <button type="submit" class="pill ft-btn-mod ft-btn-mod--danger">
                     &#9003; Supprimer
                 </button>
             </form>
@@ -933,7 +342,7 @@
             <form action="{{ path('app_forum_delete_thread', { id: thread.id }) }}" method="post"
                   onsubmit="return confirm('Supprimer ce sujet ? Cette action est irréversible.')">
                 <input type="hidden" name="_token" value="{{ csrf_token('forum_delete_thread_' ~ thread.id) }}">
-                <button type="submit" class="ft-btn-mod ft-btn-mod--danger">
+                <button type="submit" class="pill ft-btn-mod ft-btn-mod--danger">
                     &#9003; Supprimer mon sujet
                 </button>
             </form>
@@ -961,7 +370,7 @@
         <form action="{{ path('app_forum_report', { id: thread.id }) }}" method="post"
               onsubmit="return confirm('Signaler ce sujet a l\'equipe de moderation ?')">
             <input type="hidden" name="_token" value="{{ csrf_token('report_' ~ thread.id) }}">
-            <button type="submit" class="ft-btn-report" aria-label="Signaler ce sujet">
+            <button type="submit" class="pill ft-btn-report" aria-label="Signaler ce sujet">
                 &#9873; Signaler
             </button>
         </form>
@@ -985,16 +394,11 @@
 <section aria-label="Réponses au sujet">
 
     {% if replies is empty %}
-        {#
-            Correction 6 : le style inline a été extrait vers la classe .ft-replies-empty
-            définie dans le bloc <style> de ce template (voir ci-dessus).
-            Avantage : plus maintenable, cohérent avec la convention .ft-* du projet.
-        #}
         <div class="ft-replies-empty">
             Aucune réponse pour le moment — soyez le premier à repondre !
         </div>
     {% else %}
-        {# Toutes les réponses sont enchaînées sans gap — les bordures font office de séparateurs #}
+        {# Les réponses s'enchaînent, séparées par un filet (comme des lignes d'index) #}
         {% for reply in replies %}
             <div class="ft-reply{% if reply.solution %} ft-reply--solution{% endif %}"
                  id="reply-{{ reply.id }}">
@@ -1006,7 +410,7 @@
                     </div>
                     {# Indicateur visuel "solution" dans le rail #}
                     {% if reply.solution %}
-                        <span style="font-size: 16px;" title="Meilleure réponse">&#10003;</span>
+                        <span class="ft-reply__rail-check" title="Meilleure réponse">&#10003;</span>
                     {% endif %}
                 </div>
 
@@ -1032,7 +436,7 @@
                             </span>
                             {# Badge "Solution" si la réponse a été marquée comme telle #}
                             {% if reply.solution %}
-                                <span class="ft-badge--solution" aria-label="Meilleure réponse">
+                                <span class="pill pill--moutarde ft-badge--solution" aria-label="Meilleure réponse">
                                     &#10003; Solution
                                 </span>
                             {% endif %}
@@ -1103,7 +507,7 @@
                                   onsubmit="return confirm('Supprimer cette réponse ?')"
                                   style="display: inline;">
                                 <input type="hidden" name="_token" value="{{ csrf_token('forum_delete_reply_' ~ reply.id) }}">
-                                <button type="submit" class="ft-btn-mod ft-btn-mod--danger">
+                                <button type="submit" class="pill ft-btn-mod ft-btn-mod--danger">
                                     &#9003; Supprimer
                                 </button>
                             </form>
@@ -1126,7 +530,7 @@
 
     <div class="ft-reply-form" id="reply-form">
 
-        {# En-tête noir : indique à qui on répond #}
+        {# Étiquette mono : indique sous quel nom on répond #}
         <div class="ft-reply-form__head">
             Répondre en tant que {{ app.user.email|split('@')|first }}
         </div>
@@ -1143,7 +547,7 @@
 
             <div class="ft-reply-form__body">
                 <label for="reply-content" class="ft-reply-form__label">
-                    Votre réponse <span aria-hidden="true" style="color: var(--accent-2);">*</span>
+                    Votre réponse <span aria-hidden="true" style="color: var(--piment);">*</span>
                 </label>
                 {#
                     Le textarea est vide par défaut.
@@ -1159,16 +563,14 @@
                           required
                           aria-required="true"
                           aria-describedby="reply-hint"></textarea>
-                <div id="reply-hint" style="font-family: var(--mono); font-size: 10px;
-                          color: var(--ink-mute); margin-top: 6px; letter-spacing: .06em;
-                          text-transform: uppercase;">
+                <div id="reply-hint" class="ft-reply-form__hint">
                     Sois utile, sois respectueux.
                 </div>
 
                 {# ── Image (optionnelle) sur la réponse ─────────────────────── #}
                 <div class="ft-reply-form__image-field">
                     <label for="reply-image" class="ft-reply-form__label">
-                        Image <span style="font-family: var(--mono); font-size: 10px; font-weight: 400; text-transform: none; color: var(--ink-mute);">(optionnel)</span>
+                        Image <span class="ft-reply-form__optional">(optionnel)</span>
                     </label>
                     <input type="file"
                            id="reply-image"
@@ -1179,7 +581,7 @@
             </div>
 
             <div class="ft-reply-form__footer">
-                <button type="submit" class="ft-btn-submit">
+                <button type="submit" class="pill pill--lg pill--solid pill--bold ft-btn-submit">
                     Répondre →
                 </button>
             </div>
@@ -1218,6 +620,8 @@
     </div>
 
 {% endif %}
+
+</div>{# fin ft-page #}
 
 {% endblock %}
 

@@ -29,7 +29,9 @@
                 {% if project.priority.weight() >= 3 %}<span class="pm-badge pm-prio--{{ project.priority.cssModifier() }}">Priorité {{ project.priority.label()|lower }}</span>{% endif %}
                 {% if project.isOverdue(today) %}<span class="pm-badge pm-prio--urgent">Échéance dépassée</span>{% endif %}
             </div>
-            <h1 class="pm-title" style="display: flex; align-items: center; gap: 10px"><span class="pm-dot" style="background: {{ project.color }}; width: 14px; height: 14px"></span>{{ project.name }}</h1>
+            {# Titre de page : <h2> (le seul <h1> est dans la barre du haut de base_admin) au
+               format du kit — capitales ExtraBold, et un mot en italique quand le titre en a plusieurs. #}
+            <h2 class="pm-title kit-title" style="display: flex; align-items: center; gap: 10px"><span class="pm-dot" style="background: {{ project.color }}; width: 14px; height: 14px"></span>{{ project.name }}</h2>
             <div class="pm-hero__facts">
                 <div class="pm-fact"><span class="pm-fact__label">Responsable</span><span class="pm-fact__value">{% if project.owner %}{{ pm.avatar(project.owner, 'xs') }} {{ project.owner|pm_name }}{% else %}<span class="pm-muted">Personne</span>{% endif %}</span></div>
                 <div class="pm-fact"><span class="pm-fact__label">Début</span><span class="pm-fact__value">{{ project.startDate ? project.startDate|pm_short : '·' }}</span></div>

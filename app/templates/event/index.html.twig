@@ -1,0 +1,194 @@
+{% extends 'base_app.html.twig' %}
+
+{#
+ # event/index.html.twig — Espace « Événements » (Hub 01 · Programmation)
+ # ===========================================================================
+ # Route : /evenements (app_event_index), page PUBLIQUE.
+ # Contrôleur : EventController::index() ; données : EventAgendaService.
+ #
+ # Design (« Vision du site », page 04 Architecture : Programmation, Soirées /
+ # vernissages, Agenda ; page 03 : un espace = une couleur + un picto) :
+ #   01 En-tête plein Bleu Caraïbe, encre Marine, picto verres (_page_hero).
+ #      La couleur vient toute seule : base.html.twig pose
+ #      <body data-space="evenements"> parce que la route commence par app_event.
+ #   02 L'AGENDA en lignes d'index (« l'index pour lire ») : une ligne par
+ #      rendez-vous, date en mono, type, titre en capitales, lieu, flèche.
+ #   03 Le texte du hub dans une tuile (« le bento pour respirer »), repris mot
+ #      pour mot de la page d'accueil (section « Les trois hubs de l'asso »).
+ #
+ # RÈGLE DE CONTENU : rien d'inventé. S'il n'y a aucun rendez-vous en base, on
+ # l'écrit (tuile en contour) au lieu de remplir avec de fausses dates.
+ #
+ # Variable Twig reçue :
+ #   agenda — liste d'App\DTO\Event\AgendaItem, déjà triée par date croissante.
+ #     item.live       (bool)   true = live programmé, false = événement
+ #     item.title      (string) titre saisi dans l'admin
+ #     item.startsAt   (DateTimeInterface) pour l'heure et l'attribut datetime
+ #     item.dayLabel   (string) « ven. 12 »   (mis en capitales par le CSS)
+ #     item.monthLabel (string) « décembre 2026 » (intertitre de mois)
+ #     item.place      (string) ville, « En visio » ou « En ligne »
+ #     item.slug / item.liveId  pour construire le lien
+ #}
+
+{% block title %}Événements — Bazaart{% endblock %}
+{% block page_title %}Événements{% endblock %}
+
+{% block stylesheets %}
+{{ parent() }}
+<style>
+    /* Tout le dessin vient du kit (bazaart-kit.css) : .space-head, .index-row,
+       .tile, .kit-title. Ici, seulement les réglages propres à l'agenda. */
+
+    /* Colonnes d'une ligne : date | type | titre | lieu · heure | flèche.
+       --index-cols est la variable prévue par le kit pour régler les colonnes
+       de .index-row sans réécrire la brique. */
+    .ev-agenda { --index-cols: 96px 118px minmax(0, 1fr) auto 20px; margin-bottom: 44px; }
+
+    /* Intertitre de mois : un simple filet-étiquette entre deux groupes de lignes.
+       Le filet du bas est celui de .index-row, pour que la grille reste régulière. */
+    .ev-month {
+        padding: 22px 0 8px;
+        border-bottom: 1.5px solid var(--cafe);
+        font-family: var(--mono); font-size: 11px; letter-spacing: .1em; text-transform: uppercase;
+        color: var(--ink-mute, var(--cafe));
+    }
+    /* Le premier mois colle au filet du haut de la liste : pas de double espace. */
+    .ev-agenda .index-list > .ev-month:first-child { padding-top: 12px; }
+
+    /* La date : mono, un peu plus grande que les étiquettes, c'est l'info n°1. */
+    .ev-date { font-family: var(--mono); font-size: 13px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; }
+
+    /* Pastille de couleur devant le type : Bleu Caraïbe = événement (couleur de
+       cet espace), Prune = live (couleur de l'espace Lives). On double TOUJOURS
+       la couleur par le mot (« Événement » / « Live ») : l'info ne repose pas
+       sur la couleur seule (accessibilité). */
+    .ev-dot--event { --dot: var(--bleu-caraibe); }
+    .ev-dot--live  { --dot: var(--prune); }
+
+    /* État vide : tuile en contour du kit, centrée. */
+    .ev-empty { min-height: 0; align-items: flex-start; padding: 28px; margin-bottom: 44px; }
+    .ev-empty p { max-width: 52ch; margin: 0; }
+
+    /* La tuile du hub : laisse la place de la pastille (posée en bas à droite). */
+    .ev-hub { margin-bottom: 12px; }
+    .ev-hub .tile__text { font-size: 17px; max-width: 52ch; padding-right: 84px; }
+
+    @media (max-width: 767px) {
+        /* Mobile : le kit replie la ligne sur deux étages. On garde date et
+           type côte à côte en haut, puis le titre, puis le lieu. */
+        .ev-agenda .index-row { grid-template-columns: auto 1fr; column-gap: 14px; }
+        .ev-agenda .index-row__type { text-align: right; }
+        .ev-hub .tile__text { padding-right: 0; padding-bottom: 72px; }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+
+{# ── 01 · EN-TÊTE PLEIN BLEU CARAÏBE ──────────────────────────────────────────
+     title_html : écrit en dur ici (jamais de saisie utilisateur → pas de risque XSS).
+     La fin du mot en <em> passe en italique Instrument Serif (règle du kit). #}
+{% include '_page_hero.html.twig' with {
+    title_html: 'ÉVÉNE<em>ments</em>',
+    eyebrow:    'Hub 01 · Programmation'
+} only %}
+
+{# ── 02 · L'AGENDA ───────────────────────────────────────────────────────────── #}
+<section class="ev-agenda" aria-labelledby="ev-agenda-title">
+    <div class="kit-section-head">
+        <h2 class="kit-title" id="ev-agenda-title">Agen<em>da</em></h2>
+        {# Compteur réel : nombre de lignes de la liste, rien d'autre. #}
+        {% if agenda is not empty %}
+            <span class="kit-label">{{ agenda|length }} rendez-vous à venir</span>
+        {% endif %}
+    </div>
+
+    {% if agenda is empty %}
+
+        {# État vide : on le dit simplement. Tuile en contour = « donne envie
+           sans fausse promesse » (kit, brique 02). #}
+        <div class="tile tile--outline ev-empty">
+            <span class="kit-label">Agenda</span>
+            <p class="kit-title kit-title--sm">Aucun événement programmé pour le moment</p>
+            <p>Les prochaines dates s'afficheront ici dès qu'elles seront annoncées.</p>
+        </div>
+
+    {% else %}
+
+        <ul class="index-list" role="list">
+            {# _month retient le mois de la ligne précédente : quand il change,
+               on glisse un intertitre (« décembre 2026 »). #}
+            {% set _month = '' %}
+            {% for item in agenda %}
+
+                {% if item.monthLabel != _month %}
+                    {% set _month = item.monthLabel %}
+                    <li class="ev-month">{{ item.monthLabel }}</li>
+                {% endif %}
+
+                {# Le lien dépend de la nature du rendez-vous :
+                     - événement → sa fiche publique /formations/{slug} (inscription) ;
+                     - live      → /lives/{id}. Cette page est réservée aux membres :
+                       un visiteur non connecté passera par la page de connexion. #}
+                {% if item.live %}
+                    {% set _url = path('app_live_show', { id: item.liveId }) %}
+                {% else %}
+                    {% set _url = path('app_event_show', { slug: item.slug }) %}
+                {% endif %}
+
+                <li>
+                    <a class="index-row" href="{{ _url }}">
+                        {# <time datetime> : la date en format machine (ISO 8601) pour
+                           les lecteurs d'écran et les moteurs de recherche. #}
+                        <time class="ev-date" datetime="{{ item.startsAt|date('Y-m-d\\TH:i') }}">{{ item.dayLabel }}</time>
+
+                        <span class="index-row__type">
+                            <span class="index-dot {{ item.live ? 'ev-dot--live' : 'ev-dot--event' }}" aria-hidden="true"></span>{{ item.live ? 'Live' : 'Événement' }}
+                        </span>
+
+                        {# Twig échappe automatiquement le titre (protection XSS). #}
+                        <h3 class="index-row__title">{{ item.title }}</h3>
+
+                        <span class="index-row__meta">{{ item.place }} · {{ item.startsAt|date('H\\hi') }}</span>
+                        <span class="index-row__arrow" aria-hidden="true">→</span>
+                    </a>
+                </li>
+
+            {% endfor %}
+        </ul>
+
+    {% endif %}
+</section>
+
+{# ── 03 · LE HUB ────────────────────────────────────────────────────────────────
+     Même tuile et MÊME TEXTE que sur la page d'accueil (vitrine/index.html.twig,
+     section « Les trois hubs de l'asso »). Si le texte change là-bas, le changer ici. #}
+<section class="bento ev-hub" aria-label="Le hub Event">
+    <article class="tile span-8" data-space="evenements">
+        <span class="tile__label"><span>Hub 01</span><span>Programmation</span></span>
+        <h2 class="tile__title">Event</h2>
+        <p class="tile__text">On produit. Soirées de restitution, vernissages alternatifs, plateaux mixtes : on met les artistes BazaArt sur scène, en vrai, devant des gens.</p>
+        <span class="pastille" aria-hidden="true"></span>
+    </article>
+
+    {# Proposer un événement : la page recense les événements de l'association
+       ET ceux que des artistes voudront proposer (demande de Gaëlle). En
+       attendant un vrai parcours de proposition, on passe par le formulaire de
+       contact, sujet « Événements » présélectionné : l'équipe valide et publie. #}
+    <a class="tile tile--outline span-4" href="{{ path('app_contact', {sujet: 'evenements'}) }}">
+        <span class="tile__label"><span>Artistes</span><span>Structures</span></span>
+        <h2 class="tile__title">Proposer <em>un événement</em></h2>
+        <div class="tile__foot"><span class="pill pill--static">Nous l'envoyer →</span></div>
+    </a>
+
+    {% if lives_enabled %}
+    {# Passerelle vers les replays et les directs : la page Lives existe déjà. #}
+    <a class="tile tile--outline span-4" href="{{ path('app_live_index') }}">
+        <span class="tile__label"><span>Espace</span><span>Lives</span></span>
+        <h2 class="tile__title">Les <em>lives</em></h2>
+        <div class="tile__foot"><span class="pill pill--static">Voir les lives →</span></div>
+    </a>
+    {% endif %}
+</section>
+
+{% endblock %}

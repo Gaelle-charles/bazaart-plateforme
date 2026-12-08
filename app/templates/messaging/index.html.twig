@@ -1,16 +1,17 @@
 {% extends 'base_dashboard.html.twig' %}
 
 {#
- # messaging/index.html.twig — Liste des conversations (thème Street)
+ # messaging/index.html.twig — Liste des conversations
  #
  # Variables transmises par MessagingController :
  #   - conversations : Conversation[] — toutes les conversations de l'utilisateur
  #   - unreadCounts  : array<int, int> — [conversationId => nombre de non lus]
  #   - currentUser   : App\Entity\User — l'utilisateur connecté
  #
- # Design : thème Street
- #   Bords francs, cartes border 1px --ink, accents lime + orange
- #   Avatars : carrés (Street ≠ cercles du thème Editorial)
+ # Design : kit du site. Une liste à lire → des LIGNES D'INDEX (un filet Café
+ #   entre chaque conversation). Avatars ronds Lavande / encre Prune (la
+ #   messagerie fait partie de l'espace Forum), non-lus signalés en Piment,
+ #   actions en pilules. Le <h1> est fourni par le layout (block page_title).
  #}
 
 {% block sidebar %}
@@ -24,267 +25,49 @@
 {% block stylesheets %}
 {{ parent() }}
 <style>
+/* MESSAGERIE — liste des conversations. Préfixe : .msg- */
 
-/* ================================================================
-   MESSAGERIE — Liste des conversations (thème Street)
-   Préfixe : .msg- pour éviter toute collision
-================================================================ */
+/* ── En-tête : compteur en mono + « Nouvelle conversation » en pilule pleine ── */
+.msg-header { display: flex; align-items: flex-end; justify-content: space-between; gap: 14px 16px; flex-wrap: wrap; margin-bottom: 18px; }
+.msg-header__sub { margin: 8px 0 0; font-family: var(--mono); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-mute); }
 
-/* ── En-tête de la page ─────────────────────────────────────────
-   Titre en Archivo Black + bouton "Nouvelle conversation" à droite
------------------------------------------------------------------ */
-.msg-header {
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 16px;
-    margin-bottom: 24px;
-    flex-wrap: wrap; /* bascule en colonne sur mobile */
-}
+/* ── Liste : filet fort en haut, un filet par ligne (comme .index-list) ───── */
+.msg-list { border-top: 1.5px solid var(--cafe); }
+/* Toute la ligne est un lien. */
+.msg-item { display: flex; align-items: center; gap: 14px; padding: 15px 0; border-bottom: 1.5px solid var(--cafe); color: var(--cafe); text-decoration: none; transition: background var(--transition-fast), padding var(--transition-fast); }
+.msg-item:hover { background: var(--papier-2); padding-inline: 10px; }
 
-.msg-header__title {
-    font-family: var(--display); /* Archivo Black */
-    font-size: clamp(28px, 4vw, 40px);
-    text-transform: uppercase;
-    line-height: .9;
-    color: var(--ink);
-}
+/* Avatar rond avec initiales ; Piment quand il reste des messages non lus. */
+.msg-avatar { width: 42px; height: 42px; flex-shrink: 0; border-radius: 50%; background: var(--lavande); color: var(--prune); display: grid; place-items: center; font-family: var(--mono); font-size: 12px; font-weight: 700; }
+.msg-item--unread .msg-avatar { background: var(--piment); color: var(--papier); }
 
-.msg-header__sub {
-    font-family: var(--mono);
-    font-size: 11px;
-    letter-spacing: .06em;
-    text-transform: uppercase;
-    color: var(--ink-mute);
-    margin-top: 8px;
-}
+/* min-width: 0 : indispensable pour que l'ellipse fonctionne dans un flex. */
+.msg-body { flex: 1; min-width: 0; }
+.msg-body__name { font-family: var(--display); font-weight: 800; font-size: clamp(16px, 1.45vw, 20px); line-height: 1.1; letter-spacing: -.02em; text-transform: uppercase; overflow-wrap: anywhere; }
+/* Conversation déjà lue : le nom s'allège un peu (le non-lu ressort). */
+.msg-item:not(.msg-item--unread) .msg-body__name { font-weight: 600; }
+.msg-body__preview { margin-top: 4px; font-family: var(--mono); font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-mute); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-/* Bouton "Nouvelle conversation +" — style dark (fond --ink) */
-.msg-btn-new {
-    font-family: var(--mono);
-    font-size: 11px;
-    font-weight: 700;
-    letter-spacing: .06em;
-    text-transform: uppercase;
-    padding: 10px 16px;
-    background: var(--ink);
-    color: var(--bg);
-    text-decoration: none;
-    border: 1px solid var(--ink);
-    border-radius: 0; /* Street : bords francs */
-    white-space: nowrap;
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    transition: background var(--transition-fast), color var(--transition-fast);
-}
+/* Zone droite : date courte + nombre de non-lus en pilule Piment. */
+.msg-meta { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
+.msg-meta__date { font-family: var(--mono); font-size: 11px; letter-spacing: .08em; color: var(--ink-mute); }
+.msg-badge { min-width: 24px; justify-content: center; padding: 3px 8px; font-weight: 700; cursor: inherit; }
 
-.msg-btn-new:hover {
-    background: var(--accent);
-    color: var(--ink);
-    border-color: var(--ink);
-}
-
-/* ── Conteneur de la liste ──────────────────────────────────────
-   Border 1px --ink (style carte Street), pas de shadow
------------------------------------------------------------------ */
-.msg-list {
-    border: 1px solid var(--ink);
-}
-
-/* ── Item de conversation ───────────────────────────────────────
-   Ligne cliquable = toute la largeur est un lien
------------------------------------------------------------------ */
-.msg-item {
-    display: flex;
-    align-items: center;
-    gap: 14px;
-    padding: 16px 18px;
-    text-decoration: none;
-    color: var(--ink);
-    border-bottom: 1px solid var(--line-soft);
-    transition: background var(--transition-fast);
-    position: relative;
-}
-
-.msg-item:last-child {
-    border-bottom: none;
-}
-
-.msg-item:hover {
-    background: var(--bg-alt);
-}
-
-/* Conversation avec messages non lus :
-   barre latérale accent-2 (orange) + fond très légèrement teinté */
-.msg-item--unread {
-    background: var(--bg);
-    border-left: 3px solid var(--accent-2);
-    padding-left: 15px; /* compense les 3px de la bordure */
-}
-
-.msg-item--unread:hover {
-    background: var(--bg-alt);
-}
-
-/* ── Avatar carré avec initiales ────────────────────────────────
-   Street : carré (border-radius: 0), pas de cercle
-   Fond accent lime, texte --ink
------------------------------------------------------------------ */
-.msg-avatar {
-    width: 40px;
-    height: 40px;
-    background: var(--accent);
-    color: var(--ink);
-    font-family: var(--mono);
-    font-size: 14px;
-    font-weight: 700;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    flex-shrink: 0;
-    border: 1px solid var(--ink);
-    border-radius: 0; /* carré strict */
-}
-
-/* Avatar de conversation non lue : fond orange */
-.msg-item--unread .msg-avatar {
-    background: var(--accent-2);
-    color: var(--bg);
-}
-
-/* ── Contenu textuel de la ligne ────────────────────────────────
-   min-width: 0 est nécessaire pour que text-overflow ellipsis
-   fonctionne à l'intérieur d'un flex container
------------------------------------------------------------------ */
-.msg-body {
-    flex: 1;
-    min-width: 0;
-}
-
-.msg-body__name {
-    font-size: 13px;
-    font-weight: 600;
-    color: var(--ink);
-    margin-bottom: 3px;
-}
-
-/* Nom en gras si messages non lus */
-.msg-item--unread .msg-body__name {
-    font-family: var(--display);
-    font-size: 13px;
-}
-
-.msg-body__preview {
-    font-family: var(--mono);
-    font-size: 11px;
-    color: var(--ink-mute);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-
-/* ── Zone droite : date + badge non lus ─────────────────────── */
-.msg-meta {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-end;
-    gap: 6px;
-    flex-shrink: 0;
-}
-
-.msg-meta__date {
-    font-family: var(--mono);
-    font-size: 10px;
-    color: var(--ink-mute);
-    letter-spacing: .04em;
-}
-
-/* Badge "N non lus" — fond orange (accent-2), style chip Street */
-.msg-badge {
-    font-family: var(--mono);
-    font-size: 10px;
-    font-weight: 700;
-    letter-spacing: .04em;
-    min-width: 20px;
-    height: 20px;
-    padding: 0 6px;
-    background: var(--accent-2);
-    color: var(--bg);
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    border-radius: 0; /* Street : carré */
-}
-
-/* ── État vide ──────────────────────────────────────────────────
-   Affiché si conversations est vide
------------------------------------------------------------------ */
-.msg-empty {
-    border: 1px solid var(--ink);
-    padding: 64px 24px;
-    text-align: center;
-}
-
-.msg-empty__icon {
-    font-family: var(--display);
-    font-size: 48px;
-    line-height: 1;
-    color: var(--ink-mute);
-    margin-bottom: 16px;
-    opacity: .3;
-}
-
-.msg-empty__text {
-    font-size: 14px;
-    color: var(--ink-mute);
-    margin-bottom: 24px;
-    line-height: 1.5;
-}
-
-/* Bouton CTA état vide */
-.msg-empty__cta {
-    font-family: var(--mono);
-    font-size: 11px;
-    font-weight: 700;
-    letter-spacing: .06em;
-    text-transform: uppercase;
-    padding: 10px 20px;
-    background: var(--ink);
-    color: var(--bg);
-    text-decoration: none;
-    display: inline-block;
-    border-radius: 0;
-    transition: background var(--transition-fast), color var(--transition-fast);
-}
-
-.msg-empty__cta:hover {
-    background: var(--accent);
-    color: var(--ink);
-}
-
-/* ── Responsive mobile ─────────────────────────────────────────
-   La liste reste identique sur mobile — elle est déjà en colonne
------------------------------------------------------------------ */
-@media (max-width: 768px) {
-    .msg-header {
-        flex-direction: column;
-        align-items: flex-start;
-        gap: 12px;
-    }
-}
-
+/* ── État vide : tuile en contour ─────────────────────────────────────────── */
+.msg-empty { border: 1px solid var(--cafe); border-radius: var(--radius-lg); padding: 44px 24px; text-align: center; }
+.msg-empty__icon { font-size: 40px; line-height: 1; margin-bottom: 14px; color: var(--ink-faint); }
+.msg-empty__text { margin: 0 0 20px; color: var(--ink-mute); line-height: 1.5; }
 </style>
 {% endblock %}
 
 {% block content %}
 
 {# ── EN-TÊTE ──────────────────────────────────────────────────────────────────
-   Titre Archivo Black + bouton "Nouvelle conversation"
+   Titre du kit (capitales + un mot en italique) + bouton « Nouvelle conversation »
 #}
 <div class="msg-header">
     <div>
-        <h2 class="msg-header__title">Messages</h2>
+        <h2 class="kit-title msg-header__title">Mes <em>conversations</em></h2>
         <p class="msg-header__sub">
             {{ conversations|length }} conversation{{ conversations|length != 1 ? 's' : '' }}
         </p>
@@ -301,7 +84,7 @@
 
         Le parcours correct est donc : Annuaire → profil artiste → "Contacter" → messaging/new/{userId}.
     #}
-    <a href="{{ path('app_artist_profile_directory') }}" class="msg-btn-new">
+    <a href="{{ path('app_artist_profile_directory') }}" class="pill pill--lg pill--solid pill--bold msg-btn-new">
         {# Icône "+" en SVG inline — pas de dépendance externe #}
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none"
              stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
@@ -320,12 +103,12 @@
 
     {# État vide : invite à démarrer une première conversation #}
     <div class="msg-empty">
-        <div class="msg-empty__icon">✉</div>
+        <div class="msg-empty__icon" aria-hidden="true">✉</div>
         <p class="msg-empty__text">
             Vous n'avez pas encore de conversation.<br>
             Démarrez un échange avec un artiste de l'annuaire !
         </p>
-        <a href="{{ path('app_artist_profile_directory') }}" class="msg-empty__cta">
+        <a href="{{ path('app_artist_profile_directory') }}" class="pill pill--lg pill--solid pill--bold msg-empty__cta">
             Parcourir l'annuaire →
         </a>
     </div>
@@ -356,7 +139,7 @@
                role="listitem"
                title="Conversation avec {{ otherUser ? otherUser.email|split('@')|first : 'utilisateur inconnu' }}">
 
-                {# Avatar carré avec les 2 initiales de l'interlocuteur #}
+                {# Avatar rond avec les 2 initiales de l'interlocuteur #}
                 <div class="msg-avatar" aria-hidden="true">
                     {#
                         Génère 2 lettres en majuscules depuis l'email de l'interlocuteur.
@@ -391,9 +174,9 @@
                         {% endif %}
                     </span>
 
-                    {# Badge orange — affiché uniquement si messages non lus #}
+                    {# Pilule Piment — affichée uniquement si messages non lus #}
                     {% if unread > 0 %}
-                        <span class="msg-badge" aria-label="{{ unread }} message(s) non lu(s)">
+                        <span class="pill pill--piment msg-badge" aria-label="{{ unread }} message(s) non lu(s)">
                             {{ unread }}
                         </span>
                     {% endif %}
