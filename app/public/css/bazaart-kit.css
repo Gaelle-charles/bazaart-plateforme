@@ -35,7 +35,7 @@
 [data-space="forum"]          { --space-bg: var(--lavande);      --space-ink: var(--prune);  --space-picto: url('/images/pictos/chaise.svg'); }
 [data-space="formations"]     { --space-bg: var(--vert-bwa);     --space-ink: var(--papier); --space-picto: url('/images/pictos/lampe.svg'); }
 [data-space="evenements"]     { --space-bg: var(--bleu-caraibe); --space-ink: var(--marine); --space-picto: url('/images/pictos/verres.svg'); }
-[data-space="accompagnement"] { --space-bg: var(--sauge);        --space-ink: var(--marine); --space-picto: url('/images/pictos/prise.png'); }
+[data-space="accompagnement"] { --space-bg: var(--sauge);        --space-ink: var(--marine); --space-picto: url('/images/pictos/prise.svg'); }
 [data-space="lives"]          { --space-bg: var(--prune);        --space-ink: var(--lavande);--space-picto: url('/images/pictos/vinyle.svg'); }
 [data-space="media"]          { --space-bg: var(--piment);       --space-ink: var(--papier); --space-picto: url('/images/pictos/marmite.svg'); }
 [data-space="espace"]         { --space-bg: var(--brun);         --space-ink: var(--papier); --space-picto: url('/images/pictos/gobelet.svg'); }
@@ -425,7 +425,7 @@ body:has(.space-head) .nav { background: var(--space-bg); color: var(--space-ink
 .nav-logo { display: flex; align-items: center; flex-shrink: 0; text-decoration: none; margin-right: 6px; }
 /* Le logo est lui aussi un masque : il prend l'encre de la barre (Café, Prune, Papier…). */
 .nav-logo__mark {
-  display: block; width: 132px; height: 19px;
+  display: block; width: 140px; height: 19px;
   background: var(--nav-ink);
   -webkit-mask: url('/images/logo-black.svg') left center / contain no-repeat;
           mask: url('/images/logo-black.svg') left center / contain no-repeat;
@@ -505,12 +505,12 @@ body:has(.space-head) .nav { background: var(--space-bg); color: var(--space-ink
 .giant-name { display: block; max-width: var(--container-max); margin: 26px auto 0; padding-inline: var(--container-px); }
 .giant-name__mark {
   display: block; width: 100%;
-  aspect-ratio: 742 / 76;            /* logo : 742 × 107 → on n'en montre que le haut */
+  aspect-ratio: 1120 / 108;          /* logo : 1120 × 152 → on n'en montre que le haut */
   background: currentColor;
   -webkit-mask: url('/images/logo-black.svg') center top / 100% auto no-repeat;
           mask: url('/images/logo-black.svg') center top / 100% auto no-repeat;
 }
-.giant-name--full .giant-name__mark { aspect-ratio: 742 / 107; }
+.giant-name--full .giant-name__mark { aspect-ratio: 1120 / 152; }
 @media (max-width: 767px) { .kit-footer__bar { padding-inline: 16px; } .giant-name { padding-inline: 16px; } }
 
 
