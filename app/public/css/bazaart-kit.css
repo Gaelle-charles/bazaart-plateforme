@@ -33,12 +33,12 @@
 }
 [data-space="opportunites"]   { --space-bg: var(--moutarde);     --space-ink: var(--cafe);   --space-picto: url('/images/pictos/classeur.png'); }
 [data-space="forum"]          { --space-bg: var(--lavande);      --space-ink: var(--prune);  --space-picto: url('/images/pictos/chaise.png'); }
-[data-space="formations"]     { --space-bg: var(--vert-bwa);     --space-ink: var(--papier); --space-picto: url('/images/pictos/lampe.png'); }
-[data-space="evenements"]     { --space-bg: var(--bleu-caraibe); --space-ink: var(--marine); --space-picto: url('/images/pictos/verres.png'); }
+[data-space="formations"]     { --space-bg: var(--vert-bwa);     --space-ink: var(--papier); --space-picto: url('/images/pictos/lampe.svg'); }
+[data-space="evenements"]     { --space-bg: var(--bleu-caraibe); --space-ink: var(--marine); --space-picto: url('/images/pictos/verres.svg'); }
 [data-space="accompagnement"] { --space-bg: var(--sauge);        --space-ink: var(--marine); --space-picto: url('/images/pictos/prise.png'); }
-[data-space="lives"]          { --space-bg: var(--prune);        --space-ink: var(--lavande);--space-picto: url('/images/pictos/vinyle.png'); }
-[data-space="media"]          { --space-bg: var(--piment);       --space-ink: var(--papier); --space-picto: url('/images/pictos/marmite.png'); }
-[data-space="espace"]         { --space-bg: var(--brun);         --space-ink: var(--papier); --space-picto: url('/images/pictos/gobelet.png'); }
+[data-space="lives"]          { --space-bg: var(--prune);        --space-ink: var(--lavande);--space-picto: url('/images/pictos/vinyle.svg'); }
+[data-space="media"]          { --space-bg: var(--piment);       --space-ink: var(--papier); --space-picto: url('/images/pictos/marmite.svg'); }
+[data-space="espace"]         { --space-bg: var(--brun);         --space-ink: var(--papier); --space-picto: url('/images/pictos/gobelet.svg'); }
 [data-space="cafe"]           { --space-bg: var(--cafe);         --space-ink: var(--papier); }
 
 
