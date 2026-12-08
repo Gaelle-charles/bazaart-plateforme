@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Entity;
 
+use App\Enum\ArticleRubrique;
 use App\Enum\ArticleStatus;
 use App\Repository\ArticleRepository;
 use Doctrine\ORM\Mapping as ORM;
@@ -17,6 +18,7 @@ use Doctrine\ORM\Mapping as ORM;
  */
 #[ORM\Entity(repositoryClass: ArticleRepository::class)]
 #[ORM\Table(name: 'articles')]
+#[ORM\Index(name: 'idx_articles_rubrique', columns: ['rubrique'])]
 #[ORM\HasLifecycleCallbacks]
 class Article
 {
@@ -82,6 +84,17 @@ class Article
     private ArticleStatus $status = ArticleStatus::Draft;
 
     /**
+     * Rubrique du média (Ta dose, Portraits, Agenda…). Elle donne sa couleur à
+     * l'en-tête de l'article et permet de filtrer l'index.
+     *
+     * Nullable : les articles écrits AVANT l'arrivée des rubriques n'en ont pas.
+     * Ils restent visibles dans l'index général, sans rubrique.
+     * En base : VARCHAR(20) contenant la valeur de l'enum (ex. 'ta-dose').
+     */
+    #[ORM\Column(type: 'string', length: 20, nullable: true, enumType: ArticleRubrique::class)]
+    private ?ArticleRubrique $rubrique = null;
+
+    /**
      * Date de publication effective (quand le statut passe à 'published').
      * Null si l'article est encore en brouillon.
      */
@@ -108,6 +121,18 @@ class Article
     }
 
     // --- Getters / Setters ---
+
+    public function getRubrique(): ?ArticleRubrique
+    {
+        return $this->rubrique;
+    }
+
+    public function setRubrique(?ArticleRubrique $rubrique): static
+    {
+        $this->rubrique = $rubrique;
+
+        return $this;
+    }
 
     public function getId(): ?int
     {

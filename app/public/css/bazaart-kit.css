@@ -41,6 +41,17 @@
 [data-space="espace"]         { --space-bg: var(--brun);         --space-ink: var(--papier); --space-picto: url('/images/pictos/gobelet.svg'); }
 [data-space="cafe"]           { --space-bg: var(--cafe);         --space-ink: var(--papier); }
 
+/* Rubriques du média (App\Enum\ArticleRubrique::space()) : une couleur = une rubrique.
+   Même mécanique que les espaces ; le picto reste la marmite, picto du Média. */
+[data-space^="rubrique-"]          { --space-picto: url('/images/pictos/marmite.svg'); }
+[data-space="rubrique-ta-dose"]    { --space-bg: var(--piment);       --space-ink: var(--papier); }
+[data-space="rubrique-portraits"]  { --space-bg: var(--bleu-caraibe); --space-ink: var(--marine); }
+[data-space="rubrique-agenda"]     { --space-bg: var(--moutarde);     --space-ink: var(--cafe); }
+[data-space="rubrique-parole"]     { --space-bg: var(--vert-bwa);     --space-ink: var(--papier); }
+[data-space="rubrique-ecran-son"]  { --space-bg: var(--lavande);      --space-ink: var(--prune); }
+[data-space="rubrique-collabs"]    { --space-bg: var(--sauge);        --space-ink: var(--marine); }
+[data-space="rubrique-bazaart"]    { --space-bg: var(--brun);         --space-ink: var(--papier); }
+
 
 /* ------------------------------------------------------------
    1. BASE : papier, encre, grain

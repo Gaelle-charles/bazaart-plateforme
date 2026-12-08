@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Entity;
 
+use App\Enum\ForumCategoryColor;
 use App\Repository\ForumCategoryRepository;
 use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\Common\Collections\Collection;
@@ -189,6 +190,28 @@ class ForumCategory
     {
         $this->color = $color;
         return $this;
+    }
+
+    /**
+     * « Espace » CSS du kit qui colore cette catégorie (tuile, en-tête, point).
+     *
+     * 1. Si l'admin a choisi une couleur du kit (champ color), on la respecte.
+     * 2. Sinon, couleur automatique selon la position de la catégorie : deux
+     *    catégories voisines n'ont pas la même, et une catégorie garde la sienne
+     *    d'une page à l'autre.
+     * Une ancienne valeur libre (hex hors kit) est ignorée : on retombe sur
+     * l'automatique plutôt que d'afficher une couleur hors charte.
+     */
+    public function getKitSpace(): string
+    {
+        $chosen = $this->color !== null ? ForumCategoryColor::tryFrom(strtoupper($this->color)) : null;
+        if ($chosen !== null) {
+            return $chosen->space();
+        }
+
+        $automatic = ForumCategoryColor::automatic();
+
+        return $automatic[abs($this->orderPosition) % count($automatic)]->space();
     }
 
     public function getOrderPosition(): int

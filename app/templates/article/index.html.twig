@@ -97,8 +97,17 @@
     /* Tablette : 2 colonnes. Mobile : tout s'empile. */
     @media (max-width: 1023px) { .art-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
     @media (max-width: 599px)  { .art-grid { grid-template-columns: minmax(0, 1fr); gap: 24px; } }
+
+    /* Menu des rubriques, sous l'en-tête. Le point reprend la couleur de la rubrique. */
+    .art-rubriques { margin: 18px 0 26px; }
+    .art-rubriques__dot { background: var(--space-bg); }
+    .pill--solid .art-rubriques__dot { box-shadow: 0 0 0 1px var(--papier); }
 </style>
 {% endblock %}
+
+{# La page d'une rubrique prend SA couleur (en-tête et barre de navigation) :
+   on surcharge l'espace détecté par base.html.twig. #}
+{% block space %}{{ rubrique ? rubrique.space : 'media' }}{% endblock %}
 
 {% block content %}
 
@@ -110,18 +119,42 @@
 {% if is_granted('ROLE_ADMIN') %}
     {% set heroActions = [{ label: '+ Écrire un article', url: path('app_article_new'), solid: true }] %}
 {% endif %}
-{% include '_page_hero.html.twig' with {
-    title_html: 'LE <em>média</em>',
-    eyebrow:    'Le journal de BazaArt',
-    subtitle:   'Actualités, portraits et textes de la diaspora afro-atlantique.',
-    actions:    heroActions
-} only %}
+{# En-tête : « LE média » en Piment sur l'index général, ou le nom de la
+   rubrique sur l'aplat de SA couleur (cf. {% block space %} plus haut). #}
+{% if rubrique %}
+    {% include '_page_hero.html.twig' with {
+        title_html: (rubrique.titleParts[0]|upper|e) ~ '<em>' ~ (rubrique.titleParts[1]|e) ~ '</em>',
+        eyebrow:    'Le média · rubrique',
+        subtitle:   rubrique.description,
+        actions:    heroActions
+    } only %}
+{% else %}
+    {% include '_page_hero.html.twig' with {
+        title_html: 'LE <em>média</em>',
+        eyebrow:    'Le journal de BazaArt',
+        subtitle:   'Actualités, portraits et textes de la diaspora afro-atlantique.',
+        actions:    heroActions
+    } only %}
+{% endif %}
+
+{# ── MENU DES RUBRIQUES : une pilule par rubrique, précédée de son point de
+   couleur. Sur mobile, la rangée défile à l'horizontale (.pill-scroll). #}
+<nav class="pill-row pill-scroll art-rubriques" aria-label="Rubriques du média">
+    <a class="pill{{ rubrique ? '' : ' pill--solid' }}" href="{{ path('app_article_index') }}"{{ rubrique ? '' : ' aria-current="page"' }}>Tout</a>
+    {% for r in rubriques %}
+        <a class="pill{{ rubrique and rubrique.value == r.value ? ' pill--solid' : '' }}"
+           href="{{ path('app_article_rubrique', {rubrique: r.value}) }}"
+           {{ rubrique and rubrique.value == r.value ? 'aria-current="page"' : '' }}>
+            <span class="index-dot art-rubriques__dot" data-space="{{ r.space }}" aria-hidden="true"></span>{{ r.label }}
+        </a>
+    {% endfor %}
+</nav>
 
 {% if articles|length > 0 %}
 
     {# Compteur visible, en mono (comme « 42 doses » sur la maquette). #}
     <div class="index-head">
-        <span>Les derniers articles</span>
+        <span>{{ rubrique ? rubrique.label : 'Les derniers articles' }}</span>
         <span>{{ articles|length }} article{{ articles|length > 1 ? 's' : '' }}</span>
     </div>
 
@@ -141,10 +174,11 @@
                             <img src="{{ asset(article.coverImagePath) }}" alt="" loading="lazy">
                         </div>
                     {% else %}
-                        <div class="tile art-item__photo" data-space="{{ cycle(fallbackSpaces, loop.index0) }}" aria-hidden="true"></div>
+                        <div class="tile art-item__photo" data-space="{{ article.rubrique ? article.rubrique.space : cycle(fallbackSpaces, loop.index0) }}" aria-hidden="true"></div>
                     {% endif %}
 
                     <span class="kit-label art-item__label">
+                        {% if article.rubrique %}{{ article.rubrique.label }} · {% endif %}
                         <time datetime="{{ article.publishedAt|date('Y-m-d') }}">{{ article.publishedAt|date('d.m.Y') }}</time>
                     </span>
                     <h2 class="art-item__title">{{ article.title }}</h2>
@@ -166,6 +200,7 @@
                 <li>
                     <a href="{{ path('app_article_show', {slug: article.slug}) }}" class="art-item">
                         <span class="kit-label art-item__label">
+                            {% if article.rubrique %}{{ article.rubrique.label }} · {% endif %}
                             <time datetime="{{ article.publishedAt|date('Y-m-d') }}">{{ article.publishedAt|date('d.m.Y') }}</time>
                         </span>
                         <h2 class="art-item__title">{{ article.title }}</h2>
@@ -180,7 +215,7 @@
     {# ── ÉTAT VIDE : aucun article publié ────────────────────────────────────── #}
     <div class="art-empty">
         <h2 class="kit-title kit-title--sm">Aucun article <em>pour l'instant</em></h2>
-        <p>Les analyses et ressources arrivent bientôt.</p>
+        <p>{{ rubrique ? 'Rien dans cette rubrique pour le moment.' : 'Les analyses et ressources arrivent bientôt.' }}</p>
         {% if is_granted('ROLE_ADMIN') %}
             <a href="{{ path('app_article_new') }}" class="pill pill--solid pill--lg">Écrire le premier article</a>
         {% endif %}

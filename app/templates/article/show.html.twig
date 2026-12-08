@@ -272,8 +272,13 @@
        Sans photo : une seule tuile pleine largeur (classe .art-head--solo). #}
     <header class="duo-head{{ article.coverImagePath ? '' : ' art-head--solo' }}">
 
-        <div class="tile duo-head__tile" data-space="evenements">
+        <div class="tile duo-head__tile" data-space="{{ article.rubrique ? article.rubrique.space : 'evenements' }}">
             <p class="kit-label art-head__labels">
+                {# Rubrique de l'article, cliquable vers sa page. Sans rubrique
+                   (articles antérieurs), l'en-tête reste en Bleu Caraïbe. #}
+                {% if article.rubrique %}
+                    <a href="{{ path('app_article_rubrique', {rubrique: article.rubrique.value}) }}" style="color:inherit;">{{ article.rubrique.label }}</a>
+                {% endif %}
                 {# publishedAt est null pour un brouillon jamais publié : on le dit. #}
                 {% if article.publishedAt %}
                     <time datetime="{{ article.publishedAt|date('Y-m-d') }}">{{ article.publishedAt|date('d.m.Y') }}</time>

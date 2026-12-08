@@ -153,7 +153,6 @@
 
 {# Même table de couleurs que forum/index.html.twig : le sujet prend la couleur
    de sa catégorie (choisie selon orderPosition). #}
-{% set catSpaces = ['formations', 'evenements', 'accompagnement', 'opportunites', 'media'] %}
 
 <div class="ft-page">
 
@@ -176,7 +175,7 @@
 <article class="ft-post" id="top">
 
     {# En-tête : titre + badges + auteur + stats #}
-    <div class="ft-post__header" data-space="{{ catSpaces[category.orderPosition % (catSpaces|length)] }}">
+    <div class="ft-post__header" data-space="{{ category.kitSpace }}">
         <div>
             {# Badges d'état affichés au-dessus du titre #}
             {% if thread.pinned or thread.locked %}

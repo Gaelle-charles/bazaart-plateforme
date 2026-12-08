@@ -763,6 +763,16 @@
         <div class="sd-section">Système</div>
         <nav class="sd-nav" aria-label="Système">
 
+            {# Couleur des catégories du forum (une couleur du kit par catégorie). #}
+            <a href="{{ path('app_admin_forum_categories') }}"
+               class="sd-link {{ app.request.attributes.get('_route') starts with 'app_admin_forum_categories' ? 'sd-link--active' : '' }}">
+                {# Icône bulle de discussion #}
+                <svg class="sd-icon" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+                </svg>
+                Couleurs du forum
+            </a>
+
             {#
                 Paramètres applicatifs (clé API Anthropic, scraping activé, etc.)
                 Actif pour toutes les routes "app_admin_settings*".

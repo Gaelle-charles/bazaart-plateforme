@@ -79,7 +79,6 @@
 
 {# Même table de couleurs que forum/index.html.twig : la catégorie garde sa
    couleur d'une page à l'autre (choisie selon orderPosition). #}
-{% set catSpaces = ['formations', 'evenements', 'accompagnement', 'opportunites', 'media'] %}
 {# Découpe typographique du nom : « A & B » → « & B » en italique ; sinon le
    dernier mot en italique ; un seul mot → tout en capitales. #}
 {% set parts = category.name|split(' & ', 2) %}
@@ -87,7 +86,7 @@
 
 {# ── EN-TÊTE DE CATÉGORIE ─────────────────────────────────────────────────────
    Le <h1> de la page est le nom de la catégorie (un seul h1 par page). #}
-<header class="tile fc-head" data-space="{{ catSpaces[category.orderPosition % (catSpaces|length)] }}">
+<header class="tile fc-head" data-space="{{ category.kitSpace }}">
 
     {# Fil d'Ariane : Forum → catégorie. #}
     <nav class="fc-breadcrumb" aria-label="Fil d'ariane">

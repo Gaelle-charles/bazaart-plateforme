@@ -6,6 +6,7 @@ namespace App\Service;
 
 use App\Entity\Article;
 use App\Entity\User;
+use App\Enum\ArticleRubrique;
 use App\Enum\ArticleStatus;
 use App\Repository\ArticleRepository;
 use Doctrine\ORM\EntityManagerInterface;
@@ -71,6 +72,13 @@ class ArticleService
         $article->setTitle($title);
         $article->setContent($content);
         $article->setExcerpt(trim($data['excerpt'] ?? '') ?: null);
+
+        // --- Rubrique ---
+        // tryFrom() renvoie null si la valeur reçue n'est pas une rubrique connue
+        // (champ laissé vide, ou valeur bricolée dans le formulaire) : l'article
+        // est alors enregistré sans rubrique, jamais avec une valeur invalide.
+        $rubriqueValue = $data['rubrique'] ?? '';
+        $article->setRubrique(is_string($rubriqueValue) ? ArticleRubrique::tryFrom($rubriqueValue) : null);
 
         // --- Génération du slug ---
         // On génère le slug uniquement à la création (évite de casser les URLs existantes)

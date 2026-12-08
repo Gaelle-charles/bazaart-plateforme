@@ -186,7 +186,6 @@
     page et sur ses sujets. Le Lavande (forum) et le Prune (lives) sont réservés
     à l'en-tête et au direct, on ne les réutilise pas ici.
 #}
-{% set catSpaces = ['formations', 'evenements', 'accompagnement', 'opportunites', 'media'] %}
 
 {# ── 01 & 02 · EN-TÊTE PLEIN LAVANDE + « NOUVEAU SUJET » EN PILULE PLEINE ─────
    Le bouton n'existe que si au moins une catégorie est configurée (la route de
@@ -232,7 +231,7 @@
             {% set words = cat.name|split(' ') %}
             <a href="{{ path('app_forum_category', { categorySlug: cat.slug }) }}"
                class="tile"
-               data-space="{{ catSpaces[cat.orderPosition % (catSpaces|length)] }}"
+               data-space="{{ cat.kitSpace }}"
                aria-label="{{ cat.name }}, {{ cat.threadsCount }} sujet{{ cat.threadsCount > 1 ? 's' : '' }}">
                 {# cat.threadsCount → getThreadsCount() de ForumCategory #}
                 <span class="tile__label">{{ cat.threadsCount }} sujet{{ cat.threadsCount > 1 ? 's' : '' }}</span>
@@ -570,7 +569,7 @@
 
                         {# Colonne 1 : point de couleur + catégorie en mono #}
                         <span class="index-row__type">
-                            <span class="index-dot fi-dot" data-space="{{ catSpaces[thread.category.orderPosition % (catSpaces|length)] }}" aria-hidden="true"></span>{{ thread.category.name }}
+                            <span class="index-dot fi-dot" data-space="{{ thread.category.kitSpace }}" aria-hidden="true"></span>{{ thread.category.name }}
                         </span>
 
                         {# Colonne 2 : titre, extrait, auteur, états #}

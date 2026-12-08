@@ -6,6 +6,7 @@ namespace App\Repository;
 
 use App\Entity\Article;
 use App\Entity\User;
+use App\Enum\ArticleRubrique;
 use App\Enum\ArticleStatus;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\Persistence\ManagerRegistry;
@@ -26,16 +27,24 @@ class ArticleRepository extends ServiceEntityRepository
      *
      * @return Article[]
      */
-    public function findPublished(): array
+    public function findPublished(?ArticleRubrique $rubrique = null): array
     {
-        return $this->createQueryBuilder('a')
+        $qb = $this->createQueryBuilder('a')
             ->leftJoin('a.author', 'u')->addSelect('u')
             ->leftJoin('u.artistProfile', 'ap')->addSelect('ap')
             ->where('a.status = :status')
             ->setParameter('status', ArticleStatus::Published)
-            ->orderBy('a.publishedAt', 'DESC')
-            ->getQuery()
-            ->getResult();
+            ->orderBy('a.publishedAt', 'DESC');
+
+        // Page rubrique : on ne garde que les articles de cette rubrique.
+        // Sans rubrique (index général), tous les articles publiés sortent,
+        // y compris ceux qui n'ont pas de rubrique.
+        if ($rubrique !== null) {
+            $qb->andWhere('a.rubrique = :rubrique')
+               ->setParameter('rubrique', $rubrique);
+        }
+
+        return $qb->getQuery()->getResult();
     }
 
     /**

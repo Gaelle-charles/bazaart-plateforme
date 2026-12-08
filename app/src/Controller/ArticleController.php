@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Controller;
 
+use App\Enum\ArticleRubrique;
 use App\Entity\User;
 use App\Repository\ArticleRepository;
 use App\Service\ArticleService;
@@ -40,10 +41,29 @@ class ArticleController extends AbstractController
     #[Route('', name: 'index')]
     public function index(): Response
     {
-        $articles = $this->articleRepository->findPublished();
-
         return $this->render('article/index.html.twig', [
-            'articles' => $articles,
+            'articles'  => $this->articleRepository->findPublished(),
+            'rubrique'  => null,
+            'rubriques' => ArticleRubrique::ordered(),
+        ]);
+    }
+
+    /**
+     * Page d'une rubrique du média : même gabarit que l'index, filtré, avec
+     * l'en-tête à la couleur de la rubrique.
+     *
+     * Le paramètre {rubrique} est converti automatiquement en ArticleRubrique
+     * par Symfony (enum « backed ») : une valeur inconnue donne une 404.
+     * Le chemin contient un « / » : il ne peut pas être confondu avec la route
+     * /articles/{slug} (dont le slug n'accepte que lettres, chiffres et tirets).
+     */
+    #[Route('/rubrique/{rubrique}', name: 'rubrique')]
+    public function rubrique(ArticleRubrique $rubrique): Response
+    {
+        return $this->render('article/index.html.twig', [
+            'articles'  => $this->articleRepository->findPublished($rubrique),
+            'rubrique'  => $rubrique,
+            'rubriques' => ArticleRubrique::ordered(),
         ]);
     }
 
@@ -133,6 +153,7 @@ class ArticleController extends AbstractController
 
             if (is_string($result)) {
                 return $this->render('article/form.html.twig', [
+                'rubriques' => ArticleRubrique::ordered(),
                     'article'  => null,
                     'error'    => $result,
                     'formData' => $data,
@@ -148,6 +169,7 @@ class ArticleController extends AbstractController
         }
 
         return $this->render('article/form.html.twig', [
+                'rubriques' => ArticleRubrique::ordered(),
             'article'  => null,
             'error'    => null,
             'formData' => [],
@@ -192,6 +214,7 @@ class ArticleController extends AbstractController
 
             if (is_string($result)) {
                 return $this->render('article/form.html.twig', [
+                'rubriques' => ArticleRubrique::ordered(),
                     'article'  => $article,
                     'error'    => $result,
                     'formData' => $data,
@@ -207,6 +230,7 @@ class ArticleController extends AbstractController
         }
 
         return $this->render('article/form.html.twig', [
+                'rubriques' => ArticleRubrique::ordered(),
             'article'  => $article,
             'error'    => null,
             'formData' => [],

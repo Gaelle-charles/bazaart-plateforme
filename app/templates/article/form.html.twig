@@ -196,6 +196,27 @@
             </div>
         </div>
 
+        {# ── Section 1 bis : Rubrique ───────────────────────────────────────
+             La rubrique donne sa couleur à l'en-tête de l'article et le range
+             dans la bonne page du média. `rubriques` vient d'ArticleRubrique::ordered()
+             (transmis par ArticleController). La valeur envoyée est celle de l'enum
+             (ex. « ta-dose ») ; ArticleService la revalide avec tryFrom(). #}
+        {% set currentRubrique = formData['rubrique'] ?? (article and article.rubrique ? article.rubrique.value : '') %}
+        <div class="art-form-section">
+            <div class="art-form-section__head">Rubrique</div>
+            <div class="art-form-section__body">
+                <div class="art-field">
+                    <label for="art-rubrique">Dans quelle rubrique du média range-t-on cet article ?</label>
+                    <select id="art-rubrique" name="rubrique">
+                        <option value="">Sans rubrique</option>
+                        {% for r in rubriques %}
+                            <option value="{{ r.value }}"{{ currentRubrique == r.value ? ' selected' : '' }}>{{ r.label }} — {{ r.description }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+        </div>
+
         {# ── Section 2 : Accroche ──────────────────────────────────────── #}
         <div class="art-form-section">
             <div class="art-form-section__head">Accroche (optionnelle)</div>
