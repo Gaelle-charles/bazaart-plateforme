@@ -67,7 +67,7 @@
     /* Ligne de référence : type · année, nom, puis la phrase en texte courant.
        La phrase est longue : on la laisse passer sur plusieurs lignes. */
     .sp-ref { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px 24px; align-items: start; padding-block: 16px; }
-    @media (min-width: 900px) { .sp-ref { grid-template-columns: 170px minmax(0, 4fr) minmax(0, 6fr); align-items: baseline; } }
+    @media (min-width: 900px) { .sp-ref { grid-template-columns: 230px minmax(0, 4fr) minmax(0, 6fr); align-items: baseline; } }
     .sp-ref__text { text-transform: none; letter-spacing: 0; font-family: var(--body); font-size: 15px; line-height: 1.4; white-space: normal; text-align: left; }
     /* Appel à l'action : tuile Café, texte à gauche, pilule Moutarde à droite. */
     .sp-cta { min-height: 0; flex-direction: row; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 18px 28px; padding: 30px 32px; margin: 14px 0 12px; }
@@ -97,6 +97,8 @@
     <div class="sp-intro__text">
         <p>BazaArt accompagne les artistes et les structures qui portent un projet culturel, de l'idée à sa réalisation.</p>
         <p>On t'aide à le structurer : clarifier le projet, monter le dossier, croiser les financements, puis conduire la production de A à Z.</p>
+        {# Phrase reprise du site actuel bazaart.fr (hub « Bazaart Lab »). #}
+        <p>Nous outillons les artistes sur les enjeux économiques, juridiques et organisationnels.</p>
     </div>
 </section>
 
@@ -122,22 +124,24 @@
 
 {# ── 04 · PROJETS DÉJÀ ACCOMPAGNÉS ─────────────────────────────────────────────
      Liste des structures et artistes accompagnés, en lignes d'index.
-     Références fournies par Gaëlle (décembre 2026). Les phrases décrivent
-     uniquement des FAITS déjà publics sur bazaart.fr : le rôle exact de BazaArt
-     dans chaque projet n'est pas encore rédigé → à compléter par Gaëlle.
+     Références fournies par Gaëlle (décembre 2026). Les phrases reprennent ce
+     qui est déjà publié sur bazaart.fr (sections « Nos projets phares » et
+     événements) : rien d'ajouté. La synthèse MansA vient de Gaëlle.
+     Titre « Ils ont travaillé avec nous » : MansA et Evok Project sont des
+     partenariats, pas des accompagnements au sens strict.
      Pour ajouter une référence, il suffit d'ajouter une ligne au tableau. #}
 {% set supportedProjects = [
-    { name: 'Collectif masonn', kind: 'Collectif', year: '2024-2025',
-      text: 'Résidences au Brésil (2024 et 2025, dont deux mois avec Arapuca Arte Cultura) et en Côte d\'Ivoire (2025), exposition à l\'Institut français d\'Abidjan en avril 2025.' },
-    { name: 'MansA, Maison des Mondes Africains', kind: 'Structure', year: '2026',
-      text: 'Table ronde sur les industries culturelles et créatives le 16 avril 2026 au Mémorial ACTe, puis rédaction de la synthèse du groupe de travail.' },
-    { name: 'Evok Project', kind: 'Structure', year: '2026',
-      text: 'DIMÉ, à Paris en mai 2026, avec le soutien de la Fondation pour la Mémoire de l\'Esclavage.' },
+    { name: 'Collectif Masonn', kind: 'Collectif', year: '2024-2025',
+      text: 'Trois résidences de co-création au Brésil (2024, 2025, dont deux mois avec Arapuca Arte Cultura) et en Côte d\'Ivoire (2025), en arts visuels, musique et performance. Deux clips vidéo réalisés en 2024.' },
+    { name: 'MansA, Maison des Mondes Africains', kind: 'Partenariat', year: '2026',
+      text: 'Table ronde « Entreprendre, innover et se structurer dans les industries culturelles et créatives en Guadeloupe », le 16 avril 2026 au Mémorial ACTe, puis rédaction de la synthèse du groupe de travail.' },
+    { name: 'Evok Project', kind: 'Co-programmation', year: '2026',
+      text: 'DIMÉ : trois rendez-vous à Paris en mai 2026 autour des mémoires afro-descendantes (ciné-débat, radio, atelier parents-enfants), avec le soutien de la Fondation pour la Mémoire de l\'Esclavage.' },
 ] %}
 {% if supportedProjects is not empty %}
 <section class="sp-refs" aria-labelledby="sp-refs-title">
     <div class="kit-section-head">
-        <h2 class="kit-title kit-title--sm" id="sp-refs-title">Déjà <em>accompagnés</em></h2>
+        <h2 class="kit-title kit-title--sm" id="sp-refs-title">Ils ont travaillé <em>avec nous</em></h2>
         <span class="kit-label">{{ supportedProjects|length }} projet{{ supportedProjects|length > 1 ? 's' : '' }}</span>
     </div>
     <ul class="index-list" role="list">
