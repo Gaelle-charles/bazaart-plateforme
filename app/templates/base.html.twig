@@ -22,12 +22,15 @@
     <meta name="description" content="{% block meta_description %}BazaArt, la plateforme des artistes de la diaspora afro-atlantique : opportunités, communauté et formation.{% endblock %}">
     {% block meta_extra %}{% endblock %}
 
-    {# Favicon Bazaart (PNG 512x512 — affiché dans l'onglet du navigateur et les favoris).
-       Placé dans public/images/ (asset statique servi par Nginx), pas dans uploads/
-       qui est un volume Docker runtime en production. #}
-    <link rel="icon" type="image/svg+xml" href="{{ asset('images/favicon.svg') }}">
-    <link rel="icon" type="image/png" href="{{ asset('images/favicon.png') }}">
-    <link rel="apple-touch-icon" href="{{ asset('images/favicon.png') }}">
+    {# Favicon : le « B » Papier sur fond Piment. Un fond de COULEUR pleine reste
+       lisible dans un onglet clair comme dans un onglet sombre (un B noir sur
+       transparent disparaît en mode sombre). ?v=3 force les navigateurs à
+       recharger l'icône : ils la gardent sinon très longtemps en mémoire.
+       /favicon.ico : certains navigateurs le demandent d'office à la racine. #}
+    <link rel="icon" type="image/svg+xml" href="{{ asset('images/favicon.svg') }}?v=3">
+    <link rel="icon" type="image/png" sizes="32x32" href="{{ asset('images/favicon-32.png') }}?v=3">
+    <link rel="icon" href="{{ asset('favicon.ico') }}?v=3" sizes="any">
+    <link rel="apple-touch-icon" href="{{ asset('images/favicon.png') }}?v=3">
 
     {# ── Polices du kit média, auto-hébergées (RGPD : aucune requête vers Google) ──
         rel="preload" : le navigateur charge la police en priorité, avant même d'avoir
