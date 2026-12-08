@@ -2464,8 +2464,10 @@
                        posée avec set dans une boucle persiste dans les tours suivants. #}
                     {% set daysLeft = null %}
                     {% if resource.deadline %}
-                        {% set daysLeft = ((resource.deadline|date('U')) - ('now'|date('U'))) / 86400 %}
-                        {% set daysLeft = daysLeft|round(0, 'floor') %}
+                        {# Écart en JOURS DE CALENDRIER entre aujourd'hui et la date limite
+                           (minuit à minuit) : une échéance le 12 vue le 8 donne J-4,
+                           quelle que soit l'heure. Pas d'arrondi au jour supérieur. #}
+                        {% set daysLeft = ((resource.deadline|date('Y-m-d')|date('U') - 'today'|date('U')) / 86400)|round %}
                     {% endif %}
                     <li>
                         <a class="index-row" href="{{ path('app_resource_show', { id: resource.id }) }}">
@@ -2569,7 +2571,7 @@
                 <article class="tile span-4" data-space="formations">
                     <span class="tile__label"><span>Hub 03</span><span>Transmission</span></span>
                     <h3 class="tile__title">Formation</h3>
-                    <p class="tile__text">On forme. Cycles courts (fiscalité, droit, communication, IA) animés par des pairs et des experts. Gratuit pour les adhérents, abordable pour les autres.</p>
+                    <p class="tile__text">On forme. Cycles courts (fiscalité, droit, communication, IA) animés par des pairs et des experts. Tarif préférentiel pour les adhérents.</p>
                     <span class="pastille" aria-hidden="true"></span>
                 </article>
             </div>

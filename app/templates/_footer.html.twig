@@ -27,8 +27,12 @@
         </nav>
         <nav aria-label="Nous suivre et nous écrire">
             <ul class="kit-footer__links" role="list">
-                {# Instagram et Newsletter (prévus sur les maquettes) : à ajouter ici dès que
-                   les adresses sont connues. On n'affiche pas de lien inventé. #}
+                <li><a href="https://www.instagram.com/bazaart_lab/" target="_blank" rel="noopener noreferrer">Instagram</a></li>
+                {# TODO (à rappeler à Gaëlle) : l'adresse de la newsletter n'existe pas encore.
+                   L'entrée est gardée à sa place dans le menu, sans lien pour ne pas mener
+                   à une page vide. Dès que l'adresse est connue : remplacer ce <span>
+                   par <a href="…">Newsletter</a>. #}
+                <li><span title="Bientôt disponible">Newsletter</span></li>
                 <li><a href="{{ path('app_contact') }}">Contact</a></li>
             </ul>
         </nav>

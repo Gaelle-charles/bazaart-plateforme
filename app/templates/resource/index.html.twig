@@ -248,7 +248,7 @@
                     #}
                     {% set daysLeft = null %}
                     {% if resource.deadline %}
-                        {% set daysLeft = ((resource.deadline|date('U') - 'now'|date('U')) / 86400)|round(0, 'ceil') %}
+                        {% set daysLeft = ((resource.deadline|date('Y-m-d')|date('U') - 'today'|date('U')) / 86400)|round %}
                     {% endif %}
 
                     {% set locLabel = resource.city ?: (resource.country ?: resource.location) %}

@@ -229,13 +229,13 @@
 
 {#
     daysLeft = nombre de jours avant l'échéance, arrondi au jour supérieur :
-    MÊME calcul que la liste /resources (resource/index.html.twig), pour que la
+    MÊME calcul (jours de calendrier, sans arrondi au jour supérieur) que la liste /resources (resource/index.html.twig), pour que la
     pilule affiche le même « J-x » sur la liste et sur la fiche.
     null s'il n'y a pas de date limite. Négatif si l'échéance est passée.
 #}
 {% set daysLeft = null %}
 {% if resource.deadline %}
-    {% set daysLeft = ((resource.deadline.timestamp - "now"|date('U')) / 86400)|round(0, 'ceil') %}
+    {% set daysLeft = ((resource.deadline|date('Y-m-d')|date('U') - 'today'|date('U')) / 86400)|round %}
 {% endif %}
 
 {# ── EN-TÊTE : tuile Moutarde (+ tuile échéance s'il y a une date limite) ──── #}
