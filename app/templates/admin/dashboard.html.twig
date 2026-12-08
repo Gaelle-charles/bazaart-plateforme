@@ -53,6 +53,14 @@
     .adm-kpi a.pill:hover { background: var(--space-ink); border-color: var(--space-ink); color: var(--space-bg); }
     .adm-kpi.tile--outline a.pill:hover { background: var(--cafe); border-color: var(--cafe); color: var(--papier); }
     .adm-kpi__note { font: 400 11px/1.3 var(--mono); letter-spacing: .08em; text-transform: uppercase; }
+    /* Pastille-picto de l'espace, posée par le kit en bas à droite de la tuile
+       (.tile .pastille : position absolue, 16 px des bords). On la réduit à 48 px
+       (64 px dans le kit) : ces tuiles sont petites, et à 64 px elle touchait la
+       pilule d'action. La dernière ligne de la tuile (pilule ou note) garde une
+       marge à droite de la largeur de la pastille : le texte ne passe jamais dessous,
+       même quand la tuile est étroite (2 par ligne sur mobile). */
+    .adm-kpi .pastille { --pastille-size: 48px; }
+    .adm-kpi > div:last-child { padding-right: 56px; }
 
     /* ── File de validation : une tuile en contour qui contient des lignes d'index ── */
     .adm-queue { min-height: 0; gap: 0; }
@@ -134,15 +142,16 @@
    Ligne 1 : tuile de titre (6) + 2 chiffres (3 + 3).
    Ligne 2 : file de validation (6) + 2 chiffres (3 + 3).
 
-   Couleurs des chiffres : une seule couleur d'espace par tuile, choisie pour
-   rester cohérente avec le code des statuts de l'admin
-   (Moutarde = en attente, Sauge = publié) :
-     - En attente      → Moutarde (data-space="opportunites"), contour si 0 ;
-     - Publiées        → Sauge    (data-space="accompagnement") ;
-     - Utilisateurs    → Lavande  (data-space="forum", la communauté) ;
-     - Organisations   → Bleu Caraïbe (data-space="evenements").
-   On ne pose PAS la pastille-picto de l'espace : ici la couleur code un statut,
-   le picto (prise, verres…) n'aurait aucun sens.
+   Couleurs des chiffres : chaque tuile prend la couleur ET le picto de l'espace
+   du site dont elle parle (demande de Gaëlle : retrouver les pastilles du kit
+   dans le cockpit). Le picto est la pastille ronde en bas à droite de la tuile :
+     - En attente      → Opportunités : Moutarde + classeur (data-space="opportunites"),
+                         tuile en simple contour quand il n'y a rien à valider ;
+     - Publiées        → Opportunités : Moutarde + classeur ;
+     - Utilisateurs    → Mon espace : Brun + gobelet (data-space="espace") ;
+     - Organisations   → Accompagnement : Sauge + prise (data-space="accompagnement").
+   La pastille est décorative : aria-hidden="true", les lecteurs d'écran l'ignorent.
+   Elle ne remplace aucun texte et n'est pas cliquable.
 #}
 <div class="bento">
 
@@ -164,6 +173,10 @@
     <div class="tile span-3 adm-kpi {{ pendingCount > 0 ? '' : 'tile--outline' }}"{% if pendingCount > 0 %} data-space="opportunites"{% endif %}>
         <div class="tile__label">En attente de validation</div>
         <div class="tile__figure">{{ pendingCount }}</div>
+        {# Pastille « classeur » (espace Opportunités). Quand la tuile est en contour
+           (rien à valider), elle n'a pas de data-space : on le pose alors sur la pastille
+           elle-même pour garder le picto, avec un contour fin (pastille Papier sur fond Papier). #}
+        <span class="pastille{{ pendingCount > 0 ? '' : ' pastille--outline' }}"{% if pendingCount == 0 %} data-space="opportunites"{% endif %} aria-hidden="true"></span>
         <div>
             {% if pendingCount > 0 %}
                 <a href="{{ path('app_admin_resources_pending') }}" class="pill pill--bold">Modérer →</a>
@@ -183,10 +196,11 @@
         </div>
     </div>
 
-    {# ── Opportunités publiées — Sauge (= « publié ») ── #}
-    <div class="tile span-3 adm-kpi" data-space="accompagnement">
+    {# ── Opportunités publiées — Moutarde + classeur (espace Opportunités) ── #}
+    <div class="tile span-3 adm-kpi" data-space="opportunites">
         <div class="tile__label">Opportunités publiées</div>
         <div class="tile__figure">{{ publishedCount }}</div>
+        <span class="pastille" aria-hidden="true"></span>
         <div>
             <a href="{{ path('app_admin_resources_all', {status: 'published'}) }}" class="pill pill--bold">Voir →</a>
         </div>
@@ -297,19 +311,21 @@
         {% endif %}
     </div>
 
-    {# ── Utilisateurs inscrits — Lavande (la communauté) ── #}
-    <div class="tile span-3 adm-kpi" data-space="forum">
+    {# ── Utilisateurs inscrits — Brun + gobelet (espace « Mon espace ») ── #}
+    <div class="tile span-3 adm-kpi" data-space="espace">
         <div class="tile__label">Utilisateurs inscrits</div>
         <div class="tile__figure">{{ totalUsers }}</div>
+        <span class="pastille" aria-hidden="true"></span>
         <div>
             <a href="{{ path('app_admin_users') }}" class="pill pill--bold">Gérer →</a>
         </div>
     </div>
 
-    {# ── Organisations — Bleu Caraïbe ── #}
-    <div class="tile span-3 adm-kpi" data-space="evenements">
+    {# ── Organisations — Sauge + prise (espace Accompagnement) ── #}
+    <div class="tile span-3 adm-kpi" data-space="accompagnement">
         <div class="tile__label">Organisations</div>
         <div class="tile__figure">{{ totalOrgs }}</div>
+        <span class="pastille" aria-hidden="true"></span>
         <div class="adm-kpi__note">
             {{ verifiedOrgs }} vérifiée{{ verifiedOrgs > 1 ? 's' : '' }} sur {{ totalOrgs }}
         </div>

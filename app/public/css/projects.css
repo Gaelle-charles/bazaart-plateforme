@@ -171,7 +171,9 @@
 .pm-link { color: var(--ink); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
 .pm-link:hover { color: var(--piment); }
 .pm-muted { color: var(--ink-mute); }
-.pm-mono { font-family: var(--mono); font-size: 11px; letter-spacing: .06em; text-transform: uppercase; }
+/* Pas de capitales ici : .pm-mono sert aussi à des phrases entières (astuces),
+   illisibles en capitales mono. */
+.pm-mono { font-family: var(--mono); font-size: 11px; letter-spacing: .04em; }
 
 /* ═══ CARTES / BLOCS ══════════════════════════════════════════════════════ */
 
@@ -380,6 +382,9 @@ a.pm-chip:hover span:last-child { text-decoration: underline; }
 .pm-task--done { opacity: .7; }
 .pm-task--done .pm-task__title { text-decoration: line-through; }
 .pm-task__top { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+/* Le nom du projet se tronque (…) pour laisser la pilule de priorité DANS la carte. */
+.pm-task__top > .pm-chip { flex: 0 1 auto; min-width: 0; }
+.pm-task__top > .pm-badge { flex-shrink: 0; }
 .pm-task__title { display: block; font-weight: 700; font-size: 14px; line-height: 1.25; color: var(--ink); text-decoration: none; overflow-wrap: anywhere; }
 .pm-task__title:hover { text-decoration: underline; }
 /* Lien étiré : toute la carte est cliquable, sans casser le glisser-déposer */
@@ -674,7 +679,8 @@ a.pm-chip:hover span:last-child { text-decoration: underline; }
 .pm-checklist ol { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr; }
 @media (min-width: 900px) { .pm-checklist ol { grid-template-columns: repeat(3, 1fr); } }
 .pm-step { display: flex; gap: 10px; padding: 14px 18px; border-bottom: 1px solid var(--cafe); }
-@media (min-width: 900px) { .pm-step { border-right: 1px solid var(--cafe); } }
+@media (min-width: 900px) { .pm-step { border-right: 1px solid var(--cafe); } .pm-step:nth-child(3n) { border-right: 0; } }
+.pm-checklist ol > .pm-step:last-child { border-bottom: 0; }
 .pm-step__box { width: 22px; height: 22px; border: 1px solid var(--cafe); display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; font: 700 11px/1 var(--mono); border-radius: var(--radius-full); }
 .pm-step--done .pm-step__box { background: var(--cafe); color: var(--moutarde); }
 .pm-step--done .pm-step__label { text-decoration: line-through; }
@@ -819,7 +825,9 @@ a.pm-chip:hover span:last-child { text-decoration: underline; }
 .pm-opp-sum strong { font: 800 34px/.9 var(--display); letter-spacing: -.04em; margin-right: 4px; }
 .pm-opp-sum:hover { text-decoration: underline; }
 .pm-opp-sum__title { margin: 0 0 6px; font: 700 10px/1.2 var(--mono); letter-spacing: .08em; text-transform: uppercase; }
-.pm-opp-sum__list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+/* minmax(0, 1fr) : sans cela la colonne s'élargit au titre le plus long et le
+   texte sort de la carte au lieu d'être tronqué (…). */
+.pm-opp-sum__list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
 .pm-opp-sum__list li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; font-size: 13px; }
 .pm-opp-sum__list .pm-line__title { flex: 1 1 100%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
@@ -830,3 +838,7 @@ a.pm-chip:hover span:last-child { text-decoration: underline; }
 
 /* En-tête de la chronologie (cellule « Projet ») : étiquette mono, comme les mois. */
 .pm-tl__name--head { font: 400 10px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; border-bottom: var(--pm-rule); }
+/* Dans la vue Liste, la cellule « Échéance » porte .pm-task__facts (display:flex) :
+   une cellule de tableau en flex sort de la ligne et son filet se décale.
+   On lui rend son comportement de cellule. */
+.pm-table td.pm-task__facts { display: table-cell; white-space: nowrap; }

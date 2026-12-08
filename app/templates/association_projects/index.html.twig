@@ -29,7 +29,8 @@
 {% endblock %}
 
 {% block body %}
-    <h1 class="ap-title">Projets en cours</h1>
+    {# Titre du kit : capitales ExtraBold + UN mot en italique (<em>), stylé dans association-projects.css. #}
+    <h1 class="ap-title">Projets en <em>cours</em></h1>
 
     {% if projects is empty %}
         <p class="ap-empty">Aucun projet n'est présenté pour le moment.</p>
