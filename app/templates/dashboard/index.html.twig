@@ -682,7 +682,7 @@
                         {% endif %}
                     {% else %}
                         {# Présentiel : lien vers la page détail de l'événement #}
-                        <a href="{{ path('app_course_show', {slug: event.slug}) }}"
+                        <a href="{{ path('app_event_show', {slug: event.slug}) }}"
                            class="pill pill--lg db-event-access db-event-access--presentiel"
                            aria-label="Voir la fiche de l'événement {{ event.title|e }}">
                             Voir la fiche

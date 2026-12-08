@@ -143,12 +143,16 @@
 {% block content %}
 
 {# ── EN-TÊTE EN DEUX TUILES ───────────────────────────────────────────────── #}
-<section class="cf-show-hero" aria-label="Présentation de la formation">
+{# Un événement n'est PAS une formation pour le public : sa fiche prend la
+   couleur de l'espace Événements (Bleu Caraïbe) et renvoie vers l'agenda.
+   `isEvent` pilote le vocabulaire et les couleurs de toute la page. #}
+{% set isEvent = course.isEvent %}
+<section class="cf-show-hero" aria-label="Présentation de {{ isEvent ? 'l\'événement' : 'la formation' }}">
 
     {# Tuile de gauche : data-space="formations" lui donne le Vert Bwa et l'encre Papier. #}
-    <div class="cf-show-hero__info" data-space="formations">
+    <div class="cf-show-hero__info" data-space="{{ isEvent ? 'evenements' : 'formations' }}">
         <p class="cf-eyebrow">
-            <a href="{{ path('app_course_index') }}">← Formations</a>
+            {% if isEvent %}<a href="{{ path('app_event_index') }}">← Événements</a>{% else %}<a href="{{ path('app_course_index') }}">← Formations</a>{% endif %}
             <span>{{ course.isEvent() ? 'Événement' : 'Formation' }}</span>
         </p>
 
@@ -409,7 +413,7 @@
 
 {# ── DESCRIPTION ──────────────────────────────────────────────────────────── #}
 {% if course.description is not null %}
-    <section class="cf-section" aria-label="Description de la formation">
+    <section class="cf-section" aria-label="Description">
         <div class="cf-section__header">
             <h2 class="cf-section__title">Description</h2>
         </div>

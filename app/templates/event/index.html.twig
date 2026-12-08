@@ -133,7 +133,7 @@
                 {% if item.live %}
                     {% set _url = path('app_live_show', { id: item.liveId }) %}
                 {% else %}
-                    {% set _url = path('app_course_show', { slug: item.slug }) %}
+                    {% set _url = path('app_event_show', { slug: item.slug }) %}
                 {% endif %}
 
                 <li>
@@ -170,6 +170,16 @@
         <p class="tile__text">On produit. Soirées de restitution, vernissages alternatifs, plateaux mixtes : on met les artistes BazaArt sur scène, en vrai, devant des gens.</p>
         <span class="pastille" aria-hidden="true"></span>
     </article>
+
+    {# Proposer un événement : la page recense les événements de l'association
+       ET ceux que des artistes voudront proposer (demande de Gaëlle). En
+       attendant un vrai parcours de proposition, on passe par le formulaire de
+       contact, sujet « Événements » présélectionné : l'équipe valide et publie. #}
+    <a class="tile tile--outline span-4" href="{{ path('app_contact', {sujet: 'evenements'}) }}">
+        <span class="tile__label"><span>Artistes</span><span>Structures</span></span>
+        <h2 class="tile__title">Proposer <em>un événement</em></h2>
+        <div class="tile__foot"><span class="pill pill--static">Nous l'envoyer →</span></div>
+    </a>
 
     {% if lives_enabled %}
     {# Passerelle vers les replays et les directs : la page Lives existe déjà. #}

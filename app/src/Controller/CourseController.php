@@ -110,8 +110,11 @@ class CourseController extends AbstractController
      * Les visiteurs et apprenants ne voient que les formations publiées.
      */
     #[Route('/{slug}', name: 'show', methods: ['GET'])]
-    public function show(string $slug): Response
+    public function show(string $slug, bool $eventPage = false): Response
     {
+        // $eventPage n'est PAS lu dans l'URL : il vaut true uniquement quand
+        // EventController::show() nous transmet la requête (/evenements/{slug}).
+        // Il sert à donner à chaque contenu SA bonne adresse (voir plus bas).
         // ── Récupération de la formation ─────────────────────────────────────
         // Si l'utilisateur est admin → chercher par slug (publiée ou non)
         // Sinon → chercher uniquement les publiées (404 si brouillon)
@@ -131,6 +134,18 @@ class CourseController extends AbstractController
         }
 
         // ── Vérifier si l'utilisateur est inscrit ────────────────────────────
+        // ── Une adresse par nature de contenu ────────────────────────────────
+        // Un événement est stocké comme une formation de type EVENEMENT, mais pour
+        // le public ce n'est PAS une formation : sa fiche vit sous /evenements/…
+        // Si on arrive par la « mauvaise » adresse, on redirige (301 = définitif,
+        // les moteurs de recherche et les anciens liens suivent tout seuls).
+        if ($course->isEvent() && !$eventPage) {
+            return $this->redirectToRoute('app_event_show', ['slug' => $slug], Response::HTTP_MOVED_PERMANENTLY);
+        }
+        if (!$course->isEvent() && $eventPage) {
+            return $this->redirectToRoute('app_course_show', ['slug' => $slug], Response::HTTP_MOVED_PERMANENTLY);
+        }
+
         $enrollment = null;
         $isEnrolled = false;
 

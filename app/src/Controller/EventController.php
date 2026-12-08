@@ -33,4 +33,27 @@ class EventController extends AbstractController
             'agenda' => $agenda->getUpcoming(),
         ]);
     }
+
+    /**
+     * Fiche d'un événement : /evenements/{slug}.
+     *
+     * Un événement est enregistré comme une formation de type EVENEMENT : la
+     * fiche (dates, lieu, places restantes, inscription) est donc déjà construite
+     * par CourseController::show(). Plutôt que de recopier ce code, on lui
+     * TRANSMET la requête (forward) : même page, mais à une adresse en
+     * /evenements/… et dans la couleur de l'espace Événements.
+     * Le paramètre eventPage: true lui indique qu'on vient de la bonne adresse.
+     */
+    #[Route('/evenements/{slug}', name: 'app_event_show', methods: ['GET'])]
+    public function show(string $slug): Response
+    {
+        return $this->forward(CourseController::class . '::show', [
+            'slug'      => $slug,
+            'eventPage' => true,
+            // forward() crée une requête interne SANS nom de route. Les gabarits
+            // s'en servent pour allumer la pilule « Événements » du menu et choisir
+            // la couleur de l'espace : on le transmet donc explicitement.
+            '_route'    => 'app_event_show',
+        ]);
+    }
 }
