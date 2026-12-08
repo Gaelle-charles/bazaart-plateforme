@@ -1,7 +1,7 @@
 {% extends 'base_app.html.twig' %}
 
 {#
- # organization_profile/edit.html.twig — Édition du profil organisation (thème Street)
+ # organization_profile/edit.html.twig — Édition du profil organisation (kit du site)
  #
  # Variables transmises par OrganizationProfileController::edit() :
  #   - profile  : OrganizationProfile|null — null si premier enregistrement, objet si modification
@@ -25,208 +25,105 @@
 {# Styles préfixés .org-edit- pour cette page #}
 <style>
 
-    /* ── Contrainte de largeur ─────────────────────────────────────────── */
+    /* ================================================================
+       ÉDITION DU PROFIL ORGANISATION — formulaire (kit du site)
+       Sur Papier, en colonne étroite : sections séparées par un filet Café,
+       champs aux coins arrondis (10 px), « Enregistrer » en pilule pleine.
+    ================================================================ */
 
-    /*
-     * max-width: 720px — formulaire plus étroit que l'éditeur d'articles
-     * (680px → 720px pour mieux respirer les champs de saisie).
-     */
     .org-edit-wrap { max-width: 720px; }
 
-    /* ── En-tête ────────────────────────────────────────────────────────── */
-
-    /*
-     * Même motif que article/form.html.twig :
-     * titre Archivo Black + sous-titre mono + border-bottom 1px ink.
-     */
-    .org-edit-header {
-        border-bottom: 1px solid var(--ink);
-        padding-bottom: 20px;
-        margin-bottom: 28px;
-    }
-
+    /* Titre de la page : le seul <h1>, capitales + un mot en italique. */
+    .org-edit-header { margin-bottom: 24px; }
     .org-edit-header__title {
+        margin: 0 0 8px;
         font-family: var(--display);
-        font-size: 40px;
+        font-weight: 800;
+        font-size: clamp(38px, 5.4vw, 76px);
+        line-height: .9;
+        letter-spacing: -.04em;
         text-transform: uppercase;
-        letter-spacing: -.02em;
-        color: var(--ink);
-        margin: 0 0 4px;
+        hyphens: manual; -webkit-hyphens: manual;
     }
+    .org-edit-header__sub { margin: 0; font-family: var(--mono); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-mute); }
 
-    .org-edit-header__sub {
-        font-family: var(--mono);
-        font-size: 11px;
-        letter-spacing: .1em;
-        text-transform: uppercase;
-        color: var(--ink-mute);
-    }
-
-    /* ── Sections du formulaire ─────────────────────────────────────────── */
-
-    /*
-     * .org-edit-section : même motif que article/form.html.twig (.art-form-section).
-     * Bordure 1px ink, pas de rayon, fond --bg.
-     * La cohérence visuelle entre les formulaires simplifie la maintenance CSS.
-     */
-    .org-edit-section {
-        border: 1px solid var(--ink);
-        background: var(--bg);
-        margin-bottom: 16px;
-    }
-
-    /* En-tête de section : fond --bg-alt, mono uppercase */
+    /* ── Une section = un filet + un titre en capitales ── */
+    .org-edit-section { border-top: 1.5px solid var(--cafe); padding: 14px 0 28px; }
     .org-edit-section__head {
-        padding: 12px 20px;
-        border-bottom: 1px solid var(--line-soft);
-        font-family: var(--mono);
-        font-size: 10px;
-        font-weight: 700;
-        letter-spacing: .12em;
+        margin-bottom: 18px;
+        font-family: var(--display);
+        font-weight: 800;
+        font-size: 22px;
+        line-height: 1;
+        letter-spacing: -.02em;
         text-transform: uppercase;
-        color: var(--ink-mute);
-        background: var(--bg-alt);
     }
 
-    .org-edit-section__body { padding: 20px; }
-
-    /* ── Champs de formulaire ───────────────────────────────────────────── */
-
-    /*
-     * On surcharge les styles globaux uniquement pour les inputs dans .org-edit-wrap.
-     * L'objectif : label mono uppercase + input bords francs + focus lime.
-     */
+    /* ── Champs ── */
+    .org-edit-field { margin-bottom: 20px; }
+    .org-edit-field:last-child { margin-bottom: 0; }
     .org-edit-wrap label {
         display: block;
-        font-family: var(--mono);
-        font-size: var(--label-font-size);
-        font-weight: var(--label-font-weight);
-        letter-spacing: var(--label-letter-spacing);
-        text-transform: uppercase;
-        color: var(--label-color);
         margin-bottom: 6px;
+        font-family: var(--mono);
+        font-size: 11px;
+        letter-spacing: .08em;
+        text-transform: uppercase;
     }
+    /* Précision à côté d'un libellé (« optionnel… ») : en texte courant adouci. */
+    .org-edit-label-note { font-family: var(--body); font-size: 13px; letter-spacing: 0; text-transform: none; color: var(--ink-mute); }
 
     .org-edit-wrap input[type="text"],
     .org-edit-wrap input[type="email"],
     .org-edit-wrap input[type="url"],
-    .org-edit-wrap textarea,
-    .org-edit-wrap input[type="file"] {
+    .org-edit-wrap textarea {
         width: 100%;
-        padding: var(--input-padding);
-        border: var(--input-border);
-        background: var(--input-bg);
-        border-radius: var(--input-radius);
+        padding: 11px 14px;
+        border: 1px solid var(--cafe);
+        border-radius: var(--radius-sm);
+        background: var(--color-input-bg);
+        color: var(--cafe);
         font-family: var(--body);
-        font-size: var(--input-font-size);
-        color: var(--ink);
-        outline: none;
+        font-size: 16px;            /* 16 px : évite le zoom automatique d'iOS au focus */
         box-sizing: border-box;
     }
     .org-edit-wrap input:focus,
-    .org-edit-wrap textarea:focus {
-        border: var(--input-border-focus);
-    }
+    .org-edit-wrap textarea:focus { outline: 2px solid var(--piment); outline-offset: 1px; border-color: var(--piment); }
+    .org-edit-wrap input::placeholder,
+    .org-edit-wrap textarea::placeholder { color: var(--ink-faint); }
+    .org-edit-wrap textarea { min-height: 140px; resize: vertical; line-height: 1.5; }
 
-    .org-edit-wrap textarea { resize: vertical; }
-
-    /* Margin entre champs */
-    .org-edit-field { margin-bottom: 18px; }
-    .org-edit-field:last-child { margin-bottom: 0; }
-
-    /* Hint sous un champ */
-    .org-edit-hint {
-        display: block;
-        margin-top: 6px;
-        font-family: var(--mono);
-        font-size: 10px;
-        letter-spacing: .06em;
-        color: var(--ink-mute);
-    }
-
-    /* ── Aperçu du logo actuel ──────────────────────────────────────────── */
-
-    /*
-     * Fond --bg-alt et bordure encre → le logo s'inscrit dans le thème.
-     * max-height pour éviter qu'un très grand logo déborde.
-     */
-    .org-edit-logo-preview {
-        max-height: 88px;
-        max-width: 220px;
-        object-fit: contain;
-        display: block;
-        background: var(--bg-alt);
-        border: 1px solid var(--ink);
-        padding: 8px;
-        margin-bottom: 14px;
-    }
-
-    /* ── Bouton "Enregistrer" ────────────────────────────────────────────── */
-
-    /*
-     * Bouton primaire accent lime — même style que dans les templates articles.
-     * C'est le seul CTA ici → fort poids visuel justifié.
-     */
-    .org-edit-btn-save {
-        display: inline-flex;
-        align-items: center;
-        gap: 8px;
-        padding: var(--btn-padding);
-        background: var(--btn-primary-bg);
-        color: var(--btn-primary-color);
-        border: 1px solid var(--ink);
-        font-family: var(--mono);
-        font-size: var(--btn-font-size);
-        font-weight: var(--btn-font-weight);
-        letter-spacing: var(--btn-letter-spacing);
-        text-transform: uppercase;
-        cursor: pointer;
-        font-family: var(--mono);
-        transition: background var(--transition-fast), color var(--transition-fast), box-shadow var(--transition-fast);
-    }
-    .org-edit-btn-save:hover {
-        background: var(--btn-primary-hover-bg);
-        color: var(--btn-primary-hover-color);
-        box-shadow: var(--shadow-offset-sm);
-    }
-
-    /* Lien "Annuler" — discret, visible uniquement si profil existant */
-    .org-edit-btn-cancel {
+    /* Champ fichier : le bouton natif « Parcourir » est habillé en pilule. */
+    .org-edit-wrap input[type="file"] { width: 100%; font-family: var(--body); font-size: 15px; color: var(--ink-mute); }
+    .org-edit-wrap input[type="file"]::file-selector-button {
+        margin-right: 12px;
+        padding: 8px 14px;
+        border: 1px solid var(--cafe);
+        border-radius: 999px;
+        background: transparent;
+        color: var(--cafe);
         font-family: var(--mono);
         font-size: 11px;
         letter-spacing: .06em;
         text-transform: uppercase;
-        color: var(--ink-mute);
-        text-decoration: none;
-        padding: 0 8px;
+        cursor: pointer;
     }
-    .org-edit-btn-cancel:hover { color: var(--ink); text-decoration: underline; }
+    .org-edit-wrap input[type="file"]::file-selector-button:hover { background: var(--cafe); color: var(--papier); }
 
-    /* ── Message d'erreur ────────────────────────────────────────────────── */
+    .org-edit-hint { display: block; margin-top: 6px; font-size: 14px; line-height: 1.4; color: var(--ink-mute); }
 
-    /*
-     * .org-edit-error : bande rouge en haut si erreur de validation
-     * (ex: SIRET invalide, nom trop court).
-     * Même style que .art-error-banner → cohérence inter-templates.
-     */
-    .org-edit-error {
-        border: 1px solid var(--danger);
-        background: rgba(229, 72, 77, .08);
-        color: var(--danger);
-        padding: 12px 16px;
-        margin-bottom: 20px;
-        font-family: var(--mono);
-        font-size: 12px;
-        font-weight: 700;
-        letter-spacing: .06em;
+    /* Logo actuel : dans un rond, comme sur la page du profil. */
+    .org-edit-logo-preview { display: block; width: 84px; height: 84px; border-radius: 50%; object-fit: contain; border: 1px solid var(--cafe); padding: 8px; margin-bottom: 10px; }
+
+    /* Message d'erreur de validation : aplat Piment (même code que .flash--error). */
+    .org-edit-error { margin-bottom: 24px; padding: 12px 18px; border-radius: var(--radius-md); background: var(--piment); color: var(--papier); font-size: 15px; }
+
+    /* ── Actions ── */
+    .org-edit-actions { border-top: 1.5px solid var(--cafe); padding-top: 20px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    @media (max-width: 767px) {
+        .org-edit-actions .pill { flex: 1 1 auto; justify-content: center; }
     }
 
-    /* ── Responsive ──────────────────────────────────────────────────────── */
-
-    @media (max-width: 640px) {
-        .org-edit-header__title { font-size: 28px; }
-        .org-edit-section__body { padding: 16px; }
-    }
 </style>
 {% endblock %}
 
@@ -235,7 +132,7 @@
 
     {# ── En-tête ─────────────────────────────────────────────────────────── #}
     <div class="org-edit-header">
-        <h1 class="org-edit-header__title">Mon organisation</h1>
+        <h1 class="org-edit-header__title">Mon <em>organisation</em></h1>
         <p class="org-edit-header__sub">
             {{ profile ? 'Mise à jour du profil · ' ~ profile.name|slice(0, 40) : 'Nouveau profil organisation' }}
         </p>
@@ -290,7 +187,7 @@
                 <div class="org-edit-field">
                     <label for="org-siret">
                         Numéro SIRET
-                        <span style="font-weight:400;font-family:var(--body);text-transform:none;letter-spacing:0;font-size:12px;color:var(--ink-mute);">
+                        <span class="org-edit-label-note">
                             — optionnel pour les structures étrangères
                         </span>
                     </label>
@@ -398,9 +295,9 @@
         </div>
 
         {# ── Boutons de validation ─────────────────────────────────────── #}
-        <div style="display:flex; gap:12px; align-items:center;">
+        <div class="org-edit-actions">
 
-            <button type="submit" class="org-edit-btn-save">
+            <button type="submit" class="pill pill--lg pill--solid pill--bold org-edit-btn-save">
                 Enregistrer
             </button>
 
@@ -411,7 +308,7 @@
             #}
             {% if profile %}
                 <a href="{{ path('app_org_profile_show') }}"
-                   class="org-edit-btn-cancel">
+                   class="pill pill--lg org-edit-btn-cancel">
                     Annuler
                 </a>
             {% endif %}

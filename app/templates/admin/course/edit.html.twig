@@ -436,7 +436,7 @@
                 <h2 class="adc-card__title">Informations de la formation</h2>
                 {# Statut de publication #}
                 <span class="adc-pub-status">
-                    <span class="adc-pub-dot {% if course.isPublished() %}adc-pub-dot--published{% else % background: var(--sauge); color: var(--marine); border-color: var(--marine); }adc-pub-dot--draft{% endif %}"></span>
+                    <span class="adc-pub-dot {% if course.isPublished() %}adc-pub-dot--published{% else %}adc-pub-dot--draft{% endif %}"></span>
                     {% if course.isPublished() %}Publié{% else %}Brouillon{% endif %}
                 </span>
             </div>
