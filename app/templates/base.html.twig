@@ -25,6 +25,7 @@
     {# Favicon Bazaart (PNG 512x512 — affiché dans l'onglet du navigateur et les favoris).
        Placé dans public/images/ (asset statique servi par Nginx), pas dans uploads/
        qui est un volume Docker runtime en production. #}
+    <link rel="icon" type="image/svg+xml" href="{{ asset('images/favicon.svg') }}">
     <link rel="icon" type="image/png" href="{{ asset('images/favicon.png') }}">
     <link rel="apple-touch-icon" href="{{ asset('images/favicon.png') }}">
 
