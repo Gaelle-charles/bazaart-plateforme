@@ -6,18 +6,16 @@ framework:
     #
     # Problème résolu : Nginx sert nos fichiers statiques (CSS/JS/vidéos) avec un
     # cache navigateur long « immutable » (max-age 30 jours). Sans version dans
-    # l'URL, après un déploiement le navigateur garde l'ANCIEN fichier (ex. le
-    # footer.css mis à jour n'apparaissait pas).
+    # l'URL, après un déploiement le navigateur garde l'ANCIEN fichier.
     #
-    # Avec `assets.version`, la fonction Twig `asset('css/footer.css')` génère
-    # `/css/footer.css?v20260619` : à chaque changement on incrémente cette
-    # valeur, l'URL change donc, et le navigateur retélécharge le fichier.
-    #
-    # ⚠️ À INCRÉMENTER à chaque modification de fichier CSS / JS / image / vidéo
-    # dans public/ (ex. v20260619 -> v20260620). Volontairement manuel et committé
-    # avec le code, donc déployé automatiquement avec le reste.
+    # Avant, on incrémentait une version à la main ici ; un oubli lors d'une mise
+    # en ligne a suffi pour que des visiteurs voient le nouveau design avec les
+    # anciens CSS. Désormais c'est automatique : la version de chaque fichier est
+    # sa date de modification (cf. App\Asset\FileMtimeVersionStrategy).
+    # `asset('css/footer.css')` donne `/css/footer.css?v=1765230990`.
+    # Il n'y a plus rien à incrémenter.
     assets:
-        version: 'v20261015d'
+        version_strategy: 'App\Asset\FileMtimeVersionStrategy'
 
     # Note that the session will be started ONLY if you read or write from it.
     session: true
