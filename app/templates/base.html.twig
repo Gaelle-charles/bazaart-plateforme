@@ -24,8 +24,8 @@
 
     {# Favicon : le « B » Papier sur fond Piment. Un fond de COULEUR pleine reste
        lisible dans un onglet clair comme dans un onglet sombre (un B noir sur
-       transparent disparaît en mode sombre). ?v=3 force les navigateurs à
-       recharger l'icône : ils la gardent sinon très longtemps en mémoire.
+       transparent disparaît en mode sombre). asset() ajoute la date de
+       modification du fichier à l'adresse : l'icône est rechargée dès qu'elle change.
        /favicon.ico : certains navigateurs le demandent d'office à la racine. #}
     <link rel="icon" type="image/svg+xml" href="{{ asset('images/favicon.svg') }}">
     <link rel="icon" type="image/png" sizes="32x32" href="{{ asset('images/favicon-32.png') }}">

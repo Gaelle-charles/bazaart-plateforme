@@ -357,7 +357,7 @@ adresses finissant par `.jpg` ou `.png` et ne trouverait pas ces fichiers.
 
 - **Ne placer sous `/projets/` que des routes protégées par le jeton** : tout ce préfixe est
   public dans `security.yaml` (un test le vérifie).
-- Après une modification de `association-projects.css` ou `association-projects.js`,
-  incrémenter `assets.version` dans `app/config/packages/framework.yaml`, sinon les
-  navigateurs gardent l'ancienne version en cache.
+- Après une modification de `association-projects.css` ou `association-projects.js`, rien à
+  incrémenter : la version des fichiers est automatique (date de modification, cf.
+  `App\Asset\FileMtimeVersionStrategy`).
 - Tests : `docker compose exec app php bin/phpunit tests/E2E/AssociationProjectsTest.php tests/E2E/AssociationProjectDetailsTest.php tests/E2E/AssociationProjectImportTest.php tests/Unit/Service/AssociationProject`
