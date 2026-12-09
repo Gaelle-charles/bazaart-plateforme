@@ -27,10 +27,10 @@
        transparent disparaît en mode sombre). ?v=3 force les navigateurs à
        recharger l'icône : ils la gardent sinon très longtemps en mémoire.
        /favicon.ico : certains navigateurs le demandent d'office à la racine. #}
-    <link rel="icon" type="image/svg+xml" href="{{ asset('images/favicon.svg') }}?v=3">
-    <link rel="icon" type="image/png" sizes="32x32" href="{{ asset('images/favicon-32.png') }}?v=3">
-    <link rel="icon" href="{{ asset('favicon.ico') }}?v=3" sizes="any">
-    <link rel="apple-touch-icon" href="{{ asset('images/favicon.png') }}?v=3">
+    <link rel="icon" type="image/svg+xml" href="{{ asset('images/favicon.svg') }}">
+    <link rel="icon" type="image/png" sizes="32x32" href="{{ asset('images/favicon-32.png') }}">
+    <link rel="icon" href="{{ asset('favicon.ico') }}" sizes="any">
+    <link rel="apple-touch-icon" href="{{ asset('images/favicon.png') }}">
 
     {# ── Polices du kit média, auto-hébergées (RGPD : aucune requête vers Google) ──
         rel="preload" : le navigateur charge la police en priorité, avant même d'avoir

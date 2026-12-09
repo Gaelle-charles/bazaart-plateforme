@@ -138,7 +138,7 @@ Nginx : le conteneur est reconstruit automatiquement par `deploy.sh`.
   dossier Drive du projet), boutons « Fichiers » (plusieurs à la fois) et « Dossier » (dossier
   entier, sous-dossiers recréés dans le Drive, 200 fichiers max par envoi) ; mêmes boutons dans
   le sélecteur et la page Drive pour le dossier ouvert. « Nouveau dossier » crée un sous-dossier.
-  ⚠️ Après une modification de public/css ou public/js, incrémenter `assets.version`
+  ⚠️ Après une modification de public/css ou public/js, rien à faire : la version des fichiers est automatique (date de modification, cf. `App\Asset\FileMtimeVersionStrategy`) ; l'ancienne consigne « incrémenter `assets.version` » n'a plus cours
   (config/packages/framework.yaml), sinon les navigateurs gardent l'ancien fichier.
   Sans choix explicite, le fichier va dans le dossier Drive du projet, sinon « Mon Drive ». Retirer une pièce jointe ne supprime rien
   dans le Drive. Un projet peut avoir son **dossier Drive** (créé automatiquement à la
