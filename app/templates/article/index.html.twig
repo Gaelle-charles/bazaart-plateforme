@@ -213,19 +213,42 @@
     </h1>
 
     {# ── BENTO DE LA SEMAINE ───────────────────────────────────────────────────
-       Une photo forte, la dose, un portrait, l'agenda. Chaque tuile n'apparaît
-       que si son contenu existe : on ne montre jamais une tuile vide ou inventée.
-       Règle du kit : jamais de texte posé sur une photo (seulement la légende). #}
-    {% if spotlight and (spotlight.taDose or spotlight.portrait or spotlight.agenda is not empty or spotlight.photos is not empty) %}
+       Grille de 12 colonnes sur 2 rangées, toujours COMPLÈTE (demande de Gaëlle,
+       déc. 2026) :
+           [ photo bleue ] [ Ta dose ] [ photo verte ]
+           [ photo bleue ] [Portrait ] [   Agenda    ]
+       Avant, une tuile sans contenu disparaissait : avec seulement 2 articles
+       illustrés et aucune « Ta dose », « Portrait » ou « Agenda », il ne restait
+       que les 2 photos et un grand trou à droite.
+       Désormais chaque case est toujours dessinée :
+         - rubrique sans article → l'aplat de SA couleur, avec « Bientôt » et un
+           lien vers la page de la rubrique (aucun contenu inventé) ;
+         - pas de photo de couverture → un simple aplat bleu ou vert (décoratif).
+       Règle du kit : jamais de texte posé sur une photo (seulement la légende).
+
+       Les textes des tuiles vides (nom, description) viennent de l'enum
+       ArticleRubrique, transmis dans `rubriques` : on les range dans un tableau
+       indexé par valeur (« ta-dose » → la rubrique) pour les retrouver par leur nom. #}
+    {% set rubriqueByValue = {} %}
+    {% for r in rubriques %}
+        {% set rubriqueByValue = rubriqueByValue|merge({(r.value): r}) %}
+    {% endfor %}
+
+    {% if spotlight and articles is not empty %}
     <div class="bento med-bento">
+        {# Case 1 : grande photo en bichromie bleue (2 rangées de haut). #}
         {% if spotlight.photos[0] is defined %}
             {% set a = spotlight.photos[0] %}
             <a class="tile tile--photo duotone duotone--bleu span-4 row-2" href="{{ path('app_article_show', {slug: a.slug}) }}" aria-label="{{ a.title }}">
                 <img src="{{ asset(a.coverImagePath) }}" alt="">
                 <span class="tile__caption">{{ a.rubrique ? a.rubrique.label : 'Photo' }}{% if a.discipline %} · {{ a.discipline.name }}{% endif %}</span>
             </a>
+        {% else %}
+            {# Pas encore d'article illustré : aplat bleu, ignoré des lecteurs d'écran. #}
+            <div class="tile duotone duotone--bleu span-4 row-2" aria-hidden="true"></div>
         {% endif %}
 
+        {# Case 2 : Ta dose (aplat Piment). #}
         {% if spotlight.taDose %}
             {% set a = spotlight.taDose %}
             <a class="tile span-4 med-dose" data-space="rubrique-ta-dose" href="{{ path('app_article_show', {slug: a.slug}) }}">
@@ -234,34 +257,55 @@
                 <p class="tile__text">{{ a.excerpt|default(a.title)|slice(0, 90) }}{{ a.excerpt|default(a.title)|length > 90 ? '…' : '' }}</p>
                 <span class="sticker sticker--moutarde" aria-hidden="true">Lire →</span>
             </a>
+        {% else %}
+            <a class="tile span-4 med-dose" data-space="rubrique-ta-dose" href="{{ path('app_article_rubrique', {rubrique: 'ta-dose'}) }}">
+                <span class="tile__label"><span>Ta dose</span><span>Bientôt</span></span>
+                <h2 class="tile__title">Ta <em>dose</em></h2>
+                <p class="tile__text">{{ rubriqueByValue['ta-dose'].description|default('') }}</p>
+            </a>
         {% endif %}
 
+        {# Case 3 : petite photo en bichromie verte. #}
         {% if spotlight.photos[1] is defined %}
             {% set a = spotlight.photos[1] %}
             <a class="tile tile--photo duotone duotone--vert span-4" href="{{ path('app_article_show', {slug: a.slug}) }}" aria-label="{{ a.title }}">
                 <img src="{{ asset(a.coverImagePath) }}" alt="" loading="lazy">
                 <span class="tile__caption">{{ a.rubrique ? a.rubrique.label : 'Photo' }}{% if a.discipline %} · {{ a.discipline.name }}{% endif %}</span>
             </a>
+        {% else %}
+            <div class="tile duotone duotone--vert span-4" aria-hidden="true"></div>
         {% endif %}
 
+        {# Case 4 : le dernier portrait (aplat Bleu Caraïbe). #}
         {% if spotlight.portrait %}
             {% set a = spotlight.portrait %}
             <a class="tile span-4 med-portrait" data-space="rubrique-portraits" href="{{ path('app_article_show', {slug: a.slug}) }}">
                 <span class="tile__label"><span>Portrait{% if a.discipline %} · {{ a.discipline.name }}{% endif %}</span></span>
                 <h2 class="tile__title">{{ a.title }}</h2>
             </a>
+        {% else %}
+            <a class="tile span-4 med-portrait" data-space="rubrique-portraits" href="{{ path('app_article_rubrique', {rubrique: 'portraits'}) }}">
+                <span class="tile__label"><span>Portrait</span><span>Bientôt</span></span>
+                <h2 class="tile__title">Por<em>traits</em></h2>
+                <p class="tile__text">{{ rubriqueByValue['portraits'].description|default('') }}</p>
+            </a>
         {% endif %}
 
-        {% if spotlight.agenda is not empty %}
-            <a class="tile span-4 med-agenda" data-space="rubrique-agenda" href="{{ path('app_article_rubrique', {rubrique: 'agenda'}) }}">
+        {# Case 5 : l'agenda (aplat Moutarde). Le lien mène toujours à la rubrique. #}
+        <a class="tile span-4 med-agenda" data-space="rubrique-agenda" href="{{ path('app_article_rubrique', {rubrique: 'agenda'}) }}">
+            {% if spotlight.agenda is not empty %}
                 <span class="tile__label"><span>Agenda</span></span>
                 <ul class="tile__list">
                     {% for a in spotlight.agenda %}
                         <li>{{ a.publishedAt|date('d.m') }} · {{ a.title }}</li>
                     {% endfor %}
                 </ul>
-            </a>
-        {% endif %}
+            {% else %}
+                <span class="tile__label"><span>Agenda</span><span>Bientôt</span></span>
+                <h2 class="tile__title">Agen<em>da</em></h2>
+                <p class="tile__text">{{ rubriqueByValue['agenda'].description|default('') }}</p>
+            {% endif %}
+        </a>
     </div>
     {% endif %}
 

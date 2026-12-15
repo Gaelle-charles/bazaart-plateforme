@@ -115,6 +115,15 @@
 /* Les tuiles du bento d'accueil sont un peu plus hautes que la tuile standard. */
 .hm-bento .tile { min-height: 210px; }
 .hm-bento .tile--photo { min-height: 300px; }
+
+/* Cadrage des deux photos de l'accueil (photos fournies par Gaëlle, déc. 2026).
+   object-fit: cover (bazaart-kit.css) rogne la photo pour remplir la tuile ;
+   object-position choisit QUELLE partie on garde (0 % = bord gauche, 100 % = bord droit).
+   - Installation : la personne en robe blanche est sur le tiers gauche de la photo,
+     on décale donc le cadre vers la gauche pour qu'elle reste dans la tuile étroite.
+   - La commu : les deux personnes penchées et la table aux photos occupent le centre gauche. */
+.hm-photo--installation > img { object-position: 18% 50%; }
+.hm-photo--commu > img        { object-position: 42% 30%; } /* 30 % : on remonte le cadre pour garder les têtes */
 /* Le texte s'arrête avant la pastille posée en bas à droite de la tuile. */
 .hm-bento .tile__text { padding-right: 76px; }
 /* « TES opportunités » : capitales pour le mot gras, l'italique reste en minuscules. */
@@ -1912,8 +1921,8 @@
             <div class="bento hm-bento">
 
                 {# Tuile photo en bichromie bleue. Jamais de texte posé sur la photo. #}
-                <div class="tile tile--photo duotone duotone--bleu span-3 row-2">
-                    <img src="{{ asset('images/hero-bazaart.jpg') }}" alt="Artistes de la communauté BazaArt" loading="eager" decoding="async">
+                <div class="tile tile--photo duotone duotone--bleu span-3 row-2 hm-photo--installation">
+                    <img src="{{ asset('images/accueil-installation.jpg') }}" alt="Une visiteuse dans une installation BazaArt : terre, plantes tropicales et photographies exposées" loading="eager" decoding="async">
                 </div>
 
                 {# Opportunités / matching (Moutarde, classeur). #}
@@ -2569,8 +2578,8 @@
             </div>
 
             <div class="bento">
-                <div class="tile tile--photo duotone duotone--prune span-4">
-                    <img src="{{ asset('images/communaute-bazaart.jpg') }}" alt="Membres de la communauté BazaArt réunis lors d'un événement" loading="lazy" decoding="async">
+                <div class="tile tile--photo duotone duotone--prune span-4 hm-photo--commu">
+                    <img src="{{ asset('images/accueil-commu.jpg') }}" alt="Deux visiteurs penchés sur des photographies posées sur une table, lors d'une exposition BazaArt" loading="lazy" decoding="async">
                 </div>
 
                 <div class="span-8 hm-threads">
