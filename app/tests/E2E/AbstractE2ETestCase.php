@@ -134,6 +134,7 @@ abstract class AbstractE2ETestCase extends WebTestCase
             forum_categories,
             resource_alerts,
             resource_favorites,
+            opportunity_applications,
             resources,
             resource_types,
             notifications,

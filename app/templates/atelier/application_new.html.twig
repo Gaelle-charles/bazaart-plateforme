@@ -1,0 +1,36 @@
+{% extends 'atelier/_layout.html.twig' %}
+
+{#
+ # atelier/application_new.html.twig — Candidature extérieure (ADR-0040 §5)
+ #
+ # Un appel trouvé hors de Bazaart : site d'une institution, newsletter,
+ # bouche-à-oreille. L'artiste le suit comme une opportunité du catalogue.
+ #
+ # Variables : data (ApplicationFormData), errors (list<string>), stages.
+ # (Lot 6 : les abonnés pourront pré-remplir le formulaire depuis le lien.)
+ #}
+
+{% block title %}Candidature extérieure — Mon atelier — Bazaart{% endblock %}
+{% block page_title %}Candidature extérieure{% endblock %}
+
+{% block atelier_content %}
+<section class="at-panel at-form">
+    <p style="margin:0 0 18px; color:var(--ink-mute);">
+        Un appel repéré ailleurs que sur Bazaart ? Ajoute-le ici pour suivre ses étapes
+        et sa date limite avec le reste de tes candidatures.
+    </p>
+
+    {% include 'atelier/_errors.html.twig' %}
+
+    <form method="post" action="{{ path('app_atelier_application_new') }}" novalidate>
+        <input type="hidden" name="_token" value="{{ csrf_token('atelier_application_new') }}">
+
+        {% include 'atelier/_form_fields.html.twig' with {external: true, idPrefix: 'new'} %}
+
+        <div class="at-form__actions">
+            <button type="submit" class="btn btn-primary">Ajouter à mon atelier</button>
+            <a href="{{ path('app_atelier_applications') }}" class="pill">Annuler</a>
+        </div>
+    </form>
+</section>
+{% endblock %}

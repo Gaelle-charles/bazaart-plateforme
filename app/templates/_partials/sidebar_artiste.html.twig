@@ -80,6 +80,24 @@
     </a>
 
     {#
+        Mon atelier (ADR-0040) : l'outil d'organisation des candidatures.
+        Réservé aux artistes (AtelierVoter) ; actif sur toutes les routes app_atelier_*.
+        Il remplace l'ancienne page « Mes favoris ».
+    #}
+    {% if is_granted('ATELIER_ACCESS') %}
+        <a href="{{ path('app_atelier_index') }}"
+           class="sd-link {{ app.request.attributes.get('_route') starts with 'app_atelier_' ? 'sd-link--active' : '' }}">
+            {# Icône trois colonnes de hauteurs différentes : un Kanban de candidatures #}
+            <svg class="sd-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="3" y="4" width="5" height="16" rx="1"/>
+            <rect x="10" y="4" width="5" height="10" rx="1"/>
+            <rect x="17" y="4" width="4" height="13" rx="1"/>
+            </svg>
+            Mon atelier
+        </a>
+    {% endif %}
+
+    {#
         "Mes candidatures" supprimé — décision produit V1.
         Les artistes ne soumettent plus de ressources : ils consultent, mettent en
         favori et candidatent via le lien externe fourni par la structure.

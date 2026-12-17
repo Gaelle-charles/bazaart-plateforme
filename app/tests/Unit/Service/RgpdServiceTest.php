@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\Unit\Service;
 
 use App\Entity\CreatorPayoutProfile;
+use App\Entity\OpportunityApplication;
 use App\Entity\User;
 use App\Repository\CourseEnrollmentRepository;
 use App\Repository\CreatorPayoutProfileRepository;
@@ -14,6 +15,7 @@ use App\Repository\LessonProgressRepository;
 use App\Repository\LiveAttendeeRepository;
 use App\Repository\MessageRepository;
 use App\Repository\NotificationRepository;
+use App\Repository\OpportunityApplicationRepository;
 use App\Repository\PostRepository;
 use App\Repository\ResourceRepository;
 use App\Service\CreatorDocumentStorage;
@@ -88,6 +90,9 @@ class RgpdServiceTest extends TestCase
     /** @var CreatorDocumentStorage&MockObject */
     private CreatorDocumentStorage $creatorDocumentStorage;
 
+    /** @var OpportunityApplicationRepository&MockObject */
+    private OpportunityApplicationRepository $applicationRepository;
+
     /** Service testé (recréé avant chaque test) */
     private RgpdService $service;
 
@@ -113,6 +118,10 @@ class RgpdServiceTest extends TestCase
         // Les deux nouvelles dépendances RGPD ajoutées pour ADR-0027 :
         $this->creatorPayoutProfileRepository = $this->createMock(CreatorPayoutProfileRepository::class);
         $this->creatorDocumentStorage         = $this->createMock(CreatorDocumentStorage::class);
+
+        // « Mon atelier » (ADR-0040) : par défaut, aucune candidature
+        // (createMock() renvoie un tableau vide pour un type de retour array).
+        $this->applicationRepository = $this->createMock(OpportunityApplicationRepository::class);
 
         // Le PasswordHasher doit retourner un hash pour que setPassword() puisse être appelé.
         // On retourne une string fictive — on ne teste pas la logique bcrypt ici.
@@ -140,6 +149,7 @@ class RgpdServiceTest extends TestCase
             $this->lessonProgressRepository,
             $this->creatorPayoutProfileRepository,
             $this->creatorDocumentStorage,
+            $this->applicationRepository,
         );
     }
 
@@ -299,6 +309,39 @@ class RgpdServiceTest extends TestCase
         $this->expectExceptionMessageMatches('/sans identifiant/i');
 
         $this->service->anonymizeUser($user);
+    }
+
+    /**
+     * « Mon atelier » (ADR-0040) : les candidatures de l'artiste (avec ses notes)
+     * sont supprimées à l'anonymisation, dans le même flush() que le reste.
+     *
+     * La cascade ON DELETE de la base ne suffit pas : anonymizeUser() modifie la
+     * ligne users sans la supprimer.
+     */
+    public function testAnonymizeUser_SupprimeLesCandidaturesDeLAtelier(): void
+    {
+        $user = $this->makeUser();
+
+        $first  = new OpportunityApplication($user);
+        $second = new OpportunityApplication($user);
+        $this->applicationRepository
+            ->method('findAllForUser')
+            ->with($user)
+            ->willReturn([$first, $second]);
+
+        // remove() est appelé une fois par candidature, puis un seul flush().
+        $removed = [];
+        $this->entityManager
+            ->expects($this->exactly(2))
+            ->method('remove')
+            ->willReturnCallback(static function (object $entity) use (&$removed): void {
+                $removed[] = $entity;
+            });
+        $this->entityManager->expects($this->once())->method('flush');
+
+        $this->service->anonymizeUser($user);
+
+        $this->assertSame([$first, $second], $removed);
     }
 
     // ═══════════════════════════════════════════════════════════════════════════

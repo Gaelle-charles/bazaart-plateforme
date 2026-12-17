@@ -1,0 +1,33 @@
+{#
+ # atelier/_card.html.twig — Carte d'une candidature dans le Kanban
+ #
+ # Variables : application (OpportunityApplication), today.
+ #
+ # La carte est un LIEN vers la fiche de travail : un simple clic l'ouvre. Elle sert
+ # aussi de poignée de glisser-déposer (atelier.js) : avec la souris, le glisser
+ # commence après quelques pixels de mouvement ; au doigt, après un appui long.
+ #   data-at-drag       → carte déplaçable
+ #   data-application-id → identifiant envoyé dans l'ordre de la colonne
+ #   data-move-url       → route JSON app_atelier_application_move
+ #}
+<a href="{{ path('app_atelier_application_show', {id: application.id}) }}"
+   class="at-card"
+   data-at-drag
+   data-application-id="{{ application.id }}"
+   data-move-url="{{ path('app_atelier_application_move', {id: application.id}) }}">
+    <span class="at-card__top">
+        <span class="kit-label at-card__origin">{{ application.external ? 'Extérieure' : 'Bazaart' }}</span>
+        {% if not application.stage.closed %}
+            {% include 'atelier/_deadline_pill.html.twig' %}
+        {% else %}
+            <span class="kit-label">{{ application.stage.label }}</span>
+        {% endif %}
+    </span>
+    <span class="at-card__title">{{ application.displayTitle }}</span>
+    {% if application.displayOrganization %}
+        <span class="at-card__org" style="display:block;">{{ application.displayOrganization }}</span>
+    {% endif %}
+    {% if application.notes %}
+        <span class="kit-label at-card__notes" style="display:block;">✎ Notes</span>
+    {% endif %}
+</a>

@@ -18,7 +18,7 @@
 {% set route = app.request.attributes.get('_route') %}
 
 {#
-    Barre du bas IDENTIQUE à la sidebar du dashboard : MÊMES 9 onglets, MÊME ordre,
+    Barre du bas IDENTIQUE à la sidebar du dashboard : MÊMES onglets, MÊME ordre,
     MÊMES icônes. Objectif : une seule et unique navigation (plus de "deux navbars
     différentes"). La barre défile horizontalement si les onglets dépassent.
 #}
@@ -42,6 +42,19 @@
         </svg>
         Profil
     </a>
+
+    {# 2 bis. Mon atelier (ADR-0040) — réservé aux artistes, comme dans la sidebar #}
+    {% if is_granted('ATELIER_ACCESS') %}
+        <a href="{{ path('app_atelier_index') }}"
+           class="ubn__link {{ route starts with 'app_atelier_' ? 'ubn__link--active' : '' }}">
+            <svg class="ubn__icon" viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="3" y="4" width="5" height="16" rx="1"/>
+            <rect x="10" y="4" width="5" height="10" rx="1"/>
+            <rect x="17" y="4" width="4" height="13" rx="1"/>
+            </svg>
+            Atelier
+        </a>
+    {% endif %}
 
     {# 3. Messagerie privée #}
     <a href="{{ path('app_messaging_index') }}"

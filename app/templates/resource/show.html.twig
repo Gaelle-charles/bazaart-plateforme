@@ -15,8 +15,10 @@
  #
  # Variables Twig disponibles :
  #   resource      — entité Resource (avec resourceType, disciplines, organization, etc.)
- #   isFavorited   — bool, si l'utilisateur connecté a mis cette ressource en favori
- #   favoriteCount — int, nombre total de personnes ayant mis en favori
+ #   application   — OpportunityApplication|null, la candidature de l'artiste pour
+ #                   cette opportunité dans « Mon atelier » (ADR-0040), null sinon
+ #   isFavorited   — bool, raccourci de « application is not null » (cœur plein)
+ #   favoriteCount — int, nombre d'artistes qui suivent cette opportunité dans leur atelier
  #   user          — app.user (peut être null si non connecté)
  #}
 
@@ -167,6 +169,8 @@
 .btn-favorite--active .icon-heart-filled { fill: var(--moutarde); stroke: var(--moutarde); }
 .btn-favorite:hover .icon-heart-filled { fill: currentColor; stroke: currentColor; }
 .favorite-count { opacity: .8; }
+.atelier-link { display: inline-block; margin-top: .6rem; color: inherit; }
+.atelier-link[hidden] { display: none; }
 
 /* Bloc Brun « Contribuer » (.for-you du kit) : la pilule prend l'encre Papier. */
 .res-contribute .for-you__text { margin: 8px 0 14px; }
@@ -577,16 +581,20 @@
             </div>
         </div>
 
-        {# ── Bouton Favori ── #}
+        {# ── Le cœur : « Mon atelier » (ADR-0040) ── #}
         {#
-           Formulaire POST vers la route de bascule des favoris.
-           On conserve TOUS les attributs data-* (data-resource-id, data-favorited,
-           data-count) et les classes .favorite-form / .btn-favorite : le script de
-           bas de page s'en sert. Sans JS, le formulaire fonctionne et recharge la page.
+           Les favoris sont devenus les candidatures de « Mon atelier » : le cœur
+           ajoute l'opportunité à l'étape « À étudier », ou l'en retire.
+           Formulaire POST vers la route historique app_resource_favorite_toggle.
+           On conserve les attributs data-* et les classes .favorite-form /
+           .btn-favorite : le script de bas de page s'en sert. Sans JS, le
+           formulaire fonctionne et recharge la page.
+           Réservé aux artistes (is_granted('ATELIER_ACCESS'), voir AtelierVoter) :
+           les autres comptes n'ont pas d'atelier.
         #}
-        {% if app.user %}
+        {% if is_granted('ATELIER_ACCESS') %}
             <div class="side-block">
-                <span class="kit-label side-block__eyebrow">Ma bibliothèque</span>
+                <span class="kit-label side-block__eyebrow">Mon atelier</span>
 
                 <form method="post"
                       action="{{ path('app_resource_favorite_toggle', {id: resource.id}) }}"
@@ -601,7 +609,7 @@
                     <button type="submit"
                             class="pill pill--lg btn-favorite {{ isFavorited ? 'btn-favorite--active' : '' }}"
                             aria-pressed="{{ isFavorited ? 'true' : 'false' }}"
-                            aria-label="{{ isFavorited ? 'Retirer des favoris' : 'Ajouter aux favoris' }}">
+                            aria-label="{{ isFavorited ? 'Retirer de mon atelier' : 'Ajouter à mon atelier' }}">
 
                         {#
                             Deux icônes cœur toujours présentes dans le DOM : le script
@@ -627,14 +635,20 @@
                             <path d="M12 21s-7-4.5-9.5-9C.7 8 3 4 6.5 4 9 4 10.5 5.5 12 7.5 13.5 5.5 15 4 17.5 4 21 4 23.3 8 21.5 12 19 16.5 12 21 12 21z"/>
                         </svg>
 
-                        {{ isFavorited ? 'Dans mes favoris' : 'Ajouter aux favoris' }}
+                        {{ isFavorited ? 'Dans mon atelier' : 'Ajouter à mon atelier' }}
 
-                        {# Compteur si au moins 1 personne a mis en favori #}
+                        {# Compteur : nombre d'artistes qui suivent cette opportunité #}
                         {% if favoriteCount > 0 %}
                             <span class="favorite-count">({{ favoriteCount }})</span>
                         {% endif %}
                     </button>
                 </form>
+
+                {# Lien vers la fiche de travail : affiché quand l'opportunité est dans
+                   l'atelier ; le script le montre ou le cache après un clic sur le cœur. #}
+                <a href="{{ application ? path('app_atelier_application_show', {id: application.id}) : '#' }}"
+                   class="kit-label atelier-link"
+                   {{ application ? '' : 'hidden' }}>Voir dans mon atelier →</a>
             </div>
         {% endif %}
 
@@ -711,19 +725,28 @@
     // quand on crée dynamiquement le span au premier ajout de favori.
     let countSpan = button.querySelector('.favorite-count');
 
+    // Lien « Voir dans mon atelier » sous le bouton (caché quand le cœur est vide).
+    const atelierLink = document.querySelector('.atelier-link');
+
     // ── Interception de la soumission ──────────────────────────────────────
     form.addEventListener('submit', function (e) {
         // Empêche la navigation par défaut du formulaire
         e.preventDefault();
+        send(false);
+    });
 
-        // Lecture de l'état courant depuis l'attribut data-* du formulaire
-        // (plus fiable que de lire les classes CSS)
-        const isFavorited = form.dataset.favorited === 'true';
-
-        // Construction du corps de la requête :
+    /**
+     * Envoie le formulaire du cœur.
+     * @param {boolean} confirmed vrai quand l'artiste a confirmé le retrait d'une
+     *                            candidature qui contient du travail (confirm=1).
+     */
+    function send(confirmed) {
         // FormData inclut automatiquement le champ <input type="hidden" name="_token">,
         // ce qui satisfait la validation CSRF côté contrôleur Symfony.
         const body = new FormData(form);
+        if (confirmed) {
+            body.append('confirm', '1');
+        }
 
         fetch(form.action, {
             method: 'POST',
@@ -741,6 +764,16 @@
             return response.json();
         })
         .then(function (data) {
+            // ── Retrait d'une candidature avec du travail (ADR-0040 §4) ────
+            // Le serveur n'a rien supprimé : il demande d'abord confirmation.
+            // Si l'artiste confirme, on renvoie avec confirm=1 ; sinon rien ne change.
+            if (data.needsConfirmation) {
+                if (window.confirm(data.message)) {
+                    send(true);
+                }
+                return;
+            }
+
             // ── Mise à jour de l'état du formulaire ────────────────────────
             // On stocke le nouvel état dans data-favorited pour les soumissions
             // ultérieures (toggle successifs sans rechargement).
@@ -752,14 +785,14 @@
 
             // 2. Accessibilité : aria-pressed et aria-label
             button.setAttribute('aria-pressed', data.favorited ? 'true' : 'false');
-            button.setAttribute('aria-label', data.favorited ? 'Retirer des favoris' : 'Ajouter aux favoris');
+            button.setAttribute('aria-label', data.favorited ? 'Retirer de mon atelier' : 'Ajouter à mon atelier');
 
             // 3. Texte du bouton — on cible le nœud texte directement pour ne pas
             //    supprimer les SVG enfants.
             //    Technique : on parcourt les childNodes à la recherche d'un Text node.
             for (const node of button.childNodes) {
                 if (node.nodeType === Node.TEXT_NODE && node.textContent.trim() !== '') {
-                    node.textContent = data.favorited ? ' Dans mes favoris ' : ' Ajouter aux favoris ';
+                    node.textContent = data.favorited ? ' Dans mon atelier ' : ' Ajouter à mon atelier ';
                     break;
                 }
             }
@@ -805,14 +838,24 @@
                 countSpan = newSpan;
             }
             // Cas C : count = 0 et pas de span → rien à faire
+
+            // 6. Lien vers la fiche de travail dans l'atelier
+            if (atelierLink) {
+                if (data.favorited && data.atelierUrl) {
+                    atelierLink.href   = data.atelierUrl;
+                    atelierLink.hidden = false;
+                } else {
+                    atelierLink.hidden = true;
+                }
+            }
         })
         .catch(function (err) {
             // En cas d'erreur réseau ou de réponse non-ok, on logue discrètement
             // SANS modifier l'UI (l'état visuel reste cohérent avec l'état BDD
             // inconnu — mieux que de basculer à tort).
-            console.error('[Bazaart] Erreur toggle favori :', err);
+            console.error('[Bazaart] Erreur cœur / atelier :', err);
         });
-    });
+    }
 }());
 </script>
 {% endblock %}

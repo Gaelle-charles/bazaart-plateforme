@@ -13,6 +13,7 @@ use App\Repository\LessonProgressRepository;
 use App\Repository\LiveAttendeeRepository;
 use App\Repository\MessageRepository;
 use App\Repository\NotificationRepository;
+use App\Repository\OpportunityApplicationRepository;
 use App\Repository\PostRepository;
 use App\Repository\ResourceRepository;
 use Doctrine\ORM\EntityManagerInterface;
@@ -86,6 +87,8 @@ class RgpdService
         // Ces données (IBAN, SIRET, pièce d'identité) doivent être effacées à l'anonymisation.
         private readonly CreatorPayoutProfileRepository $creatorPayoutProfileRepository,
         private readonly CreatorDocumentStorage $creatorDocumentStorage,
+        // « Mon atelier » (ADR-0040) : candidatures, notes et échéances de l'artiste.
+        private readonly OpportunityApplicationRepository $applicationRepository,
     ) {}
 
     /**
@@ -279,6 +282,28 @@ class RgpdService
             ];
         }
 
+        // ── Mon atelier : candidatures (ADR-0040) ─────────────────────────────
+        // Les notes sont du texte écrit par l'artiste : elles font partie de ses
+        // données et sont exportées en entier (droit à la portabilité, art. 20).
+        $applicationsData = [];
+        foreach ($this->applicationRepository->findAllForUser($user) as $application) {
+            $applicationsData[] = [
+                'id'                    => $application->getId(),
+                'origine'               => $application->isExternal() ? 'extérieure' : 'catalogue Bazaart',
+                'opportunite_id'        => $application->getResource()?->getId(),
+                'titre'                 => $application->getDisplayTitle(),
+                'organisme'             => $application->getDisplayOrganization(),
+                'lien'                  => $application->getExternalUrl(),
+                'etape'                 => $application->getStage()->label(),
+                'date_limite_perso'     => $application->getPersonalDeadline()?->format('Y-m-d'),
+                'notes'                 => $application->getNotes(),
+                'deposee_le'            => $application->getSubmittedAt()?->format(\DateTimeInterface::ATOM),
+                'close_le'              => $application->getClosedAt()?->format(\DateTimeInterface::ATOM),
+                'ajoutee_le'            => $application->getCreatedAt()->format(\DateTimeInterface::ATOM),
+                'modifiee_le'           => $application->getUpdatedAt()->format(\DateTimeInterface::ATOM),
+            ];
+        }
+
         // ── Assemblage final ───────────────────────────────────────────────────
         // Structure JSON conforme aux recommandations CNIL pour l'export de données.
         return [
@@ -304,6 +329,8 @@ class RgpdService
             'lesson_progress'      => $lessonProgressData,
             // Données de versement créateur — IBAN masqué, SIRET et statut exportés
             'creator_payout'       => $payoutProfileExport,
+            // Mon atelier : candidatures suivies (catalogue et extérieures), avec les notes
+            'atelier_candidatures' => $applicationsData,
         ];
     }
 
@@ -379,6 +406,18 @@ class RgpdService
             $this->entityManager->remove($payoutProfile);
         }
 
+        // ── Suppression des candidatures de « Mon atelier » (ADR-0040) ────────
+        // Notes, échéances, candidatures extérieures : ce sont des données
+        // personnelles sans intérêt une fois le compte effacé. Même raison que
+        // pour le profil de versement : la ligne users n'est pas supprimée, donc
+        // la cascade ON DELETE de opportunity_applications.user_id ne joue pas.
+        // remove() plutôt qu'un DELETE direct : la suppression part dans le même
+        // flush() que le reste, donc dans la même transaction.
+        // (Le compteur public « N artistes intéressés » baisse en conséquence.)
+        foreach ($this->applicationRepository->findAllForUser($user) as $application) {
+            $this->entityManager->remove($application);
+        }
+
         // ── Remplacement de l'email ────────────────────────────────────────────
         // Format : "anonymise_{id}@bazaart-deleted.fr"
         // - Unique grâce à l'id (évite les conflits d'unicité en BDD)
@@ -412,6 +451,7 @@ class RgpdService
         // ── Persistance en base de données ─────────────────────────────────────
         // flush() envoie toutes les opérations en attente en une seule transaction :
         //   - DELETE sur creator_payout_profiles (si profil présent, see remove() ci-dessus)
+        //   - DELETE sur opportunity_applications (candidatures de l'atelier)
         //   - UPDATE sur users (email, password, rôles, isVerified, anonymizedAt)
         // L'atomicité garantit qu'on n'a pas de compte "à moitié anonymisé" si une
         // erreur survient en cours de traitement.

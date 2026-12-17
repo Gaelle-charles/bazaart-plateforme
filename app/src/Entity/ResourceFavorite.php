@@ -19,6 +19,13 @@ use Doctrine\ORM\Mapping as ORM;
  * onDelete: CASCADE — si l'utilisateur ou la ressource est supprimé(e),
  * tous ses favoris disparaissent automatiquement. C'est le comportement naturel :
  * pas de favori orphelin.
+ *
+ * @deprecated Depuis « Mon atelier » (ADR-0040 §4), les favoris sont des
+ *             candidatures OpportunityApplication à l'étape « À étudier ». Le code
+ *             n'écrit plus dans cette table : elle est gardée, figée, comme
+ *             sauvegarde de la reprise (migration Version20261217205550), puis sera
+ *             supprimée avec cette entité et son repository par une migration
+ *             séparée, une fois la reprise vérifiée en production.
  */
 #[ORM\Entity(repositoryClass: ResourceFavoriteRepository::class)]
 #[ORM\Table(name: 'resource_favorites')]

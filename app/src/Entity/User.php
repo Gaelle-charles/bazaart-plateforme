@@ -189,6 +189,25 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
     private ?string $lookingForOther = null;
 
     /**
+     * « Mon atelier » (ADR-0040 §1) : date à laquelle l'artiste a terminé ou passé
+     * la visite guidée de 3 écrans. Null = la visite s'affiche à la prochaine
+     * ouverture de l'atelier.
+     *
+     * Stocké en base plutôt que dans le navigateur : la visite ne doit pas
+     * réapparaître quand l'artiste passe de son téléphone à son ordinateur.
+     */
+    #[ORM\Column(type: 'datetime_immutable', nullable: true)]
+    private ?\DateTimeImmutable $atelierTourSeenAt = null;
+
+    /**
+     * « Mon atelier » : date à laquelle l'artiste a masqué la checklist
+     * « Bien démarrer » de la vue d'ensemble. Null = la checklist reste visible
+     * tant qu'elle n'est pas terminée.
+     */
+    #[ORM\Column(type: 'datetime_immutable', nullable: true)]
+    private ?\DateTimeImmutable $atelierChecklistHiddenAt = null;
+
+    /**
      * Relation inverse vers ArtistProfile.
      * mappedBy = 'user' fait référence à la propriété $user dans ArtistProfile.
      * Ici orphanRemoval = true : si on retire le profil de l'utilisateur, il est supprimé en BDD.
@@ -570,5 +589,29 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
     {
         // On coalesce null → '' pour éviter les warnings de concaténation
         return trim(($this->firstName ?? '') . ' ' . ($this->lastName ?? ''));
+    }
+
+    // ─── Mon atelier (ADR-0040) ────────────────────────────────────────────
+
+    public function getAtelierTourSeenAt(): ?\DateTimeImmutable
+    {
+        return $this->atelierTourSeenAt;
+    }
+
+    public function setAtelierTourSeenAt(?\DateTimeImmutable $atelierTourSeenAt): static
+    {
+        $this->atelierTourSeenAt = $atelierTourSeenAt;
+        return $this;
+    }
+
+    public function getAtelierChecklistHiddenAt(): ?\DateTimeImmutable
+    {
+        return $this->atelierChecklistHiddenAt;
+    }
+
+    public function setAtelierChecklistHiddenAt(?\DateTimeImmutable $atelierChecklistHiddenAt): static
+    {
+        $this->atelierChecklistHiddenAt = $atelierChecklistHiddenAt;
+        return $this;
     }
 }

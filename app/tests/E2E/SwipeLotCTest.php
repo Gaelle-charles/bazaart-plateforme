@@ -8,7 +8,7 @@ use App\Entity\ArtistProfile;
 use App\Entity\Discipline;
 use App\Entity\Resource;
 use App\Entity\ResourceAlert;
-use App\Entity\ResourceFavorite;
+use App\Entity\OpportunityApplication;
 use App\Entity\ResourceType;
 use App\Entity\User;
 use App\Enum\ResourceStatus;
@@ -24,8 +24,8 @@ use App\Enum\ResourceStatus;
  *   5. POST /swipe/alert retourne 400 si consentement absent
  *   6. POST /swipe/alert retourne 403 si CSRF invalide
  *   7. POST /swipe/alert retourne 200 "déjà actif" si alerte existante
- *   8. POST /resources/{id}/favorite ajoute un favori (route existante testée
- *      dans le contexte swipe)
+ *   8. POST /resources/{id}/favorite ajoute l'opportunité à « Mon atelier »
+ *      (route existante testée dans le contexte swipe, ADR-0040)
  *
  * ISOLATION :
  *   Chaque test appelle purgeDatabase() dans setUp() pour repartir d'une base propre.
@@ -377,11 +377,14 @@ class SwipeLotCTest extends AbstractE2ETestCase
     }
 
     /**
-     * Vérifie que le toggle favori (POST /resources/{id}/favorite) fonctionne
-     * en mode AJAX pour ajouter une ressource en favori depuis le contexte swipe.
+     * Vérifie que le cœur (POST /resources/{id}/favorite) fonctionne en mode
+     * AJAX depuis le contexte swipe.
      *
      * Ce test vérifie la réutilisation de l'endpoint existant du ResourceController
-     * dans le contexte du swipe (ADR-0021 : swipe droite = ajouter en favori).
+     * dans le contexte du swipe (ADR-0021 : swipe droite = « intéressé·e »).
+     * Depuis ADR-0040, les favoris sont fusionnés dans « Mon atelier » : le cœur
+     * crée une candidature à l'étape « À étudier » (OpportunityApplication), et
+     * le swipe envoie mode=add pour ne jamais retirer par erreur.
      */
     public function testToggleFavori_ArtisteConnecte_AjouteFavori(): void
     {
@@ -394,17 +397,17 @@ class SwipeLotCTest extends AbstractE2ETestCase
 
         $this->loginAs($user);
 
-        // Récupère le token CSRF spécifique à cette ressource
-        $csrfTokenService = static::getContainer()->get('security.csrf.token_manager');
-        $token = $csrfTokenService
-            ->getToken('resource_favorite_' . $resource->getId())
-            ->getValue();
+        // Récupère le token CSRF du cœur dans la page de la ressource : lu dans le
+        // HTML, il appartient bien à la session du navigateur de test (le
+        // gestionnaire de jetons du conteneur, appelé hors requête, n'a pas de session).
+        $this->client->request('GET', '/resources/' . $resource->getId());
+        $token = $this->getCsrfTokenFromHtml('form.favorite-form input[name="_token"]');
 
         // Envoie le POST toggle favori en mode AJAX
         $this->client->request(
             'POST',
             '/resources/' . $resource->getId() . '/favorite',
-            ['_token' => $token],
+            ['_token' => $token, 'mode' => 'add'],
             [],
             ['HTTP_X_REQUESTED_WITH' => 'XMLHttpRequest'],
         );
@@ -423,11 +426,14 @@ class SwipeLotCTest extends AbstractE2ETestCase
             'La réponse doit indiquer favorited = true après le premier toggle.'
         );
 
-        // Vérifie en BDD qu'un ResourceFavorite a été créé
-        $favRepo = $this->em->getRepository(ResourceFavorite::class);
-        $favorite = $favRepo->findByUserAndResource($user, $resource);
-        $this->assertNotNull($favorite,
-            'Un ResourceFavorite doit exister en BDD après le toggle.'
+        // Vérifie en BDD qu'une candidature « À étudier » a été créée dans l'atelier
+        $application = $this->em->getRepository(OpportunityApplication::class)
+            ->findOneBy(['user' => $user, 'resource' => $resource]);
+        $this->assertNotNull($application,
+            'Une OpportunityApplication doit exister en BDD après le cœur.'
+        );
+        $this->assertSame('to_study', $application->getStage()->value,
+            'La candidature ajoutée depuis le swipe doit être à l\'étape « À étudier ».'
         );
     }
 
@@ -514,7 +520,9 @@ class SwipeLotCTest extends AbstractE2ETestCase
             ->setTitle($title)
             ->setDescription('Description de test pour ' . $title)
             ->setResourceType($type)
-            ->setStatus(ResourceStatus::Published);
+            ->setStatus(ResourceStatus::Published)
+            // submitted_by_id est NOT NULL : sans auteur, l'insertion échouait.
+            ->setSubmittedBy($this->createAdminUser('equipe-' . uniqid() . '@test.fr'));
 
         $this->em->persist($resource);
         $this->em->flush();

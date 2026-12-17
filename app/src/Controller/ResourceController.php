@@ -4,16 +4,17 @@ declare(strict_types=1);
 
 namespace App\Controller;
 
-use App\Entity\ResourceFavorite;
 use App\Entity\User;
 use App\Enum\ResourceStatus;
 use App\Repository\DisciplineRepository;
+use App\Repository\OpportunityApplicationRepository;
 use App\Repository\OrganizationProfileRepository;
 use App\Repository\ResourceAlertRepository;
-use App\Repository\ResourceFavoriteRepository;
 use App\Repository\ResourceRepository;
 use App\Repository\ResourceTypeRepository;
+use App\Security\Voter\AtelierVoter;
 use App\Security\Voter\FreemiumVoter;
+use App\Service\Atelier\AtelierService;
 use App\Service\ResourceService;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
@@ -33,9 +34,11 @@ class ResourceController extends AbstractController
         private readonly DisciplineRepository $disciplineRepository,
         private readonly OrganizationProfileRepository $orgRepository,
         private readonly ResourceService $resourceService,
-        // Injecté pour gérer les favoris (toggle + liste + état bouton)
-        private readonly ResourceFavoriteRepository $favoriteRepository,
-        // Injecté pour persister / supprimer les favoris
+        // « Mon atelier » (ADR-0040) : le cœur ajoute l'opportunité aux
+        // candidatures de l'artiste (les favoris ont été fusionnés dedans).
+        private readonly OpportunityApplicationRepository $applicationRepository,
+        private readonly AtelierService $atelierService,
+        // Injecté pour persister les préférences d'alertes
         private readonly EntityManagerInterface $em,
         // Injecté pour les préférences d'alertes
         private readonly ResourceAlertRepository $alertRepository,
@@ -214,24 +217,18 @@ class ResourceController extends AbstractController
     // ─────────────────────────────────────────────────────────────────────────
 
     /**
-     * Page "Mes favoris" : liste des ressources mises en favori par l'utilisateur.
+     * Ancienne page « Mes favoris » (GET /resources/favorites).
      *
-     * Route : GET /resources/favorites
+     * Les favoris sont devenus des candidatures « À étudier » de « Mon atelier »
+     * (ADR-0040 §4). Redirection PERMANENTE (301) : les favoris enregistrés dans
+     * les navigateurs et les liens des anciens emails mènent au bon endroit, et
+     * le navigateur retient la nouvelle adresse.
      */
     #[IsGranted('ROLE_USER')]
     #[Route('/favorites', name: 'favorites')]
-    public function favorites(): Response
+    public function favorites(): RedirectResponse
     {
-        /** @var User $user */
-        $user = $this->getUser();
-
-        // findFavoritesByUser() charge resource + resourceType + organization en une requête
-        // pour éviter le problème N+1 dans le template Twig.
-        $favorites = $this->favoriteRepository->findFavoritesByUser($user);
-
-        return $this->render('resource/favorites.html.twig', [
-            'favorites' => $favorites,
-        ]);
+        return $this->redirectToRoute('app_atelier_applications', [], Response::HTTP_MOVED_PERMANENTLY);
     }
 
     /**
@@ -310,7 +307,7 @@ class ResourceController extends AbstractController
      *
      * Décision produit V1 : seules les STRUCTURES (et admins) soumettent des ressources,
      * donc cette page de suivi n'a de sens que pour elles.
-     * Les artistes n'ont plus accès à cette page (ils voient "Mes favoris" à la place).
+     * Les artistes n'ont plus accès à cette page (ils suivent leurs opportunités dans « Mon atelier »).
      *
      * Changement : ROLE_USER → ROLE_STRUCTURE
      *
@@ -508,8 +505,11 @@ class ResourceController extends AbstractController
      * Page de détail d'une ressource.
      * Accessible uniquement si la ressource est publiée (ou si admin).
      *
-     * Passe `isFavorited` au template pour afficher le bouton coeur dans le bon état.
-     * Passe `favoriteCount` pour afficher le nombre total de favoris sur cette ressource.
+     * Passe au template :
+     *   - `application` : la candidature de l'artiste pour cette opportunité, ou
+     *     null (cœur vide). Sert aussi au lien « Voir dans mon atelier » ;
+     *   - `favoriteCount` : le compteur public « N artistes intéressés », qui compte
+     *     les candidatures de l'atelier, toutes étapes confondues (ADR-0040 §4).
      */
     #[IsGranted('ROLE_USER')]
     #[Route('/{id}', name: 'show', requirements: ['id' => '\d+'])]
@@ -527,39 +527,50 @@ class ResourceController extends AbstractController
             throw $this->createAccessDeniedException('Cette ressource n\'est pas encore publiée.');
         }
 
-        // Détermine si l'utilisateur connecté a mis cette ressource en favori.
+        // Le cœur n'existe que pour les artistes (seuls à avoir un atelier) : pour
+        // les autres comptes, pas de candidature à chercher.
         /** @var User $user */
-        $user = $this->getUser();
-        $isFavorited   = $this->favoriteRepository->findByUserAndResource($user, $resource) !== null;
-        $favoriteCount = $this->favoriteRepository->countByResource($resource);
+        $user        = $this->getUser();
+        $application = $this->isGranted(AtelierVoter::ACCESS)
+            ? $this->applicationRepository->findOneByUserAndResource($user, $resource)
+            : null;
 
         return $this->render('resource/show.html.twig', [
             'resource'      => $resource,
-            'isFavorited'   => $isFavorited,
-            'favoriteCount' => $favoriteCount,
+            'application'   => $application,
+            'isFavorited'   => $application !== null,
+            'favoriteCount' => $this->applicationRepository->countByResource($resource),
         ]);
     }
 
     /**
-     * Toggle favori : ajoute ou supprime la ressource des favoris de l'utilisateur.
+     * Le cœur : ajoute l'opportunité à « Mon atelier », ou l'en retire.
      *
-     * Route : POST /resources/{id}/favorite
+     * Route : POST /resources/{id}/favorite (adresse et nom de route conservés
+     * depuis les favoris : le swipe de l'accueil et les pages déjà ouvertes
+     * continuent de fonctionner).
      *
-     * Deux comportements selon le contexte de l'appel :
+     * Paramètres du formulaire :
+     *   - _token  : jeton CSRF propre à la ressource (resource_favorite_{id}) ;
+     *   - mode=add : AJOUT SEULEMENT, jamais de retrait. Envoyé par le swipe
+     *     droite : « intéressé·e » ne doit jamais retirer une opportunité déjà
+     *     dans l'atelier (avant, un second swipe la retirait des favoris) ;
+     *   - confirm=1 : l'artiste a confirmé le retrait d'une candidature qui
+     *     contient du travail (notes, étape avancée, date limite personnelle).
      *
-     *   ① Appel AJAX (en-tête X-Requested-With: XMLHttpRequest, envoyé par le JS de show.html.twig)
-     *      → Réponse JSON : { "favorited": true|false, "count": int }
-     *        Le JS met à jour le bouton sans rechargement de page.
+     * Réponses :
+     *   ① AJAX (en-tête X-Requested-With) → JSON
+     *      { "favorited": bool, "count": int, "atelierUrl": string|null }
+     *      ou, si le retrait demande confirmation :
+     *      { "favorited": true, "needsConfirmation": true, "message": string, "count": int }
+     *      Le JavaScript de la fiche affiche alors confirm() et renvoie avec confirm=1.
+     *   ② Formulaire sans JavaScript → message flash et retour à la page
+     *      précédente ; si un retrait demande confirmation, on envoie l'artiste
+     *      sur la fiche de travail, où le bouton « Supprimer » demande de confirmer.
      *
-     *   ② Appel non-AJAX (formulaire soumis normalement, sans JS — fallback navigabilité)
-     *      → Redirige vers la page précédente (Referer) ou vers la fiche resource.
-     *        Ajoute un flash message optionnel pour informer l'utilisateur.
-     *
-     * Le token CSRF est spécifique à chaque ressource (resource_favorite_{id}).
-     *
-     * @return Response (JsonResponse en AJAX, RedirectResponse en non-AJAX)
+     * @return Response (JsonResponse en AJAX, RedirectResponse sinon)
      */
-    #[IsGranted('ROLE_USER')]
+    #[IsGranted(AtelierVoter::ACCESS)]
     #[Route('/{id}/favorite', name: 'favorite_toggle', methods: ['POST'], requirements: ['id' => '\d+'])]
     public function toggleFavorite(int $id, Request $request): Response
     {
@@ -612,46 +623,60 @@ class ResourceController extends AbstractController
         /** @var User $user */
         $user = $this->getUser();
 
-        // ── Toggle favori ─────────────────────────────────────────────────────
-        // Cherche un favori existant pour ce couple (user, resource)
-        $existing = $this->favoriteRepository->findByUserAndResource($user, $resource);
+        // ── Ajout ou retrait ──────────────────────────────────────────────────
+        $application = $this->applicationRepository->findOneByUserAndResource($user, $resource);
+        $addOnly     = $request->request->get('mode') === 'add';
 
-        if ($existing !== null) {
-            // Le favori existe → on le supprime (toggle off)
-            $this->em->remove($existing);
-            $this->em->flush();
-            $favorited = false;
+        if ($application === null || $addOnly) {
+            // Ajout (idempotent : rien ne change si elle est déjà dans l'atelier)
+            $application = $this->atelierService->addFromCatalogue($user, $resource)['application'];
+            $favorited   = true;
+            $message     = 'Ajoutée à ton atelier.';
+        } elseif ($application->hasWork() && !$request->request->getBoolean('confirm')) {
+            // Retrait d'une candidature avec du travail : on demande d'abord
+            // confirmation (ADR-0040 §4), rien n'est supprimé à ce stade.
+            $confirmMessage = sprintf(
+                'Tu as commencé à travailler sur « %s » (étape « %s »%s). La retirer de ton atelier supprimera ce suivi. Continuer ?',
+                $resource->getTitle(),
+                $application->getStage()->label(),
+                trim($application->getNotes() ?? '') !== '' ? ', notes' : '',
+            );
+
+            if ($isAjax) {
+                return new JsonResponse([
+                    'favorited'         => true,
+                    'needsConfirmation' => true,
+                    'message'           => $confirmMessage,
+                    'count'             => $this->applicationRepository->countByResource($resource),
+                ]);
+            }
+
+            $this->addFlash('info', 'Cette candidature contient ton travail : pour la retirer, utilise « Supprimer » en bas de sa fiche.');
+
+            return $this->redirectToRoute('app_atelier_application_show', ['id' => $application->getId()]);
         } else {
-            // Pas encore en favori → on crée l'entrée (toggle on)
-            $favorite = new ResourceFavorite();
-            $favorite->setUser($user);
-            $favorite->setResource($resource);
-            $this->em->persist($favorite);
-            $this->em->flush();
-            $favorited = true;
+            $this->atelierService->remove($application);
+            $application = null;
+            $favorited   = false;
+            $message     = 'Retirée de ton atelier.';
         }
 
         // Recompte après l'action pour retourner le total à jour
-        $count = $this->favoriteRepository->countByResource($resource);
+        $count = $this->applicationRepository->countByResource($resource);
 
         // ── Réponse selon le mode ─────────────────────────────────────────────
         if ($isAjax) {
-            // Mode AJAX : JSON consommé par le JS de show.html.twig
             return new JsonResponse([
-                'favorited' => $favorited,
-                'count'     => $count,
+                'favorited'  => $favorited,
+                'count'      => $count,
+                'message'    => $message,
+                'atelierUrl' => $application !== null
+                    ? $this->generateUrl('app_atelier_application_show', ['id' => $application->getId()])
+                    : null,
             ]);
         }
 
-        // Mode non-AJAX (fallback sans JS) : flash discret + redirection
-        // Le message est court et informatif — sera affiché par base_app.html.twig
-        // si les flash messages y sont rendus.
-        $this->addFlash(
-            'success',
-            $favorited
-                ? 'Ressource ajoutée à vos favoris.'
-                : 'Ressource retirée de vos favoris.'
-        );
+        $this->addFlash('success', $message);
 
         return $this->redirectToFallback($request, $id);
     }

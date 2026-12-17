@@ -49,7 +49,7 @@ Fonctionnalités V1.
 
 Catalogue filtrable (discipline, type d'opportunité, géographie, public éligible, deadline).
 Fiche opportunité détaillée (description, conditions, lien externe, contact, dates clés).
-Système de favoris pour les membres.
+Système de favoris pour les membres. Depuis ADR-0040 (lot 1, décembre 2026), les favoris sont fusionnés dans « Mon atelier » : le cœur ajoute l'opportunité aux candidatures de l'artiste, à l'étape « À étudier ».
 Alertes par email sur les nouvelles opportunités matchant le profil.
 Tableau de bord structure dédié.
 Workflow de validation pour les soumissions artistes.
@@ -439,7 +439,7 @@ User ──┐
        ├── ArtistProfile ─── Discipline (M2M)
        ├── OrganizationProfile (renommé "Structure" en UI)
        ├── Resource (créées par user)
-       ├── Resource (favoris, M2M)
+       ├── OpportunityApplication (candidatures de « Mon atelier », ex-favoris, ADR-0040)
        ├── Post / PostLike / Comment
        ├── Article
        ├── ForumThread / ForumReply  ← nouveau V1
@@ -467,7 +467,7 @@ Logique de publication :
 submitter_role = ADMIN ou STRUCTURE → status = PUBLISHED directement, auto_published = true.
 submitter_role = ARTIST → status = PENDING_VALIDATION, validation manuelle requise.
 
-Nouvelle entité : ResourceFavorite (M2M User × Resource avec timestamp).
+Nouvelle entité : ResourceFavorite (M2M User × Resource avec timestamp). Remplacée par OpportunityApplication (ADR-0040) ; la table resource_favorites est gardée en sauvegarde jusqu'à sa suppression.
 Nouvelle entité : ResourceAlert (préférences d'alertes par utilisateur : disciplines, types, fréquence).
 Routes principales :
 GET    /resources                          (liste filtrée)
@@ -475,8 +475,8 @@ GET    /resources/{id}                     (détail)
 GET    /resources/submit                   (formulaire artist/structure)
 POST   /resources                          (création)
 GET    /resources/my                       (mes ressources créées)
-POST   /resources/{id}/favorite            (toggle favori)
-GET    /resources/favorites                (mes favoris)
+POST   /resources/{id}/favorite            (cœur : ajoute ou retire la candidature dans « Mon atelier »)
+GET    /resources/favorites                (redirige en 301 vers /atelier/candidatures, ADR-0040)
 
 GET    /admin/resources/pending            (à valider)
 POST   /admin/resources/{id}/publish       (validation admin)

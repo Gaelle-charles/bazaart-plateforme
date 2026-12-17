@@ -471,8 +471,10 @@
         }
 
         /**
-         * Envoie un POST AJAX pour toggler le favori d'une ressource.
-         * Utilise l'endpoint existant POST /resources/{id}/favorite.
+         * Ajoute la ressource à « Mon atelier » (ADR-0040) : candidature « À étudier ».
+         * Utilise l'endpoint existant POST /resources/{id}/favorite, avec mode=add :
+         * un swipe droite AJOUTE toujours et ne RETIRE jamais (sans ce paramètre,
+         * swiper une opportunité déjà dans l'atelier l'en retirait).
          *
          * En cas d'échec (réseau, CSRF), on logue en console sans bloquer l'UX :
          * le swipe est déjà animé, on ne peut pas "l'annuler" raisonnablement.
@@ -484,6 +486,7 @@
         function postFavorite(resourceId, csrfToken, card) {
             const body = new FormData();
             body.append('_token', csrfToken);
+            body.append('mode', 'add');
 
             fetch('/resources/' + resourceId + '/favorite', {
                 method:  'POST',
@@ -505,15 +508,9 @@
             })
             .then(data => {
                 if (!data) { return; }
-                // data.favorited = true si ajouté, false si retiré
-                // En swipe droite, on ajoute toujours (jamais de toggle "retrait" depuis le swipe)
-                // Le feedback visuel est l'animation de la carte qui part à droite
-                // Si déjà en favori (data.favorited = false = toggle off depuis le swipe),
-                // on ne fait rien de particulier (l'animation a déjà eu lieu)
-                if (data.favorited) {
-                    // Feedback discret : l'animation de la carte suffit
-                    // On pourrait ajouter un toast ici en V2
-                }
+                // Avec mode=add, data.favorited vaut toujours true : l'opportunité est
+                // dans l'atelier (ajoutée maintenant, ou déjà présente).
+                // Le retour visuel est l'animation de la carte qui part à droite.
             })
             .catch(err => {
                 // Erreur réseau : logue sans bloquer, le swipe est déjà fait

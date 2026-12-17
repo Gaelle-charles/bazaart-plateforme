@@ -109,7 +109,7 @@
 {% elseif _route starts with 'app_dashboard' or _route starts with 'app_artist_profile' or _route starts with 'app_org_profile'
        or _route starts with 'app_notification' or _route starts with 'app_onboarding' or _route starts with 'app_rgpd'
        or _route starts with 'app_pricing' or _route starts with 'app_subscri' or _route starts with 'app_structure'
-       or _route starts with 'app_creator' %}{% set _space = 'espace' %}
+       or _route starts with 'app_creator' or _route starts with 'app_atelier' %}{% set _space = 'espace' %}
 {% else %}{% set _space = '' %}{% endif %}
 <body class="{% block body_class %}{% endblock %}" data-space="{% block space %}{{ _space }}{% endblock %}">
 
@@ -252,6 +252,10 @@
                             aria-label="Menu de {{ displayLabel }}">{{ initials }}</button>
                     <div class="nav-user-menu" id="user-menu" role="menu" aria-labelledby="user-btn">
                         <a href="{{ path('app_dashboard') }}" class="nav-user-item" role="menuitem">Mon espace</a>
+                        {# Mon atelier (ADR-0040) : l'outil d'organisation, réservé aux artistes. #}
+                        {% if is_granted('ATELIER_ACCESS') %}
+                            <a href="{{ path('app_atelier_index') }}" class="nav-user-item" role="menuitem">Mon atelier</a>
+                        {% endif %}
                         {# Espace projets (ADR-0037) : outil interne, réservé à l'équipe (ROLE_PROJECT). #}
                         {% if is_granted('ROLE_PROJECT') %}
                             <a href="{{ path('app_admin_pm_overview') }}" class="nav-user-item" role="menuitem">Espace projets</a>

@@ -1,0 +1,127 @@
+{% extends 'atelier/_layout.html.twig' %}
+
+{#
+ # atelier/application_show.html.twig — Fiche de travail d'une candidature
+ # (ADR-0040, lot 1 : étape, date limite, notes enregistrées automatiquement)
+ #
+ # Variables (AtelierController::show / update) :
+ #   application — OpportunityApplication (appartient à l'artiste : vérifié par AtelierVoter)
+ #   data        — ApplicationFormData : valeurs du formulaire « Suivi »
+ #                 (celles de la candidature, ou celles envoyées en cas d'erreur)
+ #   errors      — list<string> : erreurs de validation du formulaire « Suivi »
+ #   stages      — ApplicationStage[]
+ #   today       — aujourd'hui à minuit (pastille J-x)
+ #
+ # Trois formulaires indépendants, chacun avec son jeton CSRF :
+ #   1. Notes  : enregistrées automatiquement par atelier.js (fetch, jeton atelier_ajax),
+ #               ou avec le bouton « Enregistrer les notes » sans JavaScript ;
+ #   2. Suivi  : étape, date limite, et pour une candidature extérieure titre,
+ #               organisme, lien ;
+ #   3. Suppression : dans un bloc à déplier, pour éviter un clic malheureux.
+ #}
+
+{% block title %}{{ application.displayTitle }} — Mon atelier — Bazaart{% endblock %}
+{% block page_title %}Fiche de travail{% endblock %}
+
+{% block atelier_content %}
+{% set resource = application.resource %}
+<div class="at-sheet">
+
+    {# ── Colonne principale : l'appel et les notes ── #}
+    <div>
+        <section class="at-panel">
+            <div class="at-sheet__eyebrow">
+                <span class="pill pill--static">{{ application.external ? 'Candidature extérieure' : 'Opportunité Bazaart' }}</span>
+                <span class="pill pill--solid pill--static">{{ application.stage.label }}</span>
+                {% if not application.stage.closed %}
+                    {% include 'atelier/_deadline_pill.html.twig' %}
+                {% endif %}
+            </div>
+
+            <h2 class="kit-title kit-title--sm at-sheet__title">{{ application.displayTitle }}</h2>
+            {% if application.displayOrganization %}
+                <p class="at-sheet__org">{{ application.displayOrganization }}</p>
+            {% endif %}
+
+            {# Notes : formulaire classique, amélioré par atelier.js ([data-at-notes]) #}
+            <form method="post"
+                  action="{{ path('app_atelier_application_notes', {id: application.id}) }}"
+                  data-at-notes
+                  data-url="{{ path('app_atelier_application_notes', {id: application.id}) }}">
+                <input type="hidden" name="_token" value="{{ csrf_token('atelier_application_' ~ application.id) }}">
+                <label class="form-label" for="at-notes">Mes notes</label>
+                <textarea id="at-notes" name="notes" class="at-notes" maxlength="50000"
+                          placeholder="Idées pour le dossier, pièces à réunir, contacts, questions à poser…">{{ application.notes }}</textarea>
+                <p class="kit-label at-notes-status" data-at-notes-status aria-live="polite">
+                    {% if application.notes %}Enregistré{% endif %}
+                </p>
+                <button type="submit" class="pill at-notes-submit">Enregistrer les notes</button>
+            </form>
+        </section>
+    </div>
+
+    {# ── Colonne de droite : suivi, rappel de l'opportunité, suppression ── #}
+    <aside>
+        <section class="at-panel" aria-labelledby="at-follow-title">
+            <h2 class="kit-label at-panel__title" id="at-follow-title">Suivi</h2>
+
+            {% include 'atelier/_errors.html.twig' %}
+
+            <form method="post" action="{{ path('app_atelier_application_update', {id: application.id}) }}" novalidate>
+                <input type="hidden" name="_token" value="{{ csrf_token('atelier_application_' ~ application.id) }}">
+                {% include 'atelier/_form_fields.html.twig' with {external: application.external, idPrefix: 'edit'} %}
+                <button type="submit" class="btn btn-primary btn-full">Enregistrer</button>
+            </form>
+        </section>
+
+        <section class="at-panel" aria-labelledby="at-call-title">
+            <h2 class="kit-label at-panel__title" id="at-call-title">L'appel</h2>
+            <ul class="kit-sheet">
+                {% if resource %}
+                    <li>Date limite officielle : {{ resource.deadline ? resource.deadline|date('d/m/Y') : 'non précisée' }}</li>
+                {% endif %}
+                {% if application.personalDeadline %}
+                    <li>{{ application.external ? 'Date limite' : 'Mon échéance' }} : {{ application.personalDeadline|date('d/m/Y') }}</li>
+                {% endif %}
+                <li>Ajoutée le {{ application.createdAt|date('d/m/Y') }}</li>
+                {% if application.submittedAt %}
+                    <li>Déposée le {{ application.submittedAt|date('d/m/Y') }}</li>
+                {% endif %}
+            </ul>
+            <div class="at-form__actions" style="margin-top:14px;">
+                {% if resource and resource.published %}
+                    <a href="{{ path('app_resource_show', {id: resource.id}) }}" class="pill">Voir la fiche Bazaart</a>
+                {% endif %}
+                {% if application.officialUrl %}
+                    <a href="{{ application.officialUrl }}" class="pill pill--solid" target="_blank" rel="noopener noreferrer">
+                        Site de l'appel ↗
+                    </a>
+                {% endif %}
+            </div>
+        </section>
+
+        <section class="at-panel">
+            <details class="at-danger">
+                <summary class="kit-label">Supprimer cette candidature</summary>
+                <div class="at-danger__body">
+                    <p style="margin:0 0 12px;">
+                        {% if application.external %}
+                            La candidature et tes notes seront supprimées définitivement.
+                        {% else %}
+                            L'opportunité sera retirée de ton atelier, avec tes notes et ton suivi.
+                            Tu pourras la rajouter depuis sa fiche.
+                        {% endif %}
+                        Pour la garder sans la voir dans tes candidatures en cours, choisis
+                        plutôt l'étape « Abandonnée ».
+                    </p>
+                    <form method="post" action="{{ path('app_atelier_application_delete', {id: application.id}) }}">
+                        <input type="hidden" name="_token" value="{{ csrf_token('atelier_delete_' ~ application.id) }}">
+                        <button type="submit" class="btn at-danger__button">Supprimer définitivement</button>
+                    </form>
+                </div>
+            </details>
+        </section>
+    </aside>
+
+</div>
+{% endblock %}

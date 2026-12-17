@@ -17,6 +17,10 @@ use Doctrine\Persistence\ManagerRegistry;
  * Aucune requête Doctrine ne doit se trouver ailleurs (ni dans les controllers,
  * ni dans les services) — c'est la convention du projet (CDC §4).
  *
+ * @deprecated Plus utilisé depuis « Mon atelier » (ADR-0040 §4) : voir
+ *             OpportunityApplicationRepository. Supprimé avec l'entité
+ *             ResourceFavorite quand la table resource_favorites sera retirée.
+ *
  * @extends ServiceEntityRepository<ResourceFavorite>
  */
 class ResourceFavoriteRepository extends ServiceEntityRepository

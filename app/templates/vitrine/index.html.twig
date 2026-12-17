@@ -2296,11 +2296,13 @@
                                     method="POST"
                                     action="{{ path('app_resource_favorite_toggle', { id: match.resource_id }) }}"
                                     class="swipe-card__fallback-form"
-                                    aria-label="Ajouter '{{ match.title }}' en favori"
+                                    aria-label="Ajouter '{{ match.title }}' à mon atelier"
                                 >
                                     <input type="hidden" name="_token" value="{{ csrf_token('resource_favorite_' ~ match.resource_id) }}">
+                                    {# mode=add : « intéressé·e » ajoute à l'atelier, ne retire jamais (ADR-0040 §4) #}
+                                    <input type="hidden" name="mode" value="add">
                                     <button type="submit" class="lp-btn lp-btn--accent" style="width:100%;justify-content:center;">
-                                        Interessé(e) &middot; Ajouter en favori
+                                        Intéressé·e &middot; Ajouter à mon atelier
                                     </button>
                                 </form>
                                 {% endif %}
@@ -2339,12 +2341,12 @@
                                     <span class="swipe-action__label swipe-action__label--nope" aria-hidden="true">&larr; Passer</span>
                                 </div>
 
-                                {# Bouton "Interesse(e)" = swipe droite = ajouter en favori #}
+                                {# Bouton "Intéressé·e" = swipe droite = ajouter à « Mon atelier » #}
                                 <div class="swipe-action">
                                     <button
                                         type="button"
                                         class="swipe-btn-fav swbtn swbtn--like"
-                                        aria-label="Ajouter en favori"
+                                        aria-label="Ajouter à mon atelier"
                                         title="Interessé(e) (fleche droite)"
                                     >
                                         {# Icone coeur en SVG #}

@@ -1,0 +1,24 @@
+{#
+ # atelier/_deadline_pill.html.twig — Pastille d'échéance d'une candidature
+ #
+ # Variables : application (OpportunityApplication), today (DateTimeImmutable à minuit,
+ # fuseau du projet, fourni par le contrôleur).
+ #
+ # Même code couleur que le catalogue (bazaart-kit.css, .pill-deadline) :
+ #   Piment à J-1 ou le jour même, Moutarde sous 10 jours, contour ensuite,
+ #   grisée une fois la date passée. La date affichée est la plus proche entre
+ #   l'échéance personnelle et la date officielle (getEffectiveDeadline()).
+ #}
+{% set _days = application.daysUntilDeadline(today) %}
+{% if _days is null %}
+    <span class="pill pill-deadline pill--static" title="Pas de date limite">Sans date</span>
+{% elseif _days < 0 %}
+    <span class="pill pill-deadline pill-deadline--past pill--static"
+          title="Date limite passée le {{ application.effectiveDeadline|date('d/m/Y') }}">Passée</span>
+{% elseif _days == 0 %}
+    <span class="pill pill-deadline pill-deadline--urgent pill--static"
+          title="Date limite aujourd'hui">Aujourd'hui</span>
+{% else %}
+    <span class="pill pill-deadline pill--static{{ _days <= 1 ? ' pill-deadline--urgent' : (_days <= 10 ? ' pill-deadline--soon') }}"
+          title="Date limite le {{ application.effectiveDeadline|date('d/m/Y') }}">J-{{ _days }}</span>
+{% endif %}

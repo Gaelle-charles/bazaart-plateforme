@@ -10,6 +10,8 @@ use App\Repository\CoursePaymentRepository;
 use App\Repository\PostRepository;
 use App\Repository\ResourceRepository;
 use App\Repository\SubscriptionRepository;
+use App\Security\Voter\AtelierVoter;
+use App\Service\Atelier\AtelierOverview;
 use App\Service\EventCancellationService;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Response;
@@ -26,6 +28,8 @@ use Symfony\Component\Security\Http\Attribute\IsGranted;
  *   - Bandeau abonnement
  *   - Widget événements à venir (ajouté Phase 2 Formation ADR-0014)
  *   - Grille principale (ressources + communauté | accès rapides + profil)
+ *   - Tuile « Mon atelier » (ADR-0040 lot 1) : candidatures en cours et
+ *     prochaines échéances, pour les artistes uniquement
  */
 #[IsGranted('ROLE_USER')]
 class DashboardController extends AbstractController
@@ -42,6 +46,8 @@ class DashboardController extends AbstractController
         private readonly CoursePaymentRepository    $paymentRepository,
         // Pour vérifier si la fenêtre de remboursement est ouverte (Phase 3)
         private readonly EventCancellationService   $cancellationService,
+        // Résumé de « Mon atelier » pour la tuile du tableau de bord (ADR-0040 lot 1)
+        private readonly AtelierOverview            $atelierOverview,
         // Note : CourseProposalRepository retiré (ADR-0012 révisé juin 2026 — widget membre supprimé)
     ) {}
 
@@ -117,6 +123,13 @@ class DashboardController extends AbstractController
             ];
         }
 
+        // Tuile « Mon atelier » : seulement pour qui a accès à l'atelier (les
+        // artistes). On passe null aux autres : le template n'affiche alors rien.
+        // C'est le Voter qui décide (règle du projet : jamais getRoles()).
+        $atelierTile = $this->isGranted(AtelierVoter::ACCESS)
+            ? $this->atelierOverview->dashboardTile($user)
+            : null;
+
         return $this->render('dashboard/index.html.twig', [
             'user'               => $user,
             'recent_resources'   => $recentResources,
@@ -128,6 +141,8 @@ class DashboardController extends AbstractController
             'upcoming_events'    => $upcomingEvents,
             // Phase 3 : enrichi avec les métadonnées d'annulation (can_cancel, refund_eligible, is_paid)
             'enrollments_cancel_info' => $enrollmentsWithCancelInfo,
+            // {openTotal, next: list<OpportunityApplication>, today} ou null
+            'atelier_tile'       => $atelierTile,
         ]);
     }
 }

@@ -1,0 +1,57 @@
+{#
+ # atelier/_tour.html.twig — Visite guidée de 3 écrans (ADR-0040 §1)
+ #
+ # Affichée à la première ouverture de l'atelier (User::atelierTourSeenAt vide).
+ # <dialog> natif : atelier.js l'ouvre au chargement avec showModal() (gestion du
+ # focus et de la touche Échap par le navigateur), passe d'un écran à l'autre, et
+ # prévient le serveur à la fermeture (POST app_atelier_tour_seen) pour qu'elle ne
+ # revienne pas, même sur un autre appareil.
+ #
+ # Sans JavaScript, le <dialog> reste fermé (il n'a pas l'attribut open) : la page
+ # reste utilisable, la visite ne s'affiche simplement pas.
+ #}
+<dialog class="at-tour" id="at-tour" aria-labelledby="at-tour-title-1"
+        data-seen-url="{{ path('app_atelier_tour_seen') }}">
+    <div class="at-tour__inner">
+
+        <section class="at-tour__step" data-step="1">
+            <span class="kit-label at-tour__label">Bienvenue · 1 / 3</span>
+            <h2 class="at-tour__title" id="at-tour-title-1">Ton atelier</h2>
+            <p class="at-tour__text">
+                C'est ici que tu suis tes candidatures : celles que tu as repérées sur
+                Bazaart et celles que tu as trouvées ailleurs. Tout est au même endroit,
+                avec leurs dates limites.
+            </p>
+        </section>
+
+        <section class="at-tour__step" data-step="2" hidden>
+            <span class="kit-label at-tour__label">Ajouter · 2 / 3</span>
+            <h2 class="at-tour__title">Un cœur suffit</h2>
+            <p class="at-tour__text">
+                Le cœur d'une fiche, ou un swipe vers la droite sur l'accueil, ajoute
+                l'opportunité à tes candidatures « À étudier ». Tes anciens favoris y
+                sont déjà. Pour un appel trouvé ailleurs, utilise « Candidature extérieure ».
+            </p>
+        </section>
+
+        <section class="at-tour__step" data-step="3" hidden>
+            <span class="kit-label at-tour__label">Avancer · 3 / 3</span>
+            <h2 class="at-tour__title">Étape par étape</h2>
+            <p class="at-tour__text">
+                À étudier, En préparation, Déposée, puis le résultat. Fais glisser une
+                carte d'une colonne à l'autre (ou choisis l'étape dans la liste sur ton
+                téléphone), et ouvre-la pour écrire tes notes : elles s'enregistrent toutes seules.
+            </p>
+        </section>
+
+        <div class="at-tour__foot">
+            <button type="button" class="at-tour__skip" data-tour-close>Passer la visite</button>
+            <div class="at-tour__dots" aria-hidden="true">
+                <span class="at-tour__dot is-active"></span>
+                <span class="at-tour__dot"></span>
+                <span class="at-tour__dot"></span>
+            </div>
+            <button type="button" class="pill pill--moutarde" data-tour-next>Suivant →</button>
+        </div>
+    </div>
+</dialog>

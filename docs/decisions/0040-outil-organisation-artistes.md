@@ -396,6 +396,42 @@ opportunité extérieure utile à d'autres (l'équipe la vérifie avant de l'ajo
 dossier en un clic (.zip), partage d'un projet en lecture, travail à plusieurs, plan
 d'étapes d'un projet par l'IA.
 
+### 10. Avancement
+
+**Lot 1 livré le 17/12/2026** (relu par `bazaart-reviewer`). Choix d'implémentation à
+connaître pour les lots suivants :
+
+- **Migration** `Version20261217205550` : crée `opportunity_applications` avec les
+  seuls champs du lot 1. `project` arrivera au lot 2, les montants au lot 2,
+  `remindersEnabled` au lot 4, chacun avec sa migration. Elle ajoute aussi
+  `users.atelier_tour_seen_at` et `users.atelier_checklist_hidden_at` (visite guidée
+  vue, checklist « Bien démarrer » masquée).
+- **Reprise des favoris** : chaque favori devient une candidature « À étudier » avec sa
+  date d'ajout. `resource_favorites` reste en place, gelée, comme sauvegarde ; l'entité
+  `ResourceFavorite` est marquée dépréciée. Sa suppression fera l'objet d'une migration
+  séparée, une fois la reprise vérifiée en production.
+- **Clé vers `resources`** en `RESTRICT` : une opportunité du catalogue n'est jamais
+  supprimée par le code (elle est archivée), et une suppression ne doit pas effacer en
+  silence le travail des artistes.
+- **Accès** : `AtelierVoter` (`ATELIER_ACCESS`) réserve l'atelier aux comptes artistes.
+  Le cœur n'apparaît que pour eux. Le swipe envoie `mode=add` : il ajoute, il ne
+  retire jamais.
+- **Ordre des cartes** : une carte ajoutée, déplacée ou changée d'étape passe en tête
+  de sa colonne. La colonne « Résultats » contient trois zones de dépôt (acceptée,
+  refusée, abandonnée).
+- **Pastilles d'échéance** : même code couleur que le catalogue (`.pill-deadline` du
+  kit : Piment à J-1 ou le jour même, Moutarde sous 10 jours), plutôt que « rouge sous
+  7 jours », pour qu'une date se lise de la même façon partout sur le site.
+- **Tableau de bord** : la tuile « Mon atelier » (candidatures en cours et 3 prochaines
+  échéances) ; le raccourci « Favoris » devient « Atelier ».
+- **Matching gratuit** : la limite de consultations n'est pas appliquée au cœur (un
+  artiste qui voit la fiche l'a déjà consultée).
+- **Double clic** : l'ajout depuis le catalogue verrouille la ligne de l'artiste le
+  temps de la transaction, pour qu'un cœur et un swipe simultanés ne créent pas de
+  doublon (ni d'erreur 500).
+- **Table de sauvegarde et RGPD** : `resource_favorites`, gelée, n'est pas effacée par
+  l'anonymisation d'un compte. Raison de plus pour la supprimer dès la reprise vérifiée.
+
 ## Options écartées
 
 - **Ajouter des colonnes à `resource_favorites`** : moins de migration, mais le nom
@@ -454,7 +490,14 @@ d'étapes d'un projet par l'IA.
 3. **Essai d'un mois** : niveau Membre (proposé, avec 3 textes pour essayer) ou niveau
    Pro, pour faire découvrir toute l'IA ? (Avant le lot 5.)
 4. **Plafond global d'IA** : quel montant par mois au départ ? (Avant le lot 6.)
-5. **Nom de l'espace** : « Mon atelier » est un nom de travail. Préfères-tu autre chose
-   (« Mon bureau », « Mon suivi », « Mes projets »…) ? (Avant le lot 1.)
+5. **Nom de l'espace** : ~~« Mon atelier » est un nom de travail~~. Tranché le
+   17/12/2026 : « Mon atelier » est gardé pour le lot 1. Il reste modifiable plus tard
+   (libellés des gabarits et du menu).
 6. **Formats de documents** : PDF, JPG et PNG suffisent-ils, ou faut-il aussi accepter
    les fichiers Word ? (Avant le lot 5.)
+7. **Favoris des comptes non artistes** : la migration recopie les favoris de tous les
+   comptes, mais l'atelier est réservé aux artistes. Un compte structure, ou un compte
+   qui n'a pas fini son inscription, ne voit donc plus ses anciens favoris (rien n'est
+   perdu : ils réapparaissent s'il devient artiste), et ils comptent toujours dans
+   « N artistes intéressés ». Faut-il ouvrir une liste simple aux structures, retirer
+   ces lignes du compteur, ou laisser ainsi ? (Avant la mise en production du lot 1.)

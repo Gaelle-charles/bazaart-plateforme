@@ -201,6 +201,21 @@
 /* Colonne de droite : petites tuiles empilées. */
 .db-aside { display: flex; flex-direction: column; gap: 14px; }
 
+/* Tuile « Mon atelier » (ADR-0040) : compteur + 3 prochaines échéances. */
+.db-atelier { gap: 12px; }
+.db-atelier__label { margin: 0; font: inherit; }
+.db-atelier__empty { margin: 0; font-size: 14px; line-height: 1.4; }
+.db-atelier__count { display: flex; align-items: baseline; gap: 10px; margin: 0; }
+.db-atelier__count .tile__figure { margin: 0; }
+.db-atelier__list { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line-soft); }
+.db-atelier__list a {
+    display: flex; align-items: center; gap: 10px;
+    padding: 9px 0; border-bottom: 1px solid var(--line-soft);
+    color: inherit; text-decoration: none;
+}
+.db-atelier__list a:hover .db-atelier__title { text-decoration: underline; }
+.db-atelier__title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
+
 /* Accès rapides : mini-bento 2 × 2, chaque tuile à la couleur de son espace. */
 .db-quicklinks { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .db-quicklink {
@@ -848,6 +863,46 @@
             </div>
         {% endif %}
 
+        {#
+         # ┄┄ Mon atelier (ADR-0040 lot 1) ┄┄
+         # atelier_tile vaut null pour qui n'a pas accès à l'atelier : rien ne s'affiche.
+         # Sinon : nombre de candidatures en cours + les 3 prochaines échéances
+         # (dates passées exclues, calculées par AtelierOverview::dashboardTile()).
+        #}
+        {% if atelier_tile is not null %}
+            <section class="tile tile--outline db-atelier" aria-labelledby="db-atelier-title">
+                <div class="tile__label">
+                    <h2 id="db-atelier-title" class="db-atelier__label">Mon atelier</h2>
+                </div>
+                {% if atelier_tile.openTotal == 0 %}
+                    <p class="db-atelier__empty">
+                        Ajoute une opportunité du catalogue, ou une candidature trouvée ailleurs,
+                        pour suivre tes dossiers et tes dates limites au même endroit.
+                    </p>
+                {% else %}
+                    <p class="db-atelier__count">
+                        <strong class="tile__figure">{{ atelier_tile.openTotal }}</strong>
+                        candidature{{ atelier_tile.openTotal > 1 ? 's' }} en cours
+                    </p>
+                    {% if atelier_tile.next is not empty %}
+                        <ul class="db-atelier__list">
+                            {% for application in atelier_tile.next %}
+                                <li>
+                                    <a href="{{ path('app_atelier_application_show', {id: application.id}) }}">
+                                        {% include 'atelier/_deadline_pill.html.twig' with {today: atelier_tile.today} %}
+                                        <span class="db-atelier__title">{{ application.displayTitle }}</span>
+                                    </a>
+                                </li>
+                            {% endfor %}
+                        </ul>
+                    {% endif %}
+                {% endif %}
+                <div class="tile__foot" style="justify-content:flex-start;">
+                    <a href="{{ path('app_atelier_index') }}" class="pill">Ouvrir mon atelier →</a>
+                </div>
+            </section>
+        {% endif %}
+
         {# ┄┄ Accès rapides : mini-bento 2 × 2 ┄┄
            Icônes SVG inline (pas de dépendance externe). Chaque tuile prend la
            couleur de l'espace vers lequel elle mène ; les deux autres sont en contour. #}
@@ -866,16 +921,33 @@
                     Ressources
                 </a>
 
-                {# 2. Mes favoris #}
-                <a href="{{ path('app_resource_favorites') }}" class="tile tile--outline db-quicklink"
-                   title="Mes ressources favorites">
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none"
-                         stroke="currentColor" stroke-width="1.7"
-                         stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                        <path d="M12 21s-7-4.5-9.5-9C.7 8 3 4 6.5 4 9 4 10.5 5.5 12 7.5 13.5 5.5 15 4 17.5 4 21 4 23.3 8 21.5 12 19 16.5 12 21 12 21z"/>
-                    </svg>
-                    Favoris
-                </a>
+                {# 2. Mon atelier (ADR-0040) — remplace l'ancien raccourci « Favoris ».
+                   Les comptes qui n'ont pas l'atelier (pas encore artistes) gardent
+                   un raccourci utile : leurs alertes de nouvelles ressources. #}
+                {% if atelier_tile is not null %}
+                    <a href="{{ path('app_atelier_index') }}" class="tile tile--outline db-quicklink"
+                       title="Suivre mes candidatures">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none"
+                             stroke="currentColor" stroke-width="1.7"
+                             stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <rect x="3" y="4" width="5" height="16" rx="1"/>
+                            <rect x="10" y="4" width="5" height="10" rx="1"/>
+                            <rect x="17" y="4" width="4" height="13" rx="1"/>
+                        </svg>
+                        Atelier
+                    </a>
+                {% else %}
+                    <a href="{{ path('app_resource_alerts') }}" class="tile tile--outline db-quicklink"
+                       title="Mes alertes de nouvelles ressources">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none"
+                             stroke="currentColor" stroke-width="1.7"
+                             stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/>
+                            <path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/>
+                        </svg>
+                        Alertes
+                    </a>
+                {% endif %}
 
                 {# 3. Forum #}
                 <a href="{{ path('app_forum_index') }}" class="tile db-quicklink" data-space="forum"
