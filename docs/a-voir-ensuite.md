@@ -37,7 +37,9 @@ de page, la tuile du forum et les lives dans l'agenda.
 
 - Architecture : réfléchir ensemble aux nouvelles fonctionnalités.
 - Fonctionnalité « organisation » / gestion de projet autour des opportunités
-  sélectionnées par l'artiste.
+  sélectionnées par l'artiste. → En conception : ADR-0040, outil d'organisation
+  des artistes (projets et candidatures, du catalogue ou extérieurs), 17/12/2026,
+  à valider avant développement.
 - Meilleur sourcing des opportunités par l'IA (davantage de sources).
 
 ## Dette technique repérée
