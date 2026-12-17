@@ -37,9 +37,10 @@ de page, la tuile du forum et les lives dans l'agenda.
 
 - Architecture : réfléchir ensemble aux nouvelles fonctionnalités.
 - Fonctionnalité « organisation » / gestion de projet autour des opportunités
-  sélectionnées par l'artiste. → En conception : ADR-0040, outil d'organisation
-  des artistes (projets et candidatures, du catalogue ou extérieurs), 17/12/2026,
-  à valider avant développement.
+  sélectionnées par l'artiste. → Arbitré : ADR-0040, outil d'organisation des
+  artistes (projets et candidatures, du catalogue ou extérieurs), avec trois offres
+  Gratuit / Membre / Pro et une IA par niveaux, 17/12/2026. Prix du Pro et questions
+  ouvertes à trancher avant les lots concernés.
 - Meilleur sourcing des opportunités par l'IA (davantage de sources).
 
 ## Dette technique repérée
