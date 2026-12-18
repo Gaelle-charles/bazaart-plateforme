@@ -527,7 +527,9 @@ class RgpdService
      * Ce que cette méthode NE fait PAS :
      *   - Ne supprime pas les posts, ressources, messages (intégrité référentielle)
      *   - Ne supprime pas les notifications (elles se nettoieront naturellement)
-     *   - Ne touche pas à ArtistProfile (données non-sensibles, décision scope V1)
+     *   - N'efface pas le profil artiste : il n'est plus affiché nulle part
+     *     (ArtistProfile::isPubliclyVisible()). Effacer son contenu (nom de scène,
+     *     bio, photo, liens) est une décision en attente : voir ADR-0041.
      *
      * Sécurité du hash de remplacement :
      *   bin2hex(random_bytes(32)) génère 64 caractères hexadécimaux aléatoires
