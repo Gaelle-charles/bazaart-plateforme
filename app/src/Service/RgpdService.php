@@ -4,17 +4,28 @@ declare(strict_types=1);
 
 namespace App\Service;
 
+use App\Entity\Discipline;
+use App\Entity\ResourceType;
 use App\Entity\User;
+use App\Repository\CommentRepository;
 use App\Repository\CourseEnrollmentRepository;
+use App\Repository\CoursePaymentRepository;
+use App\Repository\CourseProposalRepository;
 use App\Repository\CreatorPayoutProfileRepository;
+use App\Repository\ForumReactionRepository;
 use App\Repository\ForumReplyRepository;
 use App\Repository\ForumThreadRepository;
 use App\Repository\LessonProgressRepository;
 use App\Repository\LiveAttendeeRepository;
+use App\Repository\MatchConsultationRepository;
 use App\Repository\MessageRepository;
 use App\Repository\NotificationRepository;
+use App\Repository\PostLikeRepository;
 use App\Repository\PostRepository;
+use App\Repository\ResourceAlertRepository;
+use App\Repository\ResourceFavoriteRepository;
 use App\Repository\ResourceRepository;
+use App\Repository\SubscriptionRepository;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
 
@@ -66,6 +77,10 @@ class RgpdService
      * Nouveaux services ajoutés (conformité RGPD — ADR-0027 Lot 1) :
      *   - CreatorPayoutProfileRepository : retrouver le profil de versement de l'utilisateur
      *   - CreatorDocumentStorage : supprimer le fichier de pièce d'identité sur le disque
+     *
+     * Ajoutés pour un export complet (droit d'accès, art. 15) : commentaires,
+     * « j'aime », réactions forum, favoris, alerte ressources, abonnements,
+     * paiements et propositions de formation, cartes vues dans le matching.
      */
     public function __construct(
         private readonly EntityManagerInterface $entityManager,
@@ -86,6 +101,16 @@ class RgpdService
         // Ces données (IBAN, SIRET, pièce d'identité) doivent être effacées à l'anonymisation.
         private readonly CreatorPayoutProfileRepository $creatorPayoutProfileRepository,
         private readonly CreatorDocumentStorage $creatorDocumentStorage,
+        // Export complet — données qui manquaient jusqu'ici dans le fichier JSON.
+        private readonly CommentRepository $commentRepository,
+        private readonly PostLikeRepository $postLikeRepository,
+        private readonly ForumReactionRepository $forumReactionRepository,
+        private readonly ResourceFavoriteRepository $resourceFavoriteRepository,
+        private readonly ResourceAlertRepository $resourceAlertRepository,
+        private readonly MatchConsultationRepository $matchConsultationRepository,
+        private readonly SubscriptionRepository $subscriptionRepository,
+        private readonly CoursePaymentRepository $coursePaymentRepository,
+        private readonly CourseProposalRepository $courseProposalRepository,
     ) {}
 
     /**
@@ -120,6 +145,37 @@ class RgpdService
                 'portfolioUrl' => $profile->getPortfolioUrl(),
                 'socialLinks'  => $profile->getSocialLinks(),
                 'avatarPath'   => $profile->getAvatarPath(),
+                'disciplines'  => $profile->getDisciplines()
+                    ->map(static fn (Discipline $discipline): string => $discipline->getName())
+                    ->getValues(),
+                'legalStatus'  => $profile->getLegalStatus()?->value,
+                'createdAt'    => $profile->getCreatedAt()->format(\DateTimeInterface::ATOM),
+                'updatedAt'    => $profile->getUpdatedAt()->format(\DateTimeInterface::ATOM),
+            ];
+        }
+
+        // ── Profil organisation ────────────────────────────────────────────────
+        // Absent de l'export jusqu'ici, alors que la personne y a saisi le nom de
+        // sa structure, un e-mail de contact, un SIRET, un logo...
+        // On n'exporte pas l'administrateur qui a validé le compte Structure :
+        // c'est une donnée sur un membre de l'équipe, pas sur la personne.
+        $organizationData = null;
+        $organization = $user->getOrganizationProfile();
+        if ($organization !== null) {
+            $organizationData = [
+                'name'                   => $organization->getName(),
+                'siret'                  => $organization->getSiret(),
+                'description'            => $organization->getDescription(),
+                'websiteUrl'             => $organization->getWebsiteUrl(),
+                'contactEmail'           => $organization->getContactEmail(),
+                'location'               => $organization->getLocation(),
+                'logoPath'               => $organization->getLogoPath(),
+                'isVerified'             => $organization->isVerified(),
+                'isStructurePartner'     => $organization->isStructurePartner(),
+                'structureApplicationAt' => $organization->getStructureApplicationAt()?->format(\DateTimeInterface::ATOM),
+                'structureActivatedAt'   => $organization->getStructureActivatedAt()?->format(\DateTimeInterface::ATOM),
+                'createdAt'              => $organization->getCreatedAt()->format(\DateTimeInterface::ATOM),
+                'updatedAt'              => $organization->getUpdatedAt()->format(\DateTimeInterface::ATOM),
             ];
         }
 
@@ -136,6 +192,48 @@ class RgpdService
             ];
         }
 
+        // ── Ressources mises en favori ─────────────────────────────────────────
+        // findFavoritesByUser() charge les ressources dans la même requête.
+        $favoritesData = [];
+        foreach ($this->resourceFavoriteRepository->findFavoritesByUser($user) as $favorite) {
+            $favoritesData[] = [
+                'resourceId'    => $favorite->getResource()->getId(),
+                'resourceTitle' => $favorite->getResource()->getTitle(),
+                'createdAt'     => $favorite->getCreatedAt()->format(\DateTimeInterface::ATOM),
+            ];
+        }
+
+        // ── Alerte « nouvelles ressources » ────────────────────────────────────
+        // Une seule alerte par personne, avec ses filtres (disciplines, types).
+        $alertData = null;
+        $alert = $this->resourceAlertRepository->findByUser($user);
+        if ($alert !== null) {
+            $alertData = [
+                'notifyOnNewResource' => $alert->isNotifyOnNewResource(),
+                'frequency'           => $alert->getFrequency()->value,
+                'disciplines'         => $alert->getFilterDisciplines()
+                    ->map(static fn (Discipline $discipline): string => $discipline->getName())
+                    ->getValues(),
+                'resourceTypes'       => $alert->getFilterResourceTypes()
+                    ->map(static fn (ResourceType $type): string => $type->getName())
+                    ->getValues(),
+                'createdAt'           => $alert->getCreatedAt()->format(\DateTimeInterface::ATOM),
+                'updatedAt'           => $alert->getUpdatedAt()->format(\DateTimeInterface::ATOM),
+            ];
+        }
+
+        // ── Cartes vues dans le matching ───────────────────────────────────────
+        // Chaque carte affichée est enregistrée (compteur de la formule gratuite).
+        // Si la ressource a été supprimée depuis, resourceId et resourceTitle valent null.
+        $matchingViewsData = [];
+        foreach ($this->matchConsultationRepository->findBy(['user' => $user]) as $consultation) {
+            $matchingViewsData[] = [
+                'resourceId'    => $consultation->getResource()?->getId(),
+                'resourceTitle' => $consultation->getResource()?->getTitle(),
+                'viewedAt'      => $consultation->getViewedAt()->format(\DateTimeInterface::ATOM),
+            ];
+        }
+
         // ── Posts communautaires ───────────────────────────────────────────────
         $postsData = [];
         foreach ($this->postRepository->findBy(['author' => $user]) as $post) {
@@ -143,6 +241,26 @@ class RgpdService
                 'id'        => $post->getId(),
                 'content'   => $post->getContent(),
                 'createdAt' => $post->getCreatedAt()?->format(\DateTimeInterface::ATOM),
+            ];
+        }
+
+        // ── Commentaires sous les posts ────────────────────────────────────────
+        $commentsData = [];
+        foreach ($this->commentRepository->findBy(['author' => $user]) as $comment) {
+            $commentsData[] = [
+                'id'        => $comment->getId(),
+                'postId'    => $comment->getPost()->getId(),
+                'content'   => $comment->getContent(),
+                'createdAt' => $comment->getCreatedAt()->format(\DateTimeInterface::ATOM),
+            ];
+        }
+
+        // ── « J'aime » donnés aux posts ────────────────────────────────────────
+        $postLikesData = [];
+        foreach ($this->postLikeRepository->findBy(['user' => $user]) as $like) {
+            $postLikesData[] = [
+                'postId'    => $like->getPost()->getId(),
+                'createdAt' => $like->getCreatedAt()->format(\DateTimeInterface::ATOM),
             ];
         }
 
@@ -177,6 +295,18 @@ class RgpdService
                 'content'   => $reply->getContent(),
                 'threadId'  => $reply->getThread()?->getId(),
                 'createdAt' => $reply->getCreatedAt()?->format(\DateTimeInterface::ATOM),
+            ];
+        }
+
+        // ── Réactions sur le forum ─────────────────────────────────────────────
+        // Une réaction porte soit sur un sujet, soit sur une réponse (l'autre vaut null).
+        $forumReactionsData = [];
+        foreach ($this->forumReactionRepository->findBy(['user' => $user]) as $reaction) {
+            $forumReactionsData[] = [
+                'type'      => $reaction->getType()->value,
+                'threadId'  => $reaction->getThread()?->getId(),
+                'replyId'   => $reaction->getReply()?->getId(),
+                'createdAt' => $reaction->getCreatedAt()->format(\DateTimeInterface::ATOM),
             ];
         }
 
@@ -243,6 +373,59 @@ class RgpdService
             }
         }
 
+        // ── Propositions de formation ──────────────────────────────────────────
+        // La note de l'équipe est incluse : elle est déjà envoyée par e-mail à la
+        // personne avec la réponse. On n'exporte pas qui l'a relue (un membre de
+        // l'équipe), seulement quand.
+        $courseProposalsData = [];
+        foreach ($this->courseProposalRepository->findByUser($user) as $proposal) {
+            $courseProposalsData[] = [
+                'title'          => $proposal->getTitle(),
+                'description'    => $proposal->getDescription(),
+                'targetAudience' => $proposal->getTargetAudience(),
+                'experience'     => $proposal->getExperience(),
+                'level'          => $proposal->getLevel()?->value,
+                'portfolioUrl'   => $proposal->getPortfolioUrl(),
+                'status'         => $proposal->getStatus()->value,
+                'adminNote'      => $proposal->getAdminNote(),
+                'reviewedAt'     => $proposal->getReviewedAt()?->format(\DateTimeInterface::ATOM),
+                'createdAt'      => $proposal->getCreatedAt()->format(\DateTimeInterface::ATOM),
+            ];
+        }
+
+        // ── Paiements de formations ────────────────────────────────────────────
+        $coursePaymentsData = [];
+        foreach ($this->coursePaymentRepository->findBy(['user' => $user]) as $payment) {
+            $coursePaymentsData[] = [
+                'courseId'              => $payment->getCourse()->getId(),
+                'courseTitle'           => $payment->getCourse()->getTitle(),
+                'amountInCents'         => $payment->getAmountInCents(),
+                'status'                => $payment->getStatus(),
+                'createdAt'             => $payment->getCreatedAt()->format(\DateTimeInterface::ATOM),
+                'refundedAt'            => $payment->getRefundedAt()?->format(\DateTimeInterface::ATOM),
+                'stripePaymentIntentId' => $payment->getStripePaymentIntentId(),
+            ];
+        }
+
+        // ── Abonnements ────────────────────────────────────────────────────────
+        // Les références Stripe sont les identifiants sous lesquels Stripe (le
+        // prestataire de paiement) connaît la personne : elles font partie de ses
+        // données. Ce ne sont pas des secrets : sans la clé d'API de Bazaart,
+        // elles ne donnent accès à rien.
+        $subscriptionsData = [];
+        foreach ($this->subscriptionRepository->findBy(['user' => $user]) as $subscription) {
+            $subscriptionsData[] = [
+                'plan'                 => $subscription->getPlan(),
+                'status'               => $subscription->getStatus(),
+                'currentPeriodEnd'     => $subscription->getCurrentPeriodEnd()->format(\DateTimeInterface::ATOM),
+                'canceledAt'           => $subscription->getCanceledAt()?->format(\DateTimeInterface::ATOM),
+                'createdAt'            => $subscription->getCreatedAt()->format(\DateTimeInterface::ATOM),
+                'updatedAt'            => $subscription->getUpdatedAt()->format(\DateTimeInterface::ATOM),
+                'stripeSubscriptionId' => $subscription->getStripeSubscriptionId(),
+                'stripeCustomerId'     => $subscription->getStripeCustomerId(),
+            ];
+        }
+
         // ── Profil de versement créateur ───────────────────────────────────────
         // RGPD art. 15 (droit d'accès) + art. 20 (portabilité) :
         //   L'utilisateur a le droit de savoir quelles données bancaires sont en BDD.
@@ -284,24 +467,45 @@ class RgpdService
         return [
             'export_date'         => (new \DateTime())->format(\DateTimeInterface::ATOM),
             'platform'            => 'Bazaart — bazaart.fr',
+            // Volontairement absents : le mot de passe et le jeton de réinitialisation.
+            // Même hachés, ce sont des clés d'accès au compte : les mettre dans un
+            // fichier téléchargeable affaiblirait sa sécurité.
             'user'                => [
                 'id'          => $user->getId(),
                 'email'       => $user->getEmail(),
+                // Prénom et nom saisis à l'inscription (absents de l'export jusqu'ici).
+                'firstName'   => $user->getFirstName(),
+                'lastName'    => $user->getLastName(),
                 'roles'       => $user->getRoles(),
                 'isVerified'  => $user->isVerified(),
                 'createdAt'   => $user->getCreatedAt()?->format(\DateTimeInterface::ATOM),
+                // Réponses à l'onboarding et fin de la période d'essai.
+                'onboardingCompleted' => $user->isOnboardingCompleted(),
+                'lookingFor'          => $user->getLookingFor(),
+                'lookingForOther'     => $user->getLookingForOther(),
+                'trialEndsAt'         => $user->getTrialEndsAt()?->format(\DateTimeInterface::ATOM),
             ],
-            'artist_profile'      => $artistProfileData,
-            'resources_submitted' => $resourcesData,
-            'posts'               => $postsData,
-            'messages_sent'       => $messagesData,
-            'forum_threads'       => $threadsData,
-            'forum_replies'       => $repliesData,
+            'artist_profile'       => $artistProfileData,
+            'organization_profile' => $organizationData,
+            'resources_submitted'  => $resourcesData,
+            'resource_favorites'   => $favoritesData,
+            'resource_alert'       => $alertData,
+            'matching_views'       => $matchingViewsData,
+            'posts'                => $postsData,
+            'comments'             => $commentsData,
+            'post_likes'           => $postLikesData,
+            'messages_sent'        => $messagesData,
+            'forum_threads'        => $threadsData,
+            'forum_replies'        => $repliesData,
+            'forum_reactions'      => $forumReactionsData,
             'notifications'        => $notifData,
             'live_registrations'   => $livesData,
             // Données de formation — ajoutées conformément au droit à la portabilité
             'course_enrollments'   => $enrollmentsData,
             'lesson_progress'      => $lessonProgressData,
+            'course_proposals'     => $courseProposalsData,
+            'course_payments'      => $coursePaymentsData,
+            'subscriptions'        => $subscriptionsData,
             // Données de versement créateur — IBAN masqué, SIRET et statut exportés
             'creator_payout'       => $payoutProfileExport,
         ];

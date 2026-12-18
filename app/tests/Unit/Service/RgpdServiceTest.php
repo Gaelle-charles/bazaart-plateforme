@@ -5,18 +5,31 @@ declare(strict_types=1);
 namespace App\Tests\Unit\Service;
 
 use App\Entity\ArtistProfile;
+use App\Entity\Comment;
 use App\Entity\CreatorPayoutProfile;
+use App\Entity\OrganizationProfile;
+use App\Entity\Post;
+use App\Entity\Subscription;
 use App\Entity\User;
+use App\Repository\CommentRepository;
 use App\Repository\CourseEnrollmentRepository;
+use App\Repository\CoursePaymentRepository;
+use App\Repository\CourseProposalRepository;
 use App\Repository\CreatorPayoutProfileRepository;
+use App\Repository\ForumReactionRepository;
 use App\Repository\ForumReplyRepository;
 use App\Repository\ForumThreadRepository;
 use App\Repository\LessonProgressRepository;
 use App\Repository\LiveAttendeeRepository;
+use App\Repository\MatchConsultationRepository;
 use App\Repository\MessageRepository;
 use App\Repository\NotificationRepository;
+use App\Repository\PostLikeRepository;
 use App\Repository\PostRepository;
+use App\Repository\ResourceAlertRepository;
+use App\Repository\ResourceFavoriteRepository;
 use App\Repository\ResourceRepository;
+use App\Repository\SubscriptionRepository;
 use App\Service\CreatorDocumentStorage;
 use App\Service\RgpdService;
 use Doctrine\ORM\EntityManagerInterface;
@@ -26,10 +39,12 @@ use PHPUnit\Framework\TestCase;
 use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
 
 /**
- * RgpdServiceTest — Tests unitaires du service RGPD (droit à l'effacement, art. 17).
+ * RgpdServiceTest — Tests unitaires du service RGPD (effacement, art. 17 ;
+ * accès et portabilité, art. 15 et 20).
  *
  * On cible principalement anonymizeUser() et la bonne prise en charge du
- * CreatorPayoutProfile (données bancaires + pièce d'identité) introduit par ADR-0027.
+ * CreatorPayoutProfile (données bancaires + pièce d'identité) introduit par ADR-0027,
+ * puis le contenu de l'export JSON (exportUserData()).
  *
  * STRATÉGIE :
  *   - Tests UNITAIRES : pas de BDD, pas de kernel Symfony, tout est mocké.
@@ -46,6 +61,9 @@ use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
  *   4. anonymizeUser() sans id → LogicException levée avant toute opération
  *   5. anonymizeUser() avec profil artiste → le profil n'est plus visible des autres
  *      membres (isPubliclyVisible() = false) mais RIEN n'en est effacé
+ *   6. exportUserData() → prénom, nom et profil organisation présents
+ *   7. exportUserData() → commentaires et abonnements repris de la base
+ *   8. exportUserData() sans activité → toutes les rubriques présentes, vides
  */
 #[CoversClass(RgpdService::class)]
 class RgpdServiceTest extends TestCase
@@ -91,6 +109,35 @@ class RgpdServiceTest extends TestCase
     /** @var CreatorDocumentStorage&MockObject */
     private CreatorDocumentStorage $creatorDocumentStorage;
 
+    // Dépôts ajoutés pour un export complet (art. 15).
+
+    /** @var CommentRepository&MockObject */
+    private CommentRepository $commentRepository;
+
+    /** @var PostLikeRepository&MockObject */
+    private PostLikeRepository $postLikeRepository;
+
+    /** @var ForumReactionRepository&MockObject */
+    private ForumReactionRepository $forumReactionRepository;
+
+    /** @var ResourceFavoriteRepository&MockObject */
+    private ResourceFavoriteRepository $resourceFavoriteRepository;
+
+    /** @var ResourceAlertRepository&MockObject */
+    private ResourceAlertRepository $resourceAlertRepository;
+
+    /** @var MatchConsultationRepository&MockObject */
+    private MatchConsultationRepository $matchConsultationRepository;
+
+    /** @var SubscriptionRepository&MockObject */
+    private SubscriptionRepository $subscriptionRepository;
+
+    /** @var CoursePaymentRepository&MockObject */
+    private CoursePaymentRepository $coursePaymentRepository;
+
+    /** @var CourseProposalRepository&MockObject */
+    private CourseProposalRepository $courseProposalRepository;
+
     /** Service testé (recréé avant chaque test) */
     private RgpdService $service;
 
@@ -116,6 +163,18 @@ class RgpdServiceTest extends TestCase
         // Les deux nouvelles dépendances RGPD ajoutées pour ADR-0027 :
         $this->creatorPayoutProfileRepository = $this->createMock(CreatorPayoutProfileRepository::class);
         $this->creatorDocumentStorage         = $this->createMock(CreatorDocumentStorage::class);
+
+        // Dépôts de l'export complet. Sans programmation, un mock renvoie un
+        // tableau vide (findBy...) ou null (findByUser) : « aucune donnée ».
+        $this->commentRepository           = $this->createMock(CommentRepository::class);
+        $this->postLikeRepository          = $this->createMock(PostLikeRepository::class);
+        $this->forumReactionRepository     = $this->createMock(ForumReactionRepository::class);
+        $this->resourceFavoriteRepository  = $this->createMock(ResourceFavoriteRepository::class);
+        $this->resourceAlertRepository     = $this->createMock(ResourceAlertRepository::class);
+        $this->matchConsultationRepository = $this->createMock(MatchConsultationRepository::class);
+        $this->subscriptionRepository      = $this->createMock(SubscriptionRepository::class);
+        $this->coursePaymentRepository     = $this->createMock(CoursePaymentRepository::class);
+        $this->courseProposalRepository    = $this->createMock(CourseProposalRepository::class);
 
         // Le PasswordHasher doit retourner un hash pour que setPassword() puisse être appelé.
         // On retourne une string fictive — on ne teste pas la logique bcrypt ici.
@@ -143,6 +202,15 @@ class RgpdServiceTest extends TestCase
             $this->lessonProgressRepository,
             $this->creatorPayoutProfileRepository,
             $this->creatorDocumentStorage,
+            $this->commentRepository,
+            $this->postLikeRepository,
+            $this->forumReactionRepository,
+            $this->resourceFavoriteRepository,
+            $this->resourceAlertRepository,
+            $this->matchConsultationRepository,
+            $this->subscriptionRepository,
+            $this->coursePaymentRepository,
+            $this->courseProposalRepository,
         );
     }
 
@@ -354,6 +422,119 @@ class RgpdServiceTest extends TestCase
         $this->assertSame('https://kemi.exemple.test', $profile->getWebsiteUrl());
         $this->assertSame(['instagram' => 'https://instagram.com/kemi'], $profile->getSocialLinks());
         $this->assertSame('uploads/avatars/avatar_kemi.jpg', $profile->getAvatarPath());
+    }
+
+    // ═══════════════════════════════════════════════════════════════════════════
+    // TESTS : exportUserData() — contenu du fichier JSON (art. 15 et 20)
+    // ═══════════════════════════════════════════════════════════════════════════
+
+    /**
+     * Cas 6 : le prénom, le nom et le profil organisation figurent dans l'export.
+     *
+     * Ils en étaient absents. On vérifie aussi ce qui doit rester dehors :
+     * le mot de passe (même haché) et l'administrateur qui a validé la structure.
+     */
+    public function testExportUserData_InclutIdentiteEtProfilOrganisation(): void
+    {
+        $user = $this->makeRealUser(7)
+            ->setFirstName('Awa')
+            ->setLastName('Diallo');
+
+        // Profil organisation tel qu'il sort de la base : on appelle nous-mêmes
+        // initTimestamps(), que Doctrine déclenche normalement à l'INSERT.
+        $organization = (new OrganizationProfile())
+            ->setUser($user)
+            ->setName('Collectif Lakou')
+            ->setSiret('12345678900011')
+            ->setContactEmail('contact@lakou.exemple.test')
+            ->setLocation('Pointe-à-Pitre');
+        $organization->initTimestamps();
+        $user->setOrganizationProfile($organization);
+
+        $export = $this->service->exportUserData($user);
+
+        $this->assertSame('Awa', $export['user']['firstName']);
+        $this->assertSame('Diallo', $export['user']['lastName']);
+        $this->assertArrayNotHasKey('password', $export['user']);
+
+        $this->assertSame('Collectif Lakou', $export['organization_profile']['name']);
+        $this->assertSame('12345678900011', $export['organization_profile']['siret']);
+        $this->assertSame('contact@lakou.exemple.test', $export['organization_profile']['contactEmail']);
+        $this->assertSame('Pointe-à-Pitre', $export['organization_profile']['location']);
+        $this->assertArrayNotHasKey('structureActivationValidatedBy', $export['organization_profile']);
+
+        // Pas de profil artiste pour ce compte : la rubrique vaut null.
+        $this->assertNull($export['artist_profile']);
+    }
+
+    /**
+     * Cas 7 : les commentaires et les abonnements sont lus en base pour CE compte.
+     *
+     * Le with() vérifie le critère de recherche : un commentaire se retrouve
+     * par son auteur, un abonnement par son titulaire.
+     */
+    public function testExportUserData_InclutCommentairesEtAbonnements(): void
+    {
+        $user = $this->makeRealUser(7);
+
+        $comment = (new Comment())
+            ->setAuthor($user)
+            ->setPost(new Post())
+            ->setContent('Bravo pour cette expo !');
+        $comment->initCreatedAt();
+
+        $subscription = (new Subscription())
+            ->setUser($user)
+            ->setStripeSubscriptionId('sub_test_123')
+            ->setStripeCustomerId('cus_test_456')
+            ->setPlan('monthly')
+            ->setStatus('active')
+            ->setCurrentPeriodEnd(new \DateTime('2027-01-18 12:00:00'));
+        $subscription->initTimestamps();
+
+        $this->commentRepository
+            ->expects($this->once())
+            ->method('findBy')
+            ->with(['author' => $user])
+            ->willReturn([$comment]);
+
+        $this->subscriptionRepository
+            ->expects($this->once())
+            ->method('findBy')
+            ->with(['user' => $user])
+            ->willReturn([$subscription]);
+
+        $export = $this->service->exportUserData($user);
+
+        $this->assertCount(1, $export['comments']);
+        $this->assertSame('Bravo pour cette expo !', $export['comments'][0]['content']);
+
+        $this->assertCount(1, $export['subscriptions']);
+        $this->assertSame('monthly', $export['subscriptions'][0]['plan']);
+        $this->assertSame('active', $export['subscriptions'][0]['status']);
+        $this->assertStringStartsWith('2027-01-18', $export['subscriptions'][0]['currentPeriodEnd']);
+        $this->assertNull($export['subscriptions'][0]['canceledAt']);
+    }
+
+    /**
+     * Cas 8 : un compte sans activité obtient toutes les rubriques, vides.
+     *
+     * Le format reste le même pour tout le monde : la personne voit qu'une
+     * rubrique existe et qu'elle ne contient rien la concernant.
+     */
+    public function testExportUserData_SansActivite_RubriquesPresentesEtVides(): void
+    {
+        $export = $this->service->exportUserData($this->makeRealUser(7));
+
+        foreach (['comments', 'post_likes', 'forum_reactions', 'resource_favorites',
+                  'matching_views', 'subscriptions', 'course_payments', 'course_proposals'] as $section) {
+            $this->assertSame([], $export[$section], sprintf('La rubrique « %s » doit être une liste vide.', $section));
+        }
+
+        foreach (['organization_profile', 'resource_alert'] as $section) {
+            $this->assertArrayHasKey($section, $export);
+            $this->assertNull($export[$section], sprintf('La rubrique « %s » doit valoir null.', $section));
+        }
     }
 
     // ═══════════════════════════════════════════════════════════════════════════
