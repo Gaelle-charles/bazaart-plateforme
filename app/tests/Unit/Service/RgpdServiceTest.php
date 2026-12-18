@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Unit\Service;
 
+use App\Entity\ArtistProfile;
 use App\Entity\CreatorPayoutProfile;
 use App\Entity\User;
 use App\Repository\CourseEnrollmentRepository;
@@ -43,6 +44,8 @@ use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
  *   2. anonymizeUser() avec profil + document → delete() appelé, remove() appelé
  *   3. anonymizeUser() avec profil SANS document → delete() NOT appelé, remove() appelé
  *   4. anonymizeUser() sans id → LogicException levée avant toute opération
+ *   5. anonymizeUser() avec profil artiste → le profil n'est plus visible des autres
+ *      membres (isPubliclyVisible() = false) mais RIEN n'en est effacé
  */
 #[CoversClass(RgpdService::class)]
 class RgpdServiceTest extends TestCase
@@ -302,8 +305,81 @@ class RgpdServiceTest extends TestCase
     }
 
     // ═══════════════════════════════════════════════════════════════════════════
+    // TESTS : anonymizeUser() — profil artiste
+    // ═══════════════════════════════════════════════════════════════════════════
+
+    /**
+     * Cas 5 : l'utilisateur a un profil artiste.
+     *
+     * Comportement attendu :
+     *   - avant : le profil est visible (annuaire, page publique…)
+     *   - après : il ne l'est plus — c'est ce que lisent l'annuaire, la page
+     *     publique et les gabarits (ArtistProfile::isPubliclyVisible())
+     *   - ses données ne sont PAS effacées et l'entité n'est pas supprimée :
+     *     effacer le nom affiché, la bio, la photo et les liens est une décision
+     *     en attente de Gaëlle (cf. ADR-0041). Si elle la prend, ce test change.
+     *
+     * Ici on utilise de VRAIES entités (pas des mocks) : c'est l'état réel
+     * de l'utilisateur et de son profil après l'anonymisation qu'on vérifie.
+     */
+    public function testAnonymizeUser_AvecProfilArtiste_LeMasqueSansRienEffacer(): void
+    {
+        $user = $this->makeRealUser(42);
+
+        $profile = (new ArtistProfile())
+            ->setDisplayName('Kemi Adéola')
+            ->setBio('Peintre, entre Pointe-à-Pitre et Lagos.')
+            ->setLocation('Guadeloupe')
+            ->setWebsiteUrl('https://kemi.exemple.test')
+            ->setSocialLinks(['instagram' => 'https://instagram.com/kemi'])
+            ->setAvatarPath('uploads/avatars/avatar_kemi.jpg');
+        $user->setArtistProfile($profile);
+
+        $this->assertTrue($profile->isPubliclyVisible(), 'Avant la suppression, le profil est visible.');
+
+        // Rien n'est supprimé : pas de profil de versement ici, et le profil
+        // artiste ne doit pas partir non plus (pas de remove()).
+        $this->entityManager->expects($this->never())->method('remove');
+        $this->entityManager->expects($this->once())->method('flush');
+
+        $this->service->anonymizeUser($user);
+
+        $this->assertTrue($user->isAnonymized());
+        $this->assertFalse($profile->isPubliclyVisible(), 'Après la suppression, le profil ne doit plus être montré.');
+
+        // Données conservées telles quelles (masquage seulement).
+        $this->assertSame('Kemi Adéola', $profile->getDisplayName());
+        $this->assertSame('Peintre, entre Pointe-à-Pitre et Lagos.', $profile->getBio());
+        $this->assertSame('Guadeloupe', $profile->getLocation());
+        $this->assertSame('https://kemi.exemple.test', $profile->getWebsiteUrl());
+        $this->assertSame(['instagram' => 'https://instagram.com/kemi'], $profile->getSocialLinks());
+        $this->assertSame('uploads/avatars/avatar_kemi.jpg', $profile->getAvatarPath());
+    }
+
+    // ═══════════════════════════════════════════════════════════════════════════
     // HELPERS
     // ═══════════════════════════════════════════════════════════════════════════
+
+    /**
+     * Crée un VRAI User (pas un mock) avec un id, comme s'il sortait de la base.
+     *
+     * L'id est normalement attribué par PostgreSQL à l'INSERT et n'a pas de
+     * setter : on le pose par réflexion (ReflectionProperty::setValue() accepte
+     * les propriétés privées depuis PHP 8.1). Les autres champs sont remplis
+     * par les setters habituels.
+     */
+    private function makeRealUser(int $id): User
+    {
+        $user = (new User())
+            ->setEmail('artiste@test.bazaart.fr')
+            ->setPassword('hash-initial')
+            ->setRoles(['ROLE_ARTIST'])
+            ->setIsVerified(true);
+
+        (new \ReflectionProperty(User::class, 'id'))->setValue($user, $id);
+
+        return $user;
+    }
 
     /**
      * Crée un mock User minimal avec un id valide.

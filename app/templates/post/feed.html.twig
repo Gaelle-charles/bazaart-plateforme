@@ -198,11 +198,15 @@
                             </div>
 
                             <div>
-                                {# Nom d'affichage : profil artiste > profil orga > email #}
+                                {# Nom d'affichage : profil artiste > profil orga > email.
+                                   Compte anonymisé (RGPD) : on saute les deux profils, qui
+                                   portent le nom de la personne, et on retombe sur l'email,
+                                   déjà remplacé par « anonymise_{id}@… » (même affichage
+                                   qu'au forum et dans la messagerie). #}
                                 <div class="feed-author-name">
-                                    {% if post.author.artistProfile %}
+                                    {% if post.author.artistProfile and not post.author.anonymized %}
                                         {{ post.author.artistProfile.displayName }}
-                                    {% elseif post.author.organizationProfile %}
+                                    {% elseif post.author.organizationProfile and not post.author.anonymized %}
                                         {{ post.author.organizationProfile.name }}
                                     {% else %}
                                         {{ post.author.email|split('@')|first }}
@@ -309,9 +313,11 @@
                                         <div class="feed-comment-header">
 
                                             <span class="feed-comment-author">
-                                                {% if comment.author.artistProfile %}
+                                                {# Même règle que pour l'auteur du post : pas de nom
+                                                   de profil pour un compte anonymisé (RGPD). #}
+                                                {% if comment.author.artistProfile and not comment.author.anonymized %}
                                                     {{ comment.author.artistProfile.displayName }}
-                                                {% elseif comment.author.organizationProfile %}
+                                                {% elseif comment.author.organizationProfile and not comment.author.anonymized %}
                                                     {{ comment.author.organizationProfile.name }}
                                                 {% else %}
                                                     {{ comment.author.email|split('@')|first }}

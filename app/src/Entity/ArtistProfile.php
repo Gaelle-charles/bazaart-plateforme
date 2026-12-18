@@ -177,6 +177,25 @@ class ArtistProfile
         return $this;
     }
 
+    /**
+     * Ce profil peut-il être montré aux autres membres ?
+     *
+     * Non dès que le compte propriétaire a été anonymisé (demande de suppression
+     * RGPD, cf. RgpdService::anonymizeUser()). L'anonymisation garde la ligne en
+     * base pour ne pas casser les liens avec les posts, les messages, etc. ; c'est
+     * donc l'affichage qui doit s'abstenir : annuaire, page publique, lien
+     * « Voir sur BazaArt » d'un article, nom affiché sous un post.
+     *
+     * Une seule règle, deux écritures : ce test PHP sert aux gabarits Twig
+     * (profile.publiclyVisible), et ArtistProfileRepository applique la même
+     * condition en DQL (anonymizedAt IS NULL) pour ne pas charger ces profils.
+     * Si la règle change un jour, changer les deux.
+     */
+    public function isPubliclyVisible(): bool
+    {
+        return !$this->user->isAnonymized();
+    }
+
     public function getDisplayName(): string
     {
         return $this->displayName;

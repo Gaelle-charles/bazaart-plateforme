@@ -147,7 +147,11 @@
         <ul class="rgpd-list">
             <li>Votre email sera remplacé par un pseudonyme non identifiant</li>
             <li>Votre mot de passe sera invalidé (connexion impossible)</li>
-            <li>Vos profils artiste / organisation resteront mais sans lien vers votre identité</li>
+            {# Vrai depuis le masquage des profils des comptes anonymisés
+               (ArtistProfile::isPubliclyVisible()) : annuaire, page publique,
+               fiche d'article et nom affiché dans le fil d'actualité. #}
+            <li>Votre profil artiste sera retiré de l'annuaire et ne sera plus consultable</li>
+            <li>Votre nom n'apparaîtra plus à côté de vos posts et commentaires</li>
             <li>Vos posts et messages resteront en base mais détachés de votre identité réelle</li>
             <li>Vous serez déconnecté immédiatement</li>
         </ul>

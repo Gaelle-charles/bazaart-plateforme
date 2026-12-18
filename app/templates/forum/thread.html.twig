@@ -204,12 +204,15 @@
                 </div>
                 <div>
                     <div class="ft-post__author-name">
-                        {% if thread.author.artistProfile is not null %}
+                        {% if thread.author.artistProfile is not null and thread.author.artistProfile.publiclyVisible %}
                             {#
                                 L'auteur a un profil artiste → son nom est cliquable.
                                 app_artist_profile_public prend l'ID du profil (pas l'ID user).
                                 On accède à thread.author.artistProfile.id via la relation
                                 OneToOne User → ArtistProfile.
+                                publiclyVisible (ArtistProfile::isPubliclyVisible()) : faux
+                                si le compte a été anonymisé (RGPD) ; la page du profil
+                                répond alors 404, donc on ne met pas de lien.
                             #}
                             <a href="{{ path('app_artist_profile_public', {id: thread.author.artistProfile.id}) }}"
                                class="ft-author-link">
@@ -419,12 +422,13 @@
                     <div class="ft-reply__header">
                         <div class="ft-reply__author-row">
                             <span class="ft-reply__author">
-                                {% if reply.author.artistProfile is not null %}
+                                {% if reply.author.artistProfile is not null and reply.author.artistProfile.publiclyVisible %}
                                     {#
                                         Même logique que l'auteur du thread principal :
                                         lien vers le profil public uniquement si le profil
-                                        artiste existe. On évite ainsi une erreur Twig
-                                        si artistProfile est null (relation OneToOne nullable).
+                                        artiste existe (on évite une erreur Twig si
+                                        artistProfile est null, relation OneToOne nullable)
+                                        et s'il est encore visible (compte non anonymisé).
                                     #}
                                     <a href="{{ path('app_artist_profile_public', {id: reply.author.artistProfile.id}) }}"
                                        class="ft-author-link">

@@ -94,7 +94,9 @@ class ArticleService
             if ($article->getDiscipline() !== null) {
                 $disciplines[$article->getDiscipline()->getId()] = $article->getDiscipline();
             }
-            if ($article->getFeaturedArtist() !== null) {
+            // Le filtre « par artiste » affiche le nom de scène : on n'y propose
+            // pas le profil d'un compte anonymisé (RGPD), qui ne doit plus apparaître.
+            if ($article->getFeaturedArtist() !== null && $article->getFeaturedArtist()->isPubliclyVisible()) {
                 $artists[$article->getFeaturedArtist()->getId()] = $article->getFeaturedArtist();
             }
             if ($article->getPublishedAt() !== null) {

@@ -126,7 +126,8 @@ class ArtistProfileController extends AbstractController
             return $this->redirectToRoute('app_pricing');
         }
 
-        // Charge tous les profils artistes triés alphabétiquement
+        // Charge les profils artistes triés alphabétiquement
+        // (sans ceux des comptes anonymisés, écartés par le repository)
         $profiles = $this->profileRepository->findAllForDirectory();
 
         return $this->render('artist_profile/directory.html.twig', [
@@ -137,12 +138,15 @@ class ArtistProfileController extends AbstractController
     /**
      * Affiche le profil public d'un artiste par son ID.
      * Accessible à tous les membres connectés (pas seulement le propriétaire).
+     *
+     * Compte anonymisé (suppression RGPD) → 404, exactement comme un profil
+     * qui n'existe pas : la règle est portée par findPubliclyVisible().
      */
     #[Route('/{id}', name: 'public', requirements: ['id' => '\d+'])]
     public function publicShow(int $id): Response
     {
-        // On cherche le profil par son ID
-        $profile = $this->profileRepository->find($id);
+        // On cherche le profil par son ID, seulement s'il est encore montrable
+        $profile = $this->profileRepository->findPubliclyVisible($id);
 
         if ($profile === null) {
             throw $this->createNotFoundException('Profil artiste introuvable.');
