@@ -348,6 +348,16 @@ class AccountErasureService
     }
 
     /**
+     * La personne a-t-elle un abonnement qui peut encore donner lieu à un
+     * prélèvement ? Un tel compte n'est jamais compté comme inactif
+     * (InactiveAccountService, ADR-0042) : la personne paie pour Bazaart.
+     */
+    public function hasRunningSubscription(User $user): bool
+    {
+        return $this->runningSubscriptions($user) !== [];
+    }
+
+    /**
      * Supprime toutes les lignes d'une entité qui appartiennent à la personne.
      *
      * @param class-string $entityClass

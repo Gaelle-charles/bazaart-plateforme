@@ -106,4 +106,53 @@ class UserRepository extends ServiceEntityRepository implements PasswordUpgrader
 
         return $users;
     }
+
+    /**
+     * Comptes sans connexion depuis $limit, pas encore prévenus (ADR-0042).
+     *
+     * Un compte qui ne s'est jamais connecté depuis la mise en place de la date
+     * de dernière connexion compte à partir de sa création. Les exclusions
+     * (comptes de l'équipe, abonnement en cours) sont appliquées par
+     * InactiveAccountService, qui décide.
+     *
+     * @return list<User>
+     */
+    public function findInactiveNotWarned(\DateTimeInterface $limit): array
+    {
+        /** @var list<User> $users */
+        $users = $this->createQueryBuilder('u')
+            ->where('u.anonymizedAt IS NULL')
+            ->andWhere('u.inactivityWarningSentAt IS NULL')
+            ->andWhere('COALESCE(u.lastLoginAt, u.createdAt) <= :limit')
+            ->setParameter('limit', $limit)
+            ->orderBy('u.id', 'ASC')
+            ->getQuery()
+            ->getResult();
+
+        return $users;
+    }
+
+    /**
+     * Comptes prévenus de leur inactivité avant $limit (ADR-0042).
+     *
+     * Une connexion après l'e-mail remet la date d'envoi à vide
+     * (RecordLastLoginListener) : ces comptes ne se sont donc pas reconnectés
+     * depuis.
+     *
+     * @return list<User>
+     */
+    public function findWarnedOfInactivityBefore(\DateTimeInterface $limit): array
+    {
+        /** @var list<User> $users */
+        $users = $this->createQueryBuilder('u')
+            ->where('u.anonymizedAt IS NULL')
+            ->andWhere('u.inactivityWarningSentAt IS NOT NULL')
+            ->andWhere('u.inactivityWarningSentAt < :limit')
+            ->setParameter('limit', $limit)
+            ->orderBy('u.id', 'ASC')
+            ->getQuery()
+            ->getResult();
+
+        return $users;
+    }
 }

@@ -1,0 +1,36 @@
+{#
+    Version texte de l'e-mail « compte inactif depuis 3 ans » (ADR-0042).
+    Mêmes variables et même contenu que inactive_account_warning.html.twig.
+#}
+BAZAART — Votre compte
+======================
+
+Bonjour{% if greeting_name %} {{ greeting_name }}{% endif %},
+
+Vous ne vous êtes pas connecté(e) à votre compte Bazaart depuis 3 ans.
+Comme l'annonce notre politique de confidentialité, nous ne gardons pas
+les comptes inactifs, pour ne pas conserver vos données plus longtemps
+que nécessaire.
+
+Pour garder votre compte, il suffit de vous connecter avant le {{ erasure_date }} :
+
+{{ url('app_login') }}
+
+Sans connexion de votre part avant cette date, votre compte sera supprimé,
+comme si vous en aviez fait la demande. Votre e-mail, vos nom et prénom,
+votre profil, vos coordonnées bancaires si vous en aviez déposé, vos
+notifications et vos favoris seront effacés. Vos publications resteront en
+ligne sous le nom « Compte supprimé ». L'historique de vos paiements est
+gardé 10 ans, comme la loi l'impose pour la comptabilité, puis effacé.
+
+Vous pouvez aussi récupérer une copie de vos données : une fois connecté(e),
+rendez-vous sur la page « Mes données » :
+{{ url('app_rgpd_index') }}
+
+Une question ? Écrivez-nous à bonjourbazaart@gmail.com.
+
+L'équipe Bazaart
+
+--------------------------------------------------
+Vous recevez cet e-mail car vous avez un compte sur bazaart.fr.
+Politique de confidentialité : {{ url('app_legal_privacy') }}
