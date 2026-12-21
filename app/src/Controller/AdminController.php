@@ -340,6 +340,15 @@ class AdminController extends AbstractController
 
     /**
      * Liste de tous les utilisateurs + formulaire de création.
+     *
+     * Création (POST) : le formulaire envoie les MÊMES champs que l'inscription
+     * publique (prénom, nom, email, mot de passe et sa confirmation), validés par
+     * le même RegisterDTO et dans le même ordre que AuthController::register().
+     * Un compte créé ici respecte donc exactement la même politique.
+     *
+     * Le contrôleur reste mince : il vérifie le CSRF et traduit les erreurs en
+     * messages ; la création elle-même (rôles ADR-0029, compte confirmé d'office,
+     * enregistrement) est faite par AuthService::createByAdmin().
      */
     #[Route('/users', name: 'users', methods: ['GET', 'POST'])]
     public function users(Request $request): Response
@@ -351,41 +360,40 @@ class AdminController extends AbstractController
                 return $this->redirectToRoute('app_admin_users');
             }
 
-            $data = $request->request->all();
-            $dto  = RegisterDTO::fromArray($data);
+            // RegisterDTO::fromArray() retourne null si l'un des champs OBLIGATOIRES
+            // manque : first_name, last_name, email, password, confirm_password.
+            $dto = RegisterDTO::fromArray($request->request->all());
 
+            // Chaîne if / elseif / else (même structure que AuthController::register()).
+            // Avantage pour PHPStan : dans le dernier « else », il SAIT que $dto n'est
+            // pas null (la première condition a été écartée), sans assertion en plus.
             if ($dto === null) {
-                $this->addFlash('error', 'Email et mot de passe sont obligatoires.');
-                return $this->redirectToRoute('app_admin_users');
+                $error = 'Le prénom, le nom, l\'email, le mot de passe et sa confirmation sont obligatoires.';
+            } elseif (!$dto->isEmailValid()) {
+                $error = 'L\'adresse email n\'est pas valide.';
+            } elseif (!$dto->isPasswordStrong()) {
+                // Règle réelle : PasswordStrengthTrait (CDC §9). Le message dit TOUTE
+                // la règle, pas seulement la longueur, pour que l'admin sache quoi corriger.
+                $error = 'Le mot de passe doit contenir au moins 10 caractères, une lettre majuscule et un chiffre.';
+            } elseif (!$dto->doPasswordsMatch()) {
+                $error = 'Les mots de passe ne correspondent pas.';
+            } else {
+                // getBoolean() : "1" (case cochée) → true ; case absente du POST → false.
+                $user = $this->authService->createByAdmin($dto, $request->request->getBoolean('is_admin'));
+
+                // createByAdmin() retourne null si l'email est déjà pris
+                if ($user !== null) {
+                    $this->addFlash('success', sprintf(
+                        'Utilisateur "%s" créé. Le compte est déjà confirmé : la personne peut se connecter avec le mot de passe que vous lui transmettez.',
+                        $user->getEmail()
+                    ));
+                    return $this->redirectToRoute('app_admin_users');
+                }
+
+                $error = sprintf('Un compte existe déjà avec l\'email "%s".', $dto->email);
             }
 
-            if (!$dto->isEmailValid()) {
-                $this->addFlash('error', 'L\'adresse email n\'est pas valide.');
-                return $this->redirectToRoute('app_admin_users');
-            }
-
-            if (!$dto->isPasswordStrong()) {
-                $this->addFlash('error', 'Le mot de passe doit contenir au moins 8 caractères.');
-                return $this->redirectToRoute('app_admin_users');
-            }
-
-            // AuthService::register() retourne null si l'email est déjà pris
-            $user = $this->authService->register($dto);
-
-            if ($user === null) {
-                $this->addFlash('error', sprintf('Un compte existe déjà avec l\'email "%s".', $dto->email));
-                return $this->redirectToRoute('app_admin_users');
-            }
-
-            // Si la case "admin" est cochée, on lui ajoute ROLE_ADMIN.
-            // On CONSERVE ROLE_ARTIST (posé par AuthService::register, ADR-0029) pour
-            // ne pas recréer un compte "user seul" si l'admin est rétrogradé plus tard.
-            if ($request->request->get('is_admin')) {
-                $user->setRoles(['ROLE_ARTIST', 'ROLE_ADMIN']);
-                $this->em->flush();
-            }
-
-            $this->addFlash('success', sprintf('Utilisateur "%s" créé avec succès.', $user->getEmail()));
+            $this->addFlash('error', $error);
             return $this->redirectToRoute('app_admin_users');
         }
 
