@@ -37,7 +37,7 @@ use Twig\Environment;
  *   2. Messagerie : liste, conversation, page « Démarrer une conversation »
  *   3. Notification d'un nouveau message : nom public, pas d'e-mail en base
  *   4. Ancienne notification (début d'e-mail en base) : plus affiché
- *   5. Notification d'une réponse au forum : pas d'e-mail en base
+ *   5. Notification d'une réponse au forum : ni nom ni e-mail en base
  *   6. Lives : liste et fiche montrent le nom de la personne qui anime
  *   7. E-mail de rappel d'un live : nom de la personne qui anime
  *   8. Accueil de l'espace membre : bonjour + derniers posts du fil
@@ -175,7 +175,7 @@ final class MemberPublicNameTest extends AbstractE2ETestCase
 
     // ─── 5. Notification d'une réponse au forum ──────────────────────────────
 
-    public function testNotificationForum_ReponseAUnSujet_SansEMailEnBase(): void
+    public function testNotificationForum_ReponseAUnSujet_SansNomNiEMailEnBase(): void
     {
         $category = (new ForumCategory())
             ->setName('Général')
@@ -197,9 +197,10 @@ final class MemberPublicNameTest extends AbstractE2ETestCase
         $forum = static::getContainer()->get(ForumService::class);
         $forum->addReply($this->artist, $thread, ['content' => 'Essaie celle du Lamentin.']);
 
-        $data = $this->seuleNotificationDe($this->reader, NotificationType::NewReply)->getData() ?? [];
-        $this->assertSame('Kemi Adéola', $data['replyAuthorName'] ?? null);
-        $this->assertArrayNotHasKey('replyAuthorEmail', $data);
+        // Seul le titre du sujet est gardé : ni le nom ni l'e-mail de l'auteur de
+        // la réponse, qui ne sont affichés nulle part.
+        $data = $this->seuleNotificationDe($this->reader, NotificationType::NewReply)->getData();
+        $this->assertSame(['threadTitle' => 'Une imprimerie à conseiller ?'], $data);
     }
 
     // ─── 6. Lives ────────────────────────────────────────────────────────────

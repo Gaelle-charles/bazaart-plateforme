@@ -17,8 +17,10 @@ use App\Repository\UserRepository;
  *
  * Contexte : une demande de suppression de compte (espace RGPD, /profil/rgpd)
  * ne supprime pas la ligne users, elle l'ANONYMISE (RgpdService::anonymizeUser()).
- * Le profil artiste reste donc en base ; c'est l'affichage qui doit s'abstenir
- * (règle : ArtistProfile::isPubliclyVisible() et ArtistProfileRepository).
+ * Le profil artiste reste donc en base, vidé de ses données personnelles
+ * (ADR-0041, testé dans AccountDeletionTest) ; c'est l'affichage qui doit
+ * s'abstenir de le montrer (règle : ArtistProfile::isPubliclyVisible() et
+ * ArtistProfileRepository).
  *
  * Chaque test passe par le VRAI parcours de suppression (page RGPD, formulaire,
  * jeton CSRF), puis regarde le site avec les yeux d'un autre membre.

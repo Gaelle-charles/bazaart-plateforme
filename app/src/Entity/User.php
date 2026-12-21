@@ -18,6 +18,13 @@ use Symfony\Component\Security\Core\User\UserInterface;
 #[ORM\HasLifecycleCallbacks]
 class User implements UserInterface, PasswordAuthenticatedUserInterface
 {
+    /**
+     * Nom qui remplace celui d'un compte supprimé, partout où il apparaissait :
+     * nom public (getPublicName()), nom d'affichage du profil artiste et nom du
+     * profil de structure (AccountErasureService).
+     */
+    public const DELETED_ACCOUNT_NAME = 'Compte supprimé';
+
     #[ORM\Id]
     #[ORM\GeneratedValue]
     #[ORM\Column(type: 'integer')]
@@ -573,7 +580,7 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
     }
 
     /**
-     * Nom sous lequel le membre apparaît aux autres membres (forum).
+     * Nom sous lequel le membre apparaît aux autres membres.
      *
      * Règle décidée par Gaëlle : on n'affiche jamais l'e-mail, même en partie.
      * On prend le premier qui existe :
@@ -590,7 +597,7 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
     public function getPublicName(): string
     {
         if ($this->isAnonymized()) {
-            return 'Compte supprimé';
+            return self::DELETED_ACCOUNT_NAME;
         }
 
         $candidates = [

@@ -325,8 +325,10 @@ TEXT;
         $threadAuthor = $thread->getAuthor();
 
         // Crée une notification de type "new_reply" pour l'auteur du thread.
-        // data['threadTitle'] → affiché dans le texte de la notif ("Réponse sur : Mon sujet")
-        // data['replyAuthorName'] → permet d'afficher qui a répondu
+        // data['threadTitle'] → affiché dans le texte de la notif ("Réponse sur : Mon sujet").
+        // On ne garde pas le nom de l'auteur de la réponse : il n'est affiché nulle
+        // part, et ce qu'on ne garde pas n'a pas à être effacé si son compte est
+        // supprimé (ADR-0041).
         $this->notificationService->create(
             recipient: $threadAuthor,
             type: NotificationType::NewReply,
@@ -334,9 +336,6 @@ TEXT;
             relatedEntityId: $thread->getId(),
             data: [
                 'threadTitle' => $thread->getTitle(),
-                // Nom public de l'auteur de la réponse, jamais son e-mail, même en
-                // partie (User::getPublicName(), décision de Gaëlle).
-                'replyAuthorName' => $author->getPublicName(),
             ],
             sender: $author,
         );

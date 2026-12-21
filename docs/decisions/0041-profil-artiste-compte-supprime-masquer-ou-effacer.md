@@ -1,7 +1,7 @@
 # ADR-0041 — Profil artiste d'un compte supprimé : masquer seulement, ou aussi effacer
 
-- **Date** : 2026-12-18
-- **Statut** : proposé
+- **Date** : 2026-12-18 (décision le 2026-12-21)
+- **Statut** : accepté (option B)
 - **Décidé par** : Gaëlle
 
 ## Contexte
@@ -49,31 +49,56 @@ Il reste à décider si on s'en tient là ou si on efface aussi ces données.
 
 ## Décision
 
-En attente de Gaëlle.
+Option B, retenue par Gaëlle le 21/12/2026 : « Effectue ce qui se fait en général pour
+une suppression de compte. »
 
-En attendant, l'option A est en place : c'est la seule qui ne perd rien, et l'option B
-peut s'y ajouter plus tard sans rien défaire. Aucune donnée n'a été effacée.
+Ce qui se fait en général : effacer tout ce qui identifie la personne, garder ce que la
+loi oblige à garder, et laisser sous un nom neutre ce qu'elle a partagé avec d'autres
+membres, pour ne pas trouer les conversations. À la suppression du compte :
+
+- **Effacé** : le prénom, le nom, les réponses « ce que je cherche » de l'accueil et le
+  lien de réinitialisation du mot de passe en cours. Dans le profil artiste : la bio, la
+  ville, les liens et le fichier photo ; le nom de scène devient « Compte supprimé ».
+  Dans le profil structure : le SIRET, la description, le site, l'e-mail de contact, la
+  ville et le fichier logo ; le nom devient « Compte supprimé ».
+- **Supprimé** : les notifications reçues, les favoris, l'alerte ressources, les
+  consultations de matchs, les propositions de formation (mini-bio, lien de
+  portfolio) et les inscriptions aux lives à venir.
+- **Retiré des notifications des autres membres** : le nom du membre dans les
+  notifications de message et de réponse au forum qu'il leur a envoyées.
+- **Gardé** : les posts, commentaires, sujets et réponses du forum, messages envoyés et
+  ressources, affichés sous « Compte supprimé » ; les disciplines et le statut juridique,
+  qui n'identifient personne à eux seuls ; les inscriptions aux lives passés ;
+  l'historique des abonnements et des paiements, que le Code de commerce impose de
+  garder 10 ans (art. L123-22).
+
+Le reste de l'anonymisation ne change pas : e-mail remplacé, mot de passe inutilisable,
+rôles retirés, coordonnées bancaires et pièce d'identité de versement supprimées.
 
 ## Conséquences
 
-**Dans les deux cas.** Le masquage repose sur une seule règle :
-`ArtistProfile::isPubliclyVisible()`, reprise en requête dans
-`ArtistProfileRepository` (`findAllForDirectory()`, `findPubliclyVisible()`). Toute
-nouvelle page qui affiche des profils d'artistes doit passer par elle.
-
-**Si A est retenue.** Rien de plus dans le code. La politique de confidentialité doit
-dire que le profil est masqué, pas effacé, et préciser la durée de conservation.
-
-**Si B est retenue.**
-- `RgpdService::anonymizeUser()` efface les champs choisis et supprime le fichier
-  photo, dans la même opération que le reste de l'anonymisation.
-- Le test `RgpdServiceTest::testAnonymizeUser_AvecProfilArtiste_LeMasqueSansRienEffacer`
-  change de sens : il vérifie aujourd'hui que rien n'est effacé.
-- Les comptes anonymisés avant la mise en ligne garderaient leurs données. Il faudrait
-  un nettoyage ponctuel, par une commande dédiée, essayée d'abord sur une copie de la
-  base, et lancée en production seulement avec l'accord explicite de Gaëlle. Pas de
-  migration Doctrine pour cela : une migration part automatiquement au déploiement,
-  un effacement ne doit pas pouvoir partir sans décision.
+- Le masquage reste la règle d'affichage : `ArtistProfile::isPubliclyVisible()`,
+  reprise en requête dans `ArtistProfileRepository` (`findAllForDirectory()`,
+  `findPubliclyVisible()`). Toute nouvelle page qui affiche des profils d'artistes doit
+  passer par elle.
+- L'effacement est fait par `AccountErasureService::erasePersonalData()`, appelé par
+  `RgpdService::anonymizeUser()` dans la même transaction que le reste. La photo et le
+  logo ne sont supprimés du disque qu'une fois la transaction validée : si
+  l'enregistrement échoue, rien n'est perdu. Toute donnée personnelle ajoutée plus tard
+  au compte doit être ajoutée à ce service, et à l'export.
+- Un compte supprimé par erreur ne peut plus être restauré à l'identique.
+- Les ressources publiées par une structure supprimée restent en ligne, sous
+  « Compte supprimé ».
+- Les notifications de réponse au forum ne gardent plus le nom de l'auteur de la
+  réponse, qui n'était affiché nulle part : pour les nouvelles, il n'y a plus rien à
+  effacer.
+- Les comptes supprimés avant la mise en ligne gardent leurs données. Le nettoyage se
+  fera par une commande dédiée, essayée d'abord sur une copie de la base, et lancée en
+  production seulement avec l'accord explicite de Gaëlle. Pas de migration Doctrine
+  pour cela : une migration part automatiquement au déploiement, un effacement ne doit
+  pas pouvoir partir sans décision.
+- Rien ne purge encore l'historique des paiements au bout de 10 ans : à prévoir avant
+  que les premiers paiements atteignent cet âge.
 
 ## Points relevés en chemin (hors de cette décision)
 
@@ -93,11 +118,12 @@ dire que le profil est masqué, pas effacé, et préciser la durée de conservat
   projets interne, et le « Bonjour … » des e-mails, qui salue chaque membre avec le
   début de sa propre adresse.
 - **Notifications** : une notification de message garde le nom de l'expéditeur au
-  moment de l'envoi, même si son compte est supprimé ensuite. Les plus anciennes
-  gardent le début de son e-mail (il n'est plus affiché). À traiter avec l'option B
-  si elle est retenue.
+  moment de l'envoi. Les plus anciennes gardent le début de son e-mail (il n'est plus
+  affiché). Traité avec l'option B : à la suppression du compte, ces informations sont
+  retirées des notifications des autres membres, qui affichent alors un texte générique.
 - **Articles** : si un administrateur modifie un article dont l'artiste présenté·e a
   supprimé son compte, le lien vers cet artiste est retiré à l'enregistrement (la
   liste de choix ne le propose plus).
-- **Profil organisation** : il n'a pas de page publique, mais son nom reste affiché
-  sur les ressources qu'il a publiées. Non traité ici.
+- **Profil organisation** : il n'a pas de page publique, mais son nom est affiché sur
+  les ressources qu'il a publiées. Avec l'option B, ce nom devient « Compte supprimé »
+  à la suppression du compte.

@@ -106,7 +106,7 @@ class Notification
      *
      * Exemples :
      *   NewMessage       → {"senderName": "Marie"}
-     *   NewReply         → {"threadTitle": "Recherche graphiste", "replyAuthorName": "Jean"}
+     *   NewReply         → {"threadTitle": "Recherche graphiste"}
      *   ResourceValidated → {"resourceTitle": "Atelier sérigraphie"}
      *
      * On stocke en JSON pour rester flexible sans multiplier les colonnes

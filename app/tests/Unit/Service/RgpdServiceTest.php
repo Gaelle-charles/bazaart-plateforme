@@ -30,6 +30,7 @@ use App\Repository\ResourceAlertRepository;
 use App\Repository\ResourceFavoriteRepository;
 use App\Repository\ResourceRepository;
 use App\Repository\SubscriptionRepository;
+use App\Service\AccountErasureService;
 use App\Service\CreatorDocumentStorage;
 use App\Service\RgpdService;
 use Doctrine\ORM\EntityManagerInterface;
@@ -59,8 +60,10 @@ use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
  *   2. anonymizeUser() avec profil + document → delete() appelé, remove() appelé
  *   3. anonymizeUser() avec profil SANS document → delete() NOT appelé, remove() appelé
  *   4. anonymizeUser() sans id → LogicException levée avant toute opération
- *   5. anonymizeUser() avec profil artiste → le profil n'est plus visible des autres
- *      membres (isPubliclyVisible() = false) mais RIEN n'en est effacé
+ *   5. anonymizeUser() → efface les données personnelles DANS la transaction, puis
+ *      supprime les fichiers (photo, logo) APRÈS ; le profil artiste n'est plus
+ *      visible des autres membres (isPubliclyVisible() = false)
+ *   5 bis. anonymizeUser() dont la transaction échoue → aucun fichier supprimé
  *   6. exportUserData() → prénom, nom et profil organisation présents
  *   7. exportUserData() → commentaires et abonnements repris de la base
  *   8. exportUserData() sans activité → toutes les rubriques présentes, vides
@@ -138,6 +141,9 @@ class RgpdServiceTest extends TestCase
     /** @var CourseProposalRepository&MockObject */
     private CourseProposalRepository $courseProposalRepository;
 
+    /** @var AccountErasureService&MockObject */
+    private AccountErasureService $accountErasureService;
+
     /** Service testé (recréé avant chaque test) */
     private RgpdService $service;
 
@@ -176,6 +182,18 @@ class RgpdServiceTest extends TestCase
         $this->coursePaymentRepository     = $this->createMock(CoursePaymentRepository::class);
         $this->courseProposalRepository    = $this->createMock(CourseProposalRepository::class);
 
+        // Effacement des données personnelles (ADR-0041) : testé avec une vraie
+        // base dans tests/E2E/AccountDeletionTest.php ; ici, on vérifie seulement
+        // QUAND anonymizeUser() l'appelle.
+        $this->accountErasureService = $this->createMock(AccountErasureService::class);
+        $this->accountErasureService->method('erasePersonalData')->willReturn([]);
+
+        // anonymizeUser() enregistre tout dans une transaction : le mock exécute
+        // simplement la fonction reçue, comme le ferait Doctrine.
+        $this->entityManager
+            ->method('wrapInTransaction')
+            ->willReturnCallback(fn (callable $func): mixed => $func($this->entityManager));
+
         // Le PasswordHasher doit retourner un hash pour que setPassword() puisse être appelé.
         // On retourne une string fictive — on ne teste pas la logique bcrypt ici.
         $this->passwordHasher
@@ -211,6 +229,7 @@ class RgpdServiceTest extends TestCase
             $this->subscriptionRepository,
             $this->coursePaymentRepository,
             $this->courseProposalRepository,
+            $this->accountErasureService,
         );
     }
 
@@ -377,51 +396,66 @@ class RgpdServiceTest extends TestCase
     // ═══════════════════════════════════════════════════════════════════════════
 
     /**
-     * Cas 5 : l'utilisateur a un profil artiste.
+     * Cas 5 : les données personnelles sont effacées DANS la transaction, et les
+     * fichiers (photo, logo) supprimés seulement APRÈS.
      *
-     * Comportement attendu :
-     *   - avant : le profil est visible (annuaire, page publique…)
-     *   - après : il ne l'est plus — c'est ce que lisent l'annuaire, la page
-     *     publique et les gabarits (ArtistProfile::isPubliclyVisible())
-     *   - ses données ne sont PAS effacées et l'entité n'est pas supprimée :
-     *     effacer le nom affiché, la bio, la photo et les liens est une décision
-     *     en attente de Gaëlle (cf. ADR-0041). Si elle la prend, ce test change.
-     *
-     * Ici on utilise de VRAIES entités (pas des mocks) : c'est l'état réel
-     * de l'utilisateur et de son profil après l'anonymisation qu'on vérifie.
+     * Si la transaction échouait, la base reviendrait en arrière : un profil
+     * pointerait alors vers une photo déjà effacée. D'où cet ordre.
      */
-    public function testAnonymizeUser_AvecProfilArtiste_LeMasqueSansRienEffacer(): void
+    public function testAnonymizeUser_EffaceDansLaTransactionPuisSupprimeLesFichiers(): void
     {
         $user = $this->makeRealUser(42);
-
         $profile = (new ArtistProfile())
             ->setDisplayName('Kemi Adéola')
-            ->setBio('Peintre, entre Pointe-à-Pitre et Lagos.')
-            ->setLocation('Guadeloupe')
-            ->setWebsiteUrl('https://kemi.exemple.test')
-            ->setSocialLinks(['instagram' => 'https://instagram.com/kemi'])
             ->setAvatarPath('uploads/avatars/avatar_kemi.jpg');
         $user->setArtistProfile($profile);
 
         $this->assertTrue($profile->isPubliclyVisible(), 'Avant la suppression, le profil est visible.');
 
-        // Rien n'est supprimé : pas de profil de versement ici, et le profil
-        // artiste ne doit pas partir non plus (pas de remove()).
-        $this->entityManager->expects($this->never())->method('remove');
-        $this->entityManager->expects($this->once())->method('flush');
+        // Journal des appels, pour vérifier leur ordre.
+        $calls = [];
+        $erasure = $this->createMock(AccountErasureService::class);
+        $erasure->expects($this->once())
+            ->method('erasePersonalData')
+            ->with($this->identicalTo($user))
+            ->willReturnCallback(function () use (&$calls): array {
+                $calls[] = 'effacement';
+                return ['uploads/avatars/avatar_kemi.jpg'];
+            });
+        $erasure->expects($this->once())
+            ->method('deleteFiles')
+            ->with(['uploads/avatars/avatar_kemi.jpg'])
+            ->willReturnCallback(function () use (&$calls): void {
+                $calls[] = 'fichiers';
+            });
+        $this->entityManager->expects($this->once())
+            ->method('flush')
+            ->willReturnCallback(function () use (&$calls): void {
+                $calls[] = 'enregistrement';
+            });
 
-        $this->service->anonymizeUser($user);
+        $this->serviceAvec($erasure)->anonymizeUser($user);
 
+        $this->assertSame(['effacement', 'enregistrement', 'fichiers'], $calls);
         $this->assertTrue($user->isAnonymized());
         $this->assertFalse($profile->isPubliclyVisible(), 'Après la suppression, le profil ne doit plus être montré.');
+    }
 
-        // Données conservées telles quelles (masquage seulement).
-        $this->assertSame('Kemi Adéola', $profile->getDisplayName());
-        $this->assertSame('Peintre, entre Pointe-à-Pitre et Lagos.', $profile->getBio());
-        $this->assertSame('Guadeloupe', $profile->getLocation());
-        $this->assertSame('https://kemi.exemple.test', $profile->getWebsiteUrl());
-        $this->assertSame(['instagram' => 'https://instagram.com/kemi'], $profile->getSocialLinks());
-        $this->assertSame('uploads/avatars/avatar_kemi.jpg', $profile->getAvatarPath());
+    /**
+     * Cas 5 bis : la transaction échoue → l'erreur remonte et aucun fichier
+     * n'est supprimé (la photo reste, comme le profil qui la référence).
+     */
+    public function testAnonymizeUser_TransactionEchouee_AucunFichierSupprime(): void
+    {
+        $entityManager = $this->createMock(EntityManagerInterface::class);
+        $entityManager->method('wrapInTransaction')
+            ->willThrowException(new \RuntimeException('Base indisponible'));
+
+        $erasure = $this->createMock(AccountErasureService::class);
+        $erasure->expects($this->never())->method('deleteFiles');
+
+        $this->expectException(\RuntimeException::class);
+        $this->serviceAvec($erasure, $entityManager)->anonymizeUser($this->makeRealUser(42));
     }
 
     // ═══════════════════════════════════════════════════════════════════════════
@@ -540,6 +574,41 @@ class RgpdServiceTest extends TestCase
     // ═══════════════════════════════════════════════════════════════════════════
     // HELPERS
     // ═══════════════════════════════════════════════════════════════════════════
+
+    /**
+     * Même service que dans setUp(), avec un autre service d'effacement et,
+     * au besoin, un autre EntityManager.
+     */
+    private function serviceAvec(
+        AccountErasureService $erasure,
+        ?EntityManagerInterface $entityManager = null,
+    ): RgpdService {
+        return new RgpdService(
+            $entityManager ?? $this->entityManager,
+            $this->passwordHasher,
+            $this->resourceRepository,
+            $this->postRepository,
+            $this->messageRepository,
+            $this->forumThreadRepository,
+            $this->forumReplyRepository,
+            $this->notificationRepository,
+            $this->liveAttendeeRepository,
+            $this->courseEnrollmentRepository,
+            $this->lessonProgressRepository,
+            $this->creatorPayoutProfileRepository,
+            $this->creatorDocumentStorage,
+            $this->commentRepository,
+            $this->postLikeRepository,
+            $this->forumReactionRepository,
+            $this->resourceFavoriteRepository,
+            $this->resourceAlertRepository,
+            $this->matchConsultationRepository,
+            $this->subscriptionRepository,
+            $this->coursePaymentRepository,
+            $this->courseProposalRepository,
+            $erasure,
+        );
+    }
 
     /**
      * Crée un VRAI User (pas un mock) avec un id, comme s'il sortait de la base.

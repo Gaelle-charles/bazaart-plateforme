@@ -111,6 +111,8 @@ class RgpdService
         private readonly SubscriptionRepository $subscriptionRepository,
         private readonly CoursePaymentRepository $coursePaymentRepository,
         private readonly CourseProposalRepository $courseProposalRepository,
+        // Suppression de compte : effacement des données personnelles (ADR-0041).
+        private readonly AccountErasureService $accountErasureService,
     ) {}
 
     /**
@@ -522,14 +524,17 @@ class RgpdService
      *   4. Réinitialise les rôles à ROLE_USER (retire les privilèges éventuels)
      *   5. Marque le compte comme non vérifié
      *   6. Enregistre la date d'anonymisation (traçabilité RGPD)
-     *   7. Persiste les changements en base de données
+     *   7. Efface les données personnelles : prénom, nom, profils artiste et
+     *      structure, photos, notifications, favoris… (AccountErasureService,
+     *      décision de Gaëlle du 21/12/2026, ADR-0041)
+     *   8. Persiste le tout en une seule transaction, puis supprime les fichiers
+     *      (photo, logo) une fois la transaction validée
      *
      * Ce que cette méthode NE fait PAS :
-     *   - Ne supprime pas les posts, ressources, messages (intégrité référentielle)
-     *   - Ne supprime pas les notifications (elles se nettoieront naturellement)
-     *   - N'efface pas le profil artiste : il n'est plus affiché nulle part
-     *     (ArtistProfile::isPubliclyVisible()). Effacer son contenu (nom de scène,
-     *     bio, photo, liens) est une décision en attente : voir ADR-0041.
+     *   - Ne supprime pas les posts, ressources, messages (intégrité référentielle) :
+     *     ils restent affichés sous « Compte supprimé » (User::getPublicName())
+     *   - Ne supprime pas l'historique des paiements et abonnements (obligation
+     *     comptable)
      *
      * Sécurité du hash de remplacement :
      *   bin2hex(random_bytes(32)) génère 64 caractères hexadécimaux aléatoires
@@ -615,12 +620,20 @@ class RgpdService
         // C'est la seule donnée "personnelle" restante — mais une date n'identifie pas.
         $user->setAnonymizedAt(new \DateTime());
 
-        // ── Persistance en base de données ─────────────────────────────────────
-        // flush() envoie toutes les opérations en attente en une seule transaction :
-        //   - DELETE sur creator_payout_profiles (si profil présent, see remove() ci-dessus)
-        //   - UPDATE sur users (email, password, rôles, isVerified, anonymizedAt)
+        // ── Effacement des données personnelles et persistance ─────────────────
+        // Tout part dans une seule transaction :
+        //   - DELETE sur creator_payout_profiles (si profil présent, voir remove() ci-dessus)
+        //   - DELETE des notifications, favoris, alerte… (AccountErasureService)
+        //   - UPDATE sur users, artist_profiles, organization_profiles
         // L'atomicité garantit qu'on n'a pas de compte "à moitié anonymisé" si une
         // erreur survient en cours de traitement.
-        $this->entityManager->flush();
+        $filesToDelete = [];
+        $this->entityManager->wrapInTransaction(function () use ($user, &$filesToDelete): void {
+            $filesToDelete = $this->accountErasureService->erasePersonalData($user);
+            $this->entityManager->flush();
+        });
+
+        // Photo et logo : supprimés seulement une fois la transaction validée.
+        $this->accountErasureService->deleteFiles($filesToDelete);
     }
 }
