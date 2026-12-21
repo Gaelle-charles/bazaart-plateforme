@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="fr">
+{#
+    E-mail « compte inactif depuis 3 ans » (ADR-0042).
+
+    Envoyé par InactiveAccountService, chaque nuit, aux comptes sans connexion
+    depuis 3 ans. Sans connexion avant erasure_date, le compte est supprimé comme
+    une suppression demandée par la personne (RgpdService::anonymizeUser()).
+
+    Variables :
+      - greeting_name : ?string — prénom, sinon nom d'affichage ou de structure ;
+                                  jamais l'e-mail. Null : « Bonjour, » seul.
+      - erasure_date  : string  — jour de la suppression, en toutes lettres
+                                  (« lundi 20 janvier 2030 »).
+
+    Ce que l'e-mail dit de l'effacement doit rester d'accord avec la page
+    « Mes données » (templates/rgpd/index.html.twig) et la politique de
+    confidentialité, section 4.
+
+    Compatibilité des messageries : tableaux pour la mise en page, CSS en ligne,
+    URL absolues via url().
+#}
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Votre compte Bazaart</title>
+</head>
+<body style="margin: 0; padding: 0; background-color: #F5F1E6; font-family: 'Bricolage Grotesque', Arial, sans-serif; font-size: 16px; color: #2D1D20;">
+
+<table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="background-color: #F5F1E6; padding: 24px 0;">
+    <tr>
+        <td align="center">
+            <table role="presentation" cellpadding="0" cellspacing="0" width="600" style="max-width: 600px; width: 100%; background-color: #F5F1E6; border: 1px solid #2D1D20;">
+
+                {# En-tête : fond Café, logo BAZAART en Moutarde, comme les autres e-mails #}
+                <tr>
+                    <td style="background-color: #2D1D20; padding: 24px 32px;">
+                        <table role="presentation" cellpadding="0" cellspacing="0" width="100%">
+                            <tr>
+                                <td>
+                                    <span style="font-family: 'Bricolage Grotesque', Arial, sans-serif; font-size: 26px; font-weight: 800; color: #F5C545; letter-spacing: 2px;">
+                                        BAZAART
+                                    </span>
+                                </td>
+                                <td align="right">
+                                    <span style="font-family: 'Space Mono', 'Courier New', monospace; font-size: 10px; font-weight: bold; letter-spacing: 0.1em; text-transform: uppercase; color: #F5C545; padding: 3px 10px; border: 1px solid #F5C545;">
+                                        VOTRE COMPTE
+                                    </span>
+                                </td>
+                            </tr>
+                        </table>
+                    </td>
+                </tr>
+
+                {# Message #}
+                <tr>
+                    <td style="padding: 32px 32px 8px 32px;">
+                        <p style="margin: 0 0 16px 0; font-size: 18px; font-weight: bold; color: #2D1D20;">
+                            Bonjour{% if greeting_name %} {{ greeting_name }}{% endif %},
+                        </p>
+                        <p style="margin: 0 0 16px 0; color: #5A3A22; line-height: 1.6;">
+                            Vous ne vous êtes pas connecté(e) à votre compte Bazaart depuis 3 ans.
+                            Comme l'annonce notre politique de confidentialité, nous ne gardons pas
+                            les comptes inactifs, pour ne pas conserver vos données plus longtemps
+                            que nécessaire.
+                        </p>
+                        <p style="margin: 0; color: #2D1D20; line-height: 1.6;">
+                            <strong>Pour garder votre compte, il suffit de vous connecter avant le {{ erasure_date }}.</strong>
+                        </p>
+                    </td>
+                </tr>
+
+                {# Bouton de connexion #}
+                <tr>
+                    <td style="padding: 24px 32px; text-align: center;">
+                        <a href="{{ url('app_login') }}"
+                           style="display: inline-block; background-color: #2D1D20; color: #F5F1E6; text-decoration: none; padding: 16px 32px; border-radius: 999px; font-size: 16px; font-weight: bold; letter-spacing: 0.5px; font-family: 'Space Mono', 'Courier New', monospace; text-transform: uppercase;">
+                            Me connecter →
+                        </a>
+                        <p style="margin: 16px 0 0 0; color: #5A3A22; font-size: 12px; line-height: 1.5;">
+                            Si le bouton ne fonctionne pas, copiez ce lien dans votre navigateur&nbsp;:<br>
+                            <span style="color: #E8401F; word-break: break-all; font-size: 11px;">{{ url('app_login') }}</span>
+                        </p>
+                    </td>
+                </tr>
+
+                {# Ce qui se passe sans connexion #}
+                <tr>
+                    <td style="padding: 0 32px 32px 32px;">
+                        <table role="presentation" cellpadding="0" cellspacing="0" width="100%"
+                               style="background-color: #F5F1E6; border: 1px solid #2D1D20;">
+                            <tr>
+                                <td style="padding: 16px 20px;">
+                                    <p style="margin: 0 0 12px 0; color: #5A3A22; font-size: 14px; line-height: 1.6;">
+                                        <strong style="color: #2D1D20;">Sans connexion de votre part avant cette date</strong>,
+                                        votre compte sera supprimé, comme si vous en aviez fait la demande.
+                                        Votre e-mail, vos nom et prénom, votre profil, vos coordonnées bancaires
+                                        si vous en aviez déposé, vos notifications et vos favoris seront effacés.
+                                        Vos publications resteront en ligne sous le nom « Compte supprimé ».
+                                        L'historique de vos paiements est gardé 10 ans, comme la loi l'impose
+                                        pour la comptabilité, puis effacé.
+                                    </p>
+                                    <p style="margin: 0; color: #5A3A22; font-size: 14px; line-height: 1.6;">
+                                        Vous pouvez aussi récupérer une copie de vos données : une fois
+                                        connecté(e), rendez-vous sur la page
+                                        <a href="{{ url('app_rgpd_index') }}" style="color: #E8401F;">Mes données</a>.
+                                    </p>
+                                </td>
+                            </tr>
+                        </table>
+                    </td>
+                </tr>
+
+                <tr>
+                    <td style="padding: 0 32px 32px 32px;">
+                        <p style="margin: 0 0 16px 0; color: #5A3A22; line-height: 1.6;">
+                            Une question ? Écrivez-nous à
+                            <a href="mailto:bonjourbazaart@gmail.com" style="color: #E8401F;">bonjourbazaart@gmail.com</a>.
+                        </p>
+                        <p style="margin: 0; color: #2D1D20; line-height: 1.6;">
+                            L'équipe Bazaart
+                        </p>
+                    </td>
+                </tr>
+
+                {# Pied de page #}
+                <tr>
+                    <td style="background-color: #2D1D20; padding: 20px 32px;">
+                        <p style="margin: 0 0 8px 0; color: #F5F1E6; font-size: 12px; text-align: center; line-height: 1.6;">
+                            Vous recevez cet e-mail car vous avez un compte sur
+                            <a href="{{ url('app_home') }}" style="color: #F5C545; text-decoration: none;">bazaart.fr</a>.
+                        </p>
+                        <p style="margin: 0; color: #F5F1E6; font-size: 12px; text-align: center;">
+                            <a href="{{ url('app_legal_privacy') }}" style="color: #F5F1E6; text-decoration: underline;">
+                                Politique de confidentialité
+                            </a>
+                        </p>
+                        <p style="margin: 12px 0 0 0; color: #F5F1E6; font-size: 11px; text-align: center;">
+                            Bazaart — Pôle Lab — Plateforme dédiée aux artistes de la diaspora afro-atlantique
+                        </p>
+                    </td>
+                </tr>
+
+            </table>
+        </td>
+    </tr>
+</table>
+
+</body>
+</html>

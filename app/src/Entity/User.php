@@ -75,6 +75,31 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
     private ?\DateTimeInterface $anonymizedAt = null;
 
     /**
+     * Date de la dernière connexion : formulaire, Google ou « se souvenir de moi ».
+     *
+     * Mise à jour par RecordLastLoginListener. Sert à repérer les comptes
+     * inactifs depuis 3 ans (InactiveAccountService, ADR-0042).
+     *
+     * Null → la personne ne s'est pas connectée depuis l'ajout de ce champ : on
+     * compte alors depuis l'inscription (UserRepository::findInactiveNotWarned()).
+     * Pour les comptes qui existaient avant, la migration a mis la date de mise
+     * en ligne.
+     */
+    #[ORM\Column(type: 'datetime', nullable: true)]
+    private ?\DateTimeInterface $lastLoginAt = null;
+
+    /**
+     * Date de l'e-mail qui prévient que le compte, inactif depuis 3 ans, va être
+     * supprimé (InactiveAccountService, ADR-0042).
+     *
+     * Null → pas d'effacement prévu. Se reconnecter remet ce champ à null
+     * (RecordLastLoginListener) ; sans reconnexion, le compte est supprimé
+     * 30 jours après cette date.
+     */
+    #[ORM\Column(type: 'datetime', nullable: true)]
+    private ?\DateTimeInterface $inactivityWarningSentAt = null;
+
+    /**
      * Date de fin de l'essai gratuit d'un mois (ADR-0028).
      *
      * Initialisée à createdAt + 1 mois dans le cycle de vie PrePersist.
@@ -323,6 +348,30 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
     public function isAnonymized(): bool
     {
         return $this->anonymizedAt !== null;
+    }
+
+    public function getLastLoginAt(): ?\DateTimeInterface
+    {
+        return $this->lastLoginAt;
+    }
+
+    public function setLastLoginAt(?\DateTimeInterface $lastLoginAt): static
+    {
+        $this->lastLoginAt = $lastLoginAt;
+
+        return $this;
+    }
+
+    public function getInactivityWarningSentAt(): ?\DateTimeInterface
+    {
+        return $this->inactivityWarningSentAt;
+    }
+
+    public function setInactivityWarningSentAt(?\DateTimeInterface $inactivityWarningSentAt): static
+    {
+        $this->inactivityWarningSentAt = $inactivityWarningSentAt;
+
+        return $this;
     }
 
     public function getArtistProfile(): ?ArtistProfile

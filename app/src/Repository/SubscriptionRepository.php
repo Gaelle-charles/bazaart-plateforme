@@ -72,4 +72,34 @@ class SubscriptionRepository extends ServiceEntityRepository
     {
         return $this->findOneBy(['stripeSubscriptionId' => $stripeSubscriptionId]);
     }
+
+    /**
+     * Abonnements terminés de comptes supprimés dont la dernière opération
+     * (création, mise à jour, fin de période, résiliation) date d'avant $limit :
+     * leur durée de conservation comptable est passée
+     * (PaymentHistoryRetentionService, ADR-0042).
+     *
+     * @param list<string> $endedStatuses statuts Stripe d'un abonnement terminé
+     *
+     * @return list<Subscription>
+     */
+    public function findEndedOfDeletedAccountsBefore(\DateTimeInterface $limit, array $endedStatuses): array
+    {
+        /** @var list<Subscription> $subscriptions */
+        $subscriptions = $this->createQueryBuilder('s')
+            ->join('s.user', 'u')
+            ->where('u.anonymizedAt IS NOT NULL')
+            ->andWhere('s.status IN (:endedStatuses)')
+            ->andWhere('s.createdAt < :limit')
+            ->andWhere('s.updatedAt < :limit')
+            ->andWhere('s.currentPeriodEnd < :limit')
+            ->andWhere('(s.canceledAt IS NULL OR s.canceledAt < :limit)')
+            ->setParameter('endedStatuses', $endedStatuses)
+            ->setParameter('limit', $limit)
+            ->orderBy('s.id', 'ASC')
+            ->getQuery()
+            ->getResult();
+
+        return $subscriptions;
+    }
 }

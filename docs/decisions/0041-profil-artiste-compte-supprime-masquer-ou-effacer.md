@@ -114,8 +114,8 @@ rôles retirés, coordonnées bancaires et pièce d'identité de versement suppr
   l'essayant d'abord sur une copie. Pas de migration Doctrine pour cela : une
   migration part automatiquement au déploiement, un effacement ne doit pas pouvoir
   partir sans décision.
-- Rien ne purge encore l'historique des paiements au bout de 10 ans : à prévoir avant
-  que les premiers paiements atteignent cet âge.
+- L'historique des paiements des comptes supprimés est effacé au bout de 10 ans, et
+  les comptes inactifs depuis 3 ans sont supprimés après un e-mail : ADR-0042.
 
 ## Points relevés en chemin (hors de cette décision)
 
