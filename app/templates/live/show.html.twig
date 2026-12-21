@@ -149,7 +149,7 @@ button.lv-btn--unregister:hover { background: var(--piment); border-color: var(-
                 </svg>
                 <span>
                     <span class="lv-meta__label">Animé par :</span>
-                    {{ live.hostedBy.email|split('@')|first|e }}
+                    {{ live.hostedBy.publicName|e }}
                 </span>
             </div>
 

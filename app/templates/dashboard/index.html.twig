@@ -286,13 +286,10 @@
 {# Nombre de notifications non lues (via l'extension Twig NotificationExtension) #}
 {% set notifCount = unread_notifications_count() %}
 
-{# Nom d'affichage :
-   priorité 1 — displayName du profil artiste
-   priorité 2 — partie avant @ de l'email, en majuscules
-#}
-{% set displayName = (user.artistProfile is not null and user.artistProfile.displayName is not empty)
-    ? user.artistProfile.displayName
-    : (user.email|split('@')|first|upper) %}
+{# Nom d'affichage : nom public du membre (User::getPublicName()) — nom
+   d'affichage de l'artiste, sinon nom de la structure, sinon prénom.
+   Jamais l'e-mail, même en partie. #}
+{% set displayName = user.publicName %}
 
 {# Initiales pour l'avatar (2 premiers caractères du displayName) #}
 {% set initials = displayName|slice(0, 2)|upper %}
@@ -962,17 +959,17 @@
             {% for post in recent_posts %}
                 <div class="db-post-row">
 
-                    {# Avatar rond avec initiales (2 premiers caractères de l'email de l'auteur) #}
+                    {# Avatar rond avec initiales (2 premiers caractères du nom public de l'auteur) #}
                     <div class="db-avatar db-avatar{{ avatarStyles[loop.index0] }}"
                          aria-hidden="true">
-                        {{ post.author.email|slice(0, 2)|upper }}
+                        {{ post.author.publicName|slice(0, 2)|upper }}
                     </div>
 
                     <div class="db-post-row__content">
                         <div>
-                            {# Pseudo (partie avant @ de l'email) #}
+                            {# Nom public de l'auteur (jamais son e-mail) #}
                             <span class="db-post-row__name">
-                                {{ post.author.email|split('@')|first|e }}
+                                {{ post.author.publicName|e }}
                             </span>
                             {# Date en format court #}
                             <span class="db-post-row__date">

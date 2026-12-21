@@ -315,8 +315,10 @@
         <aside class="art-side" aria-label="À propos de cet article">
             {# Fiche de l'artiste présenté·e (annexe C du média) : infos lisibles
                d'un coup d'œil + lien vers son profil sur la plateforme.
-               Affichée seulement si l'article est rattaché à un profil artiste. #}
-            {% if article.featuredArtist %}
+               Affichée seulement si l'article est rattaché à un profil artiste
+               encore visible : si le compte a été anonymisé (RGPD), la fiche
+               disparaît (le lien mènerait à une page 404) et l'article reste. #}
+            {% if article.featuredArtist and article.featuredArtist.publiclyVisible %}
                 {% set fa = article.featuredArtist %}
                 <ul class="kit-sheet art-artist-sheet">
                     <li><span class="art-sheet__key">Fiche artiste :</span> {{ fa.displayName }}</li>

@@ -21,7 +21,7 @@
 {% endblock %}
 
 {% block title %}
-    Conversation avec {{ otherUser ? otherUser.email|split('@')|first : 'quelqu\'un' }} — BazaArt
+    Conversation avec {{ otherUser ? otherUser.publicName : 'quelqu\'un' }} — BazaArt
 {% endblock %}
 {% block page_title %}Messages{% endblock %}
 
@@ -110,13 +110,13 @@
 
         {# Avatar rond de l'interlocuteur #}
         <div class="msg-conv-avatar" aria-hidden="true">
-            {{ otherUser ? (otherUser.email|split('@')|first|slice(0, 2)|upper) : '??' }}
+            {{ otherUser ? (otherUser.publicName|slice(0, 2)|upper) : '??' }}
         </div>
 
-        {# Nom affiché (partie avant l'@ de l'email) #}
+        {# Nom affiché : nom public de l'interlocuteur (jamais son e-mail) #}
         <div class="msg-conv-name">
             {% if otherUser %}
-                {{ otherUser.email|split('@')|first }}
+                {{ otherUser.publicName }}
             {% else %}
                 Utilisateur inconnu
             {% endif %}
@@ -162,7 +162,7 @@
                     {# Étiquette auteur — visible uniquement pour les messages reçus #}
                     {% if not isMine %}
                         <div class="msg-bubble__author">
-                            {{ message.author.email|split('@')|first }}
+                            {{ message.author.publicName }}
                         </div>
                     {% endif %}
 

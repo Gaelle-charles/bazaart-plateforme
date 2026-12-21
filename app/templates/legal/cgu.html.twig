@@ -175,9 +175,18 @@
     <section class="legal-section" aria-labelledby="cgu-8">
         <h2 id="cgu-8" class="legal-h2">Article 8 : Résiliation et suppression de compte</h2>
 
+        {# Décrit RgpdService::anonymizeUser() (ADR-0041, décision du 21/12/2026). #}
         <p>
-            Vous pouvez demander la suppression (anonymisation) de votre compte à tout
-            moment depuis votre <a href="{{ path('app_rgpd_index') }}">espace RGPD</a>.
+            Vous pouvez supprimer votre compte à tout moment depuis votre
+            <a href="{{ path('app_rgpd_index') }}">espace RGPD</a>. Vos données personnelles
+            sont alors effacées ; vos contenus publiés restent en ligne sous le nom
+            « Compte supprimé » (voir la <a href="{{ path('app_legal_privacy') }}">politique de
+            confidentialité</a>).
+        </p>
+
+        <p>
+            Si vous avez un abonnement, la suppression du compte l'arrête immédiatement :
+            vous n'êtes plus prélevé, et la période en cours n'est pas remboursée.
         </p>
 
         <p>

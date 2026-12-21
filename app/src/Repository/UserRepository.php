@@ -86,4 +86,24 @@ class UserRepository extends ServiceEntityRepository implements PasswordUpgrader
 
         return $users;
     }
+
+    /**
+     * Comptes supprimés (anonymisés), du plus ancien au plus récent.
+     *
+     * Utilisé par la commande app:rgpd:effacer-comptes-supprimes.
+     *
+     * @return list<User>
+     */
+    public function findAnonymized(): array
+    {
+        /** @var list<User> $users */
+        $users = $this->createQueryBuilder('u')
+            ->where('u.anonymizedAt IS NOT NULL')
+            ->orderBy('u.anonymizedAt', 'ASC')
+            ->addOrderBy('u.id', 'ASC')
+            ->getQuery()
+            ->getResult();
+
+        return $users;
+    }
 }

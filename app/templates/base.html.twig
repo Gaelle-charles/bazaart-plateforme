@@ -234,7 +234,7 @@
 
             {% if app.user %}
                 {# Initiales, par ordre de priorité : Prénom + Nom, sinon nom d'artiste,
-                   sinon début de l'adresse e-mail. #}
+                   sinon nom public (structure, prénom… jamais l'e-mail). #}
                 {% if app.user.firstName is not empty and app.user.lastName is not empty %}
                     {% set initials = (app.user.firstName|first ~ app.user.lastName|first)|upper %}
                     {% set displayLabel = app.user.firstName ~ ' ' ~ app.user.lastName %}
@@ -242,8 +242,8 @@
                     {% set initials = app.user.artistProfile.displayName|slice(0, 2)|upper %}
                     {% set displayLabel = app.user.artistProfile.displayName %}
                 {% else %}
-                    {% set initials = app.user.email|split('@')|first|slice(0, 2)|upper %}
-                    {% set displayLabel = app.user.email|split('@')|first %}
+                    {% set initials = app.user.publicName|slice(0, 2)|upper %}
+                    {% set displayLabel = app.user.publicName %}
                 {% endif %}
                 <a href="{{ path('app_dashboard') }}" class="nav-btn nav-btn--solid">Mon espace</a>
                 <div class="nav-user">

@@ -1163,19 +1163,19 @@ a.ak-btn-reject:hover, button.ak-btn-reject:hover { background: var(--piment); b
         <div class="sd-user">
             {% if app.user %}
                 {#
-                    Initiales : 2 premiers caractères de la partie locale de l'email.
+                    Initiales : 2 premiers caractères du nom public (jamais l'e-mail).
                     |e pour protection XSS.
                     Avatar Piment, texte Papier, pour distinguer l'admin des membres
                     (avatar Moutarde). Style en ligne conservé : il surcharge .sd-avatar.
                 #}
-                {% set adminInitials = app.user.email|split('@')|first|slice(0,2)|upper %}
+                {% set adminInitials = app.user.publicName|slice(0,2)|upper %}
                 <div class="sd-avatar"
                      style="background: var(--piment); color: var(--papier);"
                      aria-hidden="true">
                     {{ adminInitials|e }}
                 </div>
                 <div style="min-width: 0; flex: 1; overflow: hidden;">
-                    <span class="sd-user__name">{{ app.user.email|split('@')|first|e }}</span>
+                    <span class="sd-user__name">{{ app.user.publicName|e }}</span>
                     <span class="sd-user__role">{{ is_granted('ROLE_ADMIN') ? 'Administrateur' : 'Équipe projets' }}</span>
                 </div>
                 {# Icône porte de sortie — déconnexion #}

@@ -19,7 +19,7 @@
  # Sections marquées [À COMPLÉTER — ...] = placeholders à remplir par Gaëlle
  # avec les informations légales définitives de l'association Bazaart.
  #
- # Dernière mise à jour : mai 2026
+ # Dernière mise à jour : décembre 2026
 #}
 
 {% block page_title %}Politique de confidentialité{% endblock %}
@@ -30,7 +30,7 @@
     {# ── En-tête de la page ─────────────────────────────────────────────── #}
     <div class="legal-header">
         <h1 class="legal-title">Politique de <em>confidentialité</em></h1>
-        <p class="legal-meta">Dernière mise à jour : juin 2026</p>
+        <p class="legal-meta">Dernière mise à jour : décembre 2026</p>
         <p class="legal-intro">
             Bazaart s'engage à protéger la vie privée de ses utilisateurs.
             Cette politique explique quelles données nous collectons, pourquoi,
@@ -163,10 +163,20 @@
             <li>
                 <strong>Logs serveur (IP) :</strong> 30 jours maximum.
             </li>
+            {# Décrit ce que fait RgpdService::anonymizeUser() avec
+               AccountErasureService (ADR-0041, décision du 21/12/2026). #}
             <li>
-                <strong>Données après anonymisation :</strong> durée indéterminée (les données
-                anonymisées ne permettent plus d'identifier une personne et ne relèvent
-                plus du champ d'application du RGPD).
+                <strong>Après une demande de suppression :</strong> vos données personnelles
+                sont effacées immédiatement : nom, prénom, e-mail, photo, bio, ville, liens,
+                coordonnées de votre structure, notifications, favoris, alertes et
+                propositions de formation. Vos
+                contenus publiés (posts, commentaires, sujets et réponses du forum, messages
+                envoyés, ressources) restent en ligne sous le nom « Compte supprimé ».
+            </li>
+            <li>
+                <strong>Historique des paiements :</strong> conservé même après la suppression
+                du compte, pendant les 10 ans que le Code de commerce impose pour les pièces
+                comptables.
             </li>
         </ul>
     </section>
@@ -246,8 +256,8 @@
                 <strong>Droit à l'effacement (art. 17) :</strong> vous pouvez demander
                 la suppression de votre compte depuis votre
                 <a href="{{ path('app_rgpd_index') }}">espace RGPD</a>.
-                En V1, votre compte sera anonymisé (vos contenus publiés restent en base
-                mais ne sont plus rattachés à votre identité).
+                Vos données personnelles sont alors effacées ; vos contenus publiés restent
+                en ligne sous le nom « Compte supprimé » (voir la section 4).
             </li>
             <li>
                 <strong>Droit d'opposition (art. 21) :</strong> vous pouvez vous opposer

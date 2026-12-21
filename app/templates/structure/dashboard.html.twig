@@ -177,20 +177,20 @@
         Pour la structure, on affiche le nom de l'organisation (orgProfile.name)
         plutôt que l'email. orgProfile est la variable transmise par StructureController.
         Si la variable orgProfile n'est pas disponible depuis le layout (ce layout peut
-        être rendu sans elle), on tombe en fallback sur l'email de l'utilisateur.
+        être rendu sans elle), on se replie sur le nom public du compte (jamais l'e-mail).
     #}
     <div class="sd-user">
         {% if app.user %}
             {#
                 Détermine le nom à afficher :
                 - Si orgProfile est définie et non null → nom de la structure
-                - Sinon → partie locale de l'email
+                - Sinon → nom public du compte (User::getPublicName())
                 Le layout base_dashboard est générique : orgProfile peut ne pas
                 être passée si ce bloc sidebar est rendu hors contexte structure.
             #}
             {% set orgName = (orgProfile is defined and orgProfile is not null)
                 ? orgProfile.name
-                : app.user.email|split('@')|first %}
+                : app.user.publicName %}
             {% set initials = orgName|slice(0,2)|upper %}
 
 {# L'avatar garde la couleur par défaut de la sidebar (.sd-avatar, Moutarde). #}

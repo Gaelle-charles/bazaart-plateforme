@@ -287,15 +287,16 @@ final class OnboardingService
     /**
      * Envoie l'email de bienvenue nominatif à l'issue de l'onboarding.
      *
-     * L'email est brandé Bazaart et utilise le displayName de l'artiste.
+     * L'email est brandé Bazaart et utilise le nom public du membre
+     * (User::getPublicName() : nom d'affichage de l'artiste en priorité).
      * En cas d'erreur SMTP, on logge sans propager l'exception
      * (l'onboarding est déjà marqué comme complété — pas de rollback pour un email).
      */
     private function sendWelcomeEmail(User $user): void
     {
-        // Récupère le nom d'affichage — fallback sur la partie locale de l'email si pas de profil
-        $displayName = $user->getArtistProfile()?->getDisplayName()
-            ?? explode('@', $user->getEmail())[0];
+        // Nom d'affichage de l'artiste, sinon nom de la structure, sinon prénom :
+        // jamais l'e-mail, même en partie (règle de User::getPublicName()).
+        $displayName = $user->getPublicName();
 
         try {
             // Génération de l'URL absolue du dashboard.

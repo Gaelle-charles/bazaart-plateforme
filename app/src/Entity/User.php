@@ -18,6 +18,20 @@ use Symfony\Component\Security\Core\User\UserInterface;
 #[ORM\HasLifecycleCallbacks]
 class User implements UserInterface, PasswordAuthenticatedUserInterface
 {
+    /**
+     * Nom qui remplace celui d'un compte supprimé, partout où il apparaissait :
+     * nom public (getPublicName()), nom d'affichage du profil artiste et nom du
+     * profil de structure (AccountErasureService).
+     */
+    public const DELETED_ACCOUNT_NAME = 'Compte supprimé';
+
+    /**
+     * Domaine des adresses qui remplacent l'e-mail d'un compte supprimé
+     * (« anonymise_{id}@bazaart-deleted.fr », RgpdService::anonymizeUser()).
+     * Aucun e-mail n'est envoyé vers ce domaine (DeletedAccountMailGuard).
+     */
+    public const DELETED_ACCOUNT_EMAIL_DOMAIN = 'bazaart-deleted.fr';
+
     #[ORM\Id]
     #[ORM\GeneratedValue]
     #[ORM\Column(type: 'integer')]
@@ -570,5 +584,41 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
     {
         // On coalesce null → '' pour éviter les warnings de concaténation
         return trim(($this->firstName ?? '') . ' ' . ($this->lastName ?? ''));
+    }
+
+    /**
+     * Nom sous lequel le membre apparaît aux autres membres.
+     *
+     * Règle décidée par Gaëlle : on n'affiche jamais l'e-mail, même en partie.
+     * On prend le premier qui existe :
+     *   1. compte supprimé (anonymisé, RGPD) → « Compte supprimé » ;
+     *   2. artiste → le nom d'affichage public de son profil ;
+     *   3. structure → le nom de l'organisation ;
+     *   4. sinon → le prénom donné à l'inscription ;
+     *   5. ancien compte sans prénom → « Membre ».
+     *
+     * En Twig : {{ user.publicName }}. Doctrine charge les profils artiste et
+     * organisation en même temps que le compte (côté inverse d'une relation
+     * un-à-un) : les lire ici ne coûte aucune requête de plus.
+     */
+    public function getPublicName(): string
+    {
+        if ($this->isAnonymized()) {
+            return self::DELETED_ACCOUNT_NAME;
+        }
+
+        $candidates = [
+            $this->artistProfile?->getDisplayName(),
+            $this->organizationProfile?->getName(),
+            $this->firstName,
+        ];
+
+        foreach ($candidates as $name) {
+            if ($name !== null && trim($name) !== '') {
+                return trim($name);
+            }
+        }
+
+        return 'Membre';
     }
 }

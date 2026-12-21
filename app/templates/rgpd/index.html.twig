@@ -84,9 +84,11 @@
         </p>
 
         <p class="rgpd-card__desc">
-            Ce fichier contient : votre profil, vos ressources soumises,
-            vos posts, messages envoyés, fils de discussion forum,
-            notifications et inscriptions aux lives.
+            Ce fichier contient : votre compte, vos profils artiste et organisation,
+            vos ressources soumises, favoris et alertes, vos posts, commentaires
+            et « j'aime », vos messages envoyés, votre activité sur le forum,
+            vos notifications, vos inscriptions aux lives et aux formations,
+            votre abonnement et vos paiements.
         </p>
 
         <div class="rgpd-card__rights">
@@ -140,16 +142,24 @@
         </p>
 
         <p class="rgpd-card__desc">
-            Votre compte sera <strong>anonymisé</strong> (et non supprimé) pour
-            préserver l'intégrité des données communautaires. Concrètement :
+            Vos <strong>données personnelles sont effacées</strong>. Vos publications
+            restent en ligne sous le nom « Compte supprimé », pour ne pas couper les
+            échanges auxquels vous avez participé. Concrètement :
         </p>
 
+        {# Chaque ligne correspond à ce que fait RgpdService::anonymizeUser(),
+           avec AccountErasureService pour l'effacement (ADR-0041). À tenir à jour
+           si l'un des deux change. #}
         <ul class="rgpd-list">
-            <li>Votre email sera remplacé par un pseudonyme non identifiant</li>
-            <li>Votre mot de passe sera invalidé (connexion impossible)</li>
-            <li>Vos profils artiste / organisation resteront mais sans lien vers votre identité</li>
-            <li>Vos posts et messages resteront en base mais détachés de votre identité réelle</li>
-            <li>Vous serez déconnecté immédiatement</li>
+            <li>Votre e-mail est remplacé par une adresse fictive et votre mot de passe invalidé : plus aucune connexion n'est possible</li>
+            <li>Vos nom et prénom, votre photo, votre bio, votre ville et vos liens sont effacés, et votre profil disparaît de l'annuaire</li>
+            <li>Pour une structure : son nom, son SIRET, sa description, son e-mail de contact et son logo sont effacés</li>
+            <li>Vos coordonnées bancaires et votre pièce d'identité, si vous les aviez déposées pour être payé(e), sont supprimées</li>
+            <li>Vos notifications, favoris, alertes, propositions de formation et inscriptions aux lives à venir sont supprimés</li>
+            <li>Vos posts, commentaires, sujets et réponses du forum, messages envoyés et ressources publiées restent, sous le nom « Compte supprimé »</li>
+            <li>Si vous avez un abonnement, il est arrêté immédiatement : plus aucun prélèvement, et la période en cours n'est pas remboursée</li>
+            <li>L'historique de vos paiements est conservé 10 ans, comme la loi l'impose pour la comptabilité</li>
+            <li>Vous êtes déconnecté(e) immédiatement</li>
         </ul>
 
         <div class="rgpd-card__rights">
@@ -372,8 +382,9 @@ function confirmDeletion(event) {
     var confirmed = window.confirm(
         'Êtes-vous certain(e) de vouloir supprimer votre compte ?\n\n' +
         'Cette action est IRRÉVERSIBLE.\n\n' +
-        'Votre compte sera anonymisé et vous serez déconnecté(e) immédiatement.\n' +
-        'Vos contenus publiés resteront visibles mais ne seront plus rattachés à votre identité.'
+        'Vos données personnelles seront effacées et vous serez déconnecté(e) immédiatement.\n' +
+        'Si vous avez un abonnement, il sera arrêté, sans remboursement de la période en cours.\n' +
+        'Vos contenus publiés resteront visibles sous le nom « Compte supprimé ».'
     );
 
     if (!confirmed) {
