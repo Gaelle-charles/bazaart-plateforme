@@ -184,14 +184,27 @@ class NotificationService
         // Notification ont changé en base. Si des instances de Notification sont déjà chargées
         // en mémoire (dans l'Identity Map de Doctrine), elles gardent leur ancien état :
         //   $notification->isRead() → false  (alors que la BDD dit true)
+        // Et une requête qui les relirait plus tard dans la même requête HTTP renverrait
+        // ces mêmes objets périmés : Doctrine ne réécrit pas une entité qu'il suit déjà.
         //
-        // em->clear(Notification::class) vide le cache de premier niveau pour cette entité.
-        // La prochaine fois qu'on charge une Notification, Doctrine la relit depuis la BDD.
+        // On détache donc du Unit of Work les notifications que l'UPDATE vient de modifier,
+        // et elles seules : celles de cet utilisateur encore non lues en mémoire (l'UPDATE
+        // ne touche que les non lues). La prochaine lecture d'une de ces notifications
+        // créera un nouvel objet, relu depuis la base.
         //
-        // Note : cela invalide TOUTES les instances Notification du Unit of Work courant.
-        // C'est acceptable ici car markAllAsRead() est appelé en fin de requête
-        // (page /notifications ou action "Tout marquer comme lu").
-        $this->em->clear(Notification::class);
+        // Pourquoi detach() et pas refresh() ?
+        //   NotificationController::index() charge la liste AVANT cet appel et le template
+        //   s'appuie sur l'état d'avant (isRead=false en mémoire) pour mettre en avant les
+        //   notifications « fraîchement non lues » de cette visite. refresh() relirait la
+        //   base (où elles sont déjà lues) et ferait disparaître ce repère. detach() laisse
+        //   aux objets de la liste leur état d'avant, sans aucune requête SQL en plus.
+        $this->detachLoadedNotifications(
+            // Fonction fléchée (fn, PHP 7.4+) : elle reçoit chaque notification chargée
+            // et répond true si l'UPDATE ci-dessus vient de la modifier en base.
+            // Comparaison par ID, comme dans create() et markAsRead().
+            fn (Notification $notification): bool => $notification->getRecipient()->getId() === $user->getId()
+                && !$notification->isRead(),
+        );
     }
 
     /**
@@ -206,12 +219,71 @@ class NotificationService
     {
         $count = $this->notificationRepository->markReadForRelatedEntity($user, $relatedEntityType, $relatedEntityId);
 
-        // Comme pour markAllAsRead : l'UPDATE DQL bypass le Unit of Work. On ne vide
-        // le cache QUE si des notifications ont été modifiées (évite un clear inutile).
+        // Comme pour markAllAsRead() : l'UPDATE DQL contourne le Unit of Work. Si des
+        // notifications ont été modifiées en base, on détache celles déjà chargées en
+        // mémoire qui correspondent à cet UPDATE (même destinataire, même entité liée,
+        // encore non lues), pour que la suite de la requête les relise en base.
+        // Si l'UPDATE n'a rien modifié, aucune notification chargée n'est périmée :
+        // on ne parcourt même pas l'identity map.
+        //
+        // Sur la page d'une conversation (MessagingService::markAsRead()), aucune
+        // notification n'est chargée avant cet appel : rien n'est détaché, et
+        // l'utilisateur connecté, la conversation et ses participants restent suivis
+        // par Doctrine pour la suite de la page.
         if ($count > 0) {
-            $this->em->clear(Notification::class);
+            $this->detachLoadedNotifications(
+                fn (Notification $notification): bool => $notification->getRecipient()->getId() === $user->getId()
+                    && $notification->getRelatedEntityType() === $relatedEntityType
+                    && $notification->getRelatedEntityId() === $relatedEntityId
+                    && !$notification->isRead(),
+            );
         }
 
         return $count;
+    }
+
+    // ─── Synchronisation avec le Unit of Work ────────────────────────────────
+
+    /**
+     * Détache du Unit of Work les notifications déjà chargées pour lesquelles
+     * $isConcerned répond true. Aucune autre entité n'est touchée.
+     *
+     * Pourquoi pas $this->em->clear(Notification::class), comme avant ?
+     *   Doctrine ORM 3 (le projet est en 3.6) a supprimé l'argument de clear() :
+     *   EntityManager::clear() n'en prend plus, et PHP ignore sans rien dire un
+     *   argument en trop. Cet appel vidait donc TOUT le Unit of Work, pas seulement
+     *   les notifications : l'utilisateur connecté, la conversation ouverte, ses
+     *   participants… étaient détachés. Une modification faite ensuite sur l'un
+     *   d'eux aurait été ignorée par flush(), et l'enregistrement d'une nouvelle
+     *   entité qui les référence aurait échoué (Doctrine les aurait pris pour de
+     *   nouvelles entités à insérer). PHPStan l'a repéré : « clear() invoked with
+     *   1 parameter, 0 required ».
+     *
+     * Comment ça marche ?
+     *   Doctrine tient un registre des entités qu'il suit, l'« identity map » :
+     *   un tableau rangé par classe, puis par identifiant. On y lit les seules
+     *   notifications, et on appelle detach() sur celles que le filtre désigne.
+     *
+     * @param callable(Notification): bool $isConcerned Filtre : true = notification à détacher
+     */
+    private function detachLoadedNotifications(callable $isConcerned): void
+    {
+        // L'identity map range les entités sous la classe racine de leur hiérarchie
+        // d'héritage (rootEntityName). Pour Notification, qui n'hérite de rien, c'est
+        // Notification elle-même ; lire la métadonnée évite de dépendre de ce détail.
+        $rootClass = $this->em->getClassMetadata(Notification::class)->rootEntityName;
+
+        // getIdentityMap() renvoie une copie du tableau : on peut détacher des entités
+        // pendant la boucle sans perturber le parcours.
+        $loadedNotifications = $this->em->getUnitOfWork()->getIdentityMap()[$rootClass] ?? [];
+
+        foreach ($loadedNotifications as $entity) {
+            if ($entity instanceof Notification && $isConcerned($entity)) {
+                // detach() retire la notification du suivi de Doctrine. Le destinataire
+                // (User) reste suivi : l'association Notification::$recipient n'a pas
+                // de cascade « detach », donc le détachement ne se propage pas.
+                $this->em->detach($entity);
+            }
+        }
     }
 }
