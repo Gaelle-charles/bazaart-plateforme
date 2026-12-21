@@ -527,12 +527,17 @@ class RgpdService
      *   3. Invalide le mot de passe (hash d'une chaîne aléatoire → compte inutilisable)
      *   4. Réinitialise les rôles à ROLE_USER (retire les privilèges éventuels)
      *   5. Marque le compte comme non vérifié
-     *   6. Enregistre la date d'anonymisation (traçabilité RGPD)
+     *   6. Enregistre la date d'anonymisation (traçabilité RGPD) ; un compte déjà
+     *      anonymisé garde sa date d'origine
      *   7. Efface les données personnelles : prénom, nom, profils artiste et
      *      structure, photos, notifications, favoris… (AccountErasureService,
      *      décision de Gaëlle du 21/12/2026, ADR-0041)
      *   8. Persiste le tout en une seule transaction, puis supprime les fichiers
      *      (photo, logo) une fois la transaction validée
+     *
+     * Peut être rappelée sur un compte déjà supprimé : c'est ce que fait la
+     * commande app:rgpd:effacer-comptes-supprimes pour les comptes supprimés
+     * avant l'effacement (ADR-0041).
      *
      * Ce que cette méthode NE fait PAS :
      *   - Ne supprime pas les posts, ressources, messages (intégrité référentielle) :
@@ -631,7 +636,11 @@ class RgpdService
         // ── Horodatage de l'anonymisation ──────────────────────────────────────
         // Conserve la date pour les audits RGPD (registre des traitements).
         // C'est la seule donnée "personnelle" restante — mais une date n'identifie pas.
-        $user->setAnonymizedAt(new \DateTime());
+        // Un compte déjà supprimé (commande app:rgpd:effacer-comptes-supprimes) garde
+        // la date de sa demande d'origine.
+        if ($user->getAnonymizedAt() === null) {
+            $user->setAnonymizedAt(new \DateTime());
+        }
 
         // ── Effacement des données personnelles et persistance ─────────────────
         // Tout part dans une seule transaction :

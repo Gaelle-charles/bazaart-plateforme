@@ -98,11 +98,16 @@ rôles retirés, coordonnées bancaires et pièce d'identité de versement suppr
 - Les notifications de réponse au forum ne gardent plus le nom de l'auteur de la
   réponse, qui n'était affiché nulle part : pour les nouvelles, il n'y a plus rien à
   effacer.
-- Les comptes supprimés avant la mise en ligne gardent leurs données. Le nettoyage se
-  fera par une commande dédiée, essayée d'abord sur une copie de la base, et lancée en
-  production seulement avec l'accord explicite de Gaëlle. Pas de migration Doctrine
-  pour cela : une migration part automatiquement au déploiement, un effacement ne doit
-  pas pouvoir partir sans décision.
+- Les comptes supprimés avant la mise en ligne gardent leurs données tant que la
+  commande `app:rgpd:effacer-comptes-supprimes` n'a pas été lancée. Sans option, elle
+  liste ce qui reste, compte par compte, sans rien modifier. Avec `--force`, elle
+  demande confirmation puis efface en rappelant `RgpdService::anonymizeUser()`, qui
+  garde la date de suppression d'origine ; un compte dont l'abonnement ne peut pas être
+  arrêté chez Stripe est laissé intact et signalé. À lancer en production seulement
+  avec l'accord explicite de Gaëlle, après une sauvegarde de la base, de préférence en
+  l'essayant d'abord sur une copie. Pas de migration Doctrine pour cela : une
+  migration part automatiquement au déploiement, un effacement ne doit pas pouvoir
+  partir sans décision.
 - Rien ne purge encore l'historique des paiements au bout de 10 ans : à prévoir avant
   que les premiers paiements atteignent cet âge.
 
@@ -110,7 +115,8 @@ rôles retirés, coordonnées bancaires et pièce d'identité de versement suppr
 
 - **Abonnement** : rien n'annulait l'abonnement chez Stripe quand un compte était
   supprimé ; un membre abonné risquait d'être encore prélevé. Traité avec l'option B
-  (voir la décision).
+  (voir la décision). Les comptes supprimés avant la mise en ligne sont repris par
+  la commande `app:rgpd:effacer-comptes-supprimes`.
 - **Export** : complété (prénom et nom, profil organisation, commentaires, réactions,
   favoris, abonnement, paiements...). L'espace projets interne (ADR-0037) n'est pas
   encore couvert.

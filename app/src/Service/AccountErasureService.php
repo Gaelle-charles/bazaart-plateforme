@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Service;
 
 use App\Entity\CourseProposal;
+use App\Entity\CreatorPayoutProfile;
 use App\Entity\ForumReply;
 use App\Entity\Live;
 use App\Entity\LiveAttendee;
@@ -17,7 +18,9 @@ use App\Entity\User;
 use App\Enum\NotificationType;
 use App\Exception\SubscriptionCancellationException;
 use App\Repository\ConversationRepository;
+use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\ORM\EntityManagerInterface;
+use Doctrine\ORM\Query\Parameter;
 use Psr\Log\LoggerInterface;
 use Stripe\Exception\ExceptionInterface as StripeException;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
@@ -63,6 +66,41 @@ class AccountErasureService
      */
     private const ENDED_SUBSCRIPTION_STATUSES = ['canceled', 'incomplete_expired'];
 
+    /**
+     * Ce qui ne servait qu'à la personne, supprimé entièrement.
+     * Entité => [champ qui désigne la personne, libellé pour la commande de nettoyage].
+     *
+     * Propositions de formation : adressées à l'équipe, elles contiennent une
+     * mini-bio et un lien de portfolio ; on ne peut plus recontacter la personne.
+     * (La cascade prévue sur leur clé étrangère ne joue pas : la ligne du compte
+     * n'est jamais supprimée, seulement anonymisée.)
+     */
+    private const OWN_DATA = [
+        Notification::class      => ['recipient', 'notification(s) reçue(s)'],
+        ResourceFavorite::class  => ['user', 'favori(s)'],
+        ResourceAlert::class     => ['user', 'alerte ressources'],
+        MatchConsultation::class => ['user', 'consultation(s) de matchs'],
+        CourseProposal::class    => ['proposedBy', 'proposition(s) de formation'],
+    ];
+
+    /**
+     * Inscriptions de la personne aux lives qui n'ont pas encore eu lieu (DQL,
+     * alias « a » pour LiveAttendee). La personne ne viendra plus, et l'on
+     * n'envoie pas de rappel à un compte supprimé. Celles des lives passés
+     * restent comptées (nombre de participants).
+     */
+    private const UPCOMING_LIVE_REGISTRATIONS =
+        'a.user = :user AND IDENTITY(a.live) IN (SELECT l.id FROM ' . Live::class . ' l WHERE l.scheduledAt > :now)';
+
+    /**
+     * Notifications « nouveau message » reçues par les autres dans les
+     * conversations de la personne (DQL, alias « n »). Une conversation n'a que
+     * deux participants : ces notifications viennent donc forcément d'elle.
+     */
+    private const OTHERS_MESSAGE_NOTIFICATIONS =
+        'n.type = :type AND n.relatedEntityType = :entityType AND n.relatedEntityId IN (:ids)
+         AND n.recipient <> :user AND n.data IS NOT NULL';
+
     public function __construct(
         private readonly EntityManagerInterface $entityManager,
         private readonly ConversationRepository $conversationRepository,
@@ -88,13 +126,7 @@ class AccountErasureService
      */
     public function stopSubscriptions(User $user): void
     {
-        $subscriptions = $this->entityManager->getRepository(Subscription::class)->findBy(['user' => $user]);
-
-        foreach ($subscriptions as $subscription) {
-            if (in_array($subscription->getStatus(), self::ENDED_SUBSCRIPTION_STATUSES, true)) {
-                continue;
-            }
-
+        foreach ($this->runningSubscriptions($user) as $subscription) {
             try {
                 $this->stripeService->cancelSubscription($subscription->getStripeSubscriptionId());
             } catch (StripeException $e) {
@@ -167,25 +199,13 @@ class AccountErasureService
                 ->setLogoPath(null);
         }
 
-        // ── Ce qui ne servait qu'à la personne ────────────────────────────────
-        $this->deleteAllOf($user, Notification::class, 'recipient');
-        $this->deleteAllOf($user, ResourceFavorite::class, 'user');
-        $this->deleteAllOf($user, ResourceAlert::class, 'user');
-        $this->deleteAllOf($user, MatchConsultation::class, 'user');
+        // ── Ce qui ne servait qu'à la personne (voir OWN_DATA) ────────────────
+        foreach (self::OWN_DATA as $entityClass => [$userField]) {
+            $this->deleteAllOf($user, $entityClass, $userField);
+        }
 
-        // Propositions de formation : adressées à l'équipe, elles contiennent une
-        // mini-bio et un lien de portfolio. On ne peut plus recontacter la personne :
-        // elles n'ont plus d'usage. (La cascade prévue sur la clé étrangère ne joue
-        // pas : la ligne du compte n'est jamais supprimée, seulement anonymisée.)
-        $this->deleteAllOf($user, CourseProposal::class, 'proposedBy');
-
-        // Inscriptions aux lives à venir : la personne ne viendra plus, et l'on
-        // n'envoie pas de rappel à un compte supprimé. Celles des lives passés
-        // restent comptées (nombre de participants).
         $this->entityManager->createQuery(
-            'DELETE FROM ' . LiveAttendee::class . ' a
-             WHERE a.user = :user
-               AND IDENTITY(a.live) IN (SELECT l.id FROM ' . Live::class . ' l WHERE l.scheduledAt > :now)'
+            'DELETE FROM ' . LiveAttendee::class . ' a WHERE ' . self::UPCOMING_LIVE_REGISTRATIONS
         )
             ->setParameter('user', $user)
             ->setParameter('now', new \DateTime())
@@ -226,6 +246,101 @@ class AccountErasureService
     }
 
     /**
+     * Ce qu'un compte déjà supprimé garde encore comme données personnelles.
+     *
+     * Sert à la commande app:rgpd:effacer-comptes-supprimes : les comptes supprimés
+     * avant le 21/12/2026 n'ont été qu'anonymisés (e-mail, mot de passe, données
+     * bancaires), sans l'effacement d'erasePersonalData(). Ne modifie rien.
+     *
+     * Reprend point par point erasePersonalData() et stopSubscriptions() : ce qui
+     * est ajouté à l'une doit l'être ici aussi.
+     *
+     * @return list<string> ce qui reste, en clair (« prénom ou nom », « 3 favori(s) »…) ;
+     *                      vide s'il n'y a plus rien à effacer
+     */
+    public function remainingPersonalData(User $user): array
+    {
+        $remaining = [];
+
+        if ($user->getFirstName() !== null || $user->getLastName() !== null) {
+            $remaining[] = 'prénom ou nom';
+        }
+        if ($user->getLookingFor() !== null || $user->getLookingForOther() !== null) {
+            $remaining[] = 'réponses « ce que je cherche »';
+        }
+        if ($user->getResetTokenHash() !== null) {
+            $remaining[] = 'lien de mot de passe oublié';
+        }
+
+        $artistProfile = $user->getArtistProfile();
+        if ($artistProfile !== null && (
+            $artistProfile->getDisplayName() !== User::DELETED_ACCOUNT_NAME
+            || $artistProfile->getBio() !== null
+            || $artistProfile->getLocation() !== null
+            || $artistProfile->getWebsiteUrl() !== null
+            || $artistProfile->getPortfolioUrl() !== null
+            || $artistProfile->getSocialLinks() !== null
+            || $artistProfile->getAvatarPath() !== null
+        )) {
+            $remaining[] = 'profil artiste (nom, bio, photo, liens…)';
+        }
+
+        $organizationProfile = $user->getOrganizationProfile();
+        if ($organizationProfile !== null && (
+            $organizationProfile->getName() !== User::DELETED_ACCOUNT_NAME
+            || $organizationProfile->getSiret() !== null
+            || $organizationProfile->getDescription() !== null
+            || $organizationProfile->getWebsiteUrl() !== null
+            || $organizationProfile->getContactEmail() !== null
+            || $organizationProfile->getLocation() !== null
+            || $organizationProfile->getLogoPath() !== null
+        )) {
+            $remaining[] = 'profil structure (nom, SIRET, contact, logo…)';
+        }
+
+        if ($this->entityManager->getRepository(CreatorPayoutProfile::class)->count(['user' => $user]) > 0) {
+            $remaining[] = 'coordonnées bancaires de versement';
+        }
+
+        foreach (self::OWN_DATA as $entityClass => [$userField, $label]) {
+            $count = $this->entityManager->getRepository($entityClass)->count([$userField => $user]);
+            if ($count > 0) {
+                $remaining[] = sprintf('%d %s', $count, $label);
+            }
+        }
+
+        $upcomingLives = (int) $this->entityManager->createQuery(
+            'SELECT COUNT(a) FROM ' . LiveAttendee::class . ' a WHERE ' . self::UPCOMING_LIVE_REGISTRATIONS
+        )
+            ->setParameter('user', $user)
+            ->setParameter('now', new \DateTime())
+            ->getSingleScalarResult();
+        if ($upcomingLives > 0) {
+            $remaining[] = sprintf('%d inscription(s) à des lives à venir', $upcomingLives);
+        }
+
+        $namedNotifications = count($this->forumNotificationsNamingAuthor($user));
+        $conversationIds = $this->conversationIdsOf($user);
+        if ($conversationIds !== []) {
+            $namedNotifications += (int) $this->entityManager->createQuery(
+                'SELECT COUNT(n) FROM ' . Notification::class . ' n WHERE ' . self::OTHERS_MESSAGE_NOTIFICATIONS
+            )
+                ->setParameters($this->othersMessageNotificationsParameters($user, $conversationIds))
+                ->getSingleScalarResult();
+        }
+        if ($namedNotifications > 0) {
+            $remaining[] = sprintf('son nom dans %d notification(s) d\'autres membres', $namedNotifications);
+        }
+
+        $runningSubscriptions = count($this->runningSubscriptions($user));
+        if ($runningSubscriptions > 0) {
+            $remaining[] = sprintf('%d abonnement(s) encore en cours chez Stripe', $runningSubscriptions);
+        }
+
+        return $remaining;
+    }
+
+    /**
      * Supprime toutes les lignes d'une entité qui appartiennent à la personne.
      *
      * @param class-string $entityClass
@@ -237,6 +352,22 @@ class AccountErasureService
         )
             ->setParameter('user', $user)
             ->execute();
+    }
+
+    /**
+     * Abonnements de la personne qui peuvent encore donner lieu à un prélèvement.
+     *
+     * @return list<Subscription>
+     */
+    private function runningSubscriptions(User $user): array
+    {
+        $subscriptions = $this->entityManager->getRepository(Subscription::class)->findBy(['user' => $user]);
+
+        return array_values(array_filter(
+            $subscriptions,
+            static fn (Subscription $subscription): bool
+                => !in_array($subscription->getStatus(), self::ENDED_SUBSCRIPTION_STATUSES, true),
+        ));
     }
 
     /**
@@ -254,26 +385,69 @@ class AccountErasureService
      */
     private function forgetNameInOthersNotifications(User $user): void
     {
-        $conversationIds = [];
-        foreach ($this->conversationRepository->findByUser($user) as $conversation) {
-            $conversationIds[] = $conversation->getId();
-        }
-
+        $conversationIds = $this->conversationIdsOf($user);
         if ($conversationIds !== []) {
             $this->entityManager->createQuery(
-                'UPDATE ' . Notification::class . ' n SET n.data = NULL
-                 WHERE n.type = :type
-                   AND n.relatedEntityType = :entityType
-                   AND n.relatedEntityId IN (:ids)
-                   AND n.recipient <> :user'
+                'UPDATE ' . Notification::class . ' n SET n.data = NULL WHERE ' . self::OTHERS_MESSAGE_NOTIFICATIONS
             )
-                ->setParameter('type', NotificationType::NewMessage)
-                ->setParameter('entityType', 'conversation')
-                ->setParameter('ids', $conversationIds)
-                ->setParameter('user', $user)
+                ->setParameters($this->othersMessageNotificationsParameters($user, $conversationIds))
                 ->execute();
         }
 
+        foreach ($this->forumNotificationsNamingAuthor($user) as $notification) {
+            $data = $notification->getData() ?? [];
+            unset($data['replyAuthorEmail'], $data['replyAuthorName']);
+            $notification->setData($data === [] ? null : $data);
+        }
+    }
+
+    /**
+     * Identifiants des conversations de la personne.
+     *
+     * @return list<int>
+     */
+    private function conversationIdsOf(User $user): array
+    {
+        $ids = [];
+        foreach ($this->conversationRepository->findByUser($user) as $conversation) {
+            $id = $conversation->getId();
+            if ($id !== null) {
+                $ids[] = $id;
+            }
+        }
+
+        return $ids;
+    }
+
+    /**
+     * Paramètres de la condition OTHERS_MESSAGE_NOTIFICATIONS.
+     *
+     * @param list<int> $conversationIds
+     *
+     * @return ArrayCollection<int, Parameter>
+     */
+    private function othersMessageNotificationsParameters(User $user, array $conversationIds): ArrayCollection
+    {
+        return new ArrayCollection([
+            new Parameter('type', NotificationType::NewMessage),
+            new Parameter('entityType', 'conversation'),
+            new Parameter('ids', $conversationIds),
+            new Parameter('user', $user),
+        ]);
+    }
+
+    /**
+     * Notifications « nouvelle réponse » qui gardent encore le nom ou le début de
+     * l'e-mail d'un auteur de réponse, sur les sujets où la personne a répondu.
+     *
+     * Avant le 21/12/2026, ces notifications gardaient le début de l'e-mail de
+     * l'auteur de la réponse (replyAuthorEmail), jamais affiché. On ne garde que
+     * le titre du sujet, qui sert au texte de la notification.
+     *
+     * @return list<Notification>
+     */
+    private function forumNotificationsNamingAuthor(User $user): array
+    {
         $threadIds = $this->entityManager->createQuery(
             'SELECT DISTINCT IDENTITY(r.thread) FROM ' . ForumReply::class . ' r WHERE r.author = :user'
         )
@@ -281,7 +455,7 @@ class AccountErasureService
             ->getSingleColumnResult();
 
         if ($threadIds === []) {
-            return;
+            return [];
         }
 
         $notifications = $this->entityManager->getRepository(Notification::class)->findBy([
@@ -290,10 +464,10 @@ class AccountErasureService
             'relatedEntityId'   => array_map('intval', $threadIds),
         ]);
 
-        foreach ($notifications as $notification) {
-            $data = $notification->getData() ?? [];
-            unset($data['replyAuthorEmail'], $data['replyAuthorName']);
-            $notification->setData($data === [] ? null : $data);
-        }
+        return array_values(array_filter(
+            $notifications,
+            static fn (Notification $notification): bool => isset($notification->getData()['replyAuthorEmail'])
+                || isset($notification->getData()['replyAuthorName']),
+        ));
     }
 }
