@@ -21,6 +21,8 @@ use SymfonyCasts\Bundle\VerifyEmail\VerifyEmailHelperInterface;
  * Il encapsule deux responsabilités :
  *
  *   1. sendVerificationEmail() — Génère une URL signée et envoie l'email de confirmation
+ *      resendIfPending()       — Même envoi à partir d'une adresse, seulement si le
+ *                                compte attend sa confirmation (renvoi du lien)
  *   2. handleVerification()    — Valide la signature lors du clic sur le lien
  *
  * ─── Comment fonctionne symfonycasts/verify-email-bundle ? ─────────────────────
@@ -153,6 +155,36 @@ class EmailVerificationService
                 ]
             );
         }
+    }
+
+    // ─── Méthode 1 bis : Renvoi du lien, à partir d'une adresse ──────────────
+
+    /**
+     * Renvoie un lien de confirmation à cette adresse, SI elle correspond à un
+     * compte qui attend encore sa confirmation. Sinon, ne fait rien.
+     *
+     * Appelée par AuthController::resendVerificationEmail(), dont le formulaire est
+     * public : n'importe qui peut y taper n'importe quelle adresse.
+     *
+     * Elle ne renvoie rien (void), exprès : le contrôleur ne doit pas savoir si un
+     * email est parti, pour répondre pareil dans tous les cas (anti-énumération des
+     * comptes). Même principe que PasswordResetService::requestReset().
+     *
+     * @param string      $email  Adresse déjà validée par le contrôleur (format email)
+     * @param string|null $intent Intention à porter dans le lien (cf. sendVerificationEmail())
+     */
+    public function resendIfPending(string $email, ?string $intent = null): void
+    {
+        // Recherche exacte, comme la connexion : l'adresse est enregistrée telle
+        // qu'elle a été saisie à l'inscription.
+        $user = $this->em->getRepository(User::class)->findOneBy(['email' => $email]);
+
+        // Aucun compte, ou compte déjà confirmé : on n'envoie rien, en silence.
+        if ($user === null || $user->isVerified()) {
+            return;
+        }
+
+        $this->sendVerificationEmail($user, $intent);
     }
 
     // ─── Méthode 2 : Validation du lien de confirmation ──────────────────────

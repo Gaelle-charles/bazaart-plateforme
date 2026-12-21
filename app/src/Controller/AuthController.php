@@ -27,9 +27,10 @@ use SymfonyCasts\Bundle\VerifyEmail\Exception\VerifyEmailExceptionInterface;
  *   - login()                  : formulaire de connexion
  *   - logout()                 : déconnexion (géré par Symfony Security)
  *   - register()               : inscription + envoi email de confirmation
- *   - checkEmail()             : page "vérifie ta boîte mail" après inscription
+ *   - checkEmail()             : page "vérifie ta boîte mail" après inscription, ou
+ *                                champ email pour redemander un lien sans session
  *   - verifyEmail()            : validation du lien de confirmation cliqué
- *   - resendVerificationEmail(): renvoyer l'email de confirmation
+ *   - resendVerificationEmail(): renvoyer l'email de confirmation (réponse neutre)
  *
  * Convention Symfony :
  *   Ce contrôleur est volontairement thin (mince) — pas de logique métier ici.
@@ -313,29 +314,36 @@ class AuthController extends AbstractController
     // ─── Route : /verifier-email/confirmation ─────────────────────────────────
 
     /**
-     * Page affichée après l'inscription pour inviter l'utilisateur à vérifier sa boîte.
+     * Page de confirmation de l'adresse email : deux états, selon la session.
      *
-     * Cette page remplace la redirection vers /login après inscription.
-     * Elle affiche :
-     *   - L'adresse email à laquelle le lien a été envoyé
-     *   - Un bouton pour renvoyer l'email si le lien n'est pas arrivé
+     *   1. Adresse connue (clé 'pending_verification_email' en session) :
+     *      la personne vient de s'inscrire, ou de cliquer sur un lien expiré,
+     *      dans ce navigateur. La page affiche l'adresse et un bouton
+     *      « Renvoyer l'email de confirmation ».
+     *
+     *   2. Adresse inconnue (session vide) : la personne arrive d'un autre appareil,
+     *      après l'expiration de sa session, ou depuis le message de refus de la
+     *      page de connexion. La page affiche un champ pour saisir l'adresse.
+     *
+     * Avant, l'état 2 redirigeait vers /register… où l'adresse était « déjà
+     * utilisée » : la personne ne pouvait plus confirmer son compte sans l'aide
+     * de l'équipe.
      *
      * Sécurité : accessible sans connexion (PUBLIC_ACCESS dans security.yaml).
+     * Le champ de l'état 2 ne révèle rien sur les comptes : resendVerificationEmail()
+     * répond exactement pareil, quelle que soit l'adresse saisie.
      */
     #[Route('/verifier-email/confirmation', name: 'app_check_email')]
     public function checkEmail(Request $request): Response
     {
-        // Récupère l'email depuis la session (mis en place dans register())
-        // Si quelqu'un arrive directement sur cette page sans passer par /register,
-        // on redirige vers /register pour éviter une page vide.
+        // Adresse posée en session par register() (inscription) ou par verifyEmail()
+        // (clic sur un lien expiré). On vérifie son type : une valeur de session
+        // est de type mixed, et le gabarit attend une chaîne ou null.
         $email = $request->getSession()->get('pending_verification_email');
 
-        if ($email === null) {
-            return $this->redirectToRoute('app_register');
-        }
-
         return $this->render('auth/check_email.html.twig', [
-            'email' => $email,
+            // null → le gabarit affiche le champ de saisie (état 2)
+            'email' => is_string($email) && $email !== '' ? $email : null,
         ]);
     }
 
@@ -623,12 +631,29 @@ class AuthController extends AbstractController
     /**
      * Renvoi de l'email de confirmation.
      *
-     * Accessible depuis la page "check_email" (lien/bouton dédié).
-     * Protégé par rate limiting pour éviter le spam (3 renvois / 10 min / email).
+     * Appelé par les formulaires de la page de confirmation (app_check_email) :
+     *   - le bouton « Renvoyer », quand l'adresse est connue (champ caché) ;
+     *   - le champ email, quand la session est vide (adresse saisie).
      *
-     * L'email est récupéré :
-     *   1. Depuis le POST body (formulaire sur la page check_email)
-     *   2. Ou depuis la session en fallback
+     * ── Réponse neutre (anti-énumération des comptes) ─────────────────────────
+     * Ce formulaire est public : n'importe qui peut y taper n'importe quelle
+     * adresse. La réponse doit donc être EXACTEMENT la même que l'adresse
+     * corresponde à un compte non confirmé (on envoie l'email), à un compte déjà
+     * confirmé ou à aucun compte (on n'envoie rien) : même message, même page
+     * d'arrivée, même session. Sinon, il suffirait de comparer les réponses pour
+     * savoir quelles adresses ont un compte sur Bazaart.
+     * Avant cette correction, les cas « adresse inconnue » et « compte déjà
+     * confirmé » redirigeaient vers /login avec un autre message : la différence
+     * se voyait.
+     *
+     * ── Rate limiting ─────────────────────────────────────────────────────────
+     * 3 renvois / 10 min / adresse (verify_email_limiter, framework.yaml).
+     * Le compteur est consommé AVANT de chercher le compte : la limite s'applique
+     * à toutes les adresses de la même façon, ce qui garde la réponse neutre.
+     *
+     * Toutes les issues (succès, erreur, limite atteinte) ramènent sur la page de
+     * confirmation : la personne peut corriger son adresse et réessayer. Avant,
+     * les erreurs renvoyaient vers /register, où l'adresse était « déjà utilisée ».
      */
     #[Route('/verifier-email/renvoyer', name: 'app_resend_verify_email', methods: ['POST'])]
     public function resendVerificationEmail(Request $request): Response
@@ -638,17 +663,25 @@ class AuthController extends AbstractController
         // externe de déclencher des renvois d'emails à l'insu de l'utilisateur.
         if (!$this->isCsrfTokenValid('resend_verify', $request->request->get('_csrf_token'))) {
             $this->addFlash('error', 'Token de sécurité invalide. Recharge la page et réessaie.');
-            return $this->redirectToRoute('app_register');
+            return $this->redirectToRoute('app_check_email');
         }
 
-        // ── Récupérer l'email à vérifier ──────────────────────────────────────
-        // L'email peut venir du formulaire (POST) ou de la session.
-        $email = $request->request->getString('email')
-              ?: $request->getSession()->get('pending_verification_email', '');
+        // ── Récupérer l'adresse ───────────────────────────────────────────────
+        // Priorité au formulaire (champ caché ou adresse saisie), repli sur la session.
+        //
+        // trim() : un espace copié-collé avec l'adresse ne doit pas la rendre invalide.
+        // Pas de mise en minuscules : l'inscription enregistre l'adresse telle quelle
+        // et la connexion la compare telle quelle ; on fait comme elles, sinon une
+        // adresse inscrite avec une majuscule ne serait plus retrouvée.
+        $email = trim($request->request->getString('email'));
+        if ($email === '') {
+            $sessionEmail = $request->getSession()->get('pending_verification_email');
+            $email        = is_string($sessionEmail) ? $sessionEmail : '';
+        }
 
         if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
-            $this->addFlash('error', 'Adresse email invalide. Merci de t\'inscrire à nouveau.');
-            return $this->redirectToRoute('app_register');
+            $this->addFlash('error', 'Cette adresse email n\'est pas valide. Vérifie-la et réessaie.');
+            return $this->redirectToRoute('app_check_email');
         }
 
         // ── Rate limiting par email ────────────────────────────────────────────
@@ -676,37 +709,41 @@ class AuthController extends AbstractController
                 $minutes > 1 ? 's' : ''
             ));
 
-            // Remets l'email en session pour la page check_email
-            $request->getSession()->set('pending_verification_email', $email);
             return $this->redirectToRoute('app_check_email');
         }
 
-        // ── Charger l'utilisateur et vérifier qu'il existe ────────────────────
-        $user = $this->userRepository->findOneBy(['email' => $email]);
-
-        if ($user === null || $user->isVerified()) {
-            // L'utilisateur n'existe pas, ou son email est déjà confirmé.
-            // On ne révèle pas si l'email existe (anti-énumération).
-            // Dans les deux cas, on affiche un message neutre et on redirige.
-            $this->addFlash('success', 'Si un compte non confirmé existe pour cette adresse, un email a été envoyé.');
-            return $this->redirectToRoute('app_login');
-        }
-
-        // ── Renvoyer l'email de confirmation ──────────────────────────────────
+        // ── Envoyer le lien, seulement à un compte qui attend sa confirmation ──
         //
         // ADR-0033 : on propage l'intention "matching" si elle est encore en session.
-        // Le renvoi se fait depuis la page "vérifie ta boîte mail", sur le MÊME appareil
-        // que l'inscription initiale (même session) : lire la session ici est donc fiable
-        // (contrairement à verifyEmail(), qui peut être atteint depuis un autre appareil).
+        // Elle n'y est que si la personne s'est inscrite dans ce navigateur
+        // (GET /register?intent=matching) : la lire ici est donc fiable. Sur un
+        // autre appareil, la session est vide et le lien part sans intention
+        // (redirection par défaut vers le tableau de bord après confirmation).
         $intentForLink = $request->getSession()->get(self::SESSION_INTENT_KEY) === 'matching'
             ? 'matching'
             : null;
-        $this->emailVerificationService->sendVerificationEmail($user, $intentForLink);
 
-        $this->addFlash('success', 'Email de confirmation renvoyé. Vérifie ta boîte mail (et tes spams).');
+        // Le service cherche le compte et n'envoie l'email que s'il n'est pas encore
+        // confirmé. Il ne renvoie rien (void), exprès : le contrôleur ne sait pas si
+        // un email est parti, il ne peut donc pas répondre différemment selon le
+        // compte (cf. docblock, réponse neutre).
+        $this->emailVerificationService->resendIfPending($email, $intentForLink);
 
-        // Remet l'email en session pour la page check_email
-        $request->getSession()->set('pending_verification_email', $email);
+        // ── Même réponse dans tous les cas (cf. docblock) ─────────────────────
+        //
+        // L'adresse est reprise dans le message : la personne voit tout de suite
+        // une faute de frappe. Ce n'est pas une fuite : c'est l'adresse qu'elle
+        // vient elle-même de saisir.
+        //
+        // On ne touche pas à la session : la page d'arrivée reste dans l'état où
+        // la personne l'a quittée (adresse affichée ou champ de saisie). Poser
+        // l'adresse en session dans certains cas seulement trahirait l'existence
+        // du compte.
+        $this->addFlash('success', sprintf(
+            'C\'est noté : si l\'adresse %s attend encore sa confirmation, un nouveau lien vient d\'y être envoyé. '
+            . 'Pense à regarder dans tes spams.',
+            $email
+        ));
 
         return $this->redirectToRoute('app_check_email');
     }
