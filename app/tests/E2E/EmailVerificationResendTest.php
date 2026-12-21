@@ -269,8 +269,15 @@ class EmailVerificationResendTest extends AbstractE2ETestCase
 
         // La date d'expiration est écrite dans le lien lui-même : paramètre « expires »
         // (horodatage Unix, couvert par la signature du lien).
-        $verifyUrl = (string) $email->getContext()['verifyUrl'];
-        parse_str((string) parse_url($verifyUrl, PHP_URL_QUERY), $query);
+        // On lit le lien dans la version texte de l'email, et non dans son contexte :
+        // Symfony vide le contexte d'un TemplatedEmail dès qu'il est rendu
+        // (TemplatedEmail::markAsRendered()). Le .txt.twig n'échappe pas les « & ».
+        $this->assertSame(
+            1,
+            preg_match('#https?://\S+/verifier-email\?\S+#', (string) $email->getTextBody(), $matches),
+            'Le lien de confirmation doit figurer dans la version texte de l\'email.'
+        );
+        parse_str((string) parse_url($matches[0], PHP_URL_QUERY), $query);
         $this->assertArrayHasKey('expires', $query);
         $secondsValid = (int) $query['expires'] - $before;
 
