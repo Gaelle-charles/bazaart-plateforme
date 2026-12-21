@@ -1,0 +1,41 @@
+{#
+ # auth/_flash_messages.html.twig — Messages flash des pages d'authentification
+ #
+ # POURQUOI ce partial ?
+ #   Les contrôleurs d'authentification laissent souvent un message à la page
+ #   suivante : addFlash() puis redirection (motif « POST → redirection → GET »).
+ #   Exemple : « Ton mot de passe a bien été réinitialisé » avant de renvoyer vers /login.
+ #   Si la page d'arrivée n'affiche pas les messages flash, ils restent en session
+ #   et ressortent plus tard, hors contexte, sur une autre page (le tableau de bord).
+ #   C'était le cas de /login (aucun message) et de /register (pas les erreurs).
+ #   Inclus dans chaque page d'authentification, ce partial les affiche au même
+ #   endroit et avec le même style.
+ #
+ # Convention Symfony : app.flashes('type') LIT ET VIDE les messages de ce type
+ #   (un message ne s'affiche qu'une fois). Les contrôleurs d'authentification
+ #   utilisent trois types : 'error', 'success' et 'info'.
+ #
+ # Accessibilité :
+ #   - erreur        → role="alert" : annoncé tout de suite par les lecteurs d'écran
+ #   - succès / info → role="status" : annoncé sans interrompre la lecture
+ #
+ # Styles : .auth-flash-error, .auth-flash-success et .auth-flash-info sont définis
+ #   dans auth/_auth_kit.html.twig, que chaque page d'authentification inclut déjà.
+ #}
+{% for message in app.flashes('error') %}
+    <div class="auth-flash-error" role="alert" aria-live="assertive">
+        {{ message }}
+    </div>
+{% endfor %}
+
+{% for message in app.flashes('success') %}
+    <div class="auth-flash-success" role="status">
+        {{ message }}
+    </div>
+{% endfor %}
+
+{% for message in app.flashes('info') %}
+    <div class="auth-flash-info" role="status">
+        {{ message }}
+    </div>
+{% endfor %}

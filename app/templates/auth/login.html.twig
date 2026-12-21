@@ -44,6 +44,14 @@
                 </p>
             </header>
 
+            {# ── Messages flash ───────────────────────────────────────────────
+             # Messages laissés par la page précédente avant une redirection
+             # vers /login : mot de passe réinitialisé, compte déjà confirmé…
+             # Sans cet include, ils restaient en session et ressortaient plus
+             # tard sur une autre page (cf. auth/_flash_messages.html.twig).
+             # ──────────────────────────────────────────────────────────────── #}
+            {% include 'auth/_flash_messages.html.twig' %}
+
             {# ── Erreur de connexion ──────────────────────────────────────────
              # Symfony Security injecte la variable $error dans le template
              # via le SecurityController (ou automatiquement via form_login).
