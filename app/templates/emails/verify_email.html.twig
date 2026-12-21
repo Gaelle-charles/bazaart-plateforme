@@ -4,7 +4,7 @@
     Variables disponibles (passées par EmailVerificationService::sendVerificationEmail) :
       - user       : App\Entity\User  -- l'utilisateur qui vient de s'inscrire
       - verifyUrl  : string           -- URL signée absolue (générée par VerifyEmailHelper)
-      - expiresIn  : string           -- durée de validité lisible (ex : "1 heure")
+      - expiresIn  : string           -- durée de validité lisible (ex : "24 heures", cf. EmailVerificationService::LINK_VALIDITY_LABEL)
 
     Ce template est AUTONOME : pas de {% extends %} car les emails ne peuvent pas
     hériter du layout Twig standard (pas de session, pas de JS, client email limité).

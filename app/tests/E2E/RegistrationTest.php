@@ -96,6 +96,10 @@ class RegistrationTest extends AbstractE2ETestCase
 
         // ── Étape 2 : envoyer le formulaire ──────────────────────────────────
         $this->client->request('POST', '/register', [
+            // Prénom et nom : obligatoires depuis RegisterDTO (sinon le formulaire
+            // est refusé avant même de vérifier l'email ou le mot de passe).
+            'first_name'       => 'Awa',
+            'last_name'        => 'Diallo',
             'email'            => 'nouvel.utilisateur@test.fr',
             // Respecte la politique CDC §9 : 10+ chars, 1 majuscule, 1 chiffre
             'password'         => 'MotDePasse123!',
@@ -150,6 +154,10 @@ class RegistrationTest extends AbstractE2ETestCase
         // POST avec un mot de passe non conforme à la politique CDC §9 :
         //   "abcdefghi" = 9 caractères, pas de majuscule, pas de chiffre → rejeté
         $this->client->request('POST', '/register', [
+            // Prénom et nom : obligatoires depuis RegisterDTO (sinon le formulaire
+            // est refusé avant même de vérifier l'email ou le mot de passe).
+            'first_name'       => 'Awa',
+            'last_name'        => 'Diallo',
             'email'            => 'test.motdepasse@test.fr',
             'password'         => 'abcdefghi',
             'confirm_password' => 'abcdefghi',
@@ -161,8 +169,11 @@ class RegistrationTest extends AbstractE2ETestCase
         $this->assertResponseIsSuccessful();
 
         // Vérifie que le message d'erreur est présent dans la réponse HTML
-        // AuthController passe la variable $error au template register.html.twig
-        $this->assertSelectorExists('body'); // Page bien rendue
+        // AuthController passe la variable $error au template register.html.twig.
+        // On vérifie le message de la politique de mot de passe lui-même : sans
+        // prénom ni nom dans le POST, la page affichait une autre erreur (« champs
+        // obligatoires ») et ce test passait sans jamais vérifier le mot de passe.
+        $this->assertSelectorTextContains('body', 'au moins 10 caractères');
 
         // L'utilisateur NE doit PAS exister en BDD (la validation a bloqué)
         /** @var \App\Repository\UserRepository $userRepository */
@@ -192,6 +203,10 @@ class RegistrationTest extends AbstractE2ETestCase
         // POST avec un mot de passe fort mais une confirmation différente
         // Les deux valeurs sont délibérément distinctes pour déclencher l'erreur
         $this->client->request('POST', '/register', [
+            // Prénom et nom : obligatoires depuis RegisterDTO (sinon le formulaire
+            // est refusé avant même de vérifier l'email ou le mot de passe).
+            'first_name'       => 'Awa',
+            'last_name'        => 'Diallo',
             'email'            => 'test.confirm@test.fr',
             'password'         => 'MotDePasse123!',      // Conforme à CDC §9
             'confirm_password' => 'MotDePasse999!',      // Différent → doit être rejeté
@@ -372,6 +387,10 @@ class RegistrationTest extends AbstractE2ETestCase
         // la validation ne s'arrête pas sur la force du mot de passe avant de
         // tester la contrainte de doublon email.
         $this->client->request('POST', '/register', [
+            // Prénom et nom : obligatoires depuis RegisterDTO (sinon le formulaire
+            // est refusé avant même de vérifier l'email ou le mot de passe).
+            'first_name'       => 'Awa',
+            'last_name'        => 'Diallo',
             'email'            => 'doublon@test.fr',
             'password'         => 'AutreMotDePasse123!',
             'confirm_password' => 'AutreMotDePasse123!',

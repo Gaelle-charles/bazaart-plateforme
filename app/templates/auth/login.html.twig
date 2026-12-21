@@ -8,7 +8,9 @@
  #
  # Symfony Security :
  #   - La route app_login est définie dans security.yaml (form_login)
- #   - Le contrôleur est LoginController — il expose $error et $lastUsername
+ #   - Le contrôleur est AuthController::login() — il expose error, last_username
+ #     et offer_verification_resend (true quand le refus vient d'une adresse email
+ #     pas encore confirmée : la page propose alors de recevoir un nouveau lien)
  #   - Les champs _username et _password sont les noms attendus par le firewall
  #   - Le token CSRF "authenticate" doit correspondre exactement à security.yaml
  #}
@@ -44,6 +46,14 @@
                 </p>
             </header>
 
+            {# ── Messages flash ───────────────────────────────────────────────
+             # Messages laissés par la page précédente avant une redirection
+             # vers /login : mot de passe réinitialisé, compte déjà confirmé…
+             # Sans cet include, ils restaient en session et ressortaient plus
+             # tard sur une autre page (cf. auth/_flash_messages.html.twig).
+             # ──────────────────────────────────────────────────────────────── #}
+            {% include 'auth/_flash_messages.html.twig' %}
+
             {# ── Erreur de connexion ──────────────────────────────────────────
              # Symfony Security injecte la variable $error dans le template
              # via le SecurityController (ou automatiquement via form_login).
@@ -58,6 +68,24 @@
                     {# role="alert" + aria-live : annoncé immédiatement aux lecteurs d'écran #}
                     {{ error.messageKey|trans(error.messageData, 'security') }}
                 </div>
+
+                {# ── Renvoi du lien de confirmation ──────────────────────────────
+                 # Seulement quand le refus vient d'un compte dont l'adresse email
+                 # n'est pas encore confirmée (cf. AuthController::login()).
+                 # Un clic renvoie un lien à l'adresse que la personne vient de
+                 # saisir (last_username), sans qu'elle ait à la retaper. Même route
+                 # et même réponse neutre que la page /verifier-email/confirmation.
+                 # ──────────────────────────────────────────────────────────────── #}
+                {% if offer_verification_resend %}
+                    <form method="post" action="{{ path('app_resend_verify_email') }}" style="margin-bottom: var(--space-xl);">
+                        <input type="hidden" name="email" value="{{ last_username }}">
+                        {# Token CSRF de la route de renvoi (intention 'resend_verify') #}
+                        <input type="hidden" name="_csrf_token" value="{{ csrf_token('resend_verify') }}">
+                        <button type="submit" class="auth-btn-resend">
+                            Recevoir un nouveau lien de confirmation
+                        </button>
+                    </form>
+                {% endif %}
             {% endif %}
 
             {# ── Connexion Google (OAuth2) ───────────────────────────────────

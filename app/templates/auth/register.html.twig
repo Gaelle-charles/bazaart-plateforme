@@ -47,9 +47,16 @@
             </header>
 
             {# ── Messages d'erreur et de succès ────────────────────────────────
-             # AuthController injecte une variable $error directe (string ou null)
-             # pour les erreurs de validation (email invalide, mot de passe faible…).
-             # Les messages de succès transitent via addFlash() → app.flashes.
+             # Deux canaux :
+             #   1. Une variable $error directe (string ou null), injectée par
+             #      AuthController::register() quand il ré-affiche le formulaire
+             #      (email invalide, mot de passe faible, email déjà utilisé…).
+             #   2. Les messages flash, laissés par un contrôleur AVANT une redirection
+             #      vers /register (lien de confirmation invalide, trop de tentatives
+             #      d'inscription…). Ils sont affichés par le partial commun
+             #      auth/_flash_messages.html.twig. Avant, cette page n'affichait que
+             #      les succès : les erreurs restaient en session et ressortaient
+             #      plus tard sur une autre page.
              # ──────────────────────────────────────────────────────────────────── #}
 
             {# Erreur directe injectée par le contrôleur #}
@@ -59,13 +66,8 @@
                 </div>
             {% endif %}
 
-            {# Flash succès (ex. : inscription réussie — rarement affiché ici
-               car le contrôleur redirige vers app_login après succès) #}
-            {% for message in app.flashes('success') %}
-                <div class="auth-flash-success" role="status">
-                    {{ message }}
-                </div>
-            {% endfor %}
+            {# Messages flash (erreur, succès, info) #}
+            {% include 'auth/_flash_messages.html.twig' %}
 
             {# ── Inscription avec Google ──────────────────────────────────────
              # Même bouton que login, avec label "S'inscrire avec Google".

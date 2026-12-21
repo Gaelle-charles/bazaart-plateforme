@@ -55,13 +55,16 @@
     /* ── Messages ────────────────────────────────────────────────────────────
        Erreur : aplat Piment, encre Papier. Succès : aplat Sauge, encre Marine.
        (Mêmes couples que les messages flash du kit.) */
-    .auth-error, .auth-flash-error, .auth-success, .auth-flash-success, .auth-token-error {
+    .auth-error, .auth-flash-error, .auth-success, .auth-flash-success, .auth-flash-info, .auth-token-error {
         padding: 12px 16px; margin-bottom: 18px;
         border-radius: var(--radius-md);
         font-size: 15px; line-height: 1.4;
     }
     .auth-error, .auth-flash-error { background: var(--piment); color: var(--papier); }
     .auth-success, .auth-flash-success { background: var(--sauge); color: var(--marine); }
+    /* Information (ex. « Ton compte est déjà confirmé ») : ni alerte ni succès,
+       un aplat neutre Papier 2, comme l'encadré du lien expiré ci-dessous. */
+    .auth-flash-info { background: var(--papier-2); color: var(--cafe); }
     /* Lien expiré : un encadré d'explication, pas une alerte rouge. */
     .auth-token-error { background: var(--papier-2); color: var(--cafe); padding: 18px; }
     .auth-token-error p { margin: 10px 0 0; }
