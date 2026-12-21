@@ -23,6 +23,8 @@ use App\Repository\UserRepository;
  * Conventions testées :
  *   - Les pages publiques sont accessibles sans être connecté
  *   - Le CSRF token est requis sur les formulaires
+ *   - Les tests d'inscription remplissent le VRAI formulaire de la page
+ *     (DomCrawler) : un champ absent de la page fait échouer le test
  *   - Les erreurs de validation sont affichées dans le formulaire
  *   - L'inscription redirige vers /verifier-email/confirmation (ADR-0015 Lot 1)
  *   - Les comptes non vérifiés sont bloqués par UserChecker::checkPreAuth()
@@ -74,48 +76,48 @@ class RegistrationTest extends AbstractE2ETestCase
      *
      * Points vérifiés :
      *   - L'utilisateur est créé en BDD avec isVerified=false
+     *   - Le prénom et le nom saisis sont enregistrés
      *   - La redirection pointe vers la page "vérifie ta boîte mail"
      *   - Le mot de passe est haché (jamais en clair)
      *
      * Note sur le CSRF :
-     *   On utilise $this->client->getCrawler() pour récupérer le token CSRF
-     *   généré dans le HTML du formulaire, puis on l'inclut dans le POST.
-     *   C'est la technique standard pour tester des formulaires avec CSRF en Symfony.
+     *   submitRegistrationForm() remplit le vrai formulaire de la page avec le
+     *   DomCrawler. Le champ caché "_csrf_token" généré par Twig part donc avec
+     *   le reste du formulaire, comme dans un navigateur : pas besoin de le lire
+     *   à la main.
      */
     public function testRegisterWithValidData(): void
     {
-        // ── Étape 1 : charge la page GET pour récupérer le token CSRF ────────
-        // Le formulaire d'inscription génère un token CSRF dans un champ caché.
-        // On doit le lire depuis le HTML avant d'envoyer le POST.
-        $this->client->request('GET', '/register');
-        $this->assertResponseIsSuccessful();
-
-        // Extrait le token CSRF depuis le champ caché du formulaire.
-        // Le champ s'appelle "_csrf_token" dans register.html.twig.
-        $csrfToken = $this->getCsrfTokenFromHtml('input[name="_csrf_token"]');
-
-        // ── Étape 2 : envoyer le formulaire ──────────────────────────────────
-        $this->client->request('POST', '/register', [
+        // ── Étape 1 : remplir et envoyer le formulaire d'inscription ─────────
+        // Le prénom et le nom sont obligatoires : sans eux, RegisterDTO::fromArray()
+        // renvoie null et le formulaire est refusé avant toute autre vérification.
+        $this->submitRegistrationForm([
+            'first_name'       => 'Yasmin',
+            'last_name'        => 'Diallo',
             'email'            => 'nouvel.utilisateur@test.fr',
             // Respecte la politique CDC §9 : 10+ chars, 1 majuscule, 1 chiffre
             'password'         => 'MotDePasse123!',
             'confirm_password' => 'MotDePasse123!',
-            '_csrf_token'      => $csrfToken,
         ]);
 
-        // ── Étape 3 : vérifier la redirection ────────────────────────────────
+        // ── Étape 2 : vérifier la redirection ────────────────────────────────
         // Depuis ADR-0015 Lot 1, l'inscription redirige vers /verifier-email/confirmation
         // (page "vérifie ta boîte mail") et non plus vers /login.
         // L'utilisateur doit confirmer son email AVANT de se connecter.
         $this->assertResponseRedirects('/verifier-email/confirmation');
 
-        // ── Étape 4 : vérifier que l'utilisateur est en BDD ──────────────────
+        // ── Étape 3 : vérifier que l'utilisateur est en BDD ──────────────────
         /** @var \App\Repository\UserRepository $userRepository */
         $userRepository = static::getContainer()->get(UserRepository::class);
         $user = $userRepository->findOneBy(['email' => 'nouvel.utilisateur@test.fr']);
 
         $this->assertNotNull($user, 'L\'utilisateur doit exister en BDD après inscription');
         $this->assertSame('nouvel.utilisateur@test.fr', $user->getEmail());
+
+        // Le prénom et le nom saisis dans le formulaire sont enregistrés sur le compte
+        // (AuthService::register() les recopie depuis le RegisterDTO).
+        $this->assertSame('Yasmin', $user->getFirstName());
+        $this->assertSame('Diallo', $user->getLastName());
 
         // Le mot de passe doit être haché — jamais en clair en base
         $this->assertNotSame('MotDePasse123!', $user->getPassword(), 'Le mot de passe ne doit PAS être stocké en clair');
@@ -137,32 +139,39 @@ class RegistrationTest extends AbstractE2ETestCase
      * On envoie "abcdefghi" : 9 caractères, sans majuscule, sans chiffre.
      * Ce mot de passe viole les trois critères à la fois.
      *
+     * Le prénom, le nom et l'email envoyés sont valides : seul le mot de passe
+     * pose problème. Sans eux, le formulaire serait refusé pour « champs
+     * manquants » et le test passerait pour une mauvaise raison ; c'est pour
+     * cela qu'on vérifie aussi le texte exact du message affiché.
+     *
      * Comportement attendu : le formulaire est ré-affiché avec une erreur.
      * Pas de redirection — l'utilisateur reste sur /register.
      */
     public function testRegisterWithShortPasswordShowsError(): void
     {
-        // Charge la page GET pour récupérer le token CSRF
-        $this->client->request('GET', '/register');
-        $this->assertResponseIsSuccessful();
-        $csrfToken = $this->getCsrfTokenFromHtml('input[name="_csrf_token"]');
-
-        // POST avec un mot de passe non conforme à la politique CDC §9 :
+        // Envoie le vrai formulaire avec un mot de passe non conforme à la politique CDC §9 :
         //   "abcdefghi" = 9 caractères, pas de majuscule, pas de chiffre → rejeté
-        $this->client->request('POST', '/register', [
+        $this->submitRegistrationForm([
+            'first_name'       => 'Yasmin',
+            'last_name'        => 'Diallo',
             'email'            => 'test.motdepasse@test.fr',
             'password'         => 'abcdefghi',
             'confirm_password' => 'abcdefghi',
-            '_csrf_token'      => $csrfToken,
         ]);
 
         // Le formulaire est ré-affiché : pas de redirection, code 200
         // AuthController retourne $this->render() avec l'erreur → 200 OK
         $this->assertResponseIsSuccessful();
-
-        // Vérifie que le message d'erreur est présent dans la réponse HTML
-        // AuthController passe la variable $error au template register.html.twig
         $this->assertSelectorExists('body'); // Page bien rendue
+
+        // Vérifie le message RÉEL de la politique de mot de passe, dans le bloc
+        // d'erreur du template (div.auth-flash-error, qui affiche la variable $error
+        // passée par AuthController). C'est ce message, et lui seul, qui prouve
+        // que le refus vient bien du mot de passe.
+        $this->assertSelectorTextContains(
+            '.auth-flash-error',
+            'Le mot de passe doit contenir au moins 10 caractères, une lettre majuscule et un chiffre.'
+        );
 
         // L'utilisateur NE doit PAS exister en BDD (la validation a bloqué)
         /** @var \App\Repository\UserRepository $userRepository */
@@ -184,18 +193,16 @@ class RegistrationTest extends AbstractE2ETestCase
      */
     public function testRegisterWithMismatchedPasswordsShowsError(): void
     {
-        // Charge la page GET pour récupérer le token CSRF
-        $this->client->request('GET', '/register');
-        $this->assertResponseIsSuccessful();
-        $csrfToken = $this->getCsrfTokenFromHtml('input[name="_csrf_token"]');
-
-        // POST avec un mot de passe fort mais une confirmation différente
-        // Les deux valeurs sont délibérément distinctes pour déclencher l'erreur
-        $this->client->request('POST', '/register', [
+        // Envoie le vrai formulaire avec un mot de passe fort mais une confirmation différente.
+        // Les deux valeurs sont délibérément distinctes pour déclencher l'erreur ;
+        // le prénom, le nom et l'email sont valides pour que la validation aille
+        // jusqu'à la comparaison des deux mots de passe.
+        $this->submitRegistrationForm([
+            'first_name'       => 'Yasmin',
+            'last_name'        => 'Diallo',
             'email'            => 'test.confirm@test.fr',
             'password'         => 'MotDePasse123!',      // Conforme à CDC §9
             'confirm_password' => 'MotDePasse999!',      // Différent → doit être rejeté
-            '_csrf_token'      => $csrfToken,
         ]);
 
         // Le formulaire est ré-affiché : pas de redirection, code 200
@@ -341,12 +348,9 @@ class RegistrationTest extends AbstractE2ETestCase
      * Vérifie qu'on ne peut pas s'inscrire avec un email déjà utilisé.
      *
      * AuthService::register() retourne null si l'email existe déjà.
-     * AuthController appelle addFlash('error', 'Cet email est déjà utilisé.')
-     * puis redirige vers /register.
-     *
-     * Note : contrairement aux erreurs de validation (render direct),
-     * l'erreur "email doublon" passe par un flash + redirect. On doit donc
-     * suivre la redirection pour voir le message flash dans le HTML.
+     * AuthController met alors 'Cet email est déjà utilisé.' dans la variable
+     * $error et ré-affiche le formulaire directement (render(), code 200),
+     * comme pour les autres erreurs de validation : pas de flash ni de redirection.
      */
     public function testRegisterWithDuplicateEmailShowsError(): void
     {
@@ -362,20 +366,16 @@ class RegistrationTest extends AbstractE2ETestCase
         // avec la variable $error dans le template.
         // On conserve followRedirects(false) — par défaut dans setUp().
 
-        // Charge la page GET pour récupérer le token CSRF
-        $this->client->request('GET', '/register');
-        $this->assertResponseIsSuccessful();
-        $csrfToken = $this->getCsrfTokenFromHtml('input[name="_csrf_token"]');
-
-        // Tente de s'inscrire avec le même email
-        // Le mot de passe est conforme (12+ chars, majuscule, chiffre) pour que
-        // la validation ne s'arrête pas sur la force du mot de passe avant de
-        // tester la contrainte de doublon email.
-        $this->client->request('POST', '/register', [
+        // Tente de s'inscrire avec le même email, via le vrai formulaire.
+        // Le prénom, le nom et le mot de passe (12+ chars, majuscule, chiffre) sont
+        // valides pour que la validation ne s'arrête pas avant de tester la
+        // contrainte de doublon email.
+        $this->submitRegistrationForm([
+            'first_name'       => 'Yasmin',
+            'last_name'        => 'Diallo',
             'email'            => 'doublon@test.fr',
             'password'         => 'AutreMotDePasse123!',
             'confirm_password' => 'AutreMotDePasse123!',
-            '_csrf_token'      => $csrfToken,
         ]);
 
         // AuthController fait render() direct avec $error quand l'email est en doublon
@@ -385,5 +385,41 @@ class RegistrationTest extends AbstractE2ETestCase
         // Vérifie que le message d'erreur est présent dans le HTML retourné
         // Le template register.html.twig affiche $error dans un div.auth-flash-error
         $this->assertSelectorTextContains('body', 'déjà utilisé');
+    }
+
+    // ─── Outil : remplir et envoyer le vrai formulaire d'inscription ─────────
+
+    /**
+     * Charge /register, remplit le formulaire de la page avec $fields, puis l'envoie.
+     *
+     * Pourquoi passer par le DomCrawler plutôt que par un POST écrit à la main ?
+     *   - On envoie ce que la page envoie vraiment : les champs cachés
+     *     (_csrf_token, profile_type) partent avec leur valeur, comme dans un navigateur.
+     *   - Si un champ de $fields n'existe pas dans la page (renommé ou supprimé
+     *     dans register.html.twig), form() lève une InvalidArgumentException
+     *     « Unreachable field "…" » : le test échoue tout de suite en nommant le
+     *     champ, au lieu de poster une donnée que le vrai formulaire n'envoie pas.
+     *
+     * À savoir : un champ de la page que le test ne remplit pas part VIDE. Si un
+     * nouveau champ obligatoire apparaît un jour, ces tests le signaleront par un
+     * refus du formulaire (c'est ce qui s'est passé avec le prénom et le nom).
+     *
+     * Le test lit ensuite la réponse avec les assertions habituelles
+     * (assertResponseRedirects(), assertSelectorTextContains()…).
+     *
+     * @param array<string, string> $fields Valeurs à saisir, indexées par l'attribut name des champs
+     */
+    private function submitRegistrationForm(array $fields): void
+    {
+        $crawler = $this->client->request('GET', '/register');
+        $this->assertResponseIsSuccessful();
+
+        // On repère le formulaire par son attribut action : path('app_register') = /register.
+        $form = $crawler->filter('form[action="/register"]');
+        $this->assertCount(1, $form, 'La page /register doit contenir un seul formulaire d\'inscription.');
+
+        // form($fields) recopie chaque valeur dans le champ qui porte ce name ;
+        // submit() envoie ensuite le formulaire en POST vers son action.
+        $this->client->submit($form->form($fields));
     }
 }
