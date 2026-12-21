@@ -31,6 +31,8 @@ use Symfony\Component\Console\Tester\CommandTester;
  *   3. --force, réponse « non » : rien n'est modifié
  *   4. --force, Stripe en panne pour un compte : ce compte reste intact, les
  *      autres sont effacés, la commande signale l'échec
+ *   5. --force sans terminal (docker exec sans -it) : la question ne peut pas être
+ *      posée, rien n'est modifié ; avec --no-interaction écrit en plus, on efface
  *
  * Stripe n'est jamais appelé pour de vrai (FakeStripeHttpClient).
  */
@@ -188,6 +190,27 @@ final class EraseDeletedAccountsCommandTest extends AbstractE2ETestCase
         $this->assertSame('active', $subscription?->getStatus());
     }
 
+    // ─── 5. Sans terminal ────────────────────────────────────────────────────
+
+    public function testForceSansTerminal_RienNestModifie(): void
+    {
+        [$code, $display] = $this->runCommand(['--force' => true], [], interactive: false);
+
+        $this->assertSame(Command::SUCCESS, $code);
+        $this->assertStringContainsString('Abandon : rien n\'a été modifié.', $display);
+        $this->assertSame('Kemi', $this->find($this->oldDeleted)->getFirstName());
+        $this->assertFileExists($this->publicPath(self::AVATAR));
+    }
+
+    public function testForceEtNoInteraction_EffaceSansQuestion(): void
+    {
+        [$code, $display] = $this->runCommand(['--force' => true, '--no-interaction' => true], [], interactive: false);
+
+        $this->assertSame(Command::SUCCESS, $code, $display);
+        $this->assertStringContainsString('1 compte(s) effacé(s).', $display);
+        $this->assertNull($this->find($this->oldDeleted)->getFirstName());
+    }
+
     // ─── Aides ───────────────────────────────────────────────────────────────
 
     /**
@@ -203,16 +226,17 @@ final class EraseDeletedAccountsCommandTest extends AbstractE2ETestCase
 
     /**
      * @param array<string, mixed> $options
-     * @param list<string>         $answers réponses aux questions de la commande
+     * @param list<string>         $answers     réponses aux questions de la commande
+     * @param bool                 $interactive false = lancée sans terminal (docker exec sans -it)
      *
      * @return array{0: int, 1: string} code de retour et texte affiché
      */
-    private function runCommand(array $options, array $answers = []): array
+    private function runCommand(array $options, array $answers = [], bool $interactive = true): array
     {
         $application = new Application(self::$kernel);
         $tester = new CommandTester($application->find('app:rgpd:effacer-comptes-supprimes'));
         $tester->setInputs($answers);
-        $code = $tester->execute($options, ['interactive' => true]);
+        $code = $tester->execute($options, ['interactive' => $interactive]);
         // Relire la base comme le ferait une autre requête.
         $this->em->clear();
 

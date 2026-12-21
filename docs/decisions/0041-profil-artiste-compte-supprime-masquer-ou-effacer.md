@@ -105,7 +105,9 @@ rôles retirés, coordonnées bancaires et pièce d'identité de versement suppr
 - Les comptes supprimés avant la mise en ligne gardent leurs données tant que la
   commande `app:rgpd:effacer-comptes-supprimes` n'a pas été lancée. Sans option, elle
   liste ce qui reste, compte par compte, sans rien modifier. Avec `--force`, elle
-  demande confirmation puis efface en rappelant `RgpdService::anonymizeUser()`, qui
+  demande confirmation (la lancer avec `docker exec -it` : sans terminal, elle
+  abandonne sans rien modifier, sauf si `--no-interaction` est ajouté en toutes
+  lettres) puis efface en rappelant `RgpdService::anonymizeUser()`, qui
   garde la date de suppression d'origine ; un compte dont l'abonnement ne peut pas être
   arrêté chez Stripe est laissé intact et signalé. À lancer en production seulement
   avec l'accord explicite de Gaëlle, après une sauvegarde de la base, de préférence en

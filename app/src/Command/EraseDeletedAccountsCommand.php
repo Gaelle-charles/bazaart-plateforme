@@ -39,6 +39,11 @@ use Symfony\Component\Console\Style\SymfonyStyle;
  *   # 2. Après une sauvegarde de la base : effacer (une confirmation est demandée)
  *   php bin/console app:rgpd:effacer-comptes-supprimes --force
  *
+ * Depuis l'hôte, lancer l'effacement avec « docker exec -it » : sans terminal,
+ * la question de confirmation ne peut pas être posée et la commande abandonne
+ * sans rien modifier. Pour effacer sans question (script), il faut ajouter
+ * --no-interaction en plus de --force : deux options explicites.
+ *
  * Chaque compte est traité dans sa propre transaction. Si l'abonnement d'un
  * compte ne peut pas être arrêté chez Stripe, ce compte est laissé intact et
  * signalé ; on peut relancer la commande plus tard, elle ne reprend que ce qui
@@ -107,9 +112,12 @@ class EraseDeletedAccountsCommand extends Command
         }
 
         // ── Effacement ────────────────────────────────────────────────────────
-        // En mode interactif, une dernière confirmation. Avec --no-interaction,
-        // l'option --force vaut accord.
-        if ($input->isInteractive() && !$io->askQuestion(new ConfirmationQuestion(
+        // Une dernière confirmation, sauf si --no-interaction est écrit en toutes
+        // lettres. Sans terminal (docker exec sans -it), Symfony passe de lui-même
+        // en mode non interactif : la question renvoie alors « non » et rien n'est
+        // modifié. On ne veut pas qu'un oubli de -it vaille accord.
+        $confirmedByOption = $input->hasParameterOption(['--no-interaction', '-n'], true);
+        if (!$confirmedByOption && !$io->askQuestion(new ConfirmationQuestion(
             sprintf('Effacer définitivement les données de ces %d compte(s) ? La base a-t-elle été sauvegardée ? (oui/non)', count($pending)),
             false,
             '/^(o|y)/i',
