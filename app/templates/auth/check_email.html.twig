@@ -15,8 +15,10 @@
  #   formulaire arrondie. Le CSS est partagé : auth/_auth_kit.html.twig.
  #
  # Variables injectées par AuthController::checkEmail() :
- #   - email : string|null — l'adresse à laquelle le lien a été envoyé (état 1),
- #             ou null quand la session n'en contient pas (état 2)
+ #   - email         : string|null — l'adresse à laquelle le lien a été envoyé (état 1),
+ #                     ou null quand la session n'en contient pas (état 2)
+ #   - link_validity : string — durée de validité du lien (« 24 heures »), la même
+ #                     que dans l'email (EmailVerificationService::LINK_VALIDITY_LABEL)
  #
  # Actions disponibles sur cette page :
  #   1. Demander un lien (formulaire POST vers app_resend_verify_email). Ce contrôleur
@@ -136,7 +138,7 @@
                 {% else %}
                     L'email peut arriver dans ton dossier de spams ou courriers indésirables.
                 {% endif %}
-                Le lien est valable 1 heure.
+                Le lien est valable {{ link_validity }}.
             </p>
 
             {# ── Lien retour vers /login ── #}

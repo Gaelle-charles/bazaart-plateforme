@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Tests\E2E;
 
+use Symfony\Bridge\Twig\Mime\TemplatedEmail;
+
 /**
  * EmailVerificationResendTest — redemander son lien de confirmation, même sans session.
  *
@@ -24,6 +26,7 @@ namespace App\Tests\E2E;
  *   5. Sur /login, le refus d'un compte non confirmé propose un bouton de renvoi,
  *      pré-rempli avec l'adresse saisie, qui envoie bien un nouveau lien.
  *   6. Un refus ordinaire (mauvais mot de passe) ne propose pas ce bouton.
+ *   7. Le lien envoyé est valable 24 heures, et l'email comme la page le disent.
  *
  * Note sur les emails : en test, MAILER_DSN=null://null n'envoie rien, mais Symfony
  * garde la trace des emails de la DERNIÈRE requête : assertEmailCount() doit donc être
@@ -231,5 +234,51 @@ class EmailVerificationResendTest extends AbstractE2ETestCase
         // comptes dont l'adresse n'est pas encore confirmée.
         $this->assertSelectorExists('.auth-error');
         $this->assertSelectorNotExists('form[action="/verifier-email/renvoyer"]');
+    }
+
+    // ─── Test 7 : le lien est valable 24 heures ──────────────────────────────
+
+    /**
+     * lifetime: 86400 dans symfonycasts_verify_email.yaml (ADR-0043). La durée
+     * affichée vient de EmailVerificationService::LINK_VALIDITY_LABEL.
+     */
+    public function testNewLinkIsValidFor24Hours(): void
+    {
+        $this->createTestUser(
+            email:    'vingt.quatre@test.fr',
+            password: 'TestPass12!',
+            verified: false,
+        );
+
+        // La page annonce la durée de validité du lien.
+        $this->client->request('GET', '/verifier-email/confirmation');
+        $this->assertSelectorTextContains('.auth-hint', '24 heures');
+        $csrfToken = $this->getCsrfTokenFromHtml('input[name="_csrf_token"]');
+
+        // Horodatage AVANT l'envoi : le bundle calcule l'expiration à partir de
+        // l'heure de création du lien, forcément postérieure.
+        $before = time();
+        $this->client->request('POST', '/verifier-email/renvoyer', [
+            'email'       => 'vingt.quatre@test.fr',
+            '_csrf_token' => $csrfToken,
+        ]);
+
+        $this->assertEmailCount(1);
+        $email = $this->getMailerMessage();
+        $this->assertInstanceOf(TemplatedEmail::class, $email);
+
+        // La date d'expiration est écrite dans le lien lui-même : paramètre « expires »
+        // (horodatage Unix, couvert par la signature du lien).
+        $verifyUrl = (string) $email->getContext()['verifyUrl'];
+        parse_str((string) parse_url($verifyUrl, PHP_URL_QUERY), $query);
+        $this->assertArrayHasKey('expires', $query);
+        $secondsValid = (int) $query['expires'] - $before;
+
+        // 24 heures = 86 400 secondes, à quelques secondes près (durée du test).
+        $this->assertGreaterThanOrEqual(86400, $secondsValid);
+        $this->assertLessThan(86400 + 60, $secondsValid);
+
+        // L'email annonce la même durée.
+        $this->assertEmailHtmlBodyContains($email, '24 heures');
     }
 }

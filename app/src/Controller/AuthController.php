@@ -356,7 +356,9 @@ class AuthController extends AbstractController
 
         return $this->render('auth/check_email.html.twig', [
             // null → le gabarit affiche le champ de saisie (état 2)
-            'email' => is_string($email) && $email !== '' ? $email : null,
+            'email'         => is_string($email) && $email !== '' ? $email : null,
+            // Durée de validité du lien (« 24 heures »), la même que dans l'email
+            'link_validity' => EmailVerificationService::LINK_VALIDITY_LABEL,
         ]);
     }
 
@@ -494,7 +496,7 @@ class AuthController extends AbstractController
 
         } catch (VerifyEmailExceptionInterface $e) {
             // Le bundle lève différentes exceptions selon le problème :
-            //   - ExpiredSignatureException   → lien expiré (> 1 heure)
+            //   - ExpiredSignatureException   → lien expiré (> 24 heures)
             //   - InvalidSignatureException   → URL falsifiée
             //   - WrongEmailVerifyException   → email changé depuis l'envoi
             //
