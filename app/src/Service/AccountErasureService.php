@@ -34,7 +34,7 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
  *
  *   EFFACÉ
  *     - le prénom, le nom, ce que la personne cherchait sur Bazaart, le jeton
- *       de mot de passe oublié ;
+ *       de mot de passe oublié, la date de sa dernière connexion ;
  *     - le profil artiste : nom affiché (remplacé par « Compte supprimé »), bio,
  *       ville, liens, fichier photo ;
  *     - le profil de structure : nom (remplacé par « Compte supprimé »), SIRET,
@@ -167,7 +167,11 @@ class AccountErasureService
             ->setLookingFor(null)
             ->setLookingForOther(null)
             ->setResetTokenHash(null)
-            ->setResetTokenExpiresAt(null);
+            ->setResetTokenExpiresAt(null)
+            // Dernière connexion et e-mail « compte inactif » (ADR-0042) : ne
+            // servent plus à rien une fois le compte supprimé.
+            ->setLastLoginAt(null)
+            ->setInactivityWarningSentAt(null);
 
         // ── Profil artiste ────────────────────────────────────────────────────
         // Le nom d'affichage ne peut pas rester vide (colonne obligatoire) :
@@ -270,6 +274,9 @@ class AccountErasureService
         }
         if ($user->getResetTokenHash() !== null) {
             $remaining[] = 'lien de mot de passe oublié';
+        }
+        if ($user->getLastLoginAt() !== null || $user->getInactivityWarningSentAt() !== null) {
+            $remaining[] = 'date de dernière connexion';
         }
 
         $artistProfile = $user->getArtistProfile();

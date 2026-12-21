@@ -487,6 +487,10 @@ class RgpdService
                 'lookingFor'          => $user->getLookingFor(),
                 'lookingForOther'     => $user->getLookingForOther(),
                 'trialEndsAt'         => $user->getTrialEndsAt()?->format(\DateTimeInterface::ATOM),
+                // Dernière connexion et, si le compte est inactif depuis 3 ans,
+                // date de l'e-mail qui annonce sa suppression (ADR-0042).
+                'lastLoginAt'             => $user->getLastLoginAt()?->format(\DateTimeInterface::ATOM),
+                'inactivityWarningSentAt' => $user->getInactivityWarningSentAt()?->format(\DateTimeInterface::ATOM),
             ],
             'artist_profile'       => $artistProfileData,
             'organization_profile' => $organizationData,
