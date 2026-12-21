@@ -160,16 +160,16 @@
                class="index-row fc-row"
                role="listitem">
 
-                {# Initiales : 2 premiers caractères de l'email avant le « @ ». #}
+                {# Initiales : 2 premiers caractères du nom public (jamais de l'e-mail). #}
                 <div class="fc-row__avatar" aria-hidden="true">
-                    {{ thread.author.email|split('@')|first|slice(0, 2)|upper }}
+                    {{ thread.author.publicName|slice(0, 2)|upper }}
                 </div>
 
                 <div class="fc-row__main">
                     <h2 class="index-row__title fc-row__title">{{ thread.title }}</h2>
 
                     <div class="fc-row__by">
-                        <span>par <strong>{{ thread.author.email|split('@')|first }}</strong></span>
+                        <span>par <strong>{{ thread.author.publicName }}</strong></span>
                         <span aria-hidden="true">·</span>
                         <span>{{ thread.viewsCount }} vue{{ thread.viewsCount > 1 ? 's' : '' }}</span>
                         {# Si le sujet a reçu une réponse récente, on affiche sa date #}

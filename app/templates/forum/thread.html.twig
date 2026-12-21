@@ -198,12 +198,17 @@
 
             {# Auteur + date + statistiques #}
             <div class="ft-post__author-row">
-                {# Avatar rond avec les initiales de l'email #}
+                {# Avatar rond : initiales du nom public (jamais de l'e-mail) #}
                 <div class="ft-avatar" aria-hidden="true">
-                    {{ thread.author.email|slice(0, 2)|upper }}
+                    {{ thread.author.publicName|slice(0, 2)|upper }}
                 </div>
                 <div>
                     <div class="ft-post__author-name">
+                        {#
+                            publicName (User::getPublicName()) : nom d'affichage de
+                            l'artiste, sinon nom de la structure, sinon prénom.
+                            Jamais l'e-mail, même en partie (décision de Gaëlle).
+                        #}
                         {% if thread.author.artistProfile is not null and thread.author.artistProfile.publiclyVisible %}
                             {#
                                 L'auteur a un profil artiste → son nom est cliquable.
@@ -216,11 +221,11 @@
                             #}
                             <a href="{{ path('app_artist_profile_public', {id: thread.author.artistProfile.id}) }}"
                                class="ft-author-link">
-                                {{ thread.author.email|split('@')|first }}
+                                {{ thread.author.publicName }}
                             </a>
                         {% else %}
                             {# Pas de profil artiste → texte non cliquable #}
-                            {{ thread.author.email|split('@')|first }}
+                            {{ thread.author.publicName }}
                         {% endif %}
                     </div>
                     <div class="ft-post__meta">
@@ -409,7 +414,7 @@
                 {# Rail gauche : avatar de l'auteur de la réponse #}
                 <div class="ft-reply__rail" aria-hidden="true">
                     <div class="ft-avatar ft-avatar--sm">
-                        {{ reply.author.email|slice(0, 2)|upper }}
+                        {{ reply.author.publicName|slice(0, 2)|upper }}
                     </div>
                     {# Indicateur visuel "solution" dans le rail #}
                     {% if reply.solution %}
@@ -432,10 +437,10 @@
                                     #}
                                     <a href="{{ path('app_artist_profile_public', {id: reply.author.artistProfile.id}) }}"
                                        class="ft-author-link">
-                                        {{ reply.author.email|split('@')|first }}
+                                        {{ reply.author.publicName }}
                                     </a>
                                 {% else %}
-                                    {{ reply.author.email|split('@')|first }}
+                                    {{ reply.author.publicName }}
                                 {% endif %}
                             </span>
                             {# Badge "Solution" si la réponse a été marquée comme telle #}
@@ -536,7 +541,7 @@
 
         {# Étiquette mono : indique sous quel nom on répond #}
         <div class="ft-reply-form__head">
-            Répondre en tant que {{ app.user.email|split('@')|first }}
+            Répondre en tant que {{ app.user.publicName }}
         </div>
 
         {#
