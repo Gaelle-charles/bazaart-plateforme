@@ -1,12 +1,6 @@
 parameters:
 	ignoreErrors:
 		-
-			message: '#^Offset ''nom'' on array\{nom\: string, url\: null, pays_zone\: string\|null, discipline\: string\|null, raison\: string\|null\} on left side of \?\? always exists and is not nullable\.$#'
-			identifier: nullCoalesce.offset
-			count: 1
-			path: src/Command/DiscoverSourcesCommand.php
-
-		-
 			message: '#^Right side of && is always true\.$#'
 			identifier: booleanAnd.rightAlwaysTrue
 			count: 1
@@ -317,12 +311,6 @@ parameters:
 			identifier: missingType.iterableValue
 			count: 1
 			path: src/Service/ArtistProfileService.php
-
-		-
-			message: '#^Method Doctrine\\Persistence\\ObjectManager\:\:clear\(\) invoked with 1 parameter, 0 required\.$#'
-			identifier: arguments.count
-			count: 1
-			path: src/Service/NotificationService.php
 
 		-
 			message: '#^Method App\\Service\\OrganizationProfileService\:\:saveProfile\(\) has parameter \$data with no value type specified in iterable type array\.$#'

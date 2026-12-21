@@ -12,6 +12,7 @@
  #
  # Actions disponibles :
  #   - Créer un utilisateur : POST /admin/users            (CSRF : 'user_create')
+ #                            champs détaillés au-dessus du panneau de création
  #   - Basculer rôle admin  : POST /admin/users/{id}/toggle-admin (CSRF : 'user_toggle_{id}')
  #   - Supprimer            : POST /admin/users/{id}/delete  (CSRF : 'user_delete_{id}')
  #   - Vérifier org         : POST /admin/organizations/{id}/verify (CSRF : 'org_verify_{id}')
@@ -30,6 +31,8 @@
     /* ── Panneau de création (masqué par défaut, ouvert par toggleCreatePanel()) ── */
     .adm-create-panel { margin-bottom: 22px; }
     .adm-form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px; }
+    /* Champ sur toute la largeur de la grille (l'email) : de la 1re à la dernière colonne. */
+    .adm-form-grid__wide { grid-column: 1 / -1; }
     .adm-form-footer { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
     .adm-checkbox-label { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; cursor: pointer; }
     .adm-form-actions { display: flex; gap: 8px; }
@@ -73,7 +76,24 @@
 </div>
 
 {# ── Panneau de création d'utilisateur (masqué par défaut) ───────────────── #}
-{# Ce panneau est affiché/masqué via JS sans rechargement de page #}
+{#
+  Ce panneau est affiché/masqué via JS sans rechargement de page.
+
+  Champs envoyés (POST /admin/users) : les MÊMES que le formulaire d'inscription
+  public (auth/register.html.twig), car AdminController::users() les valide avec
+  le même RegisterDTO. Si l'un d'eux manque, RegisterDTO::fromArray() renvoie null
+  et rien n'est créé.
+    - first_name, last_name : obligatoires, 100 caractères maximum (colonnes VARCHAR(100))
+    - email                 : obligatoire, format vérifié côté serveur
+    - password              : règle de PasswordStrengthTrait
+                              (10 caractères minimum, 1 majuscule, 1 chiffre)
+    - confirm_password      : doit être identique au mot de passe (évite une faute
+                              de frappe dans un mot de passe que vous allez transmettre)
+    - is_admin              : case à cocher, ajoute ROLE_ADMIN à ROLE_ARTIST (ADR-0029)
+
+  Le compte créé est confirmé d'office : la personne peut se connecter tout de suite
+  avec le mot de passe que vous lui transmettez (AuthService::createByAdmin()).
+#}
 <div id="create-panel" class="ak-panel adm-create-panel" style="display:none;">
     <div class="ak-panel__title">
         <span>Créer un nouvel utilisateur</span>
@@ -83,19 +103,46 @@
             {# Token CSRF — protège contre les attaques cross-site request forgery #}
             <input type="hidden" name="_token" value="{{ csrf_token('user_create') }}">
 
-            {# Champs email + mot de passe côte à côte #}
             <div class="adm-form-grid">
+                {# Prénom + nom côte à côte.
+                   maxlength="100" : même limite que la colonne en base ; au-delà,
+                   RegisterDTO refuserait la saisie. #}
                 <div>
-                    <label class="ak-label" for="new_email">Email *</label>
-                    <input class="ak-input" type="email" id="new_email" name="email"
-                           required placeholder="email@exemple.com">
+                    <label class="ak-label" for="new_first_name">Prénom *</label>
+                    <input class="ak-input" type="text" id="new_first_name" name="first_name"
+                           required maxlength="100" autocomplete="off" placeholder="ex : Yasmin">
                 </div>
                 <div>
-                    <label class="ak-label" for="new_password">
-                        Mot de passe * <span style="font-weight:400; text-transform:none; letter-spacing:0;">(min. 10 caractères)</span>
-                    </label>
+                    <label class="ak-label" for="new_last_name">Nom *</label>
+                    <input class="ak-input" type="text" id="new_last_name" name="last_name"
+                           required maxlength="100" autocomplete="off" placeholder="ex : Diallo">
+                </div>
+
+                {# L'email occupe toute la largeur de la grille #}
+                <div class="adm-form-grid__wide">
+                    <label class="ak-label" for="new_email">Email *</label>
+                    <input class="ak-input" type="email" id="new_email" name="email"
+                           required autocomplete="off" placeholder="email@exemple.com">
+                </div>
+
+                {#
+                  Mot de passe + confirmation côte à côte.
+                  autocomplete="new-password" : empêche le navigateur de pré-remplir
+                  ces champs avec VOTRE propre mot de passe d'admin enregistré.
+                #}
+                <div>
+                    <label class="ak-label" for="new_password">Mot de passe *</label>
                     <input class="ak-input" type="password" id="new_password" name="password"
-                           required minlength="10" placeholder="••••••••••">
+                           required minlength="10" autocomplete="new-password"
+                           aria-describedby="new_password_hint" placeholder="••••••••••">
+                    {# Même règle et même texte que le formulaire d'inscription public :
+                       c'est la règle réellement vérifiée par PasswordStrengthTrait. #}
+                    <p class="ak-hint" id="new_password_hint">10 caractères minimum, 1 majuscule, 1 chiffre</p>
+                </div>
+                <div>
+                    <label class="ak-label" for="new_confirm_password">Confirmer le mot de passe *</label>
+                    <input class="ak-input" type="password" id="new_confirm_password" name="confirm_password"
+                           required minlength="10" autocomplete="new-password" placeholder="••••••••••">
                 </div>
             </div>
 
@@ -284,9 +331,9 @@
 function toggleCreatePanel() {
     var panel = document.getElementById('create-panel');
     panel.style.display = (panel.style.display === 'none' || panel.style.display === '') ? 'block' : 'none';
-    /* Déplace le focus vers le premier champ si le panneau s'ouvre (accessibilité) */
+    /* Déplace le focus vers le premier champ (le prénom) si le panneau s'ouvre (accessibilité) */
     if (panel.style.display === 'block') {
-        var firstInput = panel.querySelector('input[type="email"]');
+        var firstInput = document.getElementById('new_first_name');
         if (firstInput) firstInput.focus();
     }
 }
