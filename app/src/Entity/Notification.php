@@ -22,7 +22,7 @@ use Doctrine\ORM\Mapping as ORM;
  * via relatedEntityType + relatedEntityId.
  *
  * Le champ `data` (JSON) stocke des informations complémentaires variables
- * selon le type (ex: {"senderEmail": "marie@ex.com"} pour NewMessage).
+ * selon le type (ex: {"senderName": "Marie"} pour NewMessage).
  *
  * Convention Doctrine :
  *   - Attributs PHP 8 uniquement (jamais @ORM en commentaire)
@@ -105,8 +105,8 @@ class Notification
      * Données JSON complémentaires, variables selon le type de notification.
      *
      * Exemples :
-     *   NewMessage       → {"senderEmail": "marie@ex.com"}
-     *   NewReply         → {"threadTitle": "Recherche graphiste", "replyAuthorEmail": "jean@ex.com"}
+     *   NewMessage       → {"senderName": "Marie"}
+     *   NewReply         → {"threadTitle": "Recherche graphiste", "replyAuthorName": "Jean"}
      *   ResourceValidated → {"resourceTitle": "Atelier sérigraphie"}
      *
      * On stocke en JSON pour rester flexible sans multiplier les colonnes

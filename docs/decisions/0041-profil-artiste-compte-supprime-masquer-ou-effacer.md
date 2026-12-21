@@ -82,11 +82,20 @@ dire que le profil est masqué, pas effacé, et préciser la durée de conservat
 - **Export** : complété (prénom et nom, profil organisation, commentaires, réactions,
   favoris, abonnement, paiements...). L'espace projets interne (ADR-0037) n'est pas
   encore couvert.
-- **Forum** : l'auteur d'un message était affiché par le début de son e-mail (avant
-  le « @ »). Corrigé à la demande de Gaëlle : un membre y apparaît sous son nom
-  d'affichage d'artiste, sinon le nom de sa structure, sinon son prénom, et un compte
-  supprimé sous « Compte supprimé » (`User::getPublicName()`). Le fil, la messagerie
-  et les lives affichent encore le début de l'e-mail.
+- **Nom des membres** : le forum, le fil, la messagerie et ses notifications, les
+  lives et leur e-mail de rappel, et l'accueil de l'espace membre affichaient le début
+  de l'e-mail d'un membre (avant le « @ »). Corrigé à la demande de Gaëlle : partout,
+  un membre apparaît sous son nom d'affichage d'artiste, sinon le nom de sa structure,
+  sinon son prénom, et un compte supprimé sous « Compte supprimé »
+  (`User::getPublicName()`). Un compte créé avec Google n'a pas de prénom : il apparaît
+  sous « Membre » tant qu'il n'a pas de nom d'affichage. Restent volontairement à
+  l'e-mail : les listes de l'administration, les e-mails internes à l'équipe, l'espace
+  projets interne, et le « Bonjour … » des e-mails, qui salue chaque membre avec le
+  début de sa propre adresse.
+- **Notifications** : une notification de message garde le nom de l'expéditeur au
+  moment de l'envoi, même si son compte est supprimé ensuite. Les plus anciennes
+  gardent le début de son e-mail (il n'est plus affiché). À traiter avec l'option B
+  si elle est retenue.
 - **Articles** : si un administrateur modifie un article dont l'artiste présenté·e a
   supprimé son compte, le lien vers cet artiste est retiré à l'enregistrement (la
   liste de choix ne le propose plus).

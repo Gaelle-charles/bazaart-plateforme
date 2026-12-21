@@ -192,25 +192,18 @@
 
                         <div class="feed-post__author">
 
-                            {# Rond initiales : première lettre de l'email de l'auteur #}
+                            {# Rond initiales : première lettre du nom public de l'auteur #}
                             <div class="feed-avatar" aria-hidden="true">
-                                {{ post.author.email|first|upper }}
+                                {{ post.author.publicName|first|upper }}
                             </div>
 
                             <div>
-                                {# Nom d'affichage : profil artiste > profil orga > email.
-                                   Compte anonymisé (RGPD) : on saute les deux profils, qui
-                                   portent le nom de la personne, et on retombe sur l'email,
-                                   déjà remplacé par « anonymise_{id}@… » (même affichage
-                                   qu'au forum et dans la messagerie). #}
+                                {# Nom public (User::getPublicName()) : nom d'affichage de
+                                   l'artiste, sinon nom de la structure, sinon prénom ;
+                                   « Compte supprimé » pour un compte anonymisé (RGPD).
+                                   Jamais l'e-mail, même en partie (décision de Gaëlle). #}
                                 <div class="feed-author-name">
-                                    {% if post.author.artistProfile and not post.author.anonymized %}
-                                        {{ post.author.artistProfile.displayName }}
-                                    {% elseif post.author.organizationProfile and not post.author.anonymized %}
-                                        {{ post.author.organizationProfile.name }}
-                                    {% else %}
-                                        {{ post.author.email|split('@')|first }}
-                                    {% endif %}
+                                    {{ post.author.publicName }}
                                 </div>
 
                                 {# Heure relative — recalculée côté Twig (pas de JS) #}
@@ -306,22 +299,15 @@
 
                                     {# Petit rond initiales pour les commentaires #}
                                     <div class="feed-comment-avatar" aria-hidden="true">
-                                        {{ comment.author.email|first|upper }}
+                                        {{ comment.author.publicName|first|upper }}
                                     </div>
 
                                     <div class="feed-comment-content">
                                         <div class="feed-comment-header">
 
                                             <span class="feed-comment-author">
-                                                {# Même règle que pour l'auteur du post : pas de nom
-                                                   de profil pour un compte anonymisé (RGPD). #}
-                                                {% if comment.author.artistProfile and not comment.author.anonymized %}
-                                                    {{ comment.author.artistProfile.displayName }}
-                                                {% elseif comment.author.organizationProfile and not comment.author.anonymized %}
-                                                    {{ comment.author.organizationProfile.name }}
-                                                {% else %}
-                                                    {{ comment.author.email|split('@')|first }}
-                                                {% endif %}
+                                                {# Même règle que pour l'auteur du post. #}
+                                                {{ comment.author.publicName }}
                                             </span>
 
                                             <div class="feed-comment-tools">
@@ -362,7 +348,7 @@
 
                         {# Petit avatar de l'utilisateur connecté #}
                         <div class="feed-comment-avatar" aria-hidden="true">
-                            {{ app.user.email|first|upper }}
+                            {{ app.user.publicName|first|upper }}
                         </div>
 
                         <div class="feed-comment-input-wrap">

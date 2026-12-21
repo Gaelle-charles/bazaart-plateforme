@@ -326,7 +326,7 @@ TEXT;
 
         // Crée une notification de type "new_reply" pour l'auteur du thread.
         // data['threadTitle'] → affiché dans le texte de la notif ("Réponse sur : Mon sujet")
-        // data['replyAuthorEmail'] → permet d'afficher qui a répondu
+        // data['replyAuthorName'] → permet d'afficher qui a répondu
         $this->notificationService->create(
             recipient: $threadAuthor,
             type: NotificationType::NewReply,
@@ -334,9 +334,9 @@ TEXT;
             relatedEntityId: $thread->getId(),
             data: [
                 'threadTitle' => $thread->getTitle(),
-                // Partie locale uniquement — RGPD : l'email complet est une donnée personnelle.
-                // "replyAuthorEmail" contient désormais "marie" (pas "marie@example.com").
-                'replyAuthorEmail' => explode('@', $author->getEmail())[0],
+                // Nom public de l'auteur de la réponse, jamais son e-mail, même en
+                // partie (User::getPublicName(), décision de Gaëlle).
+                'replyAuthorName' => $author->getPublicName(),
             ],
             sender: $author,
         );

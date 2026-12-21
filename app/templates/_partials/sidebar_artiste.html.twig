@@ -252,18 +252,17 @@
 {# ── Utilisateur en bas du sidebar ── #}
 {#
     Bloc fixé en bas grâce au "margin-top: auto" de .sd-user.
-    Affiche avatar (initiales), nom (partie locale de l'email) et rôle.
+    Affiche avatar (initiales), nom public et rôle.
     Lien de déconnexion discret à droite.
 #}
 <div class="sd-user">
     {% if app.user %}
         {#
-            Nom d'affichage : pseudo artiste si défini, sinon partie locale de l'email.
+            Nom affiché : nom public (User::getPublicName()) — nom d'affichage de
+            l'artiste, sinon nom de la structure, sinon prénom. Jamais l'e-mail.
             Initiales : 2 premiers caractères du nom d'affichage.
         #}
-        {% set sidebarDisplayName = (app.user.artistProfile is not null and app.user.artistProfile.displayName is not empty)
-            ? app.user.artistProfile.displayName
-            : app.user.email|split('@')|first %}
+        {% set sidebarDisplayName = app.user.publicName %}
         {% set initials = sidebarDisplayName|slice(0, 2)|upper %}
 
         {# Avatar : photo de profil si disponible, sinon initiales #}
@@ -278,7 +277,7 @@
             {% endif %}
         </div>
         <div style="min-width: 0; flex: 1; overflow: hidden;">
-            {# Affiche le pseudo artiste plutôt que l'email brut #}
+            {# Nom public, jamais l'e-mail #}
             <span class="sd-user__name">{{ sidebarDisplayName|e }}</span>
             <span class="sd-user__role">Artiste</span>
         </div>
