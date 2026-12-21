@@ -157,6 +157,7 @@
             <li>Vos coordonnées bancaires et votre pièce d'identité, si vous les aviez déposées pour être payé(e), sont supprimées</li>
             <li>Vos notifications, favoris, alertes, propositions de formation et inscriptions aux lives à venir sont supprimés</li>
             <li>Vos posts, commentaires, sujets et réponses du forum, messages envoyés et ressources publiées restent, sous le nom « Compte supprimé »</li>
+            <li>Si vous avez un abonnement, il est arrêté immédiatement : plus aucun prélèvement, et la période en cours n'est pas remboursée</li>
             <li>L'historique de vos paiements est conservé 10 ans, comme la loi l'impose pour la comptabilité</li>
             <li>Vous êtes déconnecté(e) immédiatement</li>
         </ul>
@@ -382,6 +383,7 @@ function confirmDeletion(event) {
         'Êtes-vous certain(e) de vouloir supprimer votre compte ?\n\n' +
         'Cette action est IRRÉVERSIBLE.\n\n' +
         'Vos données personnelles seront effacées et vous serez déconnecté(e) immédiatement.\n' +
+        'Si vous avez un abonnement, il sera arrêté, sans remboursement de la période en cours.\n' +
         'Vos contenus publiés resteront visibles sous le nom « Compte supprimé ».'
     );
 

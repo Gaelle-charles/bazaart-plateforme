@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Controller;
 
 use App\Entity\User;
+use App\Exception\SubscriptionCancellationException;
 use App\Service\RgpdService;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -113,7 +114,9 @@ class RgpdController extends AbstractController
      *
      * Processus :
      *   1. Vérification du token CSRF (prévention CSRF)
-     *   2. Anonymisation via RgpdService::anonymizeUser()
+     *   2. Anonymisation via RgpdService::anonymizeUser() — si l'abonnement n'a pas
+     *      pu être arrêté chez Stripe, rien n'est modifié : message d'erreur, et le
+     *      membre reste connecté pour réessayer
      *   3. Invalidation de la session Symfony (déconnexion)
      *   4. Flash message d'information
      *   5. Redirection vers la page d'accueil
@@ -143,7 +146,14 @@ class RgpdController extends AbstractController
         // ── Anonymisation du compte ────────────────────────────────────────────
         // Délégation complète à RgpdService — le controller ne contient aucune
         // logique métier (convention projet CDC V3 §4).
-        $this->rgpdService->anonymizeUser($user);
+        try {
+            $this->rgpdService->anonymizeUser($user);
+        } catch (SubscriptionCancellationException $e) {
+            // Rien n'a été modifié : le membre reste connecté et peut réessayer.
+            $this->addFlash('error', $e->getMessage());
+
+            return $this->redirectToRoute('app_rgpd_index');
+        }
 
         // ── Invalidation de la session ─────────────────────────────────────────
         // Après anonymisation, l'email du compte a changé.

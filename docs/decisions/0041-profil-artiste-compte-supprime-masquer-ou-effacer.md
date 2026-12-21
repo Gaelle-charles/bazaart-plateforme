@@ -72,6 +72,12 @@ membres, pour ne pas trouer les conversations. À la suppression du compte :
   l'historique des abonnements et des paiements, que le Code de commerce impose de
   garder 10 ans (art. L123-22).
 
+L'abonnement en cours, s'il y en a un, est arrêté chez Stripe avant tout le reste :
+plus aucun prélèvement, sans remboursement de la période en cours (CGU, article 11.3).
+Si Stripe ne répond pas, la suppression n'a pas lieu : le membre reste connecté, voit
+un message et peut réessayer. Sinon il serait prélevé sans pouvoir se reconnecter
+pour arrêter son abonnement.
+
 Le reste de l'anonymisation ne change pas : e-mail remplacé, mot de passe inutilisable,
 rôles retirés, coordonnées bancaires et pièce d'identité de versement supprimées.
 
@@ -102,8 +108,9 @@ rôles retirés, coordonnées bancaires et pièce d'identité de versement suppr
 
 ## Points relevés en chemin (hors de cette décision)
 
-- **Abonnement** : rien n'annule l'abonnement chez Stripe quand un compte est
-  supprimé. Un membre abonné qui supprime son compte risque d'être encore prélevé.
+- **Abonnement** : rien n'annulait l'abonnement chez Stripe quand un compte était
+  supprimé ; un membre abonné risquait d'être encore prélevé. Traité avec l'option B
+  (voir la décision).
 - **Export** : complété (prénom et nom, profil organisation, commentaires, réactions,
   favoris, abonnement, paiements...). L'espace projets interne (ADR-0037) n'est pas
   encore couvert.

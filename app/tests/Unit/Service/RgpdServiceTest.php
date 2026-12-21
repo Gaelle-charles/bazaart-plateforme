@@ -11,6 +11,7 @@ use App\Entity\OrganizationProfile;
 use App\Entity\Post;
 use App\Entity\Subscription;
 use App\Entity\User;
+use App\Exception\SubscriptionCancellationException;
 use App\Repository\CommentRepository;
 use App\Repository\CourseEnrollmentRepository;
 use App\Repository\CoursePaymentRepository;
@@ -64,6 +65,8 @@ use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
  *      supprime les fichiers (photo, logo) APRÈS ; le profil artiste n'est plus
  *      visible des autres membres (isPubliclyVisible() = false)
  *   5 bis. anonymizeUser() dont la transaction échoue → aucun fichier supprimé
+ *   5 ter. anonymizeUser() arrête les abonnements EN PREMIER ; si Stripe échoue,
+ *      rien n'est modifié (e-mail, pièce d'identité, données personnelles)
  *   6. exportUserData() → prénom, nom et profil organisation présents
  *   7. exportUserData() → commentaires et abonnements repris de la base
  *   8. exportUserData() sans activité → toutes les rubriques présentes, vides
@@ -416,6 +419,12 @@ class RgpdServiceTest extends TestCase
         $calls = [];
         $erasure = $this->createMock(AccountErasureService::class);
         $erasure->expects($this->once())
+            ->method('stopSubscriptions')
+            ->with($this->identicalTo($user))
+            ->willReturnCallback(function () use (&$calls): void {
+                $calls[] = 'abonnements';
+            });
+        $erasure->expects($this->once())
             ->method('erasePersonalData')
             ->with($this->identicalTo($user))
             ->willReturnCallback(function () use (&$calls): array {
@@ -436,7 +445,7 @@ class RgpdServiceTest extends TestCase
 
         $this->serviceAvec($erasure)->anonymizeUser($user);
 
-        $this->assertSame(['effacement', 'enregistrement', 'fichiers'], $calls);
+        $this->assertSame(['abonnements', 'effacement', 'enregistrement', 'fichiers'], $calls);
         $this->assertTrue($user->isAnonymized());
         $this->assertFalse($profile->isPubliclyVisible(), 'Après la suppression, le profil ne doit plus être montré.');
     }
@@ -468,6 +477,42 @@ class RgpdServiceTest extends TestCase
      * Ils en étaient absents. On vérifie aussi ce qui doit rester dehors :
      * le mot de passe (même haché) et l'administrateur qui a validé la structure.
      */
+    /**
+     * Cas 5 ter : Stripe n'a pas pu arrêter l'abonnement.
+     *
+     * La suppression doit s'arrêter AVANT toute modification : sinon la personne,
+     * déconnectée et sans mot de passe, continuerait d'être prélevée.
+     */
+    public function testAnonymizeUser_AbonnementNonArrete_RienNestModifie(): void
+    {
+        $user = $this->makeRealUser(42);
+        $user->setFirstName('Kemi');
+        $emailAvant = $user->getEmail();
+
+        $payoutProfile = $this->createStub(CreatorPayoutProfile::class);
+        $payoutProfile->method('getIdentityDocumentPath')->willReturn('creator-docs/user42.pdf');
+        $this->creatorPayoutProfileRepository->method('findByUser')->willReturn($payoutProfile);
+
+        $erasure = $this->createMock(AccountErasureService::class);
+        $erasure->method('stopSubscriptions')->willThrowException(new SubscriptionCancellationException());
+        $erasure->expects($this->never())->method('erasePersonalData');
+        $erasure->expects($this->never())->method('deleteFiles');
+        $this->creatorDocumentStorage->expects($this->never())->method('delete');
+        $this->entityManager->expects($this->never())->method('remove');
+        $this->entityManager->expects($this->never())->method('wrapInTransaction');
+
+        try {
+            $this->serviceAvec($erasure)->anonymizeUser($user);
+            $this->fail('La suppression aurait dû être interrompue.');
+        } catch (SubscriptionCancellationException) {
+            // Attendu.
+        }
+
+        $this->assertSame($emailAvant, $user->getEmail());
+        $this->assertSame('Kemi', $user->getFirstName());
+        $this->assertFalse($user->isAnonymized());
+    }
+
     public function testExportUserData_InclutIdentiteEtProfilOrganisation(): void
     {
         $user = $this->makeRealUser(7)

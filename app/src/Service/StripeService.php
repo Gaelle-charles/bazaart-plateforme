@@ -10,9 +10,11 @@ use Psr\Log\LoggerInterface;
 use Stripe\Checkout\Session as CheckoutSession;
 use Stripe\Event as StripeEvent;
 use Stripe\Exception\ApiErrorException;
+use Stripe\Exception\InvalidRequestException;
 use Stripe\Price;
 use Stripe\Product;
 use Stripe\Stripe;
+use Stripe\Subscription as StripeSubscription;
 use Stripe\Webhook;
 
 /**
@@ -28,6 +30,7 @@ use Stripe\Webhook;
  *   - Créer des produits/prix Stripe pour les nouvelles formations
  *   - Vérifier la signature des webhooks entrants
  *   - Retrouver ou créer un Customer Stripe pour un utilisateur
+ *   - Arrêter un abonnement quand le compte est supprimé
  *
  * Ce que ce service NE fait PAS :
  *   - Écrire en BDD → responsabilité du contrôleur webhook ou des autres services
@@ -413,6 +416,57 @@ class StripeService
         // Lève \UnexpectedValueException si le payload est invalide
         // Lève SignatureVerificationException si la signature ne correspond pas
         return Webhook::constructEvent($payload, $sigHeader, $this->stripeWebhookSecret);
+    }
+
+    // ─── Abonnements ──────────────────────────────────────────────────────────
+
+    /**
+     * Arrête tout de suite un abonnement chez Stripe : plus aucun prélèvement.
+     *
+     * Utilisé à la suppression d'un compte (AccountErasureService::stopSubscriptions()).
+     * Stripe ne fait ni facture de clôture ni remboursement au prorata de la
+     * période en cours (CGU, article 11.3).
+     *
+     * Sans effet si l'abonnement est déjà terminé, ou si Stripe ne le connaît pas
+     * (supprimé à la main dans le tableau de bord Stripe, par exemple) : on peut
+     * rappeler cette méthode sans risque.
+     *
+     * Stripe enverra ensuite le webhook customer.subscription.deleted, qui met à
+     * jour la ligne en base (StripeWebhookController) : sans conséquence, elle est
+     * déjà à jour.
+     *
+     * @throws ApiErrorException si Stripe ne répond pas ou refuse l'arrêt
+     */
+    public function cancelSubscription(string $stripeSubscriptionId): void
+    {
+        try {
+            $subscription = StripeSubscription::retrieve($stripeSubscriptionId);
+        } catch (InvalidRequestException $e) {
+            if ($e->getStripeCode() !== 'resource_missing') {
+                throw $e;
+            }
+
+            $this->logger->warning('Abonnement inconnu de Stripe : rien à arrêter.', [
+                'stripe_subscription_id' => $stripeSubscriptionId,
+            ]);
+
+            return;
+        }
+
+        // Déjà terminé : plus rien ne peut être prélevé.
+        if (in_array($subscription->status, [
+            StripeSubscription::STATUS_CANCELED,
+            StripeSubscription::STATUS_INCOMPLETE_EXPIRED,
+        ], true)) {
+            return;
+        }
+
+        // Annulation immédiate (requête DELETE /v1/subscriptions/{id}).
+        $subscription->cancel();
+
+        $this->logger->info('Abonnement arrêté chez Stripe.', [
+            'stripe_subscription_id' => $stripeSubscriptionId,
+        ]);
     }
 
 }

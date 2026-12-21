@@ -7,6 +7,7 @@ namespace App\Service;
 use App\Entity\Discipline;
 use App\Entity\ResourceType;
 use App\Entity\User;
+use App\Exception\SubscriptionCancellationException;
 use App\Repository\CommentRepository;
 use App\Repository\CourseEnrollmentRepository;
 use App\Repository\CoursePaymentRepository;
@@ -517,6 +518,9 @@ class RgpdService
      * Anonymise un compte utilisateur (droit à l'effacement — RGPD art. 17).
      *
      * Opérations effectuées :
+     *   0. Arrête chez Stripe les abonnements en cours (AccountErasureService).
+     *      Si Stripe ne répond pas, une SubscriptionCancellationException est levée
+     *      AVANT toute autre opération : rien n'est modifié, le membre peut réessayer.
      *   1. Supprime le profil de versement créateur (IBAN, BIC, SIRET) + fichier d'identité
      *      → données bancaires et biométriques : pas de raison de les conserver (minimisation)
      *   2. Remplace l'email par un pseudonyme non identifiant
@@ -534,7 +538,7 @@ class RgpdService
      *   - Ne supprime pas les posts, ressources, messages (intégrité référentielle) :
      *     ils restent affichés sous « Compte supprimé » (User::getPublicName())
      *   - Ne supprime pas l'historique des paiements et abonnements (obligation
-     *     comptable)
+     *     comptable) : un abonnement arrêté reste en base, au statut « canceled »
      *
      * Sécurité du hash de remplacement :
      *   bin2hex(random_bytes(32)) génère 64 caractères hexadécimaux aléatoires
@@ -543,6 +547,8 @@ class RgpdService
      *   d'origine ni se connecter avec.
      *
      * @param User $user L'utilisateur à anonymiser
+     *
+     * @throws SubscriptionCancellationException si un abonnement n'a pas pu être arrêté
      */
     public function anonymizeUser(User $user): void
     {
@@ -555,6 +561,13 @@ class RgpdService
         $userId = $user->getId() ?? throw new \LogicException(
             'Impossible d\'anonymiser un utilisateur sans identifiant persisté en base.'
         );
+
+        // ── Arrêt des abonnements ─────────────────────────────────────────────
+        // En premier : si Stripe échoue, l'exception part avant toute
+        // modification (pièce d'identité comprise). Une fois le compte supprimé,
+        // la personne ne pourrait plus se connecter pour arrêter elle-même ses
+        // prélèvements.
+        $this->accountErasureService->stopSubscriptions($user);
 
         // ── Suppression du profil de versement créateur ───────────────────────
         // RGPD art. 5 — principe de minimisation des données :

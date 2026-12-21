@@ -27,6 +27,7 @@ use App\Enum\LegalStatus;
 use App\Enum\LiveStatus;
 use App\Enum\NotificationType;
 use App\Enum\ResourceStatus;
+use App\Tests\Support\FakeStripeHttpClient;
 
 /**
  * AccountDeletionTest — ce que la suppression d'un compte efface, et ce qu'elle garde.
@@ -51,6 +52,12 @@ use App\Enum\ResourceStatus;
  *   4. Son nom chez les autres : retiré des notifications de message et de forum
  *      qui viennent d'elle, et d'elles seules
  *   5. Gardé : ses posts et l'historique de son abonnement
+ *   6. Abonnement en cours : arrêté chez Stripe, gardé en base au statut « canceled »
+ *   7. Stripe en panne : rien n'est modifié, le membre reste connecté et voit
+ *      un message lui proposant de réessayer
+ *
+ * Stripe n'est jamais appelé pour de vrai : FakeStripeHttpClient remplace le
+ * réseau et note les requêtes que le SDK aurait envoyées.
  */
 final class AccountDeletionTest extends AbstractE2ETestCase
 {
@@ -116,6 +123,8 @@ final class AccountDeletionTest extends AbstractE2ETestCase
 
     protected function tearDown(): void
     {
+        FakeStripeHttpClient::uninstall();
+
         // Si un test échoue avant la suppression, on ne laisse pas traîner les fichiers.
         foreach ([self::AVATAR, self::LOGO] as $file) {
             if (is_file($this->publicPath($file))) {
@@ -274,15 +283,7 @@ final class AccountDeletionTest extends AbstractE2ETestCase
     public function testContenusEtHistoriqueDAbonnement_Gardes(): void
     {
         $this->em->persist((new Post())->setAuthor($this->artist)->setContent('Mon dernier tableau est fini !'));
-        $this->em->persist(
-            (new Subscription())
-                ->setUser($this->artist)
-                ->setStripeSubscriptionId('sub_test_ancien')
-                ->setStripeCustomerId('cus_test_kemi')
-                ->setPlan('monthly')
-                ->setStatus('canceled')
-                ->setCurrentPeriodEnd(new \DateTime('-1 month'))
-        );
+        $this->createSubscription($this->artist, 'sub_test_ancien', 'canceled');
         $this->em->flush();
 
         $this->deleteAccountThroughRgpdPage($this->artist);
@@ -304,7 +305,11 @@ final class AccountDeletionTest extends AbstractE2ETestCase
      * Supprime le compte comme le ferait la personne : connexion, page RGPD,
      * formulaire « Supprimer mon compte » avec son jeton CSRF.
      */
-    private function deleteAccountThroughRgpdPage(User $user): void
+    /**
+     * @param string $expectedRedirect '/' quand la suppression a lieu, la page RGPD
+     *                                 quand elle a été interrompue
+     */
+    private function deleteAccountThroughRgpdPage(User $user, string $expectedRedirect = '/'): void
     {
         $this->loginAs($user);
         $this->client->request('GET', '/profil/rgpd');
@@ -312,7 +317,80 @@ final class AccountDeletionTest extends AbstractE2ETestCase
 
         $token = $this->getCsrfTokenFromHtml('#form-delete-account input[name="_token"]');
         $this->client->request('POST', '/profil/rgpd/delete-request', ['_token' => $token]);
-        $this->assertResponseRedirects('/');
+        $this->assertResponseRedirects($expectedRedirect);
+    }
+
+    private function createSubscription(User $user, string $stripeId, string $status): Subscription
+    {
+        $subscription = (new Subscription())
+            ->setUser($user)
+            ->setStripeSubscriptionId($stripeId)
+            ->setStripeCustomerId('cus_test_kemi')
+            ->setPlan('monthly')
+            ->setStatus($status)
+            ->setCurrentPeriodEnd(new \DateTime($status === 'canceled' ? '-1 month' : '+20 days'));
+        $this->em->persist($subscription);
+
+        return $subscription;
+    }
+
+    // ─── 6 et 7. Abonnement ──────────────────────────────────────────────────
+
+    public function testAbonnementEnCours_ArreteChezStripe_GardeEnBase(): void
+    {
+        $this->createSubscription($this->artist, 'sub_test_ancien', 'canceled');
+        $this->createSubscription($this->artist, 'sub_test_actif', 'active');
+        $this->em->flush();
+
+        $stripe = FakeStripeHttpClient::install()
+            ->willRespond(200, ['id' => 'sub_test_actif', 'object' => 'subscription', 'status' => 'active'])
+            ->willRespond(200, ['id' => 'sub_test_actif', 'object' => 'subscription', 'status' => 'canceled']);
+
+        $this->deleteAccountThroughRgpdPage($this->artist);
+
+        // Seul l'abonnement en cours est arrêté ; l'ancien n'est même pas consulté.
+        $this->assertSame([
+            ['GET', '/v1/subscriptions/sub_test_actif'],
+            ['DELETE', '/v1/subscriptions/sub_test_actif'],
+        ], $stripe->requests);
+
+        $this->em->clear();
+        $subscription = $this->em->getRepository(Subscription::class)->findOneBy(['stripeSubscriptionId' => 'sub_test_actif']);
+        $this->assertNotNull($subscription, 'La ligne reste : historique des paiements.');
+        $this->assertSame('canceled', $subscription->getStatus());
+        $this->assertNotNull($subscription->getCanceledAt());
+        $this->assertNull($this->reload($this->artist)->getFirstName(), 'Le compte est bien supprimé ensuite.');
+    }
+
+    public function testStripeEnPanne_RienNestModifie_LeMembrePeutReessayer(): void
+    {
+        $this->createSubscription($this->artist, 'sub_test_actif', 'active');
+        $this->em->flush();
+        $emailAvant = $this->artist->getEmail();
+
+        FakeStripeHttpClient::install()->willRespond(500, ['error' => [
+            'type'    => 'api_error',
+            'message' => 'Erreur interne de Stripe',
+        ]]);
+
+        $this->deleteAccountThroughRgpdPage($this->artist, '/profil/rgpd');
+
+        // Toujours connecté : la page RGPD s'affiche, avec le message.
+        $this->client->followRedirect();
+        $this->assertResponseIsSuccessful();
+        $this->assertSelectorTextContains('body', 'Votre compte n\'a pas été supprimé');
+
+        $this->em->clear();
+        $artist = $this->em->find(User::class, $this->artist->getId());
+        $this->assertInstanceOf(User::class, $artist);
+        $this->assertFalse($artist->isAnonymized());
+        $this->assertSame($emailAvant, $artist->getEmail());
+        $this->assertSame('Kemi', $artist->getFirstName());
+        $this->assertSame('Kemi Adéola', $artist->getArtistProfile()?->getDisplayName());
+        $this->assertFileExists($this->publicPath(self::AVATAR), 'La photo n\'est pas supprimée.');
+
+        $subscription = $this->em->getRepository(Subscription::class)->findOneBy(['stripeSubscriptionId' => 'sub_test_actif']);
+        $this->assertSame('active', $subscription?->getStatus());
     }
 
     private function reload(User $user): User
