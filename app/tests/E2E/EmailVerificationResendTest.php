@@ -21,6 +21,9 @@ namespace App\Tests\E2E;
  *   3. La réponse est la même pour un compte non confirmé, un compte déjà confirmé et une
  *      adresse inconnue (anti-énumération) ; seul le compte non confirmé reçoit un email.
  *   4. Un token CSRF invalide ramène sur la page de confirmation, plus sur /register.
+ *   5. Sur /login, le refus d'un compte non confirmé propose un bouton de renvoi,
+ *      pré-rempli avec l'adresse saisie, qui envoie bien un nouveau lien.
+ *   6. Un refus ordinaire (mauvais mot de passe) ne propose pas ce bouton.
  *
  * Note sur les emails : en test, MAILER_DSN=null://null n'envoie rien, mais Symfony
  * garde la trace des emails de la DERNIÈRE requête : assertEmailCount() doit donc être
@@ -150,5 +153,83 @@ class EmailVerificationResendTest extends AbstractE2ETestCase
         $this->assertResponseRedirects('/verifier-email/confirmation');
         $this->client->followRedirect();
         $this->assertSelectorTextContains('.auth-flash-error', 'Token de sécurité invalide');
+    }
+
+    // ─── Test 5 : bouton de renvoi sous le refus de connexion ────────────────
+
+    /**
+     * Flux attendu :
+     *   POST /login (compte non confirmé) → refus (UserChecker, EmailNotVerifiedException)
+     *   → la page /login affiche le refus ET un formulaire de renvoi pré-rempli
+     *   → un clic sur le bouton envoie un nouveau lien à l'adresse saisie.
+     */
+    public function testLoginRefusalForUnverifiedAccountOffersResendButton(): void
+    {
+        $this->createTestUser(
+            email:    'pas.encore@test.fr',
+            password: 'TestPass12!',
+            verified: false,
+        );
+
+        // Connexion avec le bon mot de passe : refusée, l'adresse n'est pas confirmée.
+        $this->client->request('GET', '/login');
+        $loginToken = $this->getCsrfTokenFromHtml('input[name="_csrf_token"]');
+
+        $this->client->request('POST', '/login', [
+            'email'       => 'pas.encore@test.fr',
+            'password'    => 'TestPass12!',
+            '_csrf_token' => $loginToken,
+        ]);
+        $this->assertResponseRedirects('/login');
+        $this->client->followRedirect();
+
+        // Le refus, puis juste en dessous le formulaire de renvoi, avec l'adresse saisie.
+        $this->assertSelectorTextContains('.auth-error', 'confirmée');
+        $resendForm = 'form[action="/verifier-email/renvoyer"]';
+        $this->assertSelectorExists($resendForm . ' input[type="hidden"][name="email"][value="pas.encore@test.fr"]');
+
+        // Clic sur le bouton : on envoie le formulaire tel que la page l'a rendu.
+        // (La page contient deux tokens CSRF : celui de la connexion et celui du
+        // renvoi. On prend celui DU formulaire de renvoi.)
+        $resendToken = $this->getCsrfTokenFromHtml($resendForm . ' input[name="_csrf_token"]');
+        $this->client->request('POST', '/verifier-email/renvoyer', [
+            'email'       => 'pas.encore@test.fr',
+            '_csrf_token' => $resendToken,
+        ]);
+
+        // Un nouveau lien part vers cette adresse, puis retour sur la page de confirmation.
+        $this->assertEmailCount(1);
+        $email = $this->getMailerMessage();
+        $this->assertNotNull($email);
+        $this->assertEmailAddressContains($email, 'to', 'pas.encore@test.fr');
+        $this->assertResponseRedirects('/verifier-email/confirmation');
+    }
+
+    // ─── Test 6 : pas de bouton pour un refus ordinaire ──────────────────────
+
+    public function testLoginRefusalForWrongPasswordOffersNoResendButton(): void
+    {
+        $this->createTestUser(
+            email:    'deja.confirme@test.fr',
+            password: 'TestPass12!',
+            verified: true,
+        );
+
+        $this->client->request('GET', '/login');
+        $loginToken = $this->getCsrfTokenFromHtml('input[name="_csrf_token"]');
+
+        // Compte confirmé, mauvais mot de passe : refus « identifiants invalides ».
+        $this->client->request('POST', '/login', [
+            'email'       => 'deja.confirme@test.fr',
+            'password'    => 'MauvaisMotDePasse1',
+            '_csrf_token' => $loginToken,
+        ]);
+        $this->assertResponseRedirects('/login');
+        $this->client->followRedirect();
+
+        // Le refus s'affiche, mais sans bouton de renvoi : il ne concerne que les
+        // comptes dont l'adresse n'est pas encore confirmée.
+        $this->assertSelectorExists('.auth-error');
+        $this->assertSelectorNotExists('form[action="/verifier-email/renvoyer"]');
     }
 }

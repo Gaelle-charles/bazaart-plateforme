@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Controller;
 
 use App\DTO\RegisterDTO;
+use App\Exception\EmailNotVerifiedException;
 use App\Repository\UserRepository;
 use App\Service\AuthService;
 use App\Service\EmailVerificationService;
@@ -148,9 +149,21 @@ class AuthController extends AbstractController
             }
         }
 
+        // getLastAuthenticationError() lit le refus mis en session par Symfony Security
+        // lors du POST /login échoué (puis l'efface : il ne s'affiche qu'une fois).
+        $error        = $authenticationUtils->getLastAuthenticationError();
+        $lastUsername = $authenticationUtils->getLastUsername();
+
         return $this->render('auth/login.html.twig', [
-            'last_username' => $authenticationUtils->getLastUsername(),
-            'error'         => $authenticationUtils->getLastAuthenticationError(),
+            'last_username' => $lastUsername,
+            'error'         => $error,
+            // Refus « adresse email pas encore confirmée » (UserChecker) : la page
+            // propose, sous le message, un bouton pour recevoir un nouveau lien à
+            // l'adresse que la personne vient de saisir, sans avoir à la retaper.
+            // On teste la CLASSE de l'exception, pas le texte du message (fiable même
+            // si le texte change). L'adresse saisie doit exister pour remplir le bouton.
+            'offer_verification_resend' => $error instanceof EmailNotVerifiedException
+                && $lastUsername !== '',
         ]);
     }
 
