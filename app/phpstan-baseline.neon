@@ -319,12 +319,6 @@ parameters:
 			path: src/Service/ArtistProfileService.php
 
 		-
-			message: '#^Method Doctrine\\Persistence\\ObjectManager\:\:clear\(\) invoked with 1 parameter, 0 required\.$#'
-			identifier: arguments.count
-			count: 1
-			path: src/Service/NotificationService.php
-
-		-
 			message: '#^Method App\\Service\\OrganizationProfileService\:\:saveProfile\(\) has parameter \$data with no value type specified in iterable type array\.$#'
 			identifier: missingType.iterableValue
 			count: 1

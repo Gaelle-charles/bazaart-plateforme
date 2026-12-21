@@ -116,8 +116,8 @@ class NotificationRepository extends ServiceEntityRepository
      *
      * ⚠️ Important : un UPDATE DQL bypass le Unit of Work de Doctrine.
      * Les entités déjà chargées en mémoire ne sont PAS automatiquement mises à jour.
-     * Pour garantir la cohérence, on appelle clear() sur l'EntityManager après
-     * (si nécessaire dans NotificationService).
+     * Pour garantir la cohérence, NotificationService détache ensuite du Unit of Work
+     * les seules notifications concernées (voir detachLoadedNotifications()).
      *
      * @throws \Doctrine\ORM\Exception\ORMException
      */
@@ -133,8 +133,10 @@ class NotificationRepository extends ServiceEntityRepository
         //
         // ⚠️ Ce UPDATE DQL bypass le Unit of Work Doctrine.
         //    Les entités déjà chargées en mémoire conservent leur ancien état.
-        //    NotificationService::markAllAsRead() appelle em->clear(Notification::class)
-        //    après cet appel pour invalider le cache et forcer un rechargement propre.
+        //    NotificationService::markAllAsRead() détache ensuite les notifications de
+        //    cet utilisateur encore non lues en mémoire, pour que les prochaines
+        //    lectures les rechargent depuis la base. Pas de em->clear() : en Doctrine
+        //    ORM 3, clear() ne prend plus d'argument et viderait tout le Unit of Work.
         $this->createQueryBuilder('n')
             ->update()
             // Paramètre bindé (pas de string littérale 'true') : Doctrine mappe
