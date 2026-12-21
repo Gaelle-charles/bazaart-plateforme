@@ -90,10 +90,21 @@
             <li>Inscriptions aux lives planifiés</li>
         </ul>
 
+        {# Profil de versement (CreatorPayoutProfile), page « Mes coordonnées de
+           versement ». Supprimé à la suppression du compte (ADR-0041). #}
+        <h3 class="legal-h3">Si vous recevez des versements de Bazaart</h3>
+        <p>Pour vous payer par virement, par exemple après un atelier que vous animez, nous demandons :</p>
+        <ul class="legal-list">
+            <li>Le nom du ou de la titulaire du compte bancaire</li>
+            <li>L'IBAN et le BIC</li>
+            <li>Le numéro SIRET</li>
+            <li>Une pièce d'identité, pour vérifier votre identité avant de vous payer</li>
+        </ul>
+
         <h3 class="legal-h3">Données techniques</h3>
         <ul class="legal-list">
             <li>Adresse IP (journaux d'accès serveur, conservation 30 jours)</li>
-            <li>Date et heure de connexion</li>
+            <li>Date et heure de votre dernière connexion (elle sert aussi à repérer les comptes inactifs depuis 3 ans)</li>
             <li>User-agent du navigateur (journaux serveur)</li>
         </ul>
     </section>
@@ -128,6 +139,14 @@
                         <td>Exécution d'un contrat (art. 6.1.b)</td>
                     </tr>
                     <tr>
+                        <td>Versements par virement (coordonnées bancaires, vérification d'identité)</td>
+                        <td>Exécution d'un contrat (art. 6.1.b)</td>
+                    </tr>
+                    <tr>
+                        <td>Conservation de l'historique des paiements (comptabilité)</td>
+                        <td>Obligation légale (art. 6.1.c) : Code de commerce, art. L123-22</td>
+                    </tr>
+                    <tr>
                         <td>Envoi de notifications et alertes email</td>
                         <td>Intérêt légitime (art. 6.1.f) : amélioration de l'expérience</td>
                     </tr>
@@ -153,12 +172,14 @@
                 <strong>Données de compte actif :</strong> conservées pendant toute la durée
                 de vie du compte.
             </li>
+            {# Fait chaque nuit par InactiveAccountService (ADR-0042, décision du
+               21/12/2026). #}
             <li>
-                <strong>Comptes inactifs :</strong> après 3 ans d'inactivité, nous envoyons
-                un email de relance. Sans réponse sous 30 jours, les données personnelles
-                sont anonymisées (l'email et le mot de passe sont remplacés par des valeurs
-                non identifiantes ; les contenus publiés restent en base mais ne sont plus
-                rattachés à votre identité).
+                <strong>Comptes inactifs :</strong> après 3 ans sans connexion, nous vous
+                envoyons un e-mail. Sans connexion de votre part dans les 30 jours qui
+                suivent, votre compte est supprimé comme lors d'une demande de suppression
+                (voir ci-dessous). Se connecter suffit à garder son compte. Un compte qui a
+                un abonnement en cours n'est pas concerné.
             </li>
             <li>
                 <strong>Logs serveur (IP) :</strong> 30 jours maximum.
@@ -168,15 +189,22 @@
             <li>
                 <strong>Après une demande de suppression :</strong> vos données personnelles
                 sont effacées immédiatement : nom, prénom, e-mail, photo, bio, ville, liens,
-                coordonnées de votre structure, notifications, favoris, alertes et
-                propositions de formation. Vos
+                coordonnées de votre structure, coordonnées bancaires et pièce d'identité,
+                notifications, favoris, alertes et propositions de formation. Vos
                 contenus publiés (posts, commentaires, sujets et réponses du forum, messages
                 envoyés, ressources) restent en ligne sous le nom « Compte supprimé ».
             </li>
             <li>
-                <strong>Historique des paiements :</strong> conservé même après la suppression
-                du compte, pendant les 10 ans que le Code de commerce impose pour les pièces
-                comptables.
+                <strong>Coordonnées de versement et pièce d'identité :</strong> gardées pour
+                vous payer, puis supprimées sur votre demande et, au plus tard, à la
+                suppression de votre compte.
+            </li>
+            {# Fait chaque nuit par PaymentHistoryRetentionService (ADR-0042). #}
+            <li>
+                <strong>Historique des paiements :</strong> paiements des formations et des
+                abonnements, conservés même après la suppression du compte, pendant les
+                10 ans que le Code de commerce impose pour les pièces comptables, comptés
+                à partir de la fin de l'année du paiement, puis effacés.
             </li>
         </ul>
     </section>
@@ -209,7 +237,8 @@
                 <strong>Stripe (Stripe, Inc.)</strong><br>
                 354 Oyster Point Blvd, South San Francisco, CA 94080, États-Unis<br>
                 Utilisé pour le traitement des paiements par carte bancaire (abonnements et formations).
-                Bazaart ne stocke aucune coordonnée bancaire. Stripe est certifié PCI DSS niveau 1.<br>
+                Votre numéro de carte est saisi chez Stripe : Bazaart ne le voit pas et ne le garde pas.
+                Stripe est certifié PCI DSS niveau 1.<br>
                 Politique de confidentialité : <a href="https://stripe.com/fr/privacy" target="_blank" rel="noopener">stripe.com/fr/privacy</a>
             </p>
 
