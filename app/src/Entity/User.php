@@ -25,6 +25,13 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
      */
     public const DELETED_ACCOUNT_NAME = 'Compte supprimé';
 
+    /**
+     * Domaine des adresses qui remplacent l'e-mail d'un compte supprimé
+     * (« anonymise_{id}@bazaart-deleted.fr », RgpdService::anonymizeUser()).
+     * Aucun e-mail n'est envoyé vers ce domaine (DeletedAccountMailGuard).
+     */
+    public const DELETED_ACCOUNT_EMAIL_DOMAIN = 'bazaart-deleted.fr';
+
     #[ORM\Id]
     #[ORM\GeneratedValue]
     #[ORM\Column(type: 'integer')]

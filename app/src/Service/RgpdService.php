@@ -613,8 +613,9 @@ class RgpdService
         // - Unique grâce à l'id (évite les conflits d'unicité en BDD)
         // - Clairement identifiable comme anonymisé (facilite la maintenance)
         // - Domaine factice (@bazaart-deleted.fr) qui n'existe pas → pas d'email
-        //   accidentellement envoyé vers une adresse réelle
-        $user->setEmail(sprintf('anonymise_%d@bazaart-deleted.fr', $userId));
+        //   accidentellement envoyé vers une adresse réelle ; de plus, aucun e-mail
+        //   ne part vers ce domaine (DeletedAccountMailGuard)
+        $user->setEmail(sprintf('anonymise_%d@%s', $userId, User::DELETED_ACCOUNT_EMAIL_DOMAIN));
 
         // ── Invalidation du mot de passe ───────────────────────────────────────
         // On hache une chaîne aléatoire de 32 octets (256 bits d'entropie).

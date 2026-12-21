@@ -93,6 +93,10 @@ rôles retirés, coordonnées bancaires et pièce d'identité de versement suppr
   l'enregistrement échoue, rien n'est perdu. Toute donnée personnelle ajoutée plus tard
   au compte doit être ajoutée à ce service, et à l'export.
 - Un compte supprimé par erreur ne peut plus être restauré à l'identique.
+- Aucun e-mail ne part vers l'adresse d'un compte supprimé
+  (`DeletedAccountMailGuard`, au niveau du Mailer) : certains envois visent encore
+  tous les inscrits, comme l'annulation d'une formation, et le domaine
+  `bazaart-deleted.fr` n'existe pas (ces e-mails reviendraient en erreur).
 - Les ressources publiées par une structure supprimée restent en ligne, sous
   « Compte supprimé ».
 - Les notifications de réponse au forum ne gardent plus le nom de l'auteur de la
