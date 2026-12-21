@@ -64,7 +64,7 @@ class AccountErasureService
      * Tous les autres (actif, essai, impayé, en pause…) peuvent encore donner
      * lieu à un prélèvement.
      */
-    private const ENDED_SUBSCRIPTION_STATUSES = ['canceled', 'incomplete_expired'];
+    public const ENDED_SUBSCRIPTION_STATUSES = ['canceled', 'incomplete_expired'];
 
     /**
      * Ce qui ne servait qu'à la personne, supprimé entièrement.

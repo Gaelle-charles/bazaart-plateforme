@@ -107,4 +107,27 @@ class CoursePaymentRepository extends ServiceEntityRepository
             ->getQuery()
             ->getResult();
     }
+
+    /**
+     * Paiements de comptes supprimés dont la dernière opération (paiement ou
+     * remboursement) date d'avant $limit : leur durée de conservation comptable
+     * est passée (PaymentHistoryRetentionService, ADR-0042).
+     *
+     * @return list<CoursePayment>
+     */
+    public function findOfDeletedAccountsBefore(\DateTimeInterface $limit): array
+    {
+        /** @var list<CoursePayment> $payments */
+        $payments = $this->createQueryBuilder('cp')
+            ->join('cp.user', 'u')
+            ->where('u.anonymizedAt IS NOT NULL')
+            ->andWhere('cp.createdAt < :limit')
+            ->andWhere('(cp.refundedAt IS NULL OR cp.refundedAt < :limit)')
+            ->setParameter('limit', $limit)
+            ->orderBy('cp.id', 'ASC')
+            ->getQuery()
+            ->getResult();
+
+        return $payments;
+    }
 }

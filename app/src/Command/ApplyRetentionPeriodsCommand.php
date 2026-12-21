@@ -6,6 +6,7 @@ namespace App\Command;
 
 use App\Entity\User;
 use App\Service\InactiveAccountService;
+use App\Service\PaymentHistoryRetentionService;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputInterface;
@@ -21,12 +22,16 @@ use Symfony\Component\Console\Style\SymfonyStyle;
  *   1. supprime les comptes prévenus il y a 30 jours qui ne se sont pas
  *      reconnectés, comme une suppression demandée par la personne ;
  *   2. prévient par e-mail les comptes sans connexion depuis 3 ans
- *      (50 au plus par nuit).
+ *      (50 au plus par nuit) ;
+ *   3. efface l'historique des paiements des comptes supprimés, 10 ans après la
+ *      fin de l'année du paiement.
  *
  * Décision de Gaëlle du 21/12/2026 : tout se fait automatiquement. Rien ne part
- * avant fin 2029. Les comptes de l'équipe et ceux qui ont un abonnement en cours
- * ne sont jamais supprimés pour inactivité. Les règles sont dans
- * InactiveAccountService ; la commande ne fait que les lancer et rendre compte.
+ * avant fin 2029 pour les comptes, avant 2037 pour les paiements. Les comptes de
+ * l'équipe et ceux qui ont un abonnement en cours ne sont jamais supprimés pour
+ * inactivité. Les règles sont dans InactiveAccountService et
+ * PaymentHistoryRetentionService ; la commande ne fait que les lancer et rendre
+ * compte.
  *
  * Contrairement à app:rgpd:effacer-comptes-supprimes, aucune question n'est
  * posée : la commande tourne la nuit, sans personne devant. Chaque suppression a
@@ -50,12 +55,13 @@ use Symfony\Component\Console\Style\SymfonyStyle;
  */
 #[AsCommand(
     name: 'app:rgpd:durees-de-conservation',
-    description: 'Comptes inactifs depuis 3 ans (ADR-0042). À lancer chaque nuit.',
+    description: 'Comptes inactifs depuis 3 ans et paiements de plus de 10 ans des comptes supprimés (ADR-0042). À lancer chaque nuit.',
 )]
 class ApplyRetentionPeriodsCommand extends Command
 {
     public function __construct(
         private readonly InactiveAccountService $inactiveAccountService,
+        private readonly PaymentHistoryRetentionService $paymentHistoryRetentionService,
     ) {
         parent::__construct();
     }
@@ -93,6 +99,14 @@ class ApplyRetentionPeriodsCommand extends Command
         $io->section('2. Comptes à prévenir par e-mail (sans connexion depuis 3 ans)');
         $this->listAccounts($io, $this->inactiveAccountService->accountsToWarn($now));
 
+        $io->section('3. Paiements de comptes supprimés à effacer (plus de 10 ans)');
+        $expired = $this->paymentHistoryRetentionService->expiredHistory($now);
+        $io->text(sprintf(
+            '%d paiement(s) de formation, %d abonnement(s).',
+            count($expired['coursePayments']),
+            count($expired['subscriptions']),
+        ));
+
         $io->note('Simulation : aucun e-mail envoyé, rien n\'a été modifié.');
 
         return Command::SUCCESS;
@@ -122,6 +136,14 @@ class ApplyRetentionPeriodsCommand extends Command
                 $this->ids($warning['failed']),
             ));
         }
+
+        $io->section('3. Paiements de comptes supprimés de plus de 10 ans');
+        $purge = $this->paymentHistoryRetentionService->purgeExpiredHistory($now);
+        $io->text(sprintf(
+            'Effacé(s) : %d paiement(s) de formation, %d abonnement(s).',
+            $purge['coursePayments'],
+            $purge['subscriptions'],
+        ));
 
         if ($erasure['failed'] !== [] || $warning['failed'] !== []) {
             return Command::FAILURE;
