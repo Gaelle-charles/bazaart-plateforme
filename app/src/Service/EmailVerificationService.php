@@ -191,7 +191,7 @@ class EmailVerificationService
      */
     public function resendIfPending(string $email, ?string $intent = null): void
     {
-        // Recherche insensible aux majuscules, comme la connexion (ADR-0044) :
+        // Recherche insensible aux majuscules, comme la connexion (ADR-0045) :
         // « alice@… » retrouve le compte inscrit en « Alice@… ».
         $user = $this->em->getRepository(User::class)->findOneByEmailIgnoringCase($email);
 

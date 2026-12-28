@@ -17,7 +17,7 @@ use Symfony\Component\Security\Core\User\PasswordUpgraderInterface;
  *
  * UserLoaderInterface : c'est ce dépôt qui charge le compte à la connexion
  * (formulaire, « se souvenir de moi »), via loadUserByIdentifier(). Le fournisseur
- * d'utilisateurs de security.yaml n'a donc plus de `property: email` (ADR-0044).
+ * d'utilisateurs de security.yaml n'a donc plus de `property: email` (ADR-0045).
  */
 class UserRepository extends ServiceEntityRepository implements PasswordUpgraderInterface, UserLoaderInterface
 {
@@ -28,7 +28,7 @@ class UserRepository extends ServiceEntityRepository implements PasswordUpgrader
 
     /**
      * Retrouve un compte par son adresse email, sans tenir compte des majuscules
-     * (ADR-0044) : « Alice@Exemple.fr » et « alice@exemple.fr » désignent le même
+     * (ADR-0045) : « Alice@Exemple.fr » et « alice@exemple.fr » désignent le même
      * compte.
      *
      * POURQUOI ?

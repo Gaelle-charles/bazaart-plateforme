@@ -1,8 +1,10 @@
-# ADR-0044 — Adresses email insensibles aux majuscules, sans migration
+# ADR-0045 — Adresses email insensibles aux majuscules, sans migration
 
 - **Date** : 2026-12-28
 - **Statut** : accepté
 - **Décidé par** : Gaëlle
+- **Numéro** : publié d'abord sous le numéro 0044 (demande de fusion n°31), renuméroté 0045
+  le même jour. L'ADR-0044 est celui des versements (n°30), fusionné trois minutes avant.
 
 ## Contexte
 

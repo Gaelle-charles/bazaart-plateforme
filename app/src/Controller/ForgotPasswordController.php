@@ -114,7 +114,7 @@ class ForgotPasswordController extends AbstractController
             // ── Récupérer et nettoyer l'email saisi ───────────────────────────
             // Seulement trim() : les majuscules sont gérées par la recherche du
             // compte, insensible à la casse (UserRepository::findOneByEmailIgnoringCase(),
-            // ADR-0044). Avant, on mettait l'adresse en minuscules ici, puis on
+            // ADR-0045). Avant, on mettait l'adresse en minuscules ici, puis on
             // cherchait à l'identique : un compte inscrit avec une majuscule n'était
             // jamais retrouvé.
             $email = trim((string) $request->request->get('email', ''));

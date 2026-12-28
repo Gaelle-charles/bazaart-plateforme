@@ -113,7 +113,7 @@ class AuthService
     private function buildNewUser(RegisterDTO $dto): ?User
     {
         // Vérifie si l'email est déjà pris, sans tenir compte des majuscules
-        // (ADR-0044) : « Alice@Exemple.fr » est refusée si « alice@exemple.fr »
+        // (ADR-0045) : « Alice@Exemple.fr » est refusée si « alice@exemple.fr »
         // existe déjà. Avant, la comparaison exacte laissait créer un second
         // compte pour la même boîte mail.
         if ($this->userRepository->findOneByEmailIgnoringCase($dto->email) !== null) {
@@ -148,7 +148,7 @@ class AuthService
      */
     public function authenticate(string $email, string $password): ?User
     {
-        // Insensible aux majuscules, comme la connexion par formulaire (ADR-0044)
+        // Insensible aux majuscules, comme la connexion par formulaire (ADR-0045)
         $user = $this->userRepository->findOneByEmailIgnoringCase($email);
 
         if ($user === null) {

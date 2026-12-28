@@ -89,7 +89,7 @@ class GoogleAuthenticator extends OAuth2Authenticator implements AuthenticationE
                     $email = $googleUser->getEmail();
 
                     // Cherche un compte existant avec cet email, sans tenir compte
-                    // des majuscules (ADR-0044). Google donne en général l'adresse
+                    // des majuscules (ADR-0045). Google donne en général l'adresse
                     // en minuscules : avec une recherche exacte, une personne
                     // inscrite en « Alice@gmail.com » se retrouvait avec un second
                     // compte.

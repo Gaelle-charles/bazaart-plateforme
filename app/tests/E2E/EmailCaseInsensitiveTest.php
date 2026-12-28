@@ -21,7 +21,7 @@ use Symfony\Component\Security\Core\Authorization\AuthorizationCheckerInterface;
 
 /**
  * EmailCaseInsensitiveTest — un compte se retrouve quelle que soit la casse de son
- * adresse email (ADR-0044).
+ * adresse email (ADR-0045).
  *
  * Le bug corrigé :
  *   Les adresses sont enregistrées telles qu'elles ont été saisies à l'inscription,
@@ -169,7 +169,7 @@ class EmailCaseInsensitiveTest extends AbstractE2ETestCase
     // ─── Test 6 : deux comptes qui ne diffèrent que par la casse ─────────────
 
     /**
-     * Avant l'ADR-0044, l'inscription comparait les adresses à l'identique : deux
+     * Avant l'ADR-0045, l'inscription comparait les adresses à l'identique : deux
      * comptes peuvent exister pour « fanny.double@… » et « Fanny.Double@… ». Règle :
      * l'adresse identique à celle tapée l'emporte, sinon le compte le plus ancien.
      */

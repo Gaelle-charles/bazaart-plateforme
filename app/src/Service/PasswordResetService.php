@@ -85,7 +85,7 @@ class PasswordResetService
         // Si l'email n'existe pas, on sort silencieusement (anti-énumération).
         // Le contrôleur affichera le même message que si l'email existe.
         //
-        // Recherche insensible aux majuscules (ADR-0044) : avant, le contrôleur
+        // Recherche insensible aux majuscules (ADR-0045) : avant, le contrôleur
         // mettait l'adresse en minuscules puis on cherchait à l'identique, alors
         // que l'inscription garde les majuscules. Un compte « Alice@Exemple.fr »
         // ne recevait donc jamais cet email, quelle que soit l'adresse tapée.
