@@ -229,7 +229,7 @@
         <div class="status-screen__icon status-screen__icon--pending" aria-hidden="true">⏳</div>
         <h2 class="status-screen__title">Demande envoyée</h2>
 
-        {# La SEULE mention du délai d'examen sur la plateforme (ADR-0044, section 5.1) :
+        {# La SEULE mention du délai d'examen sur la plateforme (ADR-0044, §11) :
            ailleurs, on écrit seulement « dès qu'une décision sera prise ».
            Les décisions partent à l'adresse de connexion du compte (StructureNotifier). #}
         <p class="status-screen__text">
@@ -253,7 +253,7 @@
         </p>
 
         {# Pas de lien vers le profil d'organisation : ses pages sont réservées aux
-           structures validées et renverraient ici, en boucle (section 4.10). #}
+           structures validées et renverraient ici, en boucle (OrganizationProfileController). #}
         <div class="status-screen__actions">
             <a href="{{ path('app_dashboard') }}" class="pill pill--lg pill--solid pill--bold">
                 Retour au tableau de bord
@@ -363,7 +363,7 @@
             <p>Sur Bazaart, un compte est soit artiste, soit structure. Si l'équipe Bazaart valide votre
                demande, ce compte deviendra un compte structure : vous n'aurez plus accès à Mon atelier ni
                aux opportunités recommandées, et votre éventuelle alerte email sur les nouvelles
-               opportunités sera coupée. Vos candidatures enregistrées restent conservées, mais ne
+               opportunités sera coupée. Vos candidatures enregistrées sont conservées, mais ne
                seront plus visibles depuis ce compte.</p>
             {# Choix par défaut (question ouverte d'ADR-0044) : la validation ne résilie pas
                un abonnement Stripe en cours. /subscription/manage reste ouvert à tout compte
@@ -576,7 +576,7 @@
                     <label class="reg-consent" for="field_conversion_consent">
                         <input type="checkbox" id="field_conversion_consent" name="conversionConsent" value="1" required
                                {% if form.conversionConsent %}checked{% endif %}>
-                        <span>J'ai compris : si ma demande est acceptée, ce compte ne sera plus un compte artiste (fin de Mon atelier et du matching).</span>
+                        <span>J'ai compris : si ma demande est acceptée, ce compte ne sera plus un compte artiste (fin de Mon atelier et des opportunités recommandées).</span>
                     </label>
                 </div>
             </div>

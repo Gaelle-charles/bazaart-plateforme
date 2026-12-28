@@ -10,10 +10,12 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /**
- * État d'une demande de compte structure et stockage des rôles (ADR-0044, section 2).
+ * État d'une demande de compte structure et stockage des rôles (ADR-0044, §2).
  *
  * Calculs purs sur les entités (aucune base de données) :
  *   - User::getStructureRequestStatus() : null, 'to_send', 'pending' ou 'rejected' ;
+ *   - User::isAddressedAsStructure() : « vous » ou « tu » dans les emails envoyés
+ *     sans compte connecté (confirmation d'adresse) ;
  *   - OrganizationProfile::getStructureApplicationStatus() : null, 'pending',
  *     'rejected' ou 'approved' ;
  *   - User::setRoles() / getRoles() / getStoredRoles() : toujours des listes, et
@@ -103,6 +105,59 @@ class StructureRequestStatusTest extends TestCase
         self::assertFalse($toSend->isAwaitingStructureApplication());
     }
 
+    // ─── User::isAddressedAsStructure() ─────────────────────────────────────
+
+    /**
+     * « Vous » pour les structures, « tu » pour les artistes et les admins, y compris
+     * dans l'email de confirmation d'adresse (décision de Gaëlle du 19/12/2026).
+     *
+     * @param list<string> $roles   rôles stockés
+     * @param 'none'|'to_send'|'pending'|'rejected'|'approved' $request état de la demande
+     */
+    #[DataProvider('addressedAsStructureProvider')]
+    public function testVouvoiementSuitLeCompte(array $roles, string $request, bool $expected): void
+    {
+        $user = $this->user($roles);
+        if ($request === 'to_send') {
+            $user->setStructureRequestedAt(new \DateTimeImmutable());
+        } elseif ($request !== 'none') {
+            $profile = $this->application($user, rejectedAt: $request === 'rejected' ? new \DateTimeImmutable('-1 day') : null);
+            $profile->setIsStructurePartner($request === 'approved');
+        }
+
+        self::assertSame($expected, $user->isAddressedAsStructure());
+    }
+
+    /**
+     * @return iterable<string, array{list<string>, 'none'|'to_send'|'pending'|'rejected'|'approved', bool}>
+     */
+    public static function addressedAsStructureProvider(): iterable
+    {
+        yield 'inscription « Structure », demande à envoyer'  => [[], 'to_send', true];
+        yield 'demande envoyée'                               => [[], 'pending', true];
+        yield 'demande refusée'                               => [[], 'rejected', true];
+        yield 'structure validée'                             => [['ROLE_STRUCTURE'], 'approved', true];
+        yield 'inscription « Artiste »'                       => [['ROLE_ARTIST'], 'none', false];
+        // État C : un artiste qui demande à devenir structure garde son espace en « tu ».
+        yield 'artiste qui demande un compte structure'       => [['ROLE_ARTIST'], 'pending', false];
+        yield 'admin'                                         => [['ROLE_ADMIN'], 'none', false];
+        // Un admin structure garde l'espace artiste tant qu'il est admin (ADR-0044, §1).
+        yield 'admin structure'                               => [['ROLE_STRUCTURE', 'ROLE_ADMIN'], 'approved', false];
+        // Compte sans rôle ni demande (compte supprimé, par exemple) : rien ne dit « structure ».
+        yield 'aucun rôle, aucune demande'                    => [[], 'none', false];
+        // ROLE_USER stocké seul (ancienne commande, anonymisation) : ignoré, comme partout.
+        yield 'ROLE_USER stocké seul'                         => [['ROLE_USER'], 'none', false];
+    }
+
+    public function testCompteAnonymiseNEstPlusVouvoyeCommeStructure(): void
+    {
+        // Après une suppression, la demande disparaît (getStructureRequestStatus() null).
+        $user = $this->user()->setStructureRequestedAt(new \DateTimeImmutable());
+        $user->setAnonymizedAt(new \DateTime());
+
+        self::assertFalse($user->isAddressedAsStructure());
+    }
+
     // ─── OrganizationProfile::getStructureApplicationStatus() ───────────────
 
     /**
@@ -151,7 +206,7 @@ class StructureRequestStatusTest extends TestCase
     public function testSetRolesStockeToujoursUneListe(): void
     {
         // Tableau aux clés trouées, comme après array_filter() dans
-        // AdminController::toggleAdmin() : il partirait en base comme un objet JSON.
+        // StructureService::demoteAdmin() : il partirait en base comme un objet JSON.
         $user = $this->user()->setRoles([0 => 'A', 2 => 'B']);
 
         self::assertSame(['A', 'B'], $user->getStoredRoles());

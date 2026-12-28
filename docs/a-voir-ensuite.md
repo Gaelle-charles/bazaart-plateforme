@@ -56,8 +56,6 @@ Hors périmètre de la règle « Structure seulement », à discuter plus tard :
 - **Collectifs** rattachés à un artiste, et **artistes rattachés à une structure**
   (association, coopérative) : à définir à partir d'un usage concret. Ce sont les deux
   questions posées par Gaëlle le 18/12/2026.
-- **Profils artistes des comptes supprimés** : ils restent en base ; l'annuaire les cache
-  déjà, une purge reste à prévoir.
 - **Fichiers envoyés** : durcir la façon dont le serveur sert le dossier `uploads`
   (ticket séparé, à traiter en priorité). Le contrôle du logo est fait dans ce lot. Le
   dossier contient aussi des fichiers suivis par git (logos Bazaart, favicon et logos
@@ -67,19 +65,44 @@ Hors périmètre de la règle « Structure seulement », à discuter plus tard :
 - **Soumission d'opportunités par les artistes** : le cahier des charges la prévoit (avec
   validation par l'équipe), mais `/resources/submit` est réservé à `ROLE_STRUCTURE`
   (règle antérieure à ADR-0044). `ResourceSubmissionTest` attend encore des soumissions
-  d'artistes (3 échecs connus), et l'introduction de la page, en « tu », annonce un
-  examen par l'équipe alors qu'une structure validée publie directement. À trancher.
+  d'artistes (3 échecs connus). La page est maintenant écrite en « vous », et son
+  introduction dit qu'une structure validée publie directement. À trancher.
 - **Lien de désinscription des alertes** : il mène à une page payante pour un compte
   gratuit (`app/templates/emails/resource_alert.html.twig`).
 - Réglés sur main, intégrée dans cette branche le 28/12/2026 : le nom d'auteur du
-  forum et du fil (`User::getPublicName()`, jamais l'email) et le formulaire admin
+  forum et du fil (`User::getPublicName()`, jamais l'email), le formulaire admin
   « Créer un utilisateur » (`AuthService::createByAdmin()`, qui crée toujours un compte
-  artiste, même si la requête porte un choix « Structure »).
+  artiste, même si la requête porte un choix « Structure ») et les profils artistes des
+  comptes supprimés (ADR-0041 : effacés en place par `AccountErasureService`, plus de
+  purge à prévoir).
+- **Abonnement des structures** : la tuile « Abonnement » de `/dashboard` parle aux
+  structures en « vous », mais la page `/tarifs` est écrite pour les artistes. Savoir si
+  l'abonnement vise aussi les structures est à décider avec l'étude du prix (question 1
+  d'ADR-0044).
+- **« Bonjour » de l'email de confirmation de l'adresse** : pour un artiste comme pour
+  une structure, il est suivi de la partie de l'adresse avant le « @ »
+  (`emails/verify_email.html.twig` et `verify_email.txt.twig` : comportement d'origine
+  du gabarit, qu'ADR-0041 garde volontairement). Pourtant `/register` demande le prénom
+  et le nom pour les deux choix (`RegisterDTO::fromArray()` refuse un champ vide,
+  `AuthService` les enregistre), et les comptes créés avec Google ou par l'équipe sont
+  confirmés d'office, sans cet email : après une inscription, le prénom est donc connu
+  quand l'email part. Pour une adresse comme `contact@…`, cela donne « Bonjour
+  contact, ». À proposer à Gaëlle : « Bonjour » suivi du prénom (« Bonjour Awa, »), et
+  « Bonjour, » seul pour un compte sans prénom (comptes créés avant que le prénom soit
+  demandé), sur le modèle de l'email d'un compte inactif venu de main
+  (`InactiveAccountService::greetingName()` : prénom, sinon nom d'affichage ou de
+  structure, jamais l'adresse). Autre choix possible : « Bonjour, » pour tout le monde.
 - Questions ouvertes d'ADR-0044 : abonnement et alerte d'un artiste qui devient
-  structure, profil public d'une ancienne artiste devenue structure, « Je suis finalement
-  artiste » avant l'envoi de la demande, motif de refus, compteur « N artistes
-  intéressés », emails de confirmation en « vous », longueur de la description, adresse
-  du profil public sur le tableau de bord.
+  structure (avec la coupure de l'alerte à la rétrogradation d'un admin, à confirmer),
+  profil public d'une ancienne artiste devenue structure, « Je suis finalement artiste »
+  avant l'envoi de la demande, motif de refus, compteur « N artistes intéressés »,
+  longueur de la description, adresse du profil public sur le tableau de bord. La
+  question des emails de confirmation en « vous » est tranchée (Gaëlle, 19/12/2026 :
+  « vous » pour les structures, appliqué). Reste à lui faire confirmer un écart voulu :
+  les textes neutres de la confirmation de l'adresse (page sans souvenir de
+  l'inscription, refus de connexion, lien invalide ou expiré, renvoi pour une autre
+  adresse) valent aussi pour les artistes, tutoyés là avant ce lot (ADR-0043,
+  complément du 28/12/2026).
 
 ## Dette technique repérée
 
@@ -101,5 +124,15 @@ Hors périmètre de la règle « Structure seulement », à discuter plus tard :
   d'ADR-0044 : modifier les rôles à partir de `getStoredRoles()`.
 - **Page admin Utilisateurs** : les profils artiste et organisation sont chargés compte
   par compte (requêtes N+1), déjà avant ADR-0044.
+- **Saisies mal encodées** : `StructureApplicationData` refuse l'UTF-8 invalide et
+  l'octet nul (ADR-0044, §9). Le même défaut existe probablement dans `RegisterDTO`
+  (main) et dans d'autres formulaires : une telle saisie y donnerait une erreur 500 à
+  l'enregistrement.
+- **Lien de confirmation modifié à la main** (antérieur à ADR-0044) : `/verifier-email`
+  avec l'identifiant d'un compte pas encore confirmé et une signature fausse met
+  l'adresse de ce compte en session, et la page de confirmation l'affiche. En changeant
+  l'identifiant, on peut donc lire l'adresse des comptes pas encore confirmés. Piste :
+  ne garder l'adresse en session que si elle y était déjà, ou ne pas l'afficher. Le
+  pronom de la page, lui, ne révèle rien (ADR-0044, §11).
 - Références de la page Accompagnement et sujets du formulaire de contact
   écrits en dur (gabarit et enum) : à rendre modifiables dans l'admin si besoin.

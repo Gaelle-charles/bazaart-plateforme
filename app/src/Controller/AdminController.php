@@ -442,18 +442,18 @@ class AdminController extends AbstractController
     /**
      * Bascule le rôle admin d'un utilisateur (ajoute ou retire ROLE_ADMIN).
      *
-     * Le calcul part des rôles STOCKÉS (User::getStoredRoles()), jamais de getRoles()
-     * qui ajoute ROLE_USER. setRoles() normalise la liste (pas de doublon, liste JSON).
+     * Le calcul des rôles est dans StructureService (contrôleur mince, CLAUDE.md) :
+     *   - promoteAdmin() ajoute ROLE_ADMIN et garde les autres rôles stockés ;
+     *   - demoteAdmin() retire ROLE_ADMIN et applique la règle « Structure seulement »
+     *     (ADR-0044, §1 : un admin en est exempté tant qu'il est admin) : ROLE_ARTIST
+     *     retiré à une structure validée, rendu aux autres anciens admins (ADR-0029)
+     *     sauf demande de compte structure ou compte supprimé. Un compte qui finit
+     *     sans ROLE_ARTIST perd le matching : son alerte email est coupée, et le
+     *     message affiché ici le dit.
      *
-     * Règle unique pour les admins (ADR-0044, la même que la migration D10(b) et
-     * StructureService::activateStructure()) : un admin est exempté de la règle
-     * « Structure seulement » tant qu'il est admin ; elle s'applique quand il perd
-     * ROLE_ADMIN. La rétrogradation :
-     *   - retire ROLE_ARTIST à une structure validée (ROLE_STRUCTURE stocké) ;
-     *   - sinon rend ROLE_ARTIST à un ancien admin (ADR-0029), SAUF s'il a une demande
-     *     de compte structure (choix « Structure » à l'inscription, demande envoyée ou
-     *     refusée) ou si son compte a été supprimé (anonymisé).
-     * Ce calcul modifie des rôles stockés et ne décide d'aucun accès : il reste ici.
+     * Le choix entre les deux se fait sur les rôles STOCKÉS (User::getStoredRoles()) :
+     * ce n'est pas une décision d'accès (les voters répondent pour le compte connecté,
+     * pas pour le compte modifié), et un admin a toujours ROLE_ADMIN en base.
      */
     #[Route('/users/{id}/toggle-admin', name: 'user_toggle_admin', methods: ['POST'])]
     public function toggleAdmin(int $id, Request $request): Response
@@ -474,36 +474,23 @@ class AdminController extends AbstractController
             return $this->redirectToRoute('app_admin_users');
         }
 
-        // Rôles stockés en base, sans le ROLE_USER que getRoles() ajoute.
-        $roles = $user->getStoredRoles();
+        if (in_array('ROLE_ADMIN', $user->getStoredRoles(), true)) {
+            // ── Rétrogradation (rôles, alerte et flush dans le service) ──────────
+            $alertDisabled = $this->structureService->demoteAdmin($user);
 
-        if (in_array('ROLE_ADMIN', $roles, true)) {
-            // ── Rétrogradation : retire ROLE_ADMIN ───────────────────────────────
-            $roles = array_filter($roles, static fn (string $role): bool => $role !== 'ROLE_ADMIN');
-            if (in_array('ROLE_STRUCTURE', $roles, true)) {
-                // ADR-0044 : un admin structure gardait ROLE_ARTIST ; sans ROLE_ADMIN, il
-                // devient « structure seulement », comme toute structure validée.
-                $roles = array_filter($roles, static fn (string $role): bool => $role !== 'ROLE_ARTIST');
-            } elseif (
-                !in_array('ROLE_ARTIST', $roles, true)
-                && $user->getStructureRequestStatus() === null
-                && !$user->isAnonymized()
-            ) {
-                // ADR-0029 : un ancien admin redevient artiste (jamais « user seul »),
-                // SAUF demande de compte structure ou compte supprimé (ADR-0044).
-                $roles[] = 'ROLE_ARTIST';
+            $message = sprintf('"%s" n\'est plus administrateur.', $user->getEmail());
+            if ($alertDisabled) {
+                // Prévenir l'équipe : la personne ne recevra plus les alertes artiste.
+                // Même formulation que l'email de validation (structure_approved).
+                $message .= ' Son alerte email sur les nouvelles opportunités est coupée : ce compte n\'a plus accès au matching.';
             }
-            $user->setRoles($roles);
-            $this->addFlash('success', sprintf('"%s" n\'est plus administrateur.', $user->getEmail()));
+            $this->addFlash('success', $message);
         } else {
-            // ── Promotion : ajoute ROLE_ADMIN ────────────────────────────────────
-            // Les autres rôles stockés sont gardés (ROLE_ARTIST, ROLE_STRUCTURE…).
-            $roles[] = 'ROLE_ADMIN';
-            $user->setRoles($roles);
+            // ── Promotion (rôles et flush dans le service) ───────────────────────
+            $this->structureService->promoteAdmin($user);
             $this->addFlash('success', sprintf('"%s" est maintenant administrateur.', $user->getEmail()));
         }
 
-        $this->em->flush();
         return $this->redirectToRoute('app_admin_users');
     }
 
@@ -734,11 +721,11 @@ class AdminController extends AbstractController
     // ─────────────────────────────────────────────────────────────────────────
 
     /**
-     * Liste les candidatures Structure en attente de traitement.
+     * Liste les demandes de compte structure en attente de décision.
      *
      * Critères (OrganizationProfileRepository::findPendingStructureApplications(),
      * ADR-0044) : demande envoyée, ni validée, ni refusée, compte non supprimé.
-     * Triées par date de candidature croissante (FIFO — les plus anciens d'abord).
+     * Triées par date de demande croissante (FIFO — les plus anciennes d'abord).
      */
     #[Route('/structures/pending', name: 'structures_pending')]
     public function structuresPending(): Response

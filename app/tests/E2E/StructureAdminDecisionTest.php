@@ -20,7 +20,7 @@ use Symfony\Component\DomCrawler\Crawler;
  *     email qui propose « Je suis finalement artiste » seulement à un compte sans rôle) ;
  *   - D3 : puces des demandes sur la page admin Utilisateurs, type de structure et
  *     puce « Compte artiste » dans la liste des demandes ;
- *   - règle des admins (section 4.7) : la rétrogradation ne rend pas ROLE_ARTIST à une
+ *   - règle des admins (ADR-0044, §1) : la rétrogradation ne rend pas ROLE_ARTIST à une
  *     structure ni à une demande de structure, et les rôles restent une liste JSON.
  *
  * Les jetons CSRF sont lus dans le HTML des pages admin, comme un vrai clic :
@@ -204,7 +204,7 @@ class StructureAdminDecisionTest extends AbstractE2ETestCase
      * Refus d'une inscription « Structure » : date de refus enregistrée, date de demande
      * gardée, rôles inchangés (toujours aucun), email de refus à l'adresse de connexion
      * qui propose de passer le compte en compte artiste. La demande quitte la liste
-     * « Candidatures Structure » (et donc le badge du menu admin, qui compte cette liste).
+     * « Demandes de compte structure » (et donc le badge du menu admin, qui compte cette liste).
      */
     public function testRefusEnregistreLeRefusEtEnvoieUnEmail(): void
     {
@@ -238,7 +238,12 @@ class StructureAdminDecisionTest extends AbstractE2ETestCase
         $this->assertSelectorTextContains('.flash--info', 'est refusée. Un email a été envoyé à ' . $email);
         self::assertCount(0, $this->applicationForms($crawler, $profileId));
         self::assertCount(0, $crawler->filter('article.adm-struct-card'));
-        $this->assertSelectorTextContains('.ak-empty', 'Aucune candidature en attente.');
+        $this->assertSelectorTextContains('.ak-empty', 'Aucune demande en attente.');
+        // Même mot que sur les cartes (« Demande envoyée le ») : « demande », jamais
+        // « candidature » (mot des candidatures de Mon atelier).
+        $this->assertSelectorTextSame('h2.kit-title', 'Demandes de compte structure');
+        $this->assertSelectorTextContains('.ak-head .ak-status', '0 demande en attente');
+        $this->assertPageTitleSame('Demandes de compte structure — Admin Bazaart');
     }
 
     /**
@@ -368,7 +373,7 @@ class StructureAdminDecisionTest extends AbstractE2ETestCase
     }
 
     /**
-     * Liste « Candidatures Structure » : chaque carte montre le type de structure (D8),
+     * Liste « Demandes de compte structure » : chaque carte montre le type de structure (D8),
      * et la puce « Compte artiste » signale un artiste que la validation fera passer en
      * compte structure. Une adresse web « javascript: » enregistrée directement en base
      * (demande antérieure à la validation serveur) s'affiche en texte, jamais en lien ;
@@ -412,7 +417,7 @@ class StructureAdminDecisionTest extends AbstractE2ETestCase
     }
 
     // ═════════════════════════════════════════════════════════════════════
-    // Bouton « Admin » de la page Utilisateurs (section 4.7)
+    // Bouton « Admin » de la page Utilisateurs (ADR-0044, §1)
     // ═════════════════════════════════════════════════════════════════════
 
     /**
@@ -426,6 +431,12 @@ class StructureAdminDecisionTest extends AbstractE2ETestCase
      *   - admin sans demande : ROLE_ARTIST, comme avant (ADR-0029).
      * Dans tous les cas, la colonne users.roles reste une liste JSON (array_filter()
      * laisse des trous dans les clés : setRoles() doit les retirer).
+     *
+     * Alerte email des nouvelles opportunités (créée quand le compte avait le matching,
+     * par la hiérarchie de ROLE_ADMIN) : coupée pour les trois comptes qui finissent
+     * sans ROLE_ARTIST (ils perdent le matching), gardée pour l'admin qui redevient
+     * artiste. Même règle qu'à la validation (ADR-0044, D4) : sans abonnement, la
+     * page de réglage des alertes leur serait fermée.
      */
     public function testRetrogradationAdminNeDonnePasRoleArtisteAUneStructure(): void
     {
@@ -437,13 +448,16 @@ class StructureAdminDecisionTest extends AbstractE2ETestCase
         $candidateAdmin = $this->createTestUser('decision-retro-admin-demande@test.fr', 'TestPass12!', ['ROLE_ADMIN']);
         $this->createApplication($candidateAdmin);
         $plainAdmin = $this->createTestUser('decision-retro-admin-simple@test.fr', 'TestPass12!', ['ROLE_ADMIN']);
+        foreach ([$structureAdmin, $validatedAdmin, $candidateAdmin, $plainAdmin] as $admin) {
+            $this->createResourceAlert($admin);
+        }
 
-        // Rôles attendus après la rétrogradation, par compte.
+        // Rôles attendus après la rétrogradation, et alerte encore active ou non, par compte.
         $cases = [
-            [$this->userId($structureAdmin), ['ROLE_STRUCTURE']],
-            [$this->userId($validatedAdmin), ['ROLE_STRUCTURE']],
-            [$this->userId($candidateAdmin), []],
-            [$this->userId($plainAdmin), ['ROLE_ARTIST']],
+            [$this->userId($structureAdmin), ['ROLE_STRUCTURE'], false],
+            [$this->userId($validatedAdmin), ['ROLE_STRUCTURE'], false],
+            [$this->userId($candidateAdmin), [], false],
+            [$this->userId($plainAdmin), ['ROLE_ARTIST'], true],
         ];
         $this->loginAsAdmin();
 
@@ -455,20 +469,65 @@ class StructureAdminDecisionTest extends AbstractE2ETestCase
             $tokens[$userId] = $this->toggleToken($userId);
         }
 
-        foreach ($cases as [$userId, $expectedRoles]) {
+        foreach ($cases as [$userId, $expectedRoles, $alertStillActive]) {
             $this->client->request('POST', sprintf('/admin/users/%d/toggle-admin', $userId), ['_token' => $tokens[$userId]]);
             $this->assertResponseRedirects(self::USERS_URL);
 
             $user = $this->reloadUserById($userId);
             self::assertEqualsCanonicalizing($expectedRoles, $user->getStoredRoles(), sprintf('Rôles de %s après la rétrogradation.', $user->getEmail()));
             self::assertSame('array', $this->storedRolesJsonType($userId), sprintf('Rôles de %s stockés en liste JSON.', $user->getEmail()));
+
+            // Coupée, pas supprimée : la ligne de réglage reste en base.
+            $alert = $this->em->getRepository(ResourceAlert::class)->findOneBy(['user' => $user]);
+            self::assertNotNull($alert, sprintf('L\'alerte de %s ne doit pas être supprimée.', $user->getEmail()));
+            self::assertSame($alertStillActive, $alert->isNotifyOnNewResource(), sprintf('Alerte de %s après la rétrogradation.', $user->getEmail()));
         }
 
         // La demande de l'admin candidat est toujours là : elle sera tranchée par l'équipe.
         self::assertSame('pending', $this->reloadUserById($cases[2][0])->getStructureRequestStatus());
 
+        // Les quatre messages s'affichent ensemble (aucune redirection n'a été suivie) :
+        // le premier est celui du premier compte traité.
         $this->client->followRedirect();
         $this->assertSelectorTextContains('.flash--success', '"decision-retro-structure-admin@test.fr" n\'est plus administrateur.');
+    }
+
+    /**
+     * Message affiché à l'admin quand la rétrogradation coupe l'alerte email d'un
+     * compte (ici une structure validée qui était admin) : il le dit, pour que
+     * l'équipe puisse répondre si la personne s'étonne de ne plus rien recevoir.
+     * Un admin qui redevient artiste garde son alerte : le message n'en parle pas.
+     */
+    public function testRetrogradationDUneStructureDitQueLAlerteEstCoupee(): void
+    {
+        $structureAdmin = $this->createStructureUser('decision-retro-alerte@test.fr');
+        $structureAdmin->setRoles(['ROLE_STRUCTURE', 'ROLE_ARTIST', 'ROLE_ADMIN']);
+        $this->em->flush();
+        $this->createResourceAlert($structureAdmin);
+        $plainAdmin = $this->createTestUser('decision-retro-alerte-artiste@test.fr', 'TestPass12!', ['ROLE_ADMIN']);
+        $this->createResourceAlert($plainAdmin);
+        $structureId = $this->userId($structureAdmin);
+        $plainId     = $this->userId($plainAdmin);
+        $this->loginAsAdmin();
+
+        $this->client->request('GET', self::USERS_URL);
+        $this->assertResponseIsSuccessful();
+        $structureToken = $this->toggleToken($structureId);
+        $plainToken     = $this->toggleToken($plainId);
+
+        // Structure : le message dit que l'alerte est coupée.
+        $this->client->request('POST', sprintf('/admin/users/%d/toggle-admin', $structureId), ['_token' => $structureToken]);
+        $this->assertResponseRedirects(self::USERS_URL);
+        $this->client->followRedirect();
+        $this->assertSelectorTextContains('.flash--success', '"decision-retro-alerte@test.fr" n\'est plus administrateur.');
+        $this->assertSelectorTextContains('.flash--success', 'Son alerte email sur les nouvelles opportunités est coupée : ce compte n\'a plus accès au matching.');
+
+        // Ancien admin redevenu artiste : rien sur l'alerte, qui reste active.
+        $this->client->request('POST', sprintf('/admin/users/%d/toggle-admin', $plainId), ['_token' => $plainToken]);
+        $this->assertResponseRedirects(self::USERS_URL);
+        $this->client->followRedirect();
+        $this->assertSelectorTextContains('.flash--success', '"decision-retro-alerte-artiste@test.fr" n\'est plus administrateur.');
+        $this->assertSelectorTextNotContains('.flash--success', 'Son alerte email');
     }
 
     /**

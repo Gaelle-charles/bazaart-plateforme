@@ -612,7 +612,7 @@
 
         {#
             Pied de tuile. « Mon profil artiste → » suit la règle des pages du profil
-            artiste (MatchingVoter::MATCHING_FORM, ADR-0044 section 4.10). Les anciennes
+            artiste (MatchingVoter::MATCHING_FORM, ADR-0044 §5). Les anciennes
             branches « Espace Structure → » et « Mon organisation → » ont disparu : les
             structures validées et les demandes de compte structure ont leur propre
             tuile ci-dessus.
@@ -878,9 +878,17 @@
                 </a>
             </div>
         {% else %}
+            {# ADR-0044 (D9) : « vous » pour une structure validée et pour une demande de
+               compte structure, « tu » pour les autres. Que l'abonnement vise aussi les
+               structures reste une question produit (/tarifs est écrite pour les artistes). #}
             <span class="tile__label">Abonnement</span>
-            <strong class="db-sub__plan">Tu n'as pas encore d'abonnement</strong>
-            <p class="db-sub__meta">Profite de tous les avantages de l'abonnement Bazaart.</p>
+            {% if structure_only or structure_pending %}
+                <strong class="db-sub__plan">Vous n'avez pas encore d'abonnement</strong>
+                <p class="db-sub__meta">Profitez de tous les avantages de l'abonnement Bazaart.</p>
+            {% else %}
+                <strong class="db-sub__plan">Tu n'as pas encore d'abonnement</strong>
+                <p class="db-sub__meta">Profite de tous les avantages de l'abonnement Bazaart.</p>
+            {% endif %}
             <div class="tile__foot" style="justify-content:flex-start;">
                 <a href="{{ path('app_pricing') }}" class="pill pill--lg pill--solid pill--bold">
                     Découvrir l'abonnement

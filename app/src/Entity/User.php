@@ -348,7 +348,8 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
         // en base comme un OBJET JSON ({"0":"ROLE_A","2":"ROLE_B"}), que les requêtes
         // SQL sur les rôles (opérateur @> de PostgreSQL) ne savent pas lire.
         // Cas réels corrigés ainsi sans toucher aux appelants :
-        // AdminController::toggleAdmin() (promotion) et PromoteAdminCommand.
+        // la promotion admin (aujourd'hui StructureService::promoteAdmin()) et
+        // PromoteAdminCommand.
         $this->roles = array_values(array_unique($roles));
 
         return $this;
@@ -530,6 +531,32 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
     public function isAwaitingStructureApplication(): bool
     {
         return $this->getStructureRequestStatus() === 'to_send';
+    }
+
+    /**
+     * Vrai si un email envoyé à ce compte doit le vouvoyer comme une structure.
+     *
+     * Décision de Gaëlle du 19/12/2026 (ADR-0044, question 6) : « vous » pour les
+     * structures, « tu » pour les artistes, y compris dans l'email de confirmation
+     * d'adresse. Cet email part sans compte connecté (inscription, page de
+     * confirmation, page de connexion) : aucun voter ne peut répondre, d'où ce
+     * calcul sur les données STOCKÉES (getStoredRoles(), jamais getRoles()) :
+     *   - structure validée (ROLE_STRUCTURE stocké) : « vous » ;
+     *   - demande de compte structure (« Structure » choisi à l'inscription,
+     *     demande envoyée ou refusée, getStructureRequestStatus()) : « vous » ;
+     *   - artiste (ROLE_ARTIST stocké), y compris un artiste qui demande à devenir
+     *     structure, et admin (ROLE_ADMIN stocké) : « tu », comme dans leur espace.
+     *
+     * Ce n'est PAS une décision d'accès : seulement le choix du pronom d'un texte.
+     */
+    public function isAddressedAsStructure(): bool
+    {
+        $roles = $this->getStoredRoles();
+        if (in_array('ROLE_ARTIST', $roles, true) || in_array('ROLE_ADMIN', $roles, true)) {
+            return false;
+        }
+
+        return in_array('ROLE_STRUCTURE', $roles, true) || $this->getStructureRequestStatus() !== null;
     }
 
     /**

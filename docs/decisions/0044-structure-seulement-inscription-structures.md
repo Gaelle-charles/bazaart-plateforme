@@ -62,7 +62,9 @@ elle est notée dans les sujets hors périmètre.
   (validation, migration). Il n'est donc jamais « structure seulement »
   (`STRUCTURE_ONLY`) : même avec une structure validée, il garde l'accueil, la navigation
   et les outils d'un artiste, sans lien vers `/structure/dashboard`. La règle s'applique
-  quand il perd `ROLE_ADMIN` (`AdminController::toggleAdmin()`).
+  quand il perd `ROLE_ADMIN` : `AdminController::toggleAdmin()` appelle
+  `StructureService::demoteAdmin()`, qui fait le calcul sur les rôles stockés (la
+  promotion passe par `StructureService::promoteAdmin()`).
 - Règle de code : une décision d'accès passe par un voter (`isGranted()`). Une
   modification de rôles se calcule sur les rôles stockés (`User::getStoredRoles()`),
   parce qu'un admin hérite de `ROLE_ARTIST`.
@@ -142,7 +144,11 @@ ADR-0037). La migration donne `ROLE_ARTIST` aux membres sans étiquette, sauf
   structure, emails). Le cahier des charges appelait déjà le profil d'organisation
   « Structure » dans l'interface (§5.1).
 - Ce choix a été fait après la relecture de la spécification : la question ouverte
-  « Organisation ou Structure » est tranchée.
+  « Organisation ou Structure » est tranchée. Gaëlle l'a confirmé le 19/12/2026.
+- Les pages qu'une structure voit suivent ce libellé : « Ma structure », « Modifier ma
+  structure » et « Nom de la structure » sur le profil de la structure, « Profil de
+  structure requis » sur la page de publication d'une offre, « Demandes de compte
+  structure » dans l'administration.
 - Les valeurs techniques restent `organisation` : champ caché `profile_type`, adresse
   `?profil=organisation`, `SignupProfileType::Organisation`. L'entité reste
   `OrganizationProfile`. Changer un libellé ne touche ni aux adresses ni aux données.
@@ -176,6 +182,14 @@ ADR-0037). La migration donne `ROLE_ARTIST` aux membres sans étiquette, sauf
 - Quand `ROLE_ARTIST` est retiré, l'alerte email des nouvelles opportunités est coupée
   (`resource_alerts.notify_on_new_resource = false`), sans rien supprimer. Un abonnement
   en cours n'est pas résilié. **[à confirmer, question 1]**
+- Même coupure à la rétrogradation d'un admin qui finit sans `ROLE_ARTIST` stocké
+  (structure validée, demande de compte structure, compte supprimé) : il perd le
+  matching en perdant `ROLE_ADMIN` (`StructureService::demoteAdmin()`). Le message
+  affiché à l'admin qui rétrograde le dit (« Son alerte email sur les nouvelles
+  opportunités est coupée : ce compte n'a plus accès au matching. »). Sans cette règle,
+  l'alerte d'un admin qui a une demande resterait active pour toujours : la validation
+  ne la coupe que lorsqu'elle retire un `ROLE_ARTIST` stocké. **[à confirmer,
+  question 1]**
 - Profil : `is_structure_partner = true`, date et auteur de la validation enregistrés.
   `users.structure_requested_at` est remis à vide. La date de demande est gardée
   (historique).
@@ -228,6 +242,13 @@ ADR-0037). La migration donne `ROLE_ARTIST` aux membres sans étiquette, sauf
   (`StructureApplicationData`). Les longueurs suivent les colonnes, la description est
   limitée à 5 000 caractères **[à confirmer]**, et le site web doit être une adresse
   `http` ou `https`. En cas d'erreur, la saisie est gardée (code 422).
+- Le texte saisi doit être de l'UTF-8 valide, sans octet nul. Sinon, un seul message
+  (« Le formulaire contient des caractères non reconnus. Merci de corriger votre
+  saisie. ») et rien n'est enregistré : avant ce contrôle, une telle saisie donnait une
+  erreur 500 à l'enregistrement.
+- Si l'enregistrement du profil échoue après l'envoi d'un nouveau logo,
+  `OrganizationProfileService::saveProfile()` efface ce nouveau fichier ; l'ancien logo
+  est gardé.
 
 ### 10. Emails de décision
 
@@ -251,7 +272,30 @@ ADR-0037). La migration donne `ROLE_ARTIST` aux membres sans étiquette, sauf
 - Le délai « 48 h ouvrées » n'apparaît plus qu'une fois, sur l'écran « Demande envoyée ».
   Ailleurs : « vous recevrez un email dès qu'une décision sera prise ».
 - « Vous » pour les structures, « tu » pour les artistes, « Bazaart » dans tout texte
-  modifié, aucun tiret long dans les nouveaux libellés.
+  modifié, aucun tiret long dans les nouveaux libellés. Les pages et messages destinés
+  aux structures disent « opportunités recommandées », jamais « matching ».
+- **Confirmation de l'adresse** (décision de Gaëlle du 19/12/2026, question 6) :
+  - l'email de confirmation, sujet compris (« [Bazaart] Confirmez votre adresse
+    email »), vouvoie un compte structure ou une demande de compte structure
+    (`User::isAddressedAsStructure()` : `ROLE_STRUCTURE` stocké ou demande en cours,
+    sans `ROLE_ARTIST` ni `ROLE_ADMIN` stockés). Il part à l'adresse du compte
+    lui-même : le pronom peut donc suivre le compte. Les artistes restent tutoyés ;
+  - la page « Vérifiez votre boîte mail » vouvoie juste après une inscription
+    « Structure » faite dans ce navigateur, et tutoie après une inscription « Artiste » :
+    `PendingVerificationSessionService` garde en session l'adresse et le choix fait à
+    l'inscription ;
+  - sans ce souvenir (autre navigateur, session expirée, adresse saisie à la main pour
+    recevoir un nouveau lien), la page et ses messages passent au neutre (« Confirmation
+    de l'adresse email », tournures sans « tu » ni « vous »). Le pronom n'est jamais
+    choisi d'après le compte de l'adresse saisie : il révélerait qu'une adresse
+    appartient à une structure (même règle d'anti-énumération qu'ADR-0043). Le refus de
+    connexion d'une adresse pas encore confirmée (`UserChecker`) et le lien invalide ou
+    expiré passent au neutre pour la même raison ;
+  - ces textes neutres valent pour tout le monde : les artistes y perdent aussi le « tu »
+    qu'ils avaient avant ce lot (« Vérifie ta boîte mail », « Connecte-toi pour
+    continuer »). C'est un écart voulu à « les artistes restent tutoyés », à faire
+    confirmer par Gaëlle **[à confirmer, question 6]** ; détail dans ADR-0043
+    (complément du 28/12/2026).
 
 ### 12. Migration des données au déploiement (D10)
 
@@ -284,7 +328,8 @@ n'est appliqué.
 
 ### 13. Choix faits pendant la relecture
 
-- **Alerte email coupée** quand `ROLE_ARTIST` est retiré (validation et migration).
+- **Alerte email coupée** quand `ROLE_ARTIST` est retiré (validation et migration) et
+  quand un admin rétrogradé finit sans `ROLE_ARTIST` stocké (point 6).
   Raison : l'alerte sert le matching artiste, et sa page de réglage est réservée aux
   abonnés après l'essai gratuit. Une structure sans abonnement ne pourrait plus
   l'arrêter. **[à confirmer, question 1]**
@@ -303,6 +348,13 @@ n'est appliqué.
   créé pour eux. Les pages du profil d'organisation (`/profile/organization`,
   `/profile/organization/edit`) sont réservées aux structures validées : avant la
   validation, le profil se complète et se corrige dans le formulaire de demande.
+- **Paramètres du compte et droit de rectification** : le lien « Paramètres » de la
+  barre latérale mène au profil artiste pour un artiste et au profil de la structure
+  pour une structure validée ; une demande de compte structure a « Ma demande
+  structure » (`/structure/register`) à la place. Les liens du droit de rectification
+  de « Mes données » (`/profil/rgpd`) et de la politique de confidentialité
+  (`/confidentialite`) suivent la même règle ; un visiteur va vers le profil artiste,
+  comme avant (la page demande la connexion).
 - **Contrôle du logo** : le type est lu dans le contenu du fichier (JPEG, PNG ou WebP),
   5 Mo au plus, sans SVG. Le nom et l'extension du fichier enregistré sont choisis par
   le serveur. Raison de sécurité : seul un fichier image doit pouvoir être enregistré
@@ -342,11 +394,14 @@ n'est appliqué.
 - **Code** : 3 colonnes nullables et la migration `Version20261218100000` ; deux
   énumérations (`StructureType`, `SignupProfileType`) ; `StructureApplicationData`,
   `StructureDecisionResult`, `StructureNotifier`, `SignupProfileSessionService`,
-  `PostLoginRedirectResolver` et `AtelierAccessDeniedHandler` (nouveaux) ;
-  `StructureVoter` et `MatchingVoter` étendus ; quatre gabarits d'email.
-- **Documentation** : ADR-0029 (statut et mise à jour), ADR-0040 (question 7), cahier des
-  charges (publics, Ressourcerie, rôles, §5.8, planning), conventions du dépôt
-  (`claude.md` : rôles et entité `User`) et `docs/a-voir-ensuite.md`.
+  `PostLoginRedirectResolver`, `AtelierAccessDeniedHandler` et
+  `PendingVerificationSessionService` (nouveaux) ; `StructureVoter` et `MatchingVoter`
+  étendus ; `StructureService::promoteAdmin()` et `demoteAdmin()` ; quatre gabarits
+  d'email, et une variante en « vous » de l'email de confirmation de l'adresse.
+- **Documentation** : ADR-0029 (statut et mise à jour), ADR-0040 (question 7), ADR-0043
+  (variante en « vous » de la confirmation de l'adresse), cahier des charges (publics,
+  Ressourcerie, rôles, §5.8, planning), conventions du dépôt (`claude.md` : rôles et
+  entité `User`) et `docs/a-voir-ensuite.md`.
 - **À vérifier en recette** : un compte connecté dont les rôles changent n'arrive pas sur
   une page d'erreur ; l'admin voit un avertissement quand l'email de décision ne part pas
   (aucun test automatique ne couvre ce cas).
@@ -361,7 +416,8 @@ Repris dans `docs/a-voir-ensuite.md`, à discuter plus tard :
 - collectifs rattachés à un artiste (première question de Gaëlle) ;
 - artistes rattachés à une structure, association ou coopérative (seconde question de
   Gaëlle) ;
-- purge des profils artistes des comptes supprimés.
+- purge des profils artistes des comptes supprimés (réglé depuis sur main : ADR-0041,
+  effacement en place par `AccountErasureService`).
 
 Également hors périmètre, repérés pendant l'étude :
 
@@ -380,7 +436,9 @@ Repris dans `docs/a-voir-ensuite.md`, à discuter plus tard :
 Les questions 1 et 2 demandent l'avis de Gaëlle. Pour chacune, le choix par défaut est
 déjà appliqué : le lot est livré sans attendre la réponse, et une autre réponse ne change
 qu'une petite partie du lot. Les questions 3 à 8 sont des choix du lead dev, signalés
-**[à confirmer]** plus haut. Elles ne bloquent pas le lot non plus.
+**[à confirmer]** plus haut. Elles ne bloquent pas le lot non plus. La question 6 a été
+tranchée par Gaëlle le 19/12/2026, sauf un écart à lui faire confirmer (textes neutres,
+artistes compris).
 
 1. **Abonnement et alerte email d'un artiste qui devient structure.** Une artiste peut
    payer un abonnement Stripe ou recevoir l'alerte email des nouvelles opportunités. Une
@@ -388,9 +446,14 @@ qu'une petite partie du lot. Les questions 3 à 8 sont des choix du lead dev, si
    réservée aux abonnés après l'essai gratuit.
    - Choix par défaut appliqué : aucun abonnement n'est résilié automatiquement.
      L'avertissement de conversion le dit, avec le lien de gestion de l'abonnement.
-     L'alerte email est coupée à la validation, et par la migration pour les structures
-     existantes, sans rien supprimer. L'email de validation le dit. Les comptes abonnés
-     touchés par la migration sont listés pour Gaëlle avant le déploiement (requête 2).
+     L'alerte email est coupée à la validation, à la rétrogradation d'un admin qui finit
+     sans `ROLE_ARTIST` stocké (point 6), et par la migration pour les structures
+     existantes, sans rien supprimer. L'email de validation et le message affiché à
+     l'admin qui rétrograde le disent. Les comptes abonnés touchés par la migration sont
+     listés pour Gaëlle avant le déploiement (requête 2).
+   - Reste à décider avec l'étude du prix : l'abonnement vise-t-il aussi les structures ?
+     La tuile « Abonnement » de `/dashboard` leur parle en « vous », mais la page
+     `/tarifs` est écrite pour les artistes.
    - Autre réponse possible : résilier l'abonnement à la validation. Cela demande un
      appel à Stripe et, peut-être, un remboursement : ticket séparé.
 2. **Identité publique d'une ancienne artiste devenue structure.** Son profil artiste
@@ -412,9 +475,15 @@ qu'une petite partie du lot. Les questions 3 à 8 sont des choix du lead dev, si
 5. **Lignes de Mon atelier des structures dans le compteur « N artistes intéressés »**
    (ADR-0040, §4). Choix appliqué : elles comptent encore. Autre réponse possible : ne
    compter que les comptes artistes.
-6. **Confirmation d'email en « tu » après le choix « Structure ».** La page « Vérifie ta
-   boîte mail » et l'email de confirmation restent en « tu ». Choix appliqué : pas de
-   variante en « vous » dans ce lot.
+6. **Confirmation d'email après le choix « Structure ».** Tranchée par Gaëlle le
+   19/12/2026 : « vous » pour les structures aussi dans la confirmation de l'adresse
+   (page et email, sujet compris), « tu » pour les artistes. Appliqué comme décrit au
+   point 11 : l'email suit le compte, la page suit l'inscription faite dans ce
+   navigateur, et elle est neutre quand rien ne permet de savoir qui la lit. Reste à
+   confirmer un écart voulu (anti-énumération) : ces textes neutres, comme le refus de
+   connexion et le lien invalide ou expiré, valent aussi pour les artistes, tutoyés là
+   avant ce lot. Autres réponses possibles : « tu » ou « vous » pour tout le monde dans
+   ces textes ; un pronom choisi d'après le compte est exclu.
 7. **Longueur de la description d'une structure.** Choix appliqué : 5 000 caractères au
    plus, assez pour examiner une demande. La colonne, elle, n'a pas de limite.
 8. **Adresse du profil public sur le tableau de bord.** La ligne « Profil public :
@@ -422,8 +491,10 @@ qu'une petite partie du lot. Les questions 3 à 8 sont des choix du lead dev, si
    remplace pour l'instant. Autre réponse possible : afficher plus tard la vraie adresse
    (`/profile/artist/{id}`) aux artistes.
 
-Question tranchée après la relecture de la spécification : le choix d'inscription
-s'appelle « Structure », et non « Organisation » (Décision, point 4).
+Questions tranchées après la relecture de la spécification : le choix d'inscription
+s'appelle « Structure », et non « Organisation » (Décision, point 4, confirmé par Gaëlle
+le 19/12/2026) ; la confirmation de l'adresse vouvoie les structures (question 6, décision
+de Gaëlle du 19/12/2026).
 
 ## Mise en service
 

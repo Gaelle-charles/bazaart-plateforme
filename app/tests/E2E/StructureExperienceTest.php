@@ -70,10 +70,10 @@ class StructureExperienceTest extends AbstractE2ETestCase
     private const string ARTIST_PROFILE_EDIT_URL = '/profile/artist/edit';
 
     /** Refus du formulaire de matching (MatchingFormController::denyStructureAccounts()). */
-    private const string MATCHING_DENIED = 'Ce compte est un compte structure : le matching est réservé aux comptes artistes.';
+    private const string MATCHING_DENIED = 'Ce compte est un compte structure : les opportunités recommandées sont réservées aux comptes artistes.';
 
     /** Refus de l'onboarding artiste (OnboardingController::denyStructureAccounts()). */
-    private const string ONBOARDING_DENIED = 'Ce compte est un compte structure : le profil artiste et le matching sont réservés aux comptes artistes.';
+    private const string ONBOARDING_DENIED = 'Ce compte est un compte structure : le profil artiste et les opportunités recommandées sont réservés aux comptes artistes.';
 
     /** Refus du profil artiste (ArtistProfileController::denyStructureAccounts()). */
     private const string ARTIST_PROFILE_DENIED = 'Ce compte est un compte structure : le profil artiste est réservé aux comptes artistes.';
@@ -332,6 +332,12 @@ class StructureExperienceTest extends AbstractE2ETestCase
         self::assertCount(0, $crawler->filter(sprintf('a[href^="%s"]', self::ARTIST_PROFILE_URL)), 'Aucun lien vers le profil artiste.');
         self::assertStringNotContainsString('Mon profil artiste →', $content);
         self::assertStringNotContainsString('Ce que tu recherches', $content);
+
+        // Tuile « Abonnement » en « vous » (ADR-0044, D9).
+        $subscription = $crawler->filter('section[aria-label="Abonnement"]')->text();
+        self::assertStringContainsString('Vous n\'avez pas encore d\'abonnement', $subscription);
+        self::assertStringContainsString('Profitez de tous les avantages', $subscription);
+        self::assertStringNotContainsString('Tu n\'as pas', $subscription);
     }
 
     /**
@@ -504,6 +510,32 @@ class StructureExperienceTest extends AbstractE2ETestCase
         $this->assertResponseIsSuccessful();
     }
 
+    /**
+     * Page « Publier une offre » (/resources/submit) d'une structure validée : écrite en
+     * « vous », et exacte. ResourceService::createResource() publie directement l'offre
+     * d'une structure validée : la page ne parle donc pas d'un examen par l'équipe, et
+     * le bouton dit « Publier l'opportunité ».
+     */
+    public function testPagePublierUneOffreEnVousPourUneStructureValidee(): void
+    {
+        $this->loginAs($this->createStructureUser('experience-publier-offre@test.fr', 'Structure Publication E2E'));
+
+        $crawler = $this->client->request('GET', '/resources/submit');
+        $this->assertResponseIsSuccessful();
+
+        $intro = $crawler->filter('.submit-intro')->text();
+        self::assertStringContainsString('Partagez une opportunité avec la communauté Bazaart.', $intro);
+        self::assertStringContainsString('publiée dès l\'envoi, au nom de votre structure', $intro);
+        self::assertStringNotContainsString('examin', $intro);
+        self::assertSame('Publier l\'opportunité', trim($crawler->filter('button.btn-submit')->text()));
+
+        // Plus aucun texte au « tu » sur la page.
+        $content = (string) $this->client->getResponse()->getContent();
+        foreach (['Partage une', 'Ta soumission', 'Sois précis', 'Coche toutes', 'Laisse vide', 'Décris la ressource'] as $tutoiement) {
+            self::assertStringNotContainsString($tutoiement, $content);
+        }
+    }
+
     // ═════════════════════════════════════════════════════════════════════
     // Profil de la structure (D6, D8)
     // ═════════════════════════════════════════════════════════════════════
@@ -562,6 +594,10 @@ class StructureExperienceTest extends AbstractE2ETestCase
      *   - nom vide : 422, message, rien d'enregistré ;
      *   - fichier HTML déguisé en « logo.png » : 422, message, aucun fichier enregistré ;
      *   - saisie valide : enregistrée (type de structure compris), message de succès.
+     *
+     * Les deux pages disent « structure », jamais « organisation » (choix « Structure »
+     * confirmé par Gaëlle le 19/12/2026), et la fiche n'annonce pas une vérification
+     * que la validation ne lance pas.
      */
     public function testProfilOrganisationValideLesDonnees(): void
     {
@@ -571,6 +607,9 @@ class StructureExperienceTest extends AbstractE2ETestCase
 
         $this->client->request('GET', self::ORG_PROFILE_EDIT_URL);
         $this->assertResponseIsSuccessful();
+        $this->assertPageTitleSame('Ma structure — Bazaart');
+        $this->assertSelectorTextSame('h1.org-edit-header__title', 'Ma structure');
+        $this->assertSelectorTextContains('label[for="org-name"]', 'Nom de la structure');
         $token = $this->getCsrfTokenFromHtml('form[enctype="multipart/form-data"] input[name="_token"]');
         self::assertNotSame('', $token);
 
@@ -632,6 +671,12 @@ class StructureExperienceTest extends AbstractE2ETestCase
         $this->client->followRedirect();
         $this->assertResponseIsSuccessful();
         $this->assertSelectorTextContains('.flash--success', 'Profil de la structure mis à jour.');
+        // Structure validée mais pas « vérifiée » (bouton séparé de /admin/users) : aucune
+        // pastille d'attente, seulement le badge « Partenaire Bazaart ».
+        $this->assertPageTitleSame('Structure Validation E2E — Ma structure — Bazaart');
+        $this->assertSelectorTextContains('.org-hero__actions', 'Partenaire Bazaart');
+        $this->assertSelectorTextNotContains('.org-hero__actions', 'En attente de vérification');
+        $this->assertSelectorNotExists('.org-badge-verified');
 
         $profile = $this->reloadProfile($email);
         self::assertSame(StructureType::Gallery, $profile->getStructureType());
@@ -640,6 +685,60 @@ class StructureExperienceTest extends AbstractE2ETestCase
         self::assertSame('Galerie de test pour les E2E.', $profile->getDescription());
         self::assertNull($profile->getLogoPath(), 'Aucun logo envoyé : aucun logo enregistré.');
         self::assertTrue($profile->isStructurePartner(), 'La modification ne touche pas à la validation.');
+    }
+
+    /**
+     * Saisie qui n'est pas de l'UTF-8 valide (requête fabriquée, octet 0xFF brut dans
+     * le nom), envoyée avec un vrai logo PNG : 422 et message, pas d'erreur 500, profil
+     * inchangé et aucun fichier logo enregistré. Sans le contrôle de
+     * StructureApplicationData, PostgreSQL refusait la valeur au flush() (SQLSTATE
+     * 22021), après que le nouveau logo avait déjà été déplacé dans uploads/logos.
+     */
+    public function testProfilOrganisationRefuseUneSaisieIllisible(): void
+    {
+        $email = 'experience-orga-illisible@test.fr';
+        $this->loginAs($this->createStructureUser($email, 'Structure Illisible E2E'));
+        $before = $this->organisationSnapshot($email);
+
+        $this->client->request('GET', self::ORG_PROFILE_EDIT_URL);
+        $this->assertResponseIsSuccessful();
+        $token = $this->getCsrfTokenFromHtml('form[enctype="multipart/form-data"] input[name="_token"]');
+        self::assertNotSame('', $token);
+
+        $logoDir     = (string) static::getContainer()->getParameter('kernel.project_dir') . '/public/uploads/logos';
+        $logosBefore = $this->logoFiles($logoDir);
+        $pngFile     = tempnam(sys_get_temp_dir(), 'bazaart-logo-png-');
+        self::assertIsString($pngFile);
+        try {
+            // Vrai PNG de 1 × 1 pixel : le logo, lui, serait accepté.
+            file_put_contents($pngFile, base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAACXBIWXMAAA7EAAAOxAGVKw4bAAAADElEQVQI12M4IScHAAK2AQXlhWr1AAAAAElFTkSuQmCC'));
+            $this->client->request(
+                'POST',
+                self::ORG_PROFILE_EDIT_URL,
+                [
+                    '_token'        => $token,
+                    'name'          => "Structure \xFF",
+                    'structureType' => StructureType::Association->value,
+                    'contactEmail'  => 'contact.' . $email,
+                    'description'   => "Description \xFE",
+                ],
+                ['logo' => new UploadedFile($pngFile, 'logo.png', 'image/png', null, true)],
+            );
+            $newLogos = array_values(array_diff($this->logoFiles($logoDir), $logosBefore));
+
+            $this->assertResponseStatusCodeSame(422);
+            $this->assertSelectorTextContains('.org-edit-error', 'Le formulaire contient des caractères non reconnus. Merci de corriger votre saisie.');
+            self::assertSame([], $newLogos, 'Aucun fichier logo_* ne doit être enregistré.');
+        } finally {
+            // Un fichier enregistré par erreur est effacé même si une assertion échoue :
+            // le test ne laisse rien dans public/.
+            array_map('unlink', array_diff($this->logoFiles($logoDir), $logosBefore));
+            if (is_file($pngFile)) {
+                unlink($pngFile);
+            }
+        }
+
+        self::assertSame($before, $this->organisationSnapshot($email), 'Saisie refusée : rien n\'est enregistré.');
     }
 
     // ═════════════════════════════════════════════════════════════════════
@@ -794,6 +893,13 @@ class StructureExperienceTest extends AbstractE2ETestCase
             // Ni profil artiste, ni l'ancienne adresse publique inventée.
             self::assertCount(0, $crawler->filter(sprintf('a[href^="%s"]', self::ARTIST_PROFILE_URL)));
             self::assertStringNotContainsString('Profil public : bazaart.fr/', (string) $this->client->getResponse()->getContent());
+
+            // Tuile « Abonnement » en « vous », comme le reste de la page (D9).
+            self::assertStringContainsString(
+                'Vous n\'avez pas encore d\'abonnement',
+                $crawler->filter('section[aria-label="Abonnement"]')->text(),
+                sprintf('Demande « %s » : abonnement en « vous ».', $status),
+            );
         }
     }
 
@@ -809,6 +915,11 @@ class StructureExperienceTest extends AbstractE2ETestCase
         $this->assertResponseIsSuccessful();
         self::assertSame(['★ Artiste'], $this->dashboardPills($crawler));
         $this->assertStructureLink($crawler, 'Vous représentez une structure ?');
+        // L'artiste garde le « tu » dans la tuile « Abonnement ».
+        self::assertStringContainsString(
+            'Tu n\'as pas encore d\'abonnement',
+            $crawler->filter('section[aria-label="Abonnement"]')->text(),
+        );
 
         // Artiste qui a envoyé une demande (état C).
         $candidate = $this->createArtistUser('experience-tdb-artiste-candidat@test.fr');
@@ -864,7 +975,8 @@ class StructureExperienceTest extends AbstractE2ETestCase
      *     artiste ; la même barre sur /structure/dashboard (notifications, tableau de
      *     bord, opportunités, forum, mes données), sans l'adresse inventée
      *     « bazaart.fr/struct/ » ;
-     *   - demande en cours d'examen : « Ma demande structure », pas de « Paramètres » ;
+     *   - demande en cours d'examen : pilule « STRUCT. » en pointillé et rôle
+     *     « Structure en attente », « Ma demande structure », pas de « Paramètres » ;
      *   - ROLE_PROJECT seul : pilule « MEMBRE », « Profil public » et « Paramètres »
      *     vers le profil artiste.
      */
@@ -892,7 +1004,10 @@ class StructureExperienceTest extends AbstractE2ETestCase
         $this->switchTo($this->createPendingOrganisationUser('experience-nav-en-attente@test.fr', 'pending'));
         $crawler = $this->client->request('GET', '/notifications');
         $this->assertResponseIsSuccessful();
-        self::assertSame('MEMBRE', trim($crawler->filter('aside.sd-side .sd-role-pill')->text()));
+        // Mêmes mots que la pastille de /dashboard : « Structure en attente », pas « Membre ».
+        self::assertSame('STRUCT.', trim($crawler->filter('aside.sd-side .sd-role-pill--pending [aria-hidden="true"]')->text()));
+        self::assertSame('Structure en attente', trim($crawler->filter('aside.sd-side .sd-role-pill .sr-only')->text()));
+        self::assertSame('Structure en attente', trim($crawler->filter('aside.sd-side .sd-user__role')->text()));
         $links = $this->sidebarLinks($crawler);
         self::assertSame(self::STRUCTURE_REGISTER_URL, $links['Ma demande structure'] ?? null);
         self::assertArrayNotHasKey('Paramètres', $links);
@@ -912,9 +1027,65 @@ class StructureExperienceTest extends AbstractE2ETestCase
         self::assertArrayNotHasKey('Espace structure', $links);
     }
 
+    /**
+     * Lien du droit de rectification (art. 16) sur « Mes données » (/profil/rgpd) et
+     * sur la politique de confidentialité (/confidentialite) : il mène aux paramètres
+     * du compte, avec la règle de la barre latérale (ADR-0044, §5 et §13) :
+     *   - artiste : profil artiste (/profile/artist/edit) ;
+     *   - structure validée : profil de la structure (/profile/organization/edit),
+     *     et non le profil artiste, qui lui est refusé ;
+     *   - demande de compte structure : sa demande (/structure/register), où le profil
+     *     se complète et se corrige avant la validation ;
+     *   - visiteur (confidentialité seulement) : le profil artiste, comme avant ; la
+     *     page exige la connexion.
+     */
+    public function testLienDeRectificationMeneAuxParametresDuCompte(): void
+    {
+        $cases = [
+            'artiste'           => [$this->createArtistUser('experience-rectif-artiste@test.fr'), self::ARTIST_PROFILE_EDIT_URL],
+            'structure validée' => [$this->createStructureUser('experience-rectif-structure@test.fr'), self::ORG_PROFILE_EDIT_URL],
+            'demande en cours'  => [$this->createPendingOrganisationUser('experience-rectif-en-attente@test.fr', 'pending'), self::STRUCTURE_REGISTER_URL],
+            'demande refusée'   => [$this->createPendingOrganisationUser('experience-rectif-refusee@test.fr', 'rejected'), self::STRUCTURE_REGISTER_URL],
+        ];
+
+        foreach ($cases as $label => [$user, $expectedUrl]) {
+            $this->switchTo($user);
+
+            $crawler = $this->client->request('GET', '/profil/rgpd');
+            $this->assertResponseIsSuccessful();
+            self::assertSame($expectedUrl, $this->rectificationLink($crawler, '.rgpd-right-item', 'Art. 16'), sprintf('Mes données, %s.', $label));
+
+            $crawler = $this->client->request('GET', '/confidentialite');
+            $this->assertResponseIsSuccessful();
+            self::assertSame($expectedUrl, $this->rectificationLink($crawler, 'li', 'Droit de rectification'), sprintf('Confidentialité, %s.', $label));
+        }
+
+        // Visiteur : la page publique garde le lien du profil artiste (connexion exigée).
+        $this->client->restart();
+        $crawler = $this->client->request('GET', '/confidentialite');
+        $this->assertResponseIsSuccessful();
+        self::assertSame(self::ARTIST_PROFILE_EDIT_URL, $this->rectificationLink($crawler, 'li', 'Droit de rectification'));
+    }
+
     // ═════════════════════════════════════════════════════════════════════
     // Helpers
     // ═════════════════════════════════════════════════════════════════════
+
+    /**
+     * Adresse du lien contenu dans le seul bloc $selector dont le texte contient
+     * $marker (par exemple l'item « Art. 16 » de la page Mes données).
+     */
+    private function rectificationLink(Crawler $crawler, string $selector, string $marker): ?string
+    {
+        $items = $crawler->filter($selector)->reduce(
+            static fn (Crawler $item): bool => str_contains($item->text(), $marker),
+        );
+        self::assertCount(1, $items, sprintf('Un seul bloc « %s » attendu.', $marker));
+        $links = $items->filter('a');
+        self::assertCount(1, $links, sprintf('Un seul lien attendu dans le bloc « %s ».', $marker));
+
+        return $links->attr('href');
+    }
 
     /**
      * « Autre navigateur » : cookies vidés, puis connexion du compte (voir le
@@ -1009,7 +1180,10 @@ class StructureExperienceTest extends AbstractE2ETestCase
      */
     private function assertStructureSidebar(Crawler $crawler): array
     {
-        self::assertSame('STRUCT.', trim($crawler->filter('aside.sd-side .sd-role-pill')->text()));
+        // Abréviation à l'écran, mot entier pour les lecteurs d'écran.
+        self::assertSame('STRUCT.', trim($crawler->filter('aside.sd-side .sd-role-pill [aria-hidden="true"]')->text()));
+        self::assertSame('Structure', trim($crawler->filter('aside.sd-side .sd-role-pill .sr-only')->text()));
+        self::assertSame('Structure', trim($crawler->filter('aside.sd-side .sd-user__role')->text()));
 
         $links = $this->sidebarLinks($crawler);
         self::assertSame(self::STRUCTURE_DASHBOARD_URL, $links['Espace structure'] ?? null);

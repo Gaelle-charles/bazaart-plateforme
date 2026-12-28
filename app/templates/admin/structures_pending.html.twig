@@ -1,9 +1,9 @@
 {% extends 'base_admin.html.twig' %}
 
 {#
- # admin/structures_pending.html.twig — Candidatures Structure en attente d'activation
+ # admin/structures_pending.html.twig — Demandes de compte structure en attente de décision
  #
- # Design : kit du site — titre .kit-title, une tuile en contour par candidature,
+ # Design : kit du site — titre .kit-title, une tuile en contour par demande,
  #          statut et actions en pilules.
  # Layout parent : base_admin.html.twig (briques .ak-*)
  #
@@ -19,7 +19,7 @@
  #   - Refuser : POST /admin/structures/{id}/reject   (CSRF : 'structure_reject_{id}')
  #}
 
-{% block title %}Candidatures Structure — Admin BazaArt{% endblock %}
+{% block title %}Demandes de compte structure — Admin Bazaart{% endblock %}
 {% block page_title %}Structures partenaires{% endblock %}
 
 {% block stylesheets %}
@@ -107,22 +107,24 @@
 
 <div class="ak-head">
     {# Titre du kit : capitales grasses + UN mot en italique (<em>). #}
-    <h2 class="kit-title">Candidatures <em>Structure</em></h2>
+    {# « Demande », comme sur les cartes : « candidature » désigne aussi les
+       candidatures des artistes dans Mon atelier (ADR-0040). #}
+    <h2 class="kit-title">Demandes de compte <em>structure</em></h2>
     {# Pilule Moutarde = « en attente » (contour neutre s'il n'y en a aucune). #}
     <span class="ak-status {{ pendingApplications is empty ? 'ak-status--off' : 'ak-status--wait' }}">
-        {{ pendingApplications|length }} candidature{{ pendingApplications|length > 1 ? 's' : '' }} en attente
+        {{ pendingApplications|length }} demande{{ pendingApplications|length > 1 ? 's' : '' }} en attente
     </span>
 </div>
 
 {% if pendingApplications is empty %}
 
-    {# ── File vide — aucune candidature en attente ────────────────────────── #}
+    {# ── File vide : aucune demande en attente ────────────────────────────── #}
     <div class="ak-empty">
         <span class="adm-empty-state__icon">✓</span>
-        <p class="adm-empty-state__msg">Aucune candidature en attente.</p>
+        <p class="adm-empty-state__msg">Aucune demande en attente.</p>
         <p class="adm-empty-state__sub">
-            Les nouvelles demandes apparaîtront ici dès qu'une organisation déposera<br>
-            sa candidature via <code>/structure/register</code>.
+            Les nouvelles demandes apparaîtront ici dès qu'une structure enverra<br>
+            sa demande depuis <code>/structure/register</code>.
         </p>
     </div>
 

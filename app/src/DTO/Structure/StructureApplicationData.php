@@ -29,6 +29,8 @@ use Symfony\Component\HttpFoundation\Request;
  *
  * Les longueurs maximales suivent les colonnes de organization_profiles : sans elles,
  * une saisie trop longue provoquerait une erreur 500 au flush() au lieu d'un message.
+ * Même raison pour le contrôle de l'encodage (UTF-8 valide, sans octet NUL) : voir
+ * validate().
  */
 final class StructureApplicationData
 {
@@ -137,6 +139,22 @@ final class StructureApplicationData
     public function validate(bool $requireConversionConsent): array
     {
         $errors = [];
+
+        // Encodage, avant les longueurs : PHP garde tels quels les octets du corps de la
+        // requête. Une saisie qui n'est pas de l'UTF-8 valide (requête fabriquée : un
+        // navigateur envoie toujours de l'UTF-8 depuis une page UTF-8) serait refusée
+        // par PostgreSQL au flush() (SQLSTATE 22021, « invalid byte sequence for
+        // encoding UTF8 »), d'où une erreur 500 au lieu d'un message. mb_strlen() ne
+        // la repère pas : il compte chaque octet illisible comme un caractère.
+        // L'octet NUL est refusé aussi : pdo_pgsql couperait la valeur à cet endroit
+        // sans rien dire. Un seul message (break), même si plusieurs champs sont
+        // touchés ; les autres contrôles continuent, pour tout afficher en une fois.
+        foreach ([$this->name, $this->contactEmail, $this->siret, $this->description, $this->websiteUrl, $this->location] as $value) {
+            if ($value !== null && (!mb_check_encoding($value, 'UTF-8') || str_contains($value, "\0"))) {
+                $errors[] = 'Le formulaire contient des caractères non reconnus. Merci de corriger votre saisie.';
+                break;
+            }
+        }
 
         // mb_strlen() compte des caractères, comme PostgreSQL pour un VARCHAR(n) :
         // « é » compte pour un, même s'il occupe deux octets.

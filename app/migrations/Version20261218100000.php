@@ -31,10 +31,11 @@ use Doctrine\Migrations\AbstractMigration;
  * Les requêtes de données sont des constantes PUBLIQUES : StructureRolesMigrationTest les
  * rejoue une à une dans une transaction annulée (la base de test est déjà migrée).
  *
- * ⚠️ Avant de migrer en production : lancer les requêtes de contrôle de la spécification
- * (section 2.6). La requête 4 (ROLE_STRUCTURE stocké sans profil partenaire) doit renvoyer
- * 0 ligne : l'étape d retirerait ROLE_ARTIST à ces comptes, qui n'ont pas accès à l'espace
- * structure (StructureVoter exige le profil partenaire) et n'auraient donc plus rien.
+ * ⚠️ Avant de migrer en production : lancer les requêtes de contrôle d'ADR-0044
+ * (section « Mise en service »). La requête 4 (ROLE_STRUCTURE stocké sans profil
+ * partenaire) doit renvoyer 0 ligne : l'étape d retirerait ROLE_ARTIST à ces comptes,
+ * qui n'ont pas accès à l'espace structure (StructureVoter exige le profil partenaire)
+ * et n'auraient donc plus rien.
  *
  * ⚠️ Effet visible : les comptes dont les rôles changent sont déconnectés une fois
  * (Symfony compare les rôles de la session à ceux de la base à chaque requête).

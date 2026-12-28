@@ -262,9 +262,10 @@ class AppFixtures extends Fixture
             ->setLocation('Paris, France')
             ->setIsVerified(true)
             // Type de structure déclaré dans la demande de compte structure (ADR-0044, D8) :
-            // depuis ce lot, toute demande envoyée porte un type. Le nom est celui d'un
-            // collectif, d'où « Collectif ou compagnie ».
-            ->setStructureType(StructureType::CollectiveOrCompany)
+            // depuis ce lot, toute demande envoyée porte un type. Malgré son nom de
+            // collectif, la description en fait une association loi 1901 : le type
+            // déclaré est donc « Association ».
+            ->setStructureType(StructureType::Association)
             // Activation du compte Structure : validé par l'admin
             ->setIsStructurePartner(true)
             ->setStructureActivatedAt(new \DateTime('-15 days'))

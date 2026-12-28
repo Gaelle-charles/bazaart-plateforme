@@ -84,7 +84,7 @@ final class OnboardingService
         // déjà les écrans. Cette garde empêche un POST direct d'ajouter ROLE_ARTIST à
         // une structure validée ou à une demande de compte structure. Un admin en est
         // exempté (règle unique, StructureService::activateStructure) : s'il perd
-        // ROLE_ADMIN, AdminController::toggleAdmin() retire ROLE_ARTIST à une structure.
+        // ROLE_ADMIN, StructureService::demoteAdmin() retire ROLE_ARTIST à une structure.
         // Elle protège aussi le matching de l'accueil (MatchingFormController::submit,
         // « Flux B »), qui passe par cette méthode.
         // Calcul sur les rôles STOCKÉS : isGranted() dirait « artiste » pour un admin.
@@ -165,17 +165,14 @@ final class OnboardingService
         // L'artiste qui complète l'étape 2 reçoit automatiquement ROLE_ARTIST.
         // On vérifie d'abord qu'il ne l'a pas déjà (pas de doublon dans le tableau).
         //
-        // getRoles() ajoute dynamiquement ROLE_USER, mais les roles stockés
-        // en BDD ne contiennent que les rôles supplémentaires.
-        // On ne stocke PAS ROLE_USER dans le tableau (il est ajouté automatiquement).
-        $roles = $user->getRoles();
-        if (!in_array('ROLE_ARTIST', $roles, true)) {
-            $storedRoles = array_unique(array_filter(
-                $roles,
-                static fn (string $r) => $r !== 'ROLE_USER'
-            ));
+        // Calcul sur les rôles STOCKÉS (ADR-0044, même règle que la garde en tête de
+        // méthode) : getStoredRoles() ne renvoie jamais ROLE_USER, que getRoles()
+        // ajoute à la volée. ROLE_USER n'a pas à être stocké : getRoles() l'ajoute.
+        // setRoles() retire les doublons et enregistre toujours une liste JSON.
+        $storedRoles = $user->getStoredRoles();
+        if (!in_array('ROLE_ARTIST', $storedRoles, true)) {
             $storedRoles[] = 'ROLE_ARTIST';
-            $user->setRoles(array_values($storedRoles));
+            $user->setRoles($storedRoles);
         }
 
         // ── Persistance ───────────────────────────────────────────────────────

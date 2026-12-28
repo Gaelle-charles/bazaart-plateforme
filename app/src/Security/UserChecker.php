@@ -101,11 +101,16 @@ class UserChecker implements UserCheckerInterface
         // Ce message, et donc le bouton, s'affichent aussi avec un mauvais mot de
         // passe. Le bouton ne donne pas plus de pouvoir que le formulaire public de
         // /verifier-email/confirmation : même limite de 3 renvois / 10 min / adresse.
+        //
+        // Formulation NEUTRE (ni « tu » ni « vous ») : ce message s'affiche avant la
+        // vérification du mot de passe, à quiconque tape l'adresse. Le pronom d'un
+        // compte (« vous » pour une structure, décision de Gaëlle du 19/12/2026,
+        // ADR-0044) révélerait son type. L'email de confirmation, lui, suit le compte.
         if (!$user->isVerified()) {
             throw new EmailNotVerifiedException(
-                'Ton adresse email n\'est pas encore confirmée. '
-                . 'Clique sur le lien reçu par email ; s\'il a expiré ou si tu ne le retrouves pas, '
-                . 'demande un nouveau lien ci-dessous.'
+                'Cette adresse email n\'est pas encore confirmée. '
+                . 'Le lien de confirmation a été envoyé par email ; s\'il a expiré ou reste introuvable, '
+                . 'un nouveau lien peut être demandé ci-dessous.'
             );
         }
     }

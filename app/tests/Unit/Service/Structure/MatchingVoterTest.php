@@ -17,7 +17,7 @@ use Symfony\Component\Security\Core\Role\RoleHierarchy;
 use Symfony\Component\Yaml\Yaml;
 
 /**
- * MatchingVoter (ADR-0044, section 4.3) : la matrice des droits, ligne par ligne.
+ * MatchingVoter (ADR-0044, §2 et §5) : la matrice des droits, ligne par ligne.
  *
  *   - MATCHING_VIEW : consulter ses matchs (artistes et admins, comportement inchangé) ;
  *   - MATCHING_FORM : remplir le formulaire de matching et l'onboarding, qui donnent
@@ -32,7 +32,7 @@ class MatchingVoterTest extends TestCase
     private static ?RoleHierarchy $roleHierarchy = null;
 
     /**
-     * Une ligne de la matrice de la section 4.3 par jeu de données.
+     * Une ligne de la matrice des droits par jeu de données.
      */
     #[DataProvider('matrixProvider')]
     public function testMatriceDesDroits(?User $user, bool $canView, bool $canFillForm): void

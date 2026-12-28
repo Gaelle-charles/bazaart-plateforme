@@ -63,7 +63,8 @@ class AuthService
      *      (ROLE_ARTIST, posé par buildNewUser()). Si l'admin a coché « Donner le
      *      rôle administrateur », il reçoit ROLE_ADMIN EN PLUS : on garde ROLE_ARTIST
      *      pour qu'un admin rétrogradé plus tard redevienne artiste et jamais
-     *      « user seul » (même règle que AdminController::toggleAdmin()).
+     *      « user seul » (même règle que StructureService::demoteAdmin(), appelée
+     *      par AdminController::toggleAdmin()).
      *      Toujours « Artiste » (ADR-0044) : le formulaire admin ne propose pas le
      *      choix « Structure », et un champ profile_type ajouté à la requête est
      *      ignoré. Un compte structure passe par sa demande et la décision de
@@ -73,9 +74,10 @@ class AuthService
      *      21/12/2026. Pourquoi ne pas envoyer l'e-mail de confirmation ?
      *      - c'est l'admin qui saisit l'adresse et qui transmet le mot de passe à la
      *        personne : l'équipe se porte garante de l'adresse ;
-     *      - le lien de confirmation n'est valable qu'une heure, et la page qui en
-     *        renvoie un nouveau a besoin de la session d'inscription (que cette
-     *        personne n'a jamais eue) : passé ce délai, elle serait bloquée ;
+     *      - le lien de confirmation n'est valable que 24 heures (ADR-0043) : passé ce
+     *        délai, la personne devrait en demander un nouveau elle-même (depuis la
+     *        page de connexion ou /verifier-email/confirmation), pour un compte
+     *        qu'elle n'a pas créé ;
      *      - le texte de l'e-mail (« Tu n'as pas créé de compte ? Ignore cet email »)
      *        l'inviterait à l'ignorer, puisqu'elle n'a pas créé le compte elle-même.
      *      Contrepartie : une faute de frappe dans l'adresse ne sera pas détectée.

@@ -19,8 +19,8 @@
  #   - Section "Contact & informations" (email, site, SIRET)
  #}
 
-{% block title %}{{ profile.name }} — Organisation — BazaArt{% endblock %}
-{% block page_title %}Mon organisation{% endblock %}
+{% block title %}{{ profile.name }} — Ma structure — Bazaart{% endblock %}
+{% block page_title %}Ma structure{% endblock %}
 
 {% block stylesheets %}
 {{ parent() }}
@@ -86,7 +86,6 @@
 .org-hero__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: auto; }
 .org-badge-partner  { background: var(--moutarde); border-color: var(--moutarde); color: var(--cafe); font-weight: 700; }
 .org-badge-verified { background: var(--sauge);    border-color: var(--sauge);    color: var(--marine); font-weight: 700; }
-/* « En attente » : simple contour (pas d'aplat, ce n'est pas une alerte). */
 /* Sur Brun, la pilule pleine prend l'encre Papier (comme .space-head du kit). */
 .org-hero .pill--solid,
 .org-hero a.pill:hover { background: var(--papier); border-color: var(--papier); color: var(--brun); }
@@ -226,14 +225,17 @@
             {% endif %}
 
             {#
-             # Badge de vérification SIRET.
+             # Badge de vérification (bouton « Vérifier » de /admin/users,
+             # AdminController::verifyOrganization()).
              # Même logique : isVerified est une propriété booléenne, pas une variable Twig.
              # On appelle directement profile.verified (→ isVerified() ou getVerified()).
+             #
+             # Pas de pastille « En attente de vérification » : cette page n'est ouverte
+             # qu'aux structures validées (ADR-0044), et la validation ne pose pas ce
+             # badge. La pastille annonçait donc une vérification que rien ne lance.
             #}
             {% if profile.verified %}
                 <span class="pill pill--static org-badge-verified">✓ Vérifiée</span>
-            {% else %}
-                <span class="pill pill--static org-badge-pending">En attente de vérification</span>
             {% endif %}
 
             {#

@@ -133,12 +133,22 @@ class EmailVerificationService
         $verifyUrl = $signatureComponents->getSignedUrl();
 
         // ── Étape 2 : Envoyer l'email ─────────────────────────────────────────
+        //
+        // « Vous » pour une structure, « tu » pour un artiste (décision de Gaëlle du
+        // 19/12/2026, ADR-0044) : l'objet et les deux gabarits suivent le COMPTE, quel
+        // que soit l'endroit d'où part l'email (inscription, page de confirmation,
+        // page de connexion). Personne n'est connecté ici : le choix se fait sur les
+        // données stockées du compte (User::isAddressedAsStructure()).
+        $isStructure = $user->isAddressedAsStructure();
+
         try {
             $email = (new TemplatedEmail())
                 // Expéditeur avec nom d'affichage — cohérent avec les autres emails du projet
                 ->from(new Address(self::FROM_EMAIL, self::FROM_NAME))
                 ->to($user->getEmail())
-                ->subject('[Bazaart] Confirme ton adresse email')
+                ->subject($isStructure
+                    ? '[Bazaart] Confirmez votre adresse email'
+                    : '[Bazaart] Confirme ton adresse email')
                 // Template HTML principal (tables + CSS inline pour compatibilité email)
                 ->htmlTemplate('emails/verify_email.html.twig')
                 // Fallback texte brut pour clients qui bloquent le HTML
@@ -150,6 +160,8 @@ class EmailVerificationService
                     // Durée lisible pour l'utilisateur — même constante que sur la page
                     // /verifier-email/confirmation (cf. LINK_VALIDITY_LABEL)
                     'expiresIn'    => self::LINK_VALIDITY_LABEL,
+                    // true : textes en « vous » (structure) ; false : en « tu » (artiste)
+                    'isStructure'  => $isStructure,
                 ]);
 
             $this->mailer->send($email);

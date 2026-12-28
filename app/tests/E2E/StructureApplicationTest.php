@@ -201,6 +201,28 @@ class StructureApplicationTest extends AbstractE2ETestCase
         self::assertSame(200, mb_strlen($this->reloadProfile($email)->getName()));
     }
 
+    /**
+     * Saisie qui n'est pas de l'UTF-8 valide (requête fabriquée, octet 0xFF brut) :
+     * 422 et message, pas d'erreur 500. Sans le contrôle de StructureApplicationData,
+     * PostgreSQL refusait la valeur au flush() (SQLSTATE 22021). La page réaffichée
+     * se rend quand même : Twig remplace l'octet illisible à l'affichage.
+     */
+    public function testSaisieIllisibleAfficheUneErreur(): void
+    {
+        $email = 'demande-saisie-illisible@test.fr';
+        $this->loginAs($this->createPendingOrganisationUser($email));
+        $token = $this->openForm();
+
+        $this->submitForm($token, ['name' => "Asso \xFF", 'location' => "Pointe-\xC3"]);
+        $this->assertResponseStatusCodeSame(422);
+        $this->assertSelectorTextContains('.reg-errors', 'Le formulaire contient des caractères non reconnus. Merci de corriger votre saisie.');
+
+        // Rien n'est enregistré : la demande reste « à envoyer ».
+        $user = $this->reloadUser($email);
+        self::assertNull($user->getOrganizationProfile(), 'Aucun profil ne doit être créé.');
+        self::assertSame('to_send', $user->getStructureRequestStatus());
+    }
+
     // ═════════════════════════════════════════════════════════════════════
     // Conversion d'un artiste (D7)
     // ═════════════════════════════════════════════════════════════════════

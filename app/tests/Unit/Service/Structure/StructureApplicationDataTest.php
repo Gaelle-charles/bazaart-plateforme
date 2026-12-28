@@ -13,7 +13,7 @@ use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpFoundation\Request;
 
 /**
- * StructureApplicationData (ADR-0044, section 3.5) : lecture et validation du
+ * StructureApplicationData (ADR-0044, §9, D8) : lecture et validation du
  * formulaire de demande de compte structure, et de la modification du profil
  * d'une structure validée.
  *
@@ -23,6 +23,9 @@ use Symfony\Component\HttpFoundation\Request;
  */
 class StructureApplicationDataTest extends TestCase
 {
+    /** Message d'une saisie qui n'est pas de l'UTF-8 valide (requête fabriquée). */
+    private const string UNREADABLE_INPUT_ERROR = 'Le formulaire contient des caractères non reconnus. Merci de corriger votre saisie.';
+
     // ─── Formulaire complet ─────────────────────────────────────────────────
 
     public function testFormulaireCompletEstLuEtValide(): void
@@ -230,6 +233,75 @@ class StructureApplicationDataTest extends TestCase
             $this->form(['location' => str_repeat('a', 151)])->validate(false),
         );
         self::assertSame([], $this->form(['location' => str_repeat('a', 150)])->validate(false));
+    }
+
+    // ─── Encodage de la saisie ──────────────────────────────────────────────
+
+    /**
+     * Une saisie qui n'est pas de l'UTF-8 valide (requête fabriquée : un navigateur
+     * envoie toujours de l'UTF-8 depuis une page UTF-8) doit être refusée par
+     * validate(). Sinon, PostgreSQL la refuse au flush() (SQLSTATE 22021, « invalid
+     * byte sequence for encoding UTF8 ») : erreur 500 au lieu d'un message. L'octet
+     * NUL est refusé aussi : pdo_pgsql couperait la valeur sans rien dire.
+     *
+     * @param array<string, string> $fields
+     */
+    #[DataProvider('unreadableInputProvider')]
+    public function testSaisieIllisibleEstRefusee(array $fields): void
+    {
+        self::assertSame([self::UNREADABLE_INPUT_ERROR], $this->form($fields)->validate(false));
+    }
+
+    /**
+     * @return iterable<string, array{array<string, string>}>
+     */
+    public static function unreadableInputProvider(): iterable
+    {
+        yield 'nom avec un octet 0xFF'           => [['name' => "Asso \xFF"]];
+        yield 'description avec un octet 0xFE'   => [['description' => "x\xFE"]];
+        // « à » coupé après son premier octet.
+        yield 'localisation coupée'              => [['location' => "Pointe-\xC3"]];
+        // « / » écrit sur deux octets : forme interdite par la norme UTF-8.
+        yield 'nom avec une séquence trop longue' => [['name' => "Asso \xC0\xAF"]];
+        // Demi-codet UTF-16 (U+D800), interdit en UTF-8.
+        yield 'nom avec un demi-codet'           => [['name' => "Asso \xED\xA0\x80"]];
+        yield 'nom avec un octet NUL'            => [['name' => "Asso\0Nom"]];
+        // 14 chiffres une fois l'octet retiré : seul l'encodage est en cause.
+        yield 'SIRET avec un octet NUL'          => [['siret' => "1234567\x008901234"]];
+    }
+
+    public function testSaisieIllisibleDansPlusieursChampsDonneUnSeulMessage(): void
+    {
+        // Le message n'apparaît qu'une fois, même si plusieurs champs sont touchés.
+        self::assertSame(
+            [self::UNREADABLE_INPUT_ERROR],
+            $this->form(['name' => "Asso \xFF", 'description' => "x\xFE", 'location' => "Pointe-\xC3"])->validate(false),
+        );
+    }
+
+    public function testSaisieIllisibleNEmpechePasLesAutresControles(): void
+    {
+        // Les autres règles continuent : toutes les erreurs sont rendues en une fois.
+        self::assertSame(
+            [
+                self::UNREADABLE_INPUT_ERROR,
+                'Choisissez le type de votre structure.',
+                'L\'adresse email de contact est obligatoire.',
+            ],
+            $this->form(['name' => "Asso \xFF", 'structureType' => '', 'contactEmail' => ''])->validate(false),
+        );
+    }
+
+    public function testAccentsEtEmojisSontAcceptes(): void
+    {
+        // Contrôle inverse : de l'UTF-8 valide, accents, créole et emoji compris, passe.
+        $data = $this->form([
+            'name'        => 'Lékòl Kréyòl 🎭',
+            'description' => 'Ateliers de conte en créole, à Pointe-à-Pitre.',
+            'location'    => 'Trois-Îlets',
+        ]);
+
+        self::assertSame([], $data->validate(false));
     }
 
     // ─── Case de conversion (D7) ────────────────────────────────────────────

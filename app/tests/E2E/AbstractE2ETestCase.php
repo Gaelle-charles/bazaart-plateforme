@@ -61,9 +61,11 @@ abstract class AbstractE2ETestCase extends WebTestCase
      * On crée un nouveau client à chaque test pour isoler les états de session.
      * On récupère aussi l'EntityManager pour pouvoir interroger la BDD dans les tests.
      *
-     * Note : on ne tronque pas la base ici pour ne pas ralentir les tests.
-     * Chaque test est responsable de créer ses propres données via createTestUser() etc.
-     * La base est vidée UNE SEULE FOIS au début de la suite via tearDownAfterClass().
+     * Note : on ne tronque pas la base ici. Chaque classe de test qui crée des
+     * données appelle purgeDatabase() dans son propre setUp(), donc avant chacun de
+     * ses tests, puis crée ses données via createTestUser() etc. Les rares classes
+     * qui ne l'appellent pas ne laissent rien en base : pages publiques, emails sans
+     * compte, ou transaction annulée à la fin de chaque test (StructureRolesMigrationTest).
      */
     protected function setUp(): void
     {
@@ -275,7 +277,7 @@ abstract class AbstractE2ETestCase extends WebTestCase
 
     // ─── Helpers « structures » (ADR-0044) ───────────────────────────────────
     //
-    // Les quatre états d'un compte (spécification ADR-0044, section 1.2) :
+    // Les quatre états d'un compte (ADR-0044, §2) :
     //   A. artiste ................................ createArtistUser()
     //   B. structure en attente (inscription « Structure ») :
     //        'to_send', 'pending' ou 'rejected' ... createPendingOrganisationUser()

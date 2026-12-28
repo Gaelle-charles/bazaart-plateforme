@@ -29,7 +29,11 @@ class OrganizationProfileRepository extends ServiceEntityRepository
     }
 
     /**
-     * Retourne toutes les organisations vérifiées (pour l'annuaire public).
+     * Retourne les profils vérifiés (badge « Vérifiée », posé par le bouton « Vérifier »
+     * de /admin/users, AdminController::verifyOrganization()), triés par nom.
+     *
+     * Sert au compteur des profils vérifiés du tableau de bord admin. Il n'y a
+     * pas d'annuaire public des structures : l'annuaire du site est celui des artistes.
      */
     public function findVerified(): array
     {
@@ -116,9 +120,11 @@ class OrganizationProfileRepository extends ServiceEntityRepository
     }
 
     /**
-     * Retourne les structures partenaires actives (isStructurePartner = true).
+     * Retourne les structures partenaires actives (isStructurePartner = true), triées
+     * par nom, avec leur compte (jointure, pas de N+1).
      *
-     * Triées alphabétiquement pour l'annuaire et les listes admin.
+     * Aucun appelant aujourd'hui : il n'existe ni annuaire des structures ni liste
+     * admin des structures validées (ADR-0044 n'en crée pas).
      *
      * @return OrganizationProfile[]
      */

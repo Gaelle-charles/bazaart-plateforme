@@ -15,6 +15,7 @@ use App\Security\Voter\StructureVoter;
 use App\Service\AuthService;
 use App\Service\EmailVerificationService;
 use App\Service\MatchingFormSessionService;
+use App\Service\PendingVerificationSessionService;
 use Psr\Log\LoggerInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Bundle\SecurityBundle\Security;
@@ -98,6 +99,9 @@ class AuthController extends AbstractController
         // MatchingFormSessionService injecté pour lire si des données de matching
         // sont stockées en session (pré-remplissage de l'onboarding après inscription).
         private readonly MatchingFormSessionService $matchingFormSession,
+        // Adresse en attente de confirmation et choix d'inscription de ce navigateur :
+        // pronom (« vous » ou « tu ») de la page de confirmation et de ses messages.
+        private readonly PendingVerificationSessionService $pendingVerificationSession,
     ) {}
 
     // ─── Route : /login ───────────────────────────────────────────────────────
@@ -364,9 +368,15 @@ class AuthController extends AbstractController
                     }
 
                     // Stocke l'email en session pour pré-remplir la page "vérifie ta boîte"
-                    // et pour le formulaire de renvoi.
-                    // Note : on utilise une clé de session dédiée pour éviter les collisions.
-                    $request->getSession()->set('pending_verification_email', $user->getEmail());
+                    // et pour le formulaire de renvoi, avec le choix fait à l'inscription :
+                    // « Structure » écrit cette page en « vous », « Artiste » en « tu »
+                    // (décision de Gaëlle du 19/12/2026, ADR-0044). Chaque inscription
+                    // remplace l'adresse et le choix précédents.
+                    $this->pendingVerificationSession->rememberSignup(
+                        $request->getSession(),
+                        $user->getEmail(),
+                        $dto->profileType,
+                    );
 
                     // On redirige vers la page "vérifie ta boîte mail" plutôt que vers /login.
                     // L'utilisateur doit confirmer son email AVANT de pouvoir se connecter.
@@ -403,14 +413,19 @@ class AuthController extends AbstractController
     /**
      * Page de confirmation de l'adresse email : deux états, selon la session.
      *
-     *   1. Adresse connue (clé 'pending_verification_email' en session) :
-     *      la personne vient de s'inscrire, ou de cliquer sur un lien expiré,
-     *      dans ce navigateur. La page affiche l'adresse et un bouton
-     *      « Renvoyer l'email de confirmation ».
+     *   1. Adresse connue (PendingVerificationSessionService) : la personne vient de
+     *      s'inscrire, ou de cliquer sur un lien expiré, dans ce navigateur. La page
+     *      affiche l'adresse et un bouton « Renvoyer l'email de confirmation ».
      *
      *   2. Adresse inconnue (session vide) : la personne arrive d'un autre appareil,
      *      après l'expiration de sa session, ou depuis le message de refus de la
      *      page de connexion. La page affiche un champ pour saisir l'adresse.
+     *
+     * Pronom (décision de Gaëlle du 19/12/2026, ADR-0044) : « vous » après une
+     * inscription « Structure » dans ce navigateur, « tu » après une inscription
+     * « Artiste », formulation neutre sinon (état 2, ou lien expiré d'une autre
+     * adresse). Il ne vient jamais du compte d'une adresse : voir
+     * PendingVerificationSessionService.
      *
      * Avant, l'état 2 redirigeait vers /register… où l'adresse était « déjà
      * utilisée » : la personne ne pouvait plus confirmer son compte sans l'aide
@@ -424,13 +439,14 @@ class AuthController extends AbstractController
     public function checkEmail(Request $request): Response
     {
         // Adresse posée en session par register() (inscription) ou par verifyEmail()
-        // (clic sur un lien expiré). On vérifie son type : une valeur de session
-        // est de type mixed, et le gabarit attend une chaîne ou null.
-        $email = $request->getSession()->get('pending_verification_email');
+        // (clic sur un lien expiré).
+        $session = $request->getSession();
 
         return $this->render('auth/check_email.html.twig', [
             // null → le gabarit affiche le champ de saisie (état 2)
-            'email'         => is_string($email) && $email !== '' ? $email : null,
+            'email'         => $this->pendingVerificationSession->email($session),
+            // 'vous', 'tu' ou null (formulation neutre)
+            'voice'         => $this->pendingVerificationSession->voice($session),
             // Durée de validité du lien (« 24 heures »), la même que dans l'email
             'link_validity' => EmailVerificationService::LINK_VALIDITY_LABEL,
         ]);
@@ -468,11 +484,17 @@ class AuthController extends AbstractController
         // Le bundle SymfonyCasts inclut l'id de l'utilisateur dans l'URL signée.
         // On le récupère ici pour charger l'entité User correspondante.
         // Si l'id est absent ou invalide → on ne peut pas valider → /register.
+        //
+        // Formulations NEUTRES (ni « tu » ni « vous ») jusqu'à la validation de la
+        // signature : avant, rien ne prouve qui ouvre le lien, et le pronom ne doit
+        // rien dire du compte visé (décision de Gaëlle du 19/12/2026, ADR-0044).
         $userId = $request->query->get('id');
 
         if ($userId === null) {
-            // URL malformée (pas générée par notre bundle) → retour à l'inscription
-            $this->addFlash('error', 'Lien de confirmation invalide. Merci de t\'inscrire à nouveau.');
+            // URL malformée (pas générée par notre bundle, ou coupée en route) → retour
+            // à l'inscription. Si le compte existe, la page de connexion propose un
+            // nouveau lien (refus d'un compte non confirmé, ADR-0043).
+            $this->addFlash('error', 'Lien de confirmation invalide. Si le compte existe déjà, un nouveau lien peut être demandé depuis la page de connexion.');
             return $this->redirectToRoute('app_register');
         }
 
@@ -481,7 +503,7 @@ class AuthController extends AbstractController
 
         if ($user === null) {
             // L'utilisateur a peut-être supprimé son compte entre-temps
-            $this->addFlash('error', 'Ce compte n\'existe plus. Merci de t\'inscrire à nouveau.');
+            $this->addFlash('error', 'Ce compte n\'existe plus. Une nouvelle inscription est possible ci-dessous.');
             return $this->redirectToRoute('app_register');
         }
 
@@ -506,7 +528,8 @@ class AuthController extends AbstractController
         if ($user->isVerified()) {
             // Sous-cas a) : déjà authentifié → redirection directe
             if ($this->getUser() !== null) {
-                $this->addFlash('success', 'Ton adresse email est déjà confirmée.');
+                // Neutre : le compte connecté n'est pas forcément celui du lien.
+                $this->addFlash('success', 'Cette adresse email est déjà confirmée.');
                 return $this->redirectToRoute('app_dashboard');
             }
 
@@ -519,7 +542,7 @@ class AuthController extends AbstractController
 
                 // Signature valide → connexion automatique (même logique qu'un premier clic)
                 $this->addFlash('success', 'Adresse email confirmée. Bienvenue sur Bazaart !');
-                $request->getSession()->remove('pending_verification_email');
+                $this->pendingVerificationSession->forget($request->getSession());
 
                 $loginResponse = $this->security->login(
                     $user,
@@ -558,7 +581,8 @@ class AuthController extends AbstractController
                 // Sous-cas c) : signature invalide ou expirée → pas de connexion
                 // On affiche un message clair plutôt que de renvoyer vers /register
                 // (le compte existe déjà, l'utilisateur doit juste se connecter normalement).
-                $this->addFlash('info', 'Ton compte est déjà confirmé. Connecte-toi pour continuer.');
+                // Neutre : la signature n'est pas valable, rien ne prouve qui lit ce message.
+                $this->addFlash('info', 'Ce compte est déjà confirmé. Il ne reste plus qu\'à se connecter.');
                 return $this->redirectToRoute('app_login');
             }
         }
@@ -581,17 +605,22 @@ class AuthController extends AbstractController
             //   - InvalidSignatureException   → URL falsifiée
             //   - WrongEmailVerifyException   → email changé depuis l'envoi
             //
-            // $e->getReason() retourne un message en anglais (interne) — on affiche
-            // notre propre message en français pour l'UX.
-            $this->addFlash('error', sprintf(
-                'Le lien de confirmation est invalide ou a expiré. '
-                . 'Utilise le bouton ci-dessous pour en recevoir un nouveau. '
-                . '(Détail technique : %s)',
-                $e->getReason()
-            ));
+            // $e->getReason() retourne un message en anglais (interne) : il part dans
+            // les journaux, et la page affiche notre propre message en français.
+            // Neutre : la signature n'est pas valable, rien ne prouve qui ouvre le lien.
+            $this->logger->info('Lien de confirmation refusé', [
+                'user_id' => $user->getId(),
+                'reason'  => $e->getReason(),
+            ]);
+            $this->addFlash(
+                'error',
+                'Le lien de confirmation est invalide ou a expiré. Un nouveau lien peut être demandé avec le bouton ci-dessous.'
+            );
 
-            // Stocke l'email en session pour le formulaire de renvoi
-            $request->getSession()->set('pending_verification_email', $user->getEmail());
+            // Stocke l'email en session pour le formulaire de renvoi. Le choix
+            // d'inscription n'est gardé que s'il concerne déjà cette adresse dans ce
+            // navigateur : sinon la page reste neutre (PendingVerificationSessionService).
+            $this->pendingVerificationSession->rememberAddressFromLink($request->getSession(), $user->getEmail());
 
             // Redirige vers la page "vérifie ta boîte mail" pour proposer le renvoi.
             // NE PAS connecter l'utilisateur ici : la signature est invalide.
@@ -621,7 +650,7 @@ class AuthController extends AbstractController
         $this->addFlash('success', 'Adresse email confirmée. Bienvenue sur Bazaart !');
 
         // On vide la session de confirmation : le compte est maintenant actif
-        $request->getSession()->remove('pending_verification_email');
+        $this->pendingVerificationSession->forget($request->getSession());
 
         // Connexion programmatique sur le firewall 'main'.
         //
@@ -711,8 +740,10 @@ class AuthController extends AbstractController
      *      matching en session). Ne fonctionne QUE si la confirmation se fait sur
      *      le MÊME appareil/navigateur que l'inscription : c'est justement la
      *      limite que l'ADR-0033 corrige côté lien. Conservé uniquement pour la
-     *      compatibilité avec des liens envoyés juste avant ce changement (fenêtre
-     *      de validité du lien : 1 heure ; ce repli devient sans objet ensuite).
+     *      compatibilité avec des liens envoyés juste avant ce changement : ces
+     *      anciens liens n'étaient valables qu'1 heure, ce repli est donc sans objet
+     *      depuis. Les liens envoyés aujourd'hui valent 24 heures (ADR-0043) et
+     *      portent déjà l'intention (priorité 1).
      *
      * Dans les cas 0 et 0 bis, l'intention d'inscription est effacée de la session :
      * elle ne doit ressortir nulle part (renvoi d'email, clic suivant).
@@ -790,15 +821,30 @@ class AuthController extends AbstractController
      * Toutes les issues (succès, erreur, limite atteinte) ramènent sur la page de
      * confirmation : la personne peut corriger son adresse et réessayer. Avant,
      * les erreurs renvoyaient vers /register, où l'adresse était « déjà utilisée ».
+     *
+     * ── Pronom des messages (décision de Gaëlle du 19/12/2026, ADR-0044) ───────
+     * « Vous » ou « tu » seulement pour l'adresse de l'inscription faite dans ce
+     * navigateur (PendingVerificationSessionService::voice()), formulation neutre
+     * pour toute autre adresse. Le pronom ne dépend jamais du compte de l'adresse
+     * saisie : la réponse reste la même pour toutes les adresses. L'email, lui,
+     * suit le compte (EmailVerificationService).
      */
     #[Route('/verifier-email/renvoyer', name: 'app_resend_verify_email', methods: ['POST'])]
     public function resendVerificationEmail(Request $request): Response
     {
+        $session = $request->getSession();
+
         // ── Validation CSRF ───────────────────────────────────────────────────
         // Même protection que sur le formulaire /register : empêche une soumission
         // externe de déclencher des renvois d'emails à l'insu de l'utilisateur.
+        // (Adresse pas encore lue : pronom de la page que la personne a quittée.)
         if (!$this->isCsrfTokenValid('resend_verify', $request->request->get('_csrf_token'))) {
-            $this->addFlash('error', 'Token de sécurité invalide. Recharge la page et réessaie.');
+            $this->addFlash('error', self::byVoice(
+                $this->pendingVerificationSession->voice($session),
+                vous:    'Token de sécurité invalide. Rechargez la page et réessayez.',
+                tu:      'Token de sécurité invalide. Recharge la page et réessaie.',
+                neutral: 'Token de sécurité invalide. Merci de recharger la page et de réessayer.',
+            ));
             return $this->redirectToRoute('app_check_email');
         }
 
@@ -811,14 +857,18 @@ class AuthController extends AbstractController
         // adresse inscrite avec une majuscule ne serait plus retrouvée.
         $email = trim($request->request->getString('email'));
         if ($email === '') {
-            $sessionEmail = $request->getSession()->get('pending_verification_email');
-            $email        = is_string($sessionEmail) ? $sessionEmail : '';
+            $email = $this->pendingVerificationSession->email($session) ?? '';
         }
 
         if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
-            $this->addFlash('error', 'Cette adresse email n\'est pas valide. Vérifie-la et réessaie.');
+            // Neutre : une adresse mal formée n'est jamais celle de l'inscription.
+            $this->addFlash('error', 'Cette adresse email n\'est pas valide. Merci de la vérifier et de réessayer.');
             return $this->redirectToRoute('app_check_email');
         }
+
+        // « vous », « tu » ou null : seulement si c'est l'adresse de l'inscription
+        // faite dans ce navigateur (cf. docblock).
+        $voice = $this->pendingVerificationSession->voice($session, $email);
 
         // ── Rate limiting par email ────────────────────────────────────────────
         //
@@ -840,7 +890,12 @@ class AuthController extends AbstractController
             ]);
 
             $this->addFlash('error', sprintf(
-                'Trop de demandes de renvoi. Attends %d minute%s avant de réessayer.',
+                self::byVoice(
+                    $voice,
+                    vous:    'Trop de demandes de renvoi. Attendez %d minute%s avant de réessayer.',
+                    tu:      'Trop de demandes de renvoi. Attends %d minute%s avant de réessayer.',
+                    neutral: 'Trop de demandes de renvoi. Merci d\'attendre %d minute%s avant de réessayer.',
+                ),
                 $minutes,
                 $minutes > 1 ? 's' : ''
             ));
@@ -855,7 +910,7 @@ class AuthController extends AbstractController
         // (GET /register?intent=matching) : la lire ici est donc fiable. Sur un
         // autre appareil, la session est vide et le lien part sans intention
         // (redirection par défaut vers le tableau de bord après confirmation).
-        $intentForLink = $request->getSession()->get(self::SESSION_INTENT_KEY) === 'matching'
+        $intentForLink = $session->get(self::SESSION_INTENT_KEY) === 'matching'
             ? 'matching'
             : null;
 
@@ -877,10 +932,31 @@ class AuthController extends AbstractController
         // du compte.
         $this->addFlash('success', sprintf(
             'C\'est noté : si l\'adresse %s attend encore sa confirmation, un nouveau lien vient d\'y être envoyé. '
-            . 'Pense à regarder dans tes spams.',
+            . self::byVoice(
+                $voice,
+                vous:    'Pensez à regarder dans vos spams.',
+                tu:      'Pense à regarder dans tes spams.',
+                neutral: 'L\'email peut arriver dans le dossier des spams.',
+            ),
             $email
         ));
 
         return $this->redirectToRoute('app_check_email');
+    }
+
+    /**
+     * Formulation d'un message de la confirmation d'adresse selon le pronom connu
+     * pour ce navigateur (PendingVerificationSessionService::voice()) : « vous »
+     * après une inscription « Structure », « tu » après une inscription « Artiste »,
+     * neutre quand rien ne dit qui lit la page (décision de Gaëlle du 19/12/2026,
+     * ADR-0044).
+     */
+    private static function byVoice(?string $voice, string $vous, string $tu, string $neutral): string
+    {
+        return match ($voice) {
+            PendingVerificationSessionService::VOICE_VOUS => $vous,
+            PendingVerificationSessionService::VOICE_TU   => $tu,
+            default                                       => $neutral,
+        };
     }
 }

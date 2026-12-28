@@ -671,10 +671,10 @@ L'entité OrganizationProfile existe déjà. Ajouter :
 is_structure_partner (bool) : true si compte structure activé.
 structure_activated_at : timestamp.
 structure_activation_validated_by_id : FK User (admin qui a validé).
-structure_application_at : timestamp de l'envoi de la demande (gardé après un refus, remis à maintenant à chaque renvoi, effacé par « Je suis finalement artiste »).
+structure_application_at : timestamp de l'envoi de la demande (gardé après un refus, remis à maintenant à chaque renvoi, effacé par « Je suis finalement artiste » ou à la suppression du compte si la demande n'est pas validée, ADR-0044).
 structure_type : type de structure déclaré dans la demande (10 valeurs, ADR-0044), nullable pour les profils existants.
-structure_rejected_at : timestamp du refus (remis à null quand la structure renvoie sa demande ou choisit « Je suis finalement artiste »).
-Sur users : structure_requested_at : timestamp du choix « Structure » à l'inscription (remis à null à la validation, ou par « Je suis finalement artiste »).
+structure_rejected_at : timestamp du refus (remis à null quand la structure renvoie sa demande, choisit « Je suis finalement artiste », ou à la suppression du compte si la demande n'est pas validée, ADR-0044).
+Sur users : structure_requested_at : timestamp du choix « Structure » à l'inscription (remis à null à la validation, par « Je suis finalement artiste » ou à la suppression du compte, ADR-0044).
 
 Workflow d'activation :
 

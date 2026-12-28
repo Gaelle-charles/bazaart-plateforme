@@ -335,7 +335,9 @@ final class MatchingFormController extends AbstractController
             return null;
         }
 
-        $message = 'Ce compte est un compte structure : le matching est réservé aux comptes artistes.';
+        // « Opportunités recommandées » : le mot que les pages des structures emploient
+        // pour le matching (ADR-0044, D9), jamais le jargon « matching ».
+        $message = 'Ce compte est un compte structure : les opportunités recommandées sont réservées aux comptes artistes.';
         if ($request->isXmlHttpRequest()) {
             return $this->json(['error' => $message], Response::HTTP_FORBIDDEN);
         }

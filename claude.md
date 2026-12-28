@@ -141,7 +141,7 @@ docker compose exec app php bin/console    # Lancer une commande Symfony
 ### Langue
 - **Code** : anglais (classes, variables, méthodes)
 - **Commentaires** : français, **abondants** pour faciliter mon apprentissage
-- **Contenu utilisateur** : français (V1)
+- **Contenu utilisateur** : français (V1). « Vous » pour les structures (et les demandes de compte structure), « tu » pour les artistes, tournure neutre quand la page ne sait pas qui la lit (confirmation de l'adresse, ADR-0044 §11) ; « Bazaart », jamais « BazaArt »
 
 ### Standards PHP / Symfony
 - **PSR-12** pour le formatage
@@ -278,6 +278,7 @@ ROLE_ADMIN         ─ Équipe Bazaart
 
 **Sécurité** : toujours utiliser des **Voters** pour les autorisations (jamais `if ($user->getRoles()...)`).
 Pour **modifier** des rôles, partir des rôles stockés (`User::getStoredRoles()`), jamais de `isGranted()` : un admin hérite de `ROLE_ARTIST` sans forcément l'avoir en base (ADR-0044).
+Le bouton « Admin » de la page Utilisateurs passe par `StructureService::promoteAdmin()` et `demoteAdmin()` : la règle « Structure seulement » s'applique à la rétrogradation (ADR-0044, §1).
 
 ---
 

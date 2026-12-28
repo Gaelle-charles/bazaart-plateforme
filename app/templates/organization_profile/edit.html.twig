@@ -28,8 +28,8 @@
  #   - Garde STRUCTURE_VIEW_DASHBOARD dans le contrôleur, avant le jeton CSRF.
  #}
 
-{% block title %}Mon organisation — BazaArt{% endblock %}
-{% block page_title %}Modifier mon organisation{% endblock %}
+{% block title %}Ma structure — Bazaart{% endblock %}
+{% block page_title %}Modifier ma structure{% endblock %}
 
 {% block stylesheets %}
 {{ parent() }}
@@ -147,7 +147,7 @@
 
     {# ── En-tête ─────────────────────────────────────────────────────────── #}
     <div class="org-edit-header">
-        <h1 class="org-edit-header__title">Mon <em>organisation</em></h1>
+        <h1 class="org-edit-header__title">Ma <em>structure</em></h1>
         <p class="org-edit-header__sub">
             Mise à jour du profil · {{ profile.name|slice(0, 40) }}
         </p>
@@ -186,7 +186,7 @@
 
                 {# Nom de l'organisation #}
                 <div class="org-edit-field">
-                    <label for="org-name">Nom de l'organisation *</label>
+                    <label for="org-name">Nom de la structure *</label>
                     {#
                      # Valeur : form.name, c'est-à-dire le nom enregistré en GET, ou la
                      # saisie envoyée quand la page est réaffichée après une erreur (422).
@@ -238,8 +238,10 @@
                            placeholder="123 456 789 01234"
                            value="{{ form.siret }}">
                     <span class="org-edit-hint">
-                        14 chiffres. Permet de vérifier l'existence légale de votre organisation en France.
-                        Votre profil sera marqué « Vérifié » après validation par notre équipe.
+                        14 chiffres. Il aide l'équipe Bazaart à vérifier l'existence légale de votre structure en France ;
+                        une fois cette vérification faite, votre profil affiche le badge « Vérifiée ».
+                        {# La validation de la demande ne pose pas ce badge : il vient du bouton
+                           « Vérifier » de /admin/users (AdminController::verifyOrganization()). #}
                     </span>
                 </div>
 
@@ -250,7 +252,7 @@
                               name="description"
                               rows="5"
                               maxlength="5000"
-                              placeholder="Mission, activités, historique de votre organisation…">{{ form.description }}</textarea>
+                              placeholder="Mission, activités, historique de votre structure…">{{ form.description }}</textarea>
                     <span class="org-edit-hint">
                         Les sauts de ligne seront respectés à l'affichage.
                     </span>
@@ -285,7 +287,7 @@
                            name="contactEmail"
                            maxlength="180"
                            autocomplete="email"
-                           placeholder="contact@monorganisation.fr"
+                           placeholder="contact@mastructure.fr"
                            value="{{ form.contactEmail }}">
                     <span class="org-edit-hint">
                         Visible seulement par vous et par l'équipe Bazaart.
@@ -293,7 +295,7 @@
                 </div>
 
                 {# Site web : type="text" avec inputmode="url", comme le formulaire de
-                   demande. « monorganisation.fr » est accepté puis le serveur ajoute
+                   demande. « mastructure.fr » est accepté puis le serveur ajoute
                    « https:// » ; seules les adresses http ou https sont acceptées. #}
                 <div class="org-edit-field">
                     <label for="org-website">Site web</label>
@@ -303,7 +305,7 @@
                            name="websiteUrl"
                            maxlength="255"
                            autocomplete="url"
-                           placeholder="https://monorganisation.fr"
+                           placeholder="https://mastructure.fr"
                            value="{{ form.websiteUrl }}">
                 </div>
 

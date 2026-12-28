@@ -114,6 +114,9 @@ class OnboardingStep2GuardTest extends TestCase
         // Règle unique des admins : un admin structure garde ROLE_ARTIST tant qu'il est admin.
         yield 'admin structure'                    => [['ROLE_ADMIN', 'ROLE_STRUCTURE'], false, 'approved', ['ROLE_ADMIN', 'ROLE_STRUCTURE', 'ROLE_ARTIST']];
         yield 'admin avec une demande à envoyer'   => [['ROLE_ADMIN'], true, null, ['ROLE_ADMIN', 'ROLE_ARTIST']];
+        // Calcul sur les rôles stockés (ADR-0044) : ROLE_USER stocké (anonymisation,
+        // ancienne commande app:promote-admin) n'est jamais recopié.
+        yield 'admin avec ROLE_USER stocké'        => [['ROLE_USER', 'ROLE_ADMIN'], false, null, ['ROLE_ADMIN', 'ROLE_ARTIST']];
         // Cas résiduels de la règle actuelle (ADR-0026/0029) : ils deviennent artistes.
         yield 'membre sans rôle ni demande'        => [[], false, null, ['ROLE_ARTIST']];
         yield 'ROLE_PROJECT seul'                  => [['ROLE_PROJECT'], false, null, ['ROLE_PROJECT', 'ROLE_ARTIST']];

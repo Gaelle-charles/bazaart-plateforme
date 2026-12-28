@@ -195,7 +195,7 @@ class StructureRolesMigrationTest extends AbstractE2ETestCase
         $moderator = $this->createTestUser('migration-retrait-moderateur@test.fr', 'TestPass12!', ['ROLE_STRUCTURE', 'ROLE_ARTIST', 'ROLE_MODERATOR']);
         $adminStructure = $this->createTestUser('migration-retrait-admin@test.fr', 'TestPass12!', ['ROLE_STRUCTURE', 'ROLE_ARTIST', 'ROLE_ADMIN']);
         $artist = $this->createArtistUser('migration-retrait-artiste@test.fr');
-        // ROLE_STRUCTURE stocké sans profil partenaire (requête 4 de la section 2.6).
+        // ROLE_STRUCTURE stocké sans profil partenaire (requête 4 de la section « Mise en service » d'ADR-0044).
         $withoutPartner = $this->createTestUser('migration-retrait-sans-profil@test.fr', 'TestPass12!', ['ROLE_STRUCTURE', 'ROLE_ARTIST']);
         // Ligne restée en objet JSON (ancienne promotion admin, puis rétrogradation).
         $objectRow = $this->createTestUser('migration-retrait-objet@test.fr', 'TestPass12!', []);

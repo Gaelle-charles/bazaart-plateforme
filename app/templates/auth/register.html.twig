@@ -85,6 +85,9 @@
              # chose sans recharger.
              #
              # Le texte d'aide de l'artiste est en « tu », celui de la structure en « vous ».
+             # Accessibilité : les deux liens sont décrits par la zone d'aide
+             # (aria-describedby), et cette zone est annoncée quand le script change
+             # d'aide (aria-live="polite"). L'aide cachée (hidden) n'est jamais lue.
              # ──────────────────────────────────────────────────────────────────── #}
             <div class="auth-type-block">
                 <span class="auth-type-label" id="auth-type-label">Je suis…</span>
@@ -92,21 +95,25 @@
                     <a href="{{ path('app_register', {profil: 'artiste'}) }}"
                        class="auth-type-option{{ isOrganisation ? '' : ' auth-type-option--active' }}"
                        data-profile-type="artiste"
+                       aria-describedby="auth-type-hints"
                        {% if not isOrganisation %}aria-current="true"{% endif %}>Artiste</a>
                     {# Libellé « Structure » ; valeur technique 'organisation' (inchangée). #}
                     <a href="{{ path('app_register', {profil: 'organisation'}) }}"
                        class="auth-type-option{{ isOrganisation ? ' auth-type-option--active' : '' }}"
                        data-profile-type="organisation"
+                       aria-describedby="auth-type-hints"
                        {% if isOrganisation %}aria-current="true"{% endif %}>Structure</a>
                 </div>
-                <span class="auth-input-hint" id="auth-type-hint-artiste" {% if isOrganisation %}hidden{% endif %}>
-                    Tu crées ton compte artiste : profil, opportunités recommandées et Mon atelier.
-                </span>
-                <span class="auth-input-hint" id="auth-type-hint-organisation" {% if not isOrganisation %}hidden{% endif %}>
-                    Vous créez le compte de votre structure. Après la confirmation de votre email, vous
-                    présenterez votre structure à l'équipe Bazaart, qui examine chaque demande. Vous
-                    recevrez un email dès qu'une décision sera prise.
-                </span>
+                <div id="auth-type-hints" aria-live="polite">
+                    <span class="auth-input-hint" id="auth-type-hint-artiste" {% if isOrganisation %}hidden{% endif %}>
+                        Tu crées ton compte artiste : profil, opportunités recommandées et Mon atelier.
+                    </span>
+                    <span class="auth-input-hint" id="auth-type-hint-organisation" {% if not isOrganisation %}hidden{% endif %}>
+                        Vous créez le compte de votre structure. Après la confirmation de votre email, vous
+                        présenterez votre structure à l'équipe Bazaart, qui examine chaque demande. Vous
+                        recevrez un email dès qu'une décision sera prise.
+                    </span>
+                </div>
             </div>
 
             {# ── Inscription avec Google ──────────────────────────────────────
@@ -218,7 +225,8 @@
                         type="email"
                         id="auth-email"
                         name="email"
-                        placeholder="toi@exemple.com"
+                        {# Exemple neutre : la page sert aux artistes (« tu ») comme aux structures (« vous »). #}
+                        placeholder="nom@exemple.com"
                         autocomplete="email"
                         required
                         autofocus>

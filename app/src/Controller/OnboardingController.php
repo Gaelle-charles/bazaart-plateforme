@@ -401,8 +401,9 @@ class OnboardingController extends AbstractController
             return null;
         }
         // « Ce compte » : formulation neutre, valable pour une structure validée comme
-        // pour une demande de compte structure.
-        $this->addFlash('info', 'Ce compte est un compte structure : le profil artiste et le matching sont réservés aux comptes artistes.');
+        // pour une demande de compte structure. « Opportunités recommandées » plutôt que
+        // le jargon « matching » (ADR-0044, D9).
+        $this->addFlash('info', 'Ce compte est un compte structure : le profil artiste et les opportunités recommandées sont réservés aux comptes artistes.');
 
         return $this->redirectToRoute('app_dashboard');
     }

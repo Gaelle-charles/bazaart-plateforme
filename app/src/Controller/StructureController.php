@@ -130,7 +130,7 @@ class StructureController extends AbstractController
 
             // Vérification du jeton CSRF (identifiant 'structure_register', champ _token).
             if (!$this->isCsrfTokenValid('structure_register', $request->request->getString('_token'))) {
-                $this->addFlash('error', 'Token de sécurité invalide. Veuillez rafraîchir la page et réessayer.');
+                $this->addFlash('error', 'Token de sécurité invalide. Veuillez recharger la page et réessayer.');
 
                 return $this->redirectToRoute('app_structure_register');
             }
@@ -146,9 +146,10 @@ class StructureController extends AbstractController
                 // validée, par exemple après un double envoi).
                 $result = $this->structureService->applyAsStructure($user, $form);
                 if (!is_string($result)) {
-                    // Le flash ne promet pas de délai : la seule mention « 48 h ouvrées »
-                    // est celle de l'écran « Demande envoyée » du gabarit.
-                    $this->addFlash('success', 'Votre demande a bien été envoyée. Vous recevrez un email à l\'adresse de connexion de votre compte dès qu\'une décision sera prise.');
+                    // Flash court : l'écran « Demande envoyée » affiché juste en dessous
+                    // donne déjà l'adresse qui recevra la décision et le délai habituel
+                    // (seule mention des « 48 h ouvrées »).
+                    $this->addFlash('success', 'Votre demande a bien été envoyée.');
 
                     // Post/Redirect/Get : le GET affiche l'écran « Demande envoyée ».
                     return $this->redirectToRoute('app_structure_register');
@@ -196,7 +197,7 @@ class StructureController extends AbstractController
         $this->denyAccessUnlessGranted(StructureVoter::STRUCTURE_BECOME_ARTIST);
 
         if (!$this->isCsrfTokenValid('structure_become_artist', $request->request->getString('_token'))) {
-            $this->addFlash('error', 'Token de sécurité invalide. Veuillez rafraîchir la page et réessayer.');
+            $this->addFlash('error', 'Token de sécurité invalide. Veuillez recharger la page et réessayer.');
 
             return $this->redirectToRoute('app_structure_register');
         }

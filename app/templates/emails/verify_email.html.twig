@@ -5,6 +5,10 @@
       - user       : App\Entity\User  -- l'utilisateur qui vient de s'inscrire
       - verifyUrl  : string           -- URL signée absolue (générée par VerifyEmailHelper)
       - expiresIn  : string           -- durée de validité lisible (ex : "24 heures", cf. EmailVerificationService::LINK_VALIDITY_LABEL)
+      - isStructure : bool            -- true : compte structure, textes en « vous » ;
+                                         false : compte artiste, textes en « tu »
+                                         (User::isAddressedAsStructure(), décision de
+                                         Gaëlle du 19/12/2026, ADR-0044)
 
     Ce template est AUTONOME : pas de {% extends %} car les emails ne peuvent pas
     hériter du layout Twig standard (pas de session, pas de JS, client email limité).
@@ -29,7 +33,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Confirme ton adresse email BazaArt</title>
+    <title>{{ isStructure ? 'Confirmez votre adresse email Bazaart' : 'Confirme ton adresse email Bazaart' }}</title>
 </head>
 <body style="margin: 0; padding: 0; background-color: #F5F1E6; font-family: 'Bricolage Grotesque', Arial, sans-serif; font-size: 16px; color: #2D1D20;">
 
@@ -65,11 +69,13 @@
 
                 {# ============================================================ #}
                 {# ACCROCHE VISUELLE : bande Moutarde + texte de bienvenue          #}
+                {# Structure : la confirmation n'est que la première étape (la     #}
+                {# demande de compte structure suit, puis la décision de l'équipe). #}
                 {# ============================================================ #}
                 <tr>
                     <td style="background-color: #F5C545; padding: 20px 32px;">
                         <p style="margin: 0; font-family: 'Bricolage Grotesque', Arial, sans-serif; font-size: 13px; font-weight: 700; color: #2D1D20; letter-spacing: 0.08em; text-transform: uppercase;">
-                            Une derniere etape avant de rejoindre la communaute
+                            {{ isStructure ? 'Première étape : confirmer votre adresse' : 'Une dernière étape avant de rejoindre la communauté' }}
                         </p>
                     </td>
                 </tr>
@@ -91,16 +97,28 @@
                             Bonjour {{ display_name }},
                         </p>
                         <p style="margin: 0 0 16px 0; color: #5A3A22; line-height: 1.7;">
-                            Merci d'avoir rejoint <strong>BazaArt</strong>, la plateforme des artistes de la diaspora afro-atlantique.
+                            Merci d'avoir rejoint <strong>Bazaart</strong>, la plateforme des artistes de la diaspora afro-atlantique.
                         </p>
-                        <p style="margin: 0 0 16px 0; color: #5A3A22; line-height: 1.7;">
-                            Pour activer ton compte et acceder a toutes les ressources de la communaute,
-                            confirme ton adresse email en cliquant sur le bouton ci-dessous.
-                        </p>
-                        <p style="margin: 0; color: #5A3A22; font-size: 13px; line-height: 1.6;">
-                            Ce lien est valable <strong style="color: #2D1D20;">{{ expiresIn }}</strong>.
-                            Passe ce delai, tu pourras en demander un nouveau depuis la page de connexion.
-                        </p>
+                        {% if isStructure %}
+                            {# Après la confirmation, la structure arrive sur /structure/register. #}
+                            <p style="margin: 0 0 16px 0; color: #5A3A22; line-height: 1.7;">
+                                Pour activer votre compte, confirmez votre adresse email en cliquant sur le bouton ci-dessous.
+                                Une fois votre adresse confirmée, vous pourrez présenter votre structure à l'équipe Bazaart.
+                            </p>
+                            <p style="margin: 0; color: #5A3A22; font-size: 13px; line-height: 1.6;">
+                                Ce lien est valable <strong style="color: #2D1D20;">{{ expiresIn }}</strong>.
+                                Passé ce délai, vous pourrez en demander un nouveau depuis la page de connexion.
+                            </p>
+                        {% else %}
+                            <p style="margin: 0 0 16px 0; color: #5A3A22; line-height: 1.7;">
+                                Pour activer ton compte et accéder à toutes les ressources de la communauté,
+                                confirme ton adresse email en cliquant sur le bouton ci-dessous.
+                            </p>
+                            <p style="margin: 0; color: #5A3A22; font-size: 13px; line-height: 1.6;">
+                                Ce lien est valable <strong style="color: #2D1D20;">{{ expiresIn }}</strong>.
+                                Passé ce délai, tu pourras en demander un nouveau depuis la page de connexion.
+                            </p>
+                        {% endif %}
                     </td>
                 </tr>
 
@@ -120,7 +138,7 @@
                         {#
                             Bouton principal : pilule (999px) fond Café, texte Papier, étiquette mono capitales.
                             Café (#2D1D20) + Papier (#F5F1E6) = contraste maximal, charte du kit.
-                            Padding genereux pour la cible tactile sur mobile.
+                            Padding généreux pour la cible tactile sur mobile.
                         #}
                         <a href="{{ verifyUrl }}"
                            style="display: inline-block; background-color: #2D1D20; color: #F5F1E6; text-decoration: none; padding: 16px 40px; border-radius: 999px; font-size: 16px; font-weight: bold; letter-spacing: 0.5px; border: 2px solid #2D1D20; font-family: 'Space Mono', 'Courier New', monospace; text-transform: uppercase;">
@@ -129,7 +147,7 @@
 
                         {# URL de secours en texte brut pour les clients qui bloquent les boutons #}
                         <p style="margin: 20px 0 0 0; color: #5A3A22; font-size: 12px; line-height: 1.5;">
-                            Si le bouton ne fonctionne pas, copie-colle ce lien dans ton navigateur :<br>
+                            {{ isStructure ? 'Si le bouton ne fonctionne pas, copiez-collez ce lien dans votre navigateur :' : 'Si le bouton ne fonctionne pas, copie-colle ce lien dans ton navigateur :' }}<br>
                             <span style="color: #E8401F; word-break: break-all; font-size: 11px;">
                                 {{ verifyUrl }}
                             </span>
@@ -139,7 +157,7 @@
                 </tr>
 
                 {# ============================================================ #}
-                {# ENCART : si l'utilisateur n'est pas a l'origine               #}
+                {# ENCART : si l'utilisateur n'est pas à l'origine               #}
                 {# ============================================================ #}
                 <tr>
                     <td style="padding: 0 32px 32px 32px;">
@@ -148,9 +166,15 @@
                             <tr>
                                 <td style="padding: 16px;">
                                     <p style="margin: 0; color: #5A3A22; font-size: 13px; line-height: 1.6;">
-                                        <strong style="color: #2D1D20;">Tu n'as pas cree de compte sur BazaArt ?</strong><br>
-                                        Ignore simplement cet email. Aucun compte ne sera active
-                                        tant que le lien de confirmation n'est pas clique.
+                                        {% if isStructure %}
+                                            <strong style="color: #2D1D20;">Vous n'avez pas créé de compte sur Bazaart ?</strong><br>
+                                            Ignorez simplement cet email. Aucun compte ne sera activé
+                                            tant que le lien de confirmation n'aura pas été cliqué.
+                                        {% else %}
+                                            <strong style="color: #2D1D20;">Tu n'as pas créé de compte sur Bazaart ?</strong><br>
+                                            Ignore simplement cet email. Aucun compte ne sera activé
+                                            tant que le lien de confirmation n'aura pas été cliqué.
+                                        {% endif %}
                                     </p>
                                 </td>
                             </tr>
@@ -159,16 +183,16 @@
                 </tr>
 
                 {# ============================================================ #}
-                {# FOOTER : infos legales et lien vers la plateforme              #}
+                {# FOOTER : infos légales et lien vers la plateforme              #}
                 {# ============================================================ #}
                 <tr>
                     <td style="background-color: #2D1D20; padding: 24px 32px; border-radius: 0 0 16px 16px;">
                         <p style="margin: 0 0 8px 0; color: #F5F1E6; font-size: 12px; text-align: center; line-height: 1.6;">
-                            Tu recois cet email suite a la creation d'un compte sur
+                            {{ isStructure ? 'Vous recevez' : 'Tu reçois' }} cet email à la suite de la création d'un compte sur
                             <a href="https://bazaart.fr" style="color: #F5C545; text-decoration: none;">bazaart.fr</a>.
                         </p>
                         <p style="margin: 0; color: #F5F1E6; font-size: 11px; text-align: center; line-height: 1.6;">
-                            BazaArt, Pole Lab : Plateforme dediee aux artistes de la diaspora afro-atlantique.
+                            Bazaart, Pôle Lab : plateforme dédiée aux artistes de la diaspora afro-atlantique.
                         </p>
                     </td>
                 </tr>

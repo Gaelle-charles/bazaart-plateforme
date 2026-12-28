@@ -261,7 +261,9 @@ class OrganizationProfileServiceTest extends TestCase
 
     /**
      * Si l'enregistrement échoue, l'ancien logo reste sur le disque : le profil en
-     * base pointe encore vers un fichier qui existe.
+     * base pointe encore vers un fichier qui existe. Le nouveau logo, déjà déplacé
+     * dans uploads/logos, est effacé : aucune ligne ne le référence, il resterait
+     * sinon sur le disque (servi publiquement, sans profil).
      */
     public function testEchecDuFlushGardeLAncienLogo(): void
     {
@@ -279,6 +281,27 @@ class OrganizationProfileServiceTest extends TestCase
         }
 
         self::assertFileExists($oldFile);
+        self::assertSame(['logo_ancien.png'], $this->logoFiles(), 'Le nouveau logo ne doit pas rester sur le disque.');
+    }
+
+    /**
+     * Même règle sans ancien logo : si l'enregistrement échoue, le dossier des logos
+     * reste vide.
+     */
+    public function testEchecDuFlushNeLaissePasLeNouveauLogo(): void
+    {
+        $user = $this->structure();
+        $this->em->expects(self::once())->method('flush')
+            ->willThrowException(new \RuntimeException('Base indisponible'));
+
+        try {
+            $this->service()->saveProfile($user, $this->form(), $this->upload(base64_decode(self::PNG_1X1), 'nouveau.png'));
+            self::fail('L\'échec du flush doit remonter à l\'appelant.');
+        } catch (\RuntimeException $e) {
+            self::assertSame('Base indisponible', $e->getMessage());
+        }
+
+        self::assertSame([], $this->logoFiles(), 'Le nouveau logo ne doit pas rester sur le disque.');
     }
 
     /** Sans nouveau logo, les champs sont enregistrés et l'ancien logo ne bouge pas. */

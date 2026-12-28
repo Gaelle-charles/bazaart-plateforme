@@ -78,18 +78,23 @@
         <span class="sd-wordmark">BazaArt</span>
     </a>
     {#
-        Étiquette de rôle (ADR-0044) :
+        Étiquette de rôle (ADR-0044), mêmes états que les pastilles de /dashboard :
           - « STRUCT. » pour une structure validée (variante à contour
             .sd-role-pill--struct ; « STRUCTURE » serait trop long pour la pilule) ;
           - « ARTISTE » : petite pilule Moutarde (l'accent de Mon espace),
             .sd-role-pill sans modificateur ;
-          - « MEMBRE » sinon (demande de compte structure, membre sans rôle,
-            ROLE_PROJECT seul), en contour.
+          - « STRUCT. » en contour pointillé pour une demande de compte structure
+            (comme la pastille « Structure en attente » de /dashboard) ;
+          - « MEMBRE » sinon (membre sans rôle ni demande, ROLE_PROJECT seul), en contour.
+        L'abréviation est cachée aux lecteurs d'écran (aria-hidden), qui lisent à la
+        place le mot entier (classe globale .sr-only, design-tokens.css).
     #}
     {% if sdStructureOnly %}
-        <span class="sd-role-pill sd-role-pill--struct">STRUCT.</span>
+        <span class="sd-role-pill sd-role-pill--struct"><span aria-hidden="true">STRUCT.</span><span class="sr-only">Structure</span></span>
     {% elseif sdArtist %}
         <span class="sd-role-pill">ARTISTE</span>
+    {% elseif sdStructurePending %}
+        <span class="sd-role-pill sd-role-pill--struct sd-role-pill--pending"><span aria-hidden="true">STRUCT.</span><span class="sr-only">Structure en attente</span></span>
     {% else %}
         <span class="sd-role-pill sd-role-pill--struct">MEMBRE</span>
     {% endif %}
@@ -372,6 +377,9 @@
             (STRUCTURE_ONLY) ;
           - rien sinon : une demande de compte structure a « Ma demande structure ».
         Le calcul est le même dans la barre du bas (_partials/bottom_nav.html.twig).
+        Le lien du droit de rectification (rgpd/index.html.twig et
+        legal/privacy.html.twig) reprend cette règle, avec la demande de compte
+        structure (app_structure_register) à la place de « rien ».
     #}
     {% set settingsRoute = sdMatchingForm ? 'app_artist_profile_edit'
         : (sdStructureOnly ? 'app_org_profile_edit' : null) %}
@@ -435,11 +443,23 @@
             {# Nom de la structure ou nom public, jamais l'e-mail #}
             <span class="sd-user__name">{{ sidebarDisplayName|e }}</span>
             {#
-                Rôle affiché (ADR-0044) : « Structure » pour une structure validée,
-                « Artiste » si ROLE_ARTIST est accordé, « Membre » sinon (demande de
-                compte structure, membre sans rôle, ROLE_PROJECT seul).
+                Rôle affiché (ADR-0044), mêmes mots que les pastilles de /dashboard :
+                « Structure » pour une structure validée, « Artiste » si ROLE_ARTIST est
+                accordé, « Structure en attente » ou « Demande structure refusée » pour une
+                demande de compte structure (état lu sur le compte, simple affichage),
+                « Membre » sinon (membre sans rôle ni demande, ROLE_PROJECT seul).
             #}
-            <span class="sd-user__role">{{ sdStructureOnly ? 'Structure' : (sdArtist ? 'Artiste' : 'Membre') }}</span>
+            <span class="sd-user__role">
+                {%- if sdStructureOnly -%}
+                    Structure
+                {%- elseif sdArtist -%}
+                    Artiste
+                {%- elseif sdStructurePending -%}
+                    {{ app.user.structureRequestStatus == 'rejected' ? 'Demande structure refusée' : 'Structure en attente' }}
+                {%- else -%}
+                    Membre
+                {%- endif -%}
+            </span>
         </div>
         {# Lien de déconnexion — icône "porte de sortie" SVG #}
         <a href="{{ path('app_logout') }}" class="sd-logout" title="Se déconnecter">

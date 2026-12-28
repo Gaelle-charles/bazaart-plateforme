@@ -30,6 +30,10 @@ final class LegalPagesTest extends AbstractE2ETestCase
         $this->assertSelectorTextContains('#section-conservation + ul', 'vos données personnelles sont effacées immédiatement');
         $this->assertSelectorTextContains('#section-conservation + ul', 'Compte supprimé');
         $this->assertSelectorTextContains('#section-conservation + ul', 'Historique des paiements');
+        // Effacements ajoutés par Mon atelier (ADR-0040) et par les demandes de compte
+        // structure (ADR-0044), comme dans AccountErasureService.
+        $this->assertSelectorTextContains('#section-conservation + ul', 'candidatures de « Mon atelier » avec leurs notes');
+        $this->assertSelectorTextContains('#section-conservation + ul', 'demande de compte structure pas encore validée');
     }
 
     public function testCgu_LaSuppressionArreteLAbonnement(): void

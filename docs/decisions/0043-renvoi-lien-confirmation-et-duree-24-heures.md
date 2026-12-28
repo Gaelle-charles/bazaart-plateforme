@@ -62,4 +62,32 @@ Les options 1 et 2 ensemble, plus l'option 3 avec une durée de 24 heures.
   (3 renvois / 10 min / adresse).
 - **À garder synchronisé** : `lifetime` dans `config/packages/symfonycasts_verify_email.yaml`
   et la durée affichée, `EmailVerificationService::LINK_VALIDITY_LABEL`.
-- Tests E2E : `AuthFlashMessagesTest`, `EmailVerificationResendTest`.
+- **Complément du 28/12/2026 (décision de Gaëlle du 19/12/2026, ADR-0044, question 6)** :
+  la confirmation de l'adresse vouvoie les structures. L'email, sujet compris, suit le
+  compte : « vous » pour une structure, « tu » pour un artiste. La page de confirmation
+  suit l'inscription faite dans ce navigateur (`PendingVerificationSessionService`) :
+  « vous » après le choix « Structure », « tu » après le choix « Artiste ». Pour
+  l'adresse de cette inscription, la réponse au renvoi prend le même pronom que la page
+  (« Pensez à regarder dans vos spams. » après une inscription « Structure »).
+- **Textes qui passent au neutre** (ni « tu » ni « vous »), pour tout le monde : le
+  refus de connexion d'un compte non confirmé (`UserChecker`), les messages d'un lien
+  qui ne confirme rien (lien invalide ou expiré, adresse déjà confirmée, compte qui
+  n'existe plus), les réponses au renvoi pour une adresse mal formée ou pour une autre
+  adresse que celle de l'inscription faite dans ce navigateur, et la page de
+  confirmation quand le navigateur ne garde aucun souvenir de l'inscription (autre
+  appareil, session expirée, adresse saisie à la main, lien expiré ouvert ailleurs).
+  Avant ce complément, tous ces textes tutoyaient tout le monde (« Ton adresse email
+  n'est pas encore confirmée », « Connecte-toi pour continuer », « Pense à regarder dans
+  tes spams », « Vérifie ta boîte mail »). Raison : rien ne prouve qui lit ces textes,
+  et choisir le pronom d'après le compte de l'adresse saisie révélerait qu'elle
+  appartient à une structure. La réponse au renvoi ne dépend donc toujours pas du
+  compte de l'adresse saisie, comme le veut la décision.
+- **Écart à faire confirmer par Gaëlle** : dans ces textes, les artistes perdent eux
+  aussi le « tu », alors que sa décision dit « les artistes restent tutoyés ». L'écart
+  est voulu (anti-énumération) : un « tu » réservé aux comptes artistes trahirait le
+  type du compte aussi sûrement qu'un « vous » réservé aux structures. Autres réponses
+  possibles, sans pronom choisi d'après le compte : « tu » pour tout le monde dans ces
+  textes (les structures y seraient tutoyées), ou « vous » pour tout le monde (les
+  artistes y seraient vouvoyés).
+- Tests E2E : `AuthFlashMessagesTest`, `EmailVerificationResendTest`,
+  `StructureEmailConfirmationTest`.

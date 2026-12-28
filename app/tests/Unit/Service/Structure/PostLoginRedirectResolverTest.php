@@ -22,8 +22,9 @@ use Symfony\Component\Security\Core\Authentication\Token\UsernamePasswordToken;
 use Symfony\Component\Security\Core\Authorization\AuthorizationCheckerInterface;
 
 /**
- * PostLoginRedirectResolver (ADR-0044, section 3.11) : la seule source de l'ordre des
- * redirections après connexion (formulaire, Google, lien de confirmation d'email).
+ * PostLoginRedirectResolver (ADR-0044, §2, colonne « Après connexion ») : la seule
+ * source de l'ordre des redirections après connexion (formulaire, Google, lien de
+ * confirmation d'email).
  *
  * Chaque priorité est vérifiée, dans l'ordre :
  *   0.     demande de compte structure à envoyer → /structure/register ;
@@ -289,7 +290,7 @@ class PostLoginRedirectResolverTest extends TestCase
 
     public function testDemandeEnvoyeeSuitLaPageDemandee(): void
     {
-        // Matrice de la section 4.4 : demande envoyée ou refusée, sans ROLE_ARTIST →
+        // Tableau d'ADR-0044 (§2) : demande envoyée ou refusée, sans ROLE_ARTIST →
         // page demandée, sinon tableau de bord.
         $this->session->set(self::TARGET_PATH_KEY, '/formations');
 

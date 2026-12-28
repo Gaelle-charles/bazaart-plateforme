@@ -20,12 +20,15 @@ use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 
 /**
- * StructureService (ADR-0044) : les quatre transitions d'une demande de compte structure.
+ * StructureService (ADR-0044) : les quatre transitions d'une demande de compte structure,
+ * et le rôle admin (bouton « Admin » de la page Utilisateurs).
  *
  *   - applyAsStructure()           : demande et renvoi après refus ;
  *   - activateStructure()          : validation, règle « Structure seulement » ;
  *   - rejectStructureApplication() : refus ;
- *   - revertToArtist()             : « Je suis finalement artiste ».
+ *   - revertToArtist()             : « Je suis finalement artiste » ;
+ *   - promoteAdmin(), demoteAdmin(): la règle « Structure seulement » s'applique quand
+ *                                    un admin perd ROLE_ADMIN.
  *
  * L'EntityManager et le StructureNotifier sont des mocks : on vérifie qu'il y a UN
  * seul flush par décision, que l'email part APRÈS ce flush, et qu'un refus du service
@@ -621,6 +624,207 @@ class StructureServiceTest extends TestCase
             $this->service()->revertToArtist($user),
         );
         self::assertSame([], $user->getStoredRoles());
+    }
+
+    // ═════════════════════════════════════════════════════════════════════════
+    // 5. promoteAdmin() et demoteAdmin() (bouton « Admin » de la page Utilisateurs)
+    // ═════════════════════════════════════════════════════════════════════════
+
+    /**
+     * Rétrogradation : correspondance des rôles stockés avant et après (ADR-0044, §1 :
+     * la règle « Structure seulement » s'applique quand un admin perd ROLE_ADMIN).
+     *
+     * @param list<string> $storedRoles
+     * @param list<string> $expectedRoles
+     */
+    #[DataProvider('demotionRolesProvider')]
+    public function testRetrogradationCalculeLesRolesSurLesRolesStockes(array $storedRoles, array $expectedRoles): void
+    {
+        $user = $this->user($storedRoles);
+        $this->em->expects(self::once())->method('flush');
+        $this->expectNoEmail();
+
+        $this->service()->demoteAdmin($user);
+
+        self::assertSame($expectedRoles, $user->getStoredRoles());
+    }
+
+    /**
+     * @return iterable<string, array{list<string>, list<string>}>
+     */
+    public static function demotionRolesProvider(): iterable
+    {
+        // [rôles stockés avant, rôles stockés après]
+        // Structure validée : « structure seulement », ROLE_ARTIST retiré s'il était stocké.
+        yield 'admin validé comme structure (gardait ROLE_ARTIST)' => [['ROLE_STRUCTURE', 'ROLE_ARTIST', 'ROLE_ADMIN'], ['ROLE_STRUCTURE']];
+        yield 'admin structure sans ROLE_ARTIST stocké'          => [['ROLE_STRUCTURE', 'ROLE_ADMIN'], ['ROLE_STRUCTURE']];
+        yield 'admin structure modérateur : ROLE_MODERATOR gardé' => [['ROLE_STRUCTURE', 'ROLE_MODERATOR', 'ROLE_ARTIST', 'ROLE_ADMIN'], ['ROLE_STRUCTURE', 'ROLE_MODERATOR']];
+        // ADR-0029 : un ancien admin redevient artiste, jamais « membre seul ».
+        yield 'admin simple : redevient artiste'                 => [['ROLE_ADMIN'], ['ROLE_ARTIST']];
+        yield 'admin artiste : garde ROLE_ARTIST'                => [['ROLE_ARTIST', 'ROLE_ADMIN'], ['ROLE_ARTIST']];
+        yield 'admin modérateur et projets'                      => [['ROLE_MODERATOR', 'ROLE_PROJECT', 'ROLE_ADMIN'], ['ROLE_MODERATOR', 'ROLE_PROJECT', 'ROLE_ARTIST']];
+        // ROLE_USER stocké (ancienne commande app:promote-admin) : jamais recopié.
+        yield 'ROLE_USER stocké : écarté'                        => [['ROLE_USER', 'ROLE_ADMIN'], ['ROLE_ARTIST']];
+    }
+
+    /**
+     * Un admin qui a une demande de compte structure (à envoyer, envoyée ou refusée)
+     * ne devient pas artiste : il passe à l'état B, et la décision de l'équipe tranchera.
+     * Même chose pour un compte supprimé (anonymisé).
+     */
+    #[DataProvider('demotionWithoutArtistRoleProvider')]
+    public function testRetrogradationSansRoleArtistePourUneDemandeOuUnCompteSupprime(bool $marker, ?\DateTimeInterface $appliedAt, ?\DateTimeImmutable $rejectedAt, bool $anonymized): void
+    {
+        $user = $this->user(['ROLE_ADMIN']);
+        if ($marker) {
+            $user->setStructureRequestedAt(new \DateTimeImmutable('-5 days'));
+        }
+        if ($appliedAt !== null) {
+            $this->profile($user, appliedAt: $appliedAt, rejectedAt: $rejectedAt);
+        }
+        if ($anonymized) {
+            $user->setAnonymizedAt(new \DateTime());
+        }
+        $this->em->expects(self::once())->method('flush');
+        $this->expectNoEmail();
+
+        $this->service()->demoteAdmin($user);
+
+        self::assertSame([], $user->getStoredRoles());
+    }
+
+    /**
+     * @return iterable<string, array{bool, \DateTimeInterface|null, \DateTimeImmutable|null, bool}>
+     */
+    public static function demotionWithoutArtistRoleProvider(): iterable
+    {
+        // [marqueur d'inscription « Structure », date de demande, date de refus, compte supprimé]
+        yield 'demande à envoyer' => [true, null, null, false];
+        yield 'demande envoyée'   => [false, new \DateTime('-2 days'), null, false];
+        yield 'demande refusée'   => [false, new \DateTime('-3 days'), new \DateTimeImmutable('-1 day'), false];
+        yield 'compte supprimé'   => [false, null, null, true];
+    }
+
+    /**
+     * FON-2 : un admin structure rétrogradé devient « structure seulement » et perd le
+     * matching (il l'avait par la hiérarchie) : son alerte email est coupée, comme à la
+     * validation, sans rien supprimer. Sans cela, il recevait encore les alertes
+     * artiste sans pouvoir les arrêter (page de réglage réservée aux abonnés).
+     */
+    public function testRetrogradationDUnAdminStructureCoupeSonAlerte(): void
+    {
+        $user   = $this->user(['ROLE_STRUCTURE', 'ROLE_ARTIST', 'ROLE_ADMIN']);
+        $alert  = (new ResourceAlert())->setUser($user)->setNotifyOnNewResource(true);
+        $alerts = $this->createMock(ResourceAlertRepository::class);
+        $alerts->expects(self::once())->method('findByUser')->with($user)->willReturn($alert);
+        $this->em->expects(self::once())->method('flush');
+        $this->expectNoEmail();
+
+        $alertDisabled = $this->service($alerts)->demoteAdmin($user);
+
+        self::assertTrue($alertDisabled);
+        self::assertFalse($alert->isNotifyOnNewResource(), 'Coupée, pas supprimée : les filtres restent en base.');
+        self::assertSame(['ROLE_STRUCTURE'], $user->getStoredRoles());
+    }
+
+    /**
+     * Même règle pour un admin qui a une demande de compte structure : sans ROLE_ADMIN
+     * ni ROLE_ARTIST stocké, il n'a plus le matching. Sinon, son alerte resterait
+     * active, y compris après une validation (activateStructure() ne coupe l'alerte
+     * que quand elle retire un ROLE_ARTIST stocké).
+     */
+    public function testRetrogradationDUnAdminQuiADemandeUnCompteStructureCoupeSonAlerte(): void
+    {
+        $user = $this->user(['ROLE_ADMIN']);
+        $this->profile($user, appliedAt: new \DateTime('-2 days'));
+        $alert = (new ResourceAlert())->setUser($user)->setNotifyOnNewResource(true);
+        $this->alertRepository->method('findByUser')->willReturn($alert);
+        $this->em->expects(self::once())->method('flush');
+        $this->expectNoEmail();
+
+        self::assertTrue($this->service()->demoteAdmin($user));
+        self::assertFalse($alert->isNotifyOnNewResource());
+    }
+
+    /** Un admin qui redevient artiste garde le matching : son alerte n'est pas touchée. */
+    public function testRetrogradationDUnAdminQuiRedevientArtisteNeTouchePasALAlerte(): void
+    {
+        $user   = $this->user(['ROLE_ADMIN']);
+        $alerts = $this->createMock(ResourceAlertRepository::class);
+        $alerts->expects(self::never())->method('findByUser');
+        $this->em->expects(self::once())->method('flush');
+        $this->expectNoEmail();
+
+        self::assertFalse($this->service($alerts)->demoteAdmin($user));
+        self::assertSame(['ROLE_ARTIST'], $user->getStoredRoles());
+    }
+
+    /** Une alerte déjà coupée, ou absente : rien à signaler à l'admin. */
+    public function testRetrogradationDUnAdminStructureSansAlerteActive(): void
+    {
+        $user  = $this->user(['ROLE_STRUCTURE', 'ROLE_ADMIN']);
+        $alert = (new ResourceAlert())->setUser($user)->setNotifyOnNewResource(false);
+        $this->alertRepository->method('findByUser')->willReturnOnConsecutiveCalls($alert, null);
+        $this->em->expects(self::exactly(2))->method('flush');
+        $this->expectNoEmail();
+
+        self::assertFalse($this->service()->demoteAdmin($user), 'Alerte déjà coupée.');
+        self::assertFalse($alert->isNotifyOnNewResource());
+
+        $other = $this->user(['ROLE_STRUCTURE', 'ROLE_ADMIN']);
+        self::assertFalse($this->service()->demoteAdmin($other), 'Aucune alerte.');
+    }
+
+    /** demoteAdmin() sur un compte qui n'est pas admin : erreur de programmation, rien ne change. */
+    public function testRetrogradationDUnCompteQuiNEstPasAdminLeveUneLogicException(): void
+    {
+        $user = $this->user([]);
+        $this->em->expects(self::never())->method('flush');
+        $this->expectNoEmail();
+
+        try {
+            $this->service()->demoteAdmin($user);
+            self::fail('Une LogicException est attendue.');
+        } catch (\LogicException) {
+            // Attendu : le contrôleur ne rétrograde qu'un compte qui a ROLE_ADMIN stocké.
+        }
+
+        self::assertSame([], $user->getStoredRoles(), 'Aucun rôle ne doit être ajouté.');
+    }
+
+    /**
+     * Promotion : ROLE_ADMIN s'ajoute aux rôles stockés, sans rien retirer (un admin
+     * est exempté de la règle « Structure seulement » tant qu'il est admin). L'alerte
+     * n'est pas touchée : un admin a le matching par la hiérarchie.
+     *
+     * @param list<string> $storedRoles
+     * @param list<string> $expectedRoles
+     */
+    #[DataProvider('promotionRolesProvider')]
+    public function testPromotionAjouteRoleAdminSansRienRetirer(array $storedRoles, array $expectedRoles): void
+    {
+        $user   = $this->user($storedRoles);
+        $alerts = $this->createMock(ResourceAlertRepository::class);
+        $alerts->expects(self::never())->method('findByUser');
+        $this->em->expects(self::once())->method('flush');
+        $this->expectNoEmail();
+
+        $this->service($alerts)->promoteAdmin($user);
+
+        self::assertSame($expectedRoles, $user->getStoredRoles());
+    }
+
+    /**
+     * @return iterable<string, array{list<string>, list<string>}>
+     */
+    public static function promotionRolesProvider(): iterable
+    {
+        // [rôles stockés avant, rôles stockés après]
+        yield 'artiste'                     => [['ROLE_ARTIST'], ['ROLE_ARTIST', 'ROLE_ADMIN']];
+        yield 'structure validée'           => [['ROLE_STRUCTURE'], ['ROLE_STRUCTURE', 'ROLE_ADMIN']];
+        yield 'membre sans rôle'            => [[], ['ROLE_ADMIN']];
+        // ROLE_USER stocké (ancienne commande app:promote-admin) : jamais recopié.
+        yield 'ROLE_USER stocké : écarté'   => [['ROLE_USER', 'ROLE_ARTIST'], ['ROLE_ARTIST', 'ROLE_ADMIN']];
     }
 
     // ═════════════════════════════════════════════════════════════════════════

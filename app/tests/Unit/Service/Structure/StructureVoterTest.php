@@ -17,7 +17,7 @@ use Symfony\Component\Security\Core\Role\RoleHierarchy;
 use Symfony\Component\Yaml\Yaml;
 
 /**
- * StructureVoter (ADR-0044, section 4.2) : les trois attributs de la règle
+ * StructureVoter (ADR-0044, §1 et §2) : les trois attributs de la règle
  * « Structure seulement », et les quatre attributs existants, inchangés.
  *
  *   - STRUCTURE_ONLY          : structure validée qui n'a pas ROLE_ARTIST accordé (état D) ;
@@ -72,7 +72,8 @@ class StructureVoterTest extends TestCase
 
     public function testStructureOnlyRefuseARoleStructureSansProfilPartenaire(): void
     {
-        // Rôle posé à la main, sans profil d'organisation (cas anormal, section 9.4).
+        // Rôle posé à la main, sans profil d'organisation (cas anormal : requête 4 de la
+        // section « Mise en service » d'ADR-0044).
         self::assertSame(VoterInterface::ACCESS_DENIED, $this->vote($this->user(['ROLE_STRUCTURE']), StructureVoter::STRUCTURE_ONLY));
 
         // Rôle présent mais profil non partenaire, avec une demande en cours (ancien refus

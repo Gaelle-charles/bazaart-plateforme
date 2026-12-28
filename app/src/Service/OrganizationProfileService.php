@@ -77,7 +77,8 @@ class OrganizationProfileService
      *   2. recopie des champs saisis (StructureApplicationData::applyTo(), la même
      *      méthode que pour la demande de compte structure) ;
      *   3. enregistrement du nouveau logo sous un nom choisi par le serveur ;
-     *   4. un seul flush() ;
+     *   4. un seul flush() ; s'il échoue, le nouveau logo est effacé du disque (aucune
+     *      ligne ne le référence) et l'erreur remonte ;
      *   5. effacement de l'ancien logo, APRÈS le flush.
      *
      * @return list<string> messages d'erreur, vide si le profil est enregistré
@@ -106,6 +107,7 @@ class OrganizationProfileService
 
         // ── 3. Nouveau logo (son extension a été fixée par checkLogo()) ──────
         $oldLogo = null;
+        $newLogo = null;
         if ($logoFile !== null) {
             $oldLogo = $profile->getLogoPath();
             // Nom choisi par le serveur : ni le nom ni l'extension du fichier envoyé ne
@@ -113,11 +115,23 @@ class OrganizationProfileService
             // move() crée le dossier s'il n'existe pas encore.
             $filename = uniqid('logo_') . '.' . $extension;
             $logoFile->move($this->projectDir . '/public/' . self::LOGO_DIR, $filename);
-            $profile->setLogoPath(self::LOGO_DIR . '/' . $filename);
+            $newLogo = self::LOGO_DIR . '/' . $filename;
+            $profile->setLogoPath($newLogo);
         }
 
         // ── 4. Un seul flush (le profil est déjà suivi par Doctrine) ─────────
-        $this->em->flush();
+        try {
+            $this->em->flush();
+        } catch (\Throwable $e) {
+            // L'enregistrement a échoué (base indisponible, valeur refusée…) : aucune
+            // ligne ne référence le nouveau logo, déjà déplacé dans uploads/logos.
+            // Sans ce nettoyage, il resterait sur le disque, servi publiquement et
+            // rattaché à aucun profil. L'ancien logo, lui, n'a pas été touché.
+            // L'erreur remonte ensuite telle quelle à l'appelant.
+            $this->deleteLogoFile($newLogo);
+
+            throw $e;
+        }
 
         // ── 5. L'ancien logo est effacé APRÈS le flush : si l'enregistrement ──
         //       échoue, le profil en base pointe encore vers un fichier qui existe.

@@ -98,6 +98,15 @@ class StructureSignupTest extends AbstractE2ETestCase
         self::assertCount(0, $crawler->filter('#auth-display-name-field[hidden]'));
         self::assertCount(0, $crawler->filter('#auth-type-hint-artiste[hidden]'));
         self::assertCount(1, $crawler->filter('#auth-type-hint-organisation[hidden]'));
+
+        // Lecteurs d'écran : les deux choix sont décrits par la zone d'aide, annoncée
+        // quand le script change d'aide.
+        self::assertCount(2, $crawler->filter('a.auth-type-option[aria-describedby="auth-type-hints"]'));
+        self::assertCount(1, $crawler->filter('#auth-type-hints[aria-live="polite"] #auth-type-hint-artiste'));
+        self::assertCount(1, $crawler->filter('#auth-type-hints[aria-live="polite"] #auth-type-hint-organisation'));
+
+        // Exemple d'adresse neutre, valable pour les deux choix.
+        self::assertSame('nom@exemple.com', $crawler->filter('#auth-email')->attr('placeholder'));
     }
 
     /**

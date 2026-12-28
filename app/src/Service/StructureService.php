@@ -21,6 +21,10 @@ use Doctrine\ORM\EntityManagerInterface;
  *   3. rejectStructureApplication() → l'équipe refuse : la demande peut être corrigée et renvoyée ;
  *   4. revertToArtist()             → « Je suis finalement artiste » : le compte devient artiste.
  *
+ * Et le rôle admin (bouton « Admin » de la page Utilisateurs, AdminController::toggleAdmin()) :
+ *   5. promoteAdmin() et demoteAdmin() → un admin est exempté de la règle « Structure
+ *                                        seulement » ; elle s'applique quand il perd ROLE_ADMIN.
+ *
  * Règles communes (ADR-0044) :
  *   - chaque transition fait UN SEUL flush(), donc une seule transaction SQL ;
  *   - les emails de décision partent APRÈS le flush() (StructureNotifier). Un échec
@@ -123,8 +127,8 @@ class StructureService
      * Valide la demande (ADR-0044, D4, règle « Structure seulement ») :
      *   - ajoute ROLE_STRUCTURE et RETIRE ROLE_ARTIST (rôles stockés), sauf pour un
      *     admin (règle unique, comme la migration D10(b)) : un compte qui a ROLE_ADMIN
-     *     stocké garde ROLE_ARTIST tant qu'il est admin. AdminController::toggleAdmin()
-     *     retire ROLE_ARTIST quand il perd ROLE_ADMIN ;
+     *     stocké garde ROLE_ARTIST tant qu'il est admin. demoteAdmin() retire
+     *     ROLE_ARTIST, et coupe l'alerte, quand il perd ROLE_ADMIN ;
      *   - garde ROLE_ADMIN, ROLE_MODERATOR et ROLE_PROJECT ;
      *   - coupe l'alerte email de ressources si ROLE_ARTIST est retiré (les alertes
      *     servent le matching artiste) ;
@@ -300,5 +304,102 @@ class StructureService
         $this->em->flush();
 
         return null;
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // 5. RÔLE ADMIN : PROMOTION ET RÉTROGRADATION (AdminController::toggleAdmin())
+    // ─────────────────────────────────────────────────────────────────────────
+
+    /**
+     * Donne ROLE_ADMIN au compte (bouton « Admin » de la page Utilisateurs).
+     *
+     * Les autres rôles stockés sont gardés (ROLE_ARTIST, ROLE_STRUCTURE…) : un admin est
+     * exempté de la règle « Structure seulement » tant qu'il est admin (ADR-0044, §1).
+     * L'alerte email n'est pas touchée : un admin a le matching par la hiérarchie
+     * (ROLE_ADMIN hérite de ROLE_ARTIST dans security.yaml). Un seul flush.
+     */
+    public function promoteAdmin(User $user): void
+    {
+        // Calcul sur les rôles STOCKÉS : getRoles() ajouterait ROLE_USER.
+        $roles   = $user->getStoredRoles();
+        $roles[] = 'ROLE_ADMIN';
+        // setRoles() retire un doublon éventuel et enregistre toujours une liste JSON.
+        $user->setRoles($roles);
+
+        $this->em->flush();
+    }
+
+    /**
+     * Retire ROLE_ADMIN au compte (bouton « Admin » de la page Utilisateurs).
+     *
+     * C'est à ce moment que la règle « Structure seulement » s'applique à un ancien
+     * admin (ADR-0044, §1). Calcul sur les rôles STOCKÉS :
+     *   - structure validée (ROLE_STRUCTURE stocké) : ROLE_ARTIST est retiré, comme à
+     *     la validation ; un admin le gardait tant qu'il était admin ;
+     *   - sinon, un ancien admin redevient artiste (ADR-0029 : jamais « membre seul »),
+     *     SAUF s'il a une demande de compte structure (choix « Structure » à
+     *     l'inscription, demande envoyée ou refusée) ou si son compte a été supprimé
+     *     (anonymisé) ;
+     *   - ROLE_MODERATOR et ROLE_PROJECT sont gardés.
+     *
+     * Alerte email des nouvelles opportunités : coupée quand le compte n'a plus
+     * ROLE_ARTIST stocké après la rétrogradation. Jusque-là il avait le matching par la
+     * hiérarchie de ROLE_ADMIN, et il le perd. Même règle et même raison qu'à la
+     * validation (activateStructure(), ADR-0044 D4) : l'alerte sert le matching
+     * artiste, et sa page de réglage est réservée aux abonnés après l'essai gratuit ;
+     * sans abonnement, le compte ne pourrait plus l'arrêter. Rien n'est supprimé, les
+     * filtres restent en base. Pour un admin qui a une demande de compte structure,
+     * c'est aussi le seul moment où l'alerte peut être coupée : activateStructure() ne
+     * la coupe que quand elle retire un ROLE_ARTIST stocké.
+     *
+     * Un seul flush. Si la personne est connectée, Symfony la déconnecte à sa prochaine
+     * requête (rôles modifiés), comme pour toute modification de rôles.
+     *
+     * @return bool vrai si CETTE rétrogradation a coupé une alerte active (l'admin
+     *              qui rétrograde en est prévenu)
+     *
+     * @throws \LogicException si le compte n'a pas ROLE_ADMIN stocké (erreur de
+     *                         programmation : le contrôleur ne rétrograde qu'un admin)
+     */
+    public function demoteAdmin(User $user): bool
+    {
+        $storedRoles = $user->getStoredRoles();
+        if (!in_array('ROLE_ADMIN', $storedRoles, true)) {
+            throw new \LogicException('demoteAdmin() exige un compte qui a ROLE_ADMIN stocké.');
+        }
+
+        // ── Rôles : calcul sur les rôles STOCKÉS ──────────────────────────────
+        $roles = array_filter($storedRoles, static fn (string $role): bool => $role !== 'ROLE_ADMIN');
+        if (in_array('ROLE_STRUCTURE', $roles, true)) {
+            // Il devient « structure seulement », comme toute structure validée.
+            $roles = array_filter($roles, static fn (string $role): bool => $role !== 'ROLE_ARTIST');
+        } elseif (
+            !in_array('ROLE_ARTIST', $roles, true)
+            && $user->getStructureRequestStatus() === null
+            && !$user->isAnonymized()
+        ) {
+            // ADR-0029 : un ancien admin redevient artiste, sauf demande de compte
+            // structure ou compte supprimé (ADR-0044).
+            $roles[] = 'ROLE_ARTIST';
+        }
+        // setRoles() remet une liste JSON : array_filter() laisse des trous dans les clés.
+        $user->setRoles($roles);
+
+        // ── Alerte email : coupée si le compte perd le matching ───────────────
+        // Un ancien admin qui garde ou retrouve ROLE_ARTIST garde son alerte :
+        // findByUser() n'est même pas appelé.
+        $alertDisabled = false;
+        if (!in_array('ROLE_ARTIST', $user->getStoredRoles(), true)) {
+            $alert = $this->alertRepository->findByUser($user);
+            if ($alert !== null && $alert->isNotifyOnNewResource()) {
+                $alert->setNotifyOnNewResource(false);
+                $alertDisabled = true;
+            }
+        }
+
+        // Compte et alerte sont déjà gérés par Doctrine : un seul flush, une transaction.
+        $this->em->flush();
+
+        return $alertDisabled;
     }
 }
