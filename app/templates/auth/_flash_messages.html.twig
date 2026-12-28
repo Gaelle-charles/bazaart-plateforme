@@ -4,7 +4,7 @@
  # POURQUOI ce partial ?
  #   Les contrôleurs d'authentification laissent souvent un message à la page
  #   suivante : addFlash() puis redirection (motif « POST → redirection → GET »).
- #   Exemple : « Ton mot de passe a bien été réinitialisé » avant de renvoyer vers /login.
+ #   Exemple : « Votre mot de passe a bien été réinitialisé » avant de renvoyer vers /login.
  #   Si la page d'arrivée n'affiche pas les messages flash, ils restent en session
  #   et ressortent plus tard, hors contexte, sur une autre page (le tableau de bord).
  #   C'était le cas de /login (aucun message) et de /register (pas les erreurs).

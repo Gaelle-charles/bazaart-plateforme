@@ -7,6 +7,7 @@ namespace App\Tests\Unit\Service\Structure;
 use App\Entity\OrganizationProfile;
 use App\Entity\User;
 use App\Enum\SignupProfileType;
+use App\Exception\EmailNotVerifiedException;
 use App\Repository\UserRepository;
 use App\Security\GoogleAuthenticator;
 use App\Security\PostLoginRedirectResolver;
@@ -42,7 +43,8 @@ use Symfony\Component\Security\Core\Exception\AuthenticationException;
  *   - un compte EXISTANT garde ses rôles ; si « Structure » était choisi, le signal
  *     « compte existant » est posé pour PostLoginRedirectResolver (étape 0 bis) ;
  *   - le choix est lu et effacé au début d'authenticate() : il ne sert qu'une fois ;
- *   - onAuthenticationFailure() efface le signal « compte existant » ;
+ *   - onAuthenticationFailure() efface le signal « compte existant », et envoie un
+ *     compte pas encore confirmé vers « Mot de passe oublié » ;
  *   - onAuthenticationSuccess() délègue au résolveur (même ordre que le formulaire).
  *
  * Doubles : ClientRegistry et OAuth2ClientInterface simulés ; AccessToken et GoogleUser
@@ -236,8 +238,36 @@ class GoogleAuthenticatorSignupTest extends TestCase
         self::assertInstanceOf(RedirectResponse::class, $response);
         self::assertSame('/app_login', $response->getTargetUrl());
         self::assertFalse($this->session->has(SignupProfileSessionService::EXISTING_ACCOUNT_KEY));
+        // Message général, neutre (avant : « Veuillez réessayer », qui vouvoyait).
         self::assertSame(
-            ['error' => ['La connexion via Google a échoué. Veuillez réessayer.']],
+            ['error' => ['La connexion via Google a échoué. Merci de réessayer.']],
+            $this->session->getFlashBag()->peekAll(),
+        );
+    }
+
+    public function testCompteNonConfirmeMeneAuMotDePasseOublie(): void
+    {
+        // Compte inscrit par le formulaire, jamais confirmé, retrouvé par Google :
+        // UserChecker lève EmailNotVerifiedException (relecture du 28/12/2026).
+        // Direction « Mot de passe oublié », dont le lien remplace le mot de passe
+        // choisi à la création et confirme l'adresse, plutôt que la page de connexion,
+        // où réessayer échouait à chaque fois.
+        $this->signupProfileSession->markExistingAccount($this->session);
+
+        $response = $this->authenticator(existingUser: null)->onAuthenticationFailure(
+            $this->request,
+            new EmailNotVerifiedException('Cette adresse email n\'est pas encore confirmée.'),
+        );
+
+        self::assertInstanceOf(RedirectResponse::class, $response);
+        self::assertSame('/app_forgot_password', $response->getTargetUrl());
+        self::assertFalse($this->session->has(SignupProfileSessionService::EXISTING_ACCOUNT_KEY));
+        self::assertSame(
+            ['info' => [
+                'Un compte existe déjà avec cette adresse email, mais elle n\'est pas encore confirmée. '
+                . 'Pour accéder à ce compte, il suffit de demander ci-dessous un nouveau mot de passe : '
+                . 'le lien, envoyé à cette adresse, confirme aussi le compte.',
+            ]],
             $this->session->getFlashBag()->peekAll(),
         );
     }

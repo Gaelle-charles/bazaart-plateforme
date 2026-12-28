@@ -21,7 +21,8 @@ use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
  *
  *   1. requestReset()    — Génère un token, le hache, l'enregistre, envoie l'email
  *   2. validateToken()   — Vérifie qu'un token est valide et non expiré
- *   3. resetPassword()   — Applique le nouveau mot de passe et invalide le token
+ *   3. resetPassword()   — Applique le nouveau mot de passe, invalide le token et
+ *                          confirme l'adresse email (le lien prouve l'accès à la boîte)
  *
  * ─── Sécurité ────────────────────────────────────────────────────────────────
  * - Le token est généré via bin2hex(random_bytes(32)) → 64 chars hexa, entropie 256 bits.
@@ -183,7 +184,8 @@ class PasswordResetService
     // ─── Méthode 3 : Application du nouveau mot de passe ─────────────────────
 
     /**
-     * Applique le nouveau mot de passe et invalide le token (usage unique).
+     * Applique le nouveau mot de passe, invalide le token (usage unique) et confirme
+     * l'adresse email du compte (sauf compte anonymisé).
      *
      * Retourne true si le reset a réussi, false si le token est invalide/expiré.
      * Le contrôleur utilise ce résultat pour afficher le bon message flash.
@@ -218,8 +220,30 @@ class PasswordResetService
         $user->setResetTokenHash(null);
         $user->setResetTokenExpiresAt(null);
 
-        // ── 4. Persister les modifications ───────────────────────────────────
-        // Un seul flush pour le nouveau mot de passe + invalidation du token.
+        // ── 4. Confirmer l'adresse email (relecture du 28/12/2026) ───────────
+        // Le lien de réinitialisation est parti à l'adresse du compte : s'en servir
+        // prouve l'accès à cette boîte, exactement comme le lien de confirmation
+        // (EmailVerificationService::handleVerification()). Un compte pas encore
+        // confirmé devient donc confirmé ici.
+        //
+        // POURQUOI c'est utile : un compte créé par le formulaire et jamais confirmé
+        // est refusé par UserChecker, y compris quand la personne passe par Google.
+        // GoogleAuthenticator::onAuthenticationFailure() l'envoie alors vers
+        // « Mot de passe oublié » : ce parcours remplace le mot de passe choisi à la
+        // création du compte (peut-être par quelqu'un d'autre que la propriétaire de
+        // l'adresse) et, grâce à cette ligne, ouvre le compte dans la foulée. Sans elle,
+        // la connexion qui suit serait encore refusée (« pas encore confirmée »).
+        //
+        // Sauf compte anonymisé (RGPD) : il doit rester non confirmé
+        // (RgpdService::anonymizeUser()). UserChecker le refuse de toute façon, mais un
+        // lien demandé juste avant l'anonymisation reste valable une heure.
+        if (!$user->isAnonymized()) {
+            $user->setIsVerified(true);
+        }
+
+        // ── 5. Persister les modifications ───────────────────────────────────
+        // Un seul flush pour le nouveau mot de passe, l'invalidation du token et la
+        // confirmation de l'adresse.
         $this->em->flush();
 
         $this->logger->info(

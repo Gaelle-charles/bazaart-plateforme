@@ -101,5 +101,23 @@ Les options 1 et 2 ensemble, plus l'option 3 avec une durée de 24 heures.
   navigateur qui s'est inscrit garde son adresse et son pronom. Identifiant inconnu et
   compte déjà confirmé : inchangés. Tests : `EmailVerificationLinkTest`,
   `EmailVerificationServiceTest`.
+- **28/12/2026, connexion Google d'un compte pas encore confirmé** (défaut venu de main,
+  vu à la relecture de l'intégration) : un compte inscrit par le formulaire et jamais
+  confirmé, que Google retrouve ensuite (même adresse, à la casse près depuis
+  ADR-0045), reste refusé par `UserChecker`. La page disait seulement « La connexion via
+  Google a échoué. Veuillez réessayer. » : réessayer échouait à chaque fois, sans bouton
+  de renvoi. `GoogleAuthenticator::onAuthenticationFailure()` envoie maintenant ce refus
+  vers « Mot de passe oublié », avec une explication neutre et rien du compte en
+  session. Le lien de réinitialisation remplace le mot de passe et confirme l'adresse
+  (`PasswordResetService::resetPassword()`, sauf compte anonymisé), puisqu'il prouve
+  l'accès à la boîte : le compte s'ouvre ensuite, avec Google aussi. Le compte n'est
+  pas confirmé sur la foi de Google : il garderait le mot de passe choisi à sa création,
+  peut-être par quelqu'un d'autre que la propriétaire de l'adresse. Le même risque
+  existe par le bouton « Recevoir un nouveau lien » et par le formulaire de renvoi, qui
+  confirment le compte sans toucher au mot de passe : à trancher avec Gaëlle
+  (`docs/a-voir-ensuite.md`, dette technique). Les autres échecs Google gardent un
+  message général, devenu neutre (« Merci de réessayer »). Tests :
+  `GoogleUnconfirmedAccountTest`, `GoogleAuthenticatorSignupTest`,
+  `PasswordResetServiceTest`.
 - Tests E2E : `AuthFlashMessagesTest`, `EmailVerificationResendTest`,
   `StructureEmailConfirmationTest`.

@@ -6,6 +6,7 @@ namespace App\Security;
 
 use App\Entity\User;
 use App\Enum\SignupProfileType;
+use App\Exception\EmailNotVerifiedException;
 use App\Repository\UserRepository;
 use App\Service\AuthService;
 use App\Service\SignupProfileSessionService;
@@ -17,6 +18,7 @@ use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\Session\FlashBagAwareSessionInterface;
+use Symfony\Component\HttpFoundation\Session\SessionInterface;
 use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
 use Symfony\Component\Routing\RouterInterface;
 use Symfony\Component\Security\Core\Authentication\Token\TokenInterface;
@@ -38,6 +40,8 @@ use Symfony\Component\Security\Http\EntryPoint\AuthenticationEntryPointInterface
  * 4. Il échange le code contre un token, récupère l'email Google ;
  * 5. Si l'email existe en base → connexion, rôles inchangés. Sinon → création
  *    automatique du compte, avec les rôles du choix mémorisé (ADR-0046, D2) ;
+ *    UserChecker refuse ensuite un compte existant pas encore confirmé :
+ *    onAuthenticationFailure() envoie alors vers « Mot de passe oublié » ;
  * 6. La redirection après connexion est décidée par PostLoginRedirectResolver,
  *    exactement comme pour le formulaire de connexion.
  *
@@ -46,9 +50,19 @@ use Symfony\Component\Security\Http\EntryPoint\AuthenticationEntryPointInterface
  */
 class GoogleAuthenticator extends OAuth2Authenticator implements AuthenticationEntryPointInterface
 {
+    /**
+     * Message de la page « Mot de passe oublié » quand Google retrouve un compte dont
+     * l'adresse n'est pas encore confirmée (voir onAuthenticationFailure()).
+     * Neutre : ni « tu » ni « vous ».
+     */
+    private const UNCONFIRMED_ACCOUNT_MESSAGE = 'Un compte existe déjà avec cette adresse email, mais elle n\'est pas encore confirmée. '
+        . 'Pour accéder à ce compte, il suffit de demander ci-dessous un nouveau mot de passe : '
+        . 'le lien, envoyé à cette adresse, confirme aussi le compte.';
+
     public function __construct(
         private readonly ClientRegistry               $clientRegistry,
-        // Sert à start() et à onAuthenticationFailure() (retour vers /login).
+        // Sert à start() et à onAuthenticationFailure() (retour vers /login, ou vers
+        // « Mot de passe oublié » pour un compte pas encore confirmé).
         private readonly RouterInterface              $router,
         private readonly UserRepository               $userRepository,
         private readonly EntityManagerInterface       $em,
@@ -172,9 +186,14 @@ class GoogleAuthenticator extends OAuth2Authenticator implements AuthenticationE
     }
 
     /**
-     * Appelé si la connexion échoue (token invalide, Google refuse, compte anonymisé
-     * ou non confirmé bloqué par UserChecker, etc.).
-     * On redirige vers la page de login avec un message d'erreur.
+     * Appelé si la connexion échoue (token invalide, Google refuse, compte existant
+     * pas encore confirmé refusé par UserChecker, etc.).
+     *
+     * Deux issues :
+     *   - compte existant dont l'adresse n'est pas encore confirmée
+     *     (EmailNotVerifiedException) → page « Mot de passe oublié », avec une
+     *     explication (voir plus bas pourquoi) ;
+     *   - tout autre échec → page de connexion, avec un message général.
      */
     public function onAuthenticationFailure(Request $request, AuthenticationException $exception): ?Response
     {
@@ -186,16 +205,58 @@ class GoogleAuthenticator extends OAuth2Authenticator implements AuthenticationE
         // connexion suivante, sans rapport avec elle.
         $this->signupProfileSession->pullExistingAccount($session);
 
-        // La session réelle de Symfony a un FlashBag ; SessionInterface ne le déclare
-        // pas, d'où le contrôle de type avant getFlashBag().
-        if ($session instanceof FlashBagAwareSessionInterface) {
-            $session->getFlashBag()->add(
-                'error',
-                'La connexion via Google a échoué. Veuillez réessayer.'
-            );
+        // ── Compte existant, adresse pas encore confirmée ─────────────────────
+        //
+        // Cas : inscription par le formulaire (mot de passe choisi à ce moment-là),
+        // lien de confirmation jamais cliqué (perdu ou expiré), puis « Se connecter
+        // avec Google » avec la même adresse, à la casse près (ADR-0045).
+        // authenticate() retrouve ce compte, et UserChecker::checkPreAuth() le refuse.
+        // Avant, la page disait seulement « La connexion via Google a échoué » :
+        // réessayer échouait à chaque fois, sans aucune piste.
+        //
+        // POURQUOI ne pas confirmer le compte ici, puisque Google prouve la boîte ?
+        // Le mot de passe de ce compte a été choisi par la personne qui l'a créé, et
+        // rien ne prouve que c'était la propriétaire de l'adresse : n'importe qui peut
+        // s'inscrire avec l'adresse d'une autre personne. Confirmer le compte garderait
+        // ce mot de passe, et son auteur pourrait ensuite entrer dans le compte.
+        //
+        // POURQUOI « Mot de passe oublié » plutôt que le renvoi du lien de confirmation ?
+        // Le lien de réinitialisation part à la même adresse, et il REMPLACE le mot de
+        // passe : celui choisi à la création ne sert plus à rien. Il confirme aussi
+        // l'adresse (PasswordResetService::resetPassword()), puisqu'il prouve l'accès à
+        // la boîte : après la réinitialisation, le compte s'ouvre, avec Google aussi.
+        //
+        // Formulation NEUTRE (ni « tu » ni « vous »), comme le refus du formulaire de
+        // connexion : le type du compte (structure ou artiste) a été choisi par la
+        // personne qui l'a créé, pas forcément par celle qui lit ce message.
+        //
+        // Rien du compte n'est mis en session : la page « Mot de passe oublié » reste la
+        // page publique habituelle (champ vide, même réponse pour toutes les adresses).
+        if ($exception instanceof EmailNotVerifiedException) {
+            $this->addFlash($session, 'info', self::UNCONFIRMED_ACCOUNT_MESSAGE);
+
+            return new RedirectResponse($this->router->generate('app_forgot_password'));
         }
 
+        // Tout autre échec (Google refuse, code d'autorisation absent, trop d'essais…).
+        // Formulation neutre : « Veuillez » vouvoyait tout le monde, artistes compris.
+        $this->addFlash($session, 'error', 'La connexion via Google a échoué. Merci de réessayer.');
+
         return new RedirectResponse($this->router->generate('app_login'));
+    }
+
+    /**
+     * Ajoute un message flash, affiché par la page d'arrivée
+     * (auth/_flash_messages.html.twig).
+     *
+     * La session réelle de Symfony a un FlashBag ; SessionInterface ne le déclare
+     * pas, d'où le contrôle de type avant getFlashBag().
+     */
+    private function addFlash(SessionInterface $session, string $type, string $message): void
+    {
+        if ($session instanceof FlashBagAwareSessionInterface) {
+            $session->getFlashBag()->add($type, $message);
+        }
     }
 
     /**

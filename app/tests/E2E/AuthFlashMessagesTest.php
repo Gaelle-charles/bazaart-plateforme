@@ -43,7 +43,7 @@ class AuthFlashMessagesTest extends AbstractE2ETestCase
      *   GET /verifier-email?id=X
      *   → le compte est déjà confirmé, mais sans signature valide on ne peut pas
      *     connecter la personne
-     *   → addFlash('info', 'Ton compte est déjà confirmé…') + redirection vers /login
+     *   → addFlash('info', 'Ce compte est déjà confirmé…') + redirection vers /login
      *   → la page /login doit afficher ce message.
      */
     public function testLoginPageShowsInfoFlash(): void

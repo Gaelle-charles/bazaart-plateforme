@@ -83,12 +83,20 @@
             au format JSON (lisible par tout logiciel de traitement de données).
         </p>
 
+        {# Une rubrique par entrée de RgpdService::exportUserData(), à tenir à jour si
+           l'export change (droit d'accès, art. 15). RgpdExportTest vérifie que chaque
+           rubrique du fichier est annoncée ici. Avant le 28/12/2026, la phrase oubliait
+           les candidatures de « Mon atelier », les coordonnées de versement, les
+           opportunités consultées, la progression et les propositions de formation. #}
         <p class="rgpd-card__desc">
-            Ce fichier contient : votre compte, vos profils artiste et organisation,
-            vos ressources soumises, favoris et alertes, vos posts, commentaires
-            et « j'aime », vos messages envoyés, votre activité sur le forum,
-            vos notifications, vos inscriptions aux lives et aux formations,
-            votre abonnement et vos paiements.
+            Ce fichier contient : votre compte, vos profils artiste et structure,
+            vos ressources soumises, favoris et alertes, les opportunités que vous avez
+            consultées, vos candidatures de « Mon atelier » (avec leurs notes),
+            vos posts, commentaires et « j'aime », vos messages envoyés, votre activité
+            sur le forum, vos notifications, vos inscriptions aux lives et aux formations
+            (avec votre progression), vos propositions de formation, vos coordonnées de
+            versement (IBAN masqué, jour du dernier versement), votre abonnement et vos
+            paiements.
         </p>
 
         <div class="rgpd-card__rights">

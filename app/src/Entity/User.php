@@ -572,8 +572,10 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
     public function getStoredRoles(): array
     {
         // array_filter() garde les clés : array_values() remet une liste.
-        // ROLE_USER peut figurer en base (anonymisation RGPD, ancienne commande
-        // app:promote-admin) : on l'écarte pour que les calculs de rôles ne le recopient pas.
+        // ROLE_USER peut figurer en base : l'anonymisation RGPD l'y écrit, et la
+        // commande app:promote-admin l'enregistre encore (elle part de getRoles(),
+        // dette notée dans docs/a-voir-ensuite.md). On l'écarte pour que les calculs
+        // de rôles ne le recopient pas.
         return array_values(array_filter(
             $this->roles,
             static fn (string $role): bool => $role !== 'ROLE_USER',

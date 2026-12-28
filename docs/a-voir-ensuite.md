@@ -115,11 +115,19 @@ Hors périmètre de la règle « Structure seulement », à discuter plus tard :
   association, par exemple) ? Si oui, vouvoyer tout le parcours pour elles, avec le
   pronom choisi d'après le compte comme pour la confirmation de l'adresse
   (`User::isAddressedAsStructure()`).
+- **Pages « Mot de passe oublié » et « Nouveau mot de passe »** (venues de main, vu le
+  28/12/2026) : elles tutoient (« Saisis ton adresse e-mail », « Choisis un mot de
+  passe sécurisé pour ton compte »), et leur titre d'onglet garde l'ancienne graphie du
+  nom. Ce sont des pages publiques : la règle demande un texte neutre. Depuis le 28/12/2026, une structure
+  inscrite par le formulaire, jamais confirmée, qui essaie Google y est envoyée (avec
+  un message neutre, ADR-0043) ; l'email de réinitialisation, lui, vouvoie. À reprendre
+  dans un lot à part, avec les tests qui lisent ces textes.
 - Questions ouvertes d'ADR-0046 : abonnement et alerte d'un artiste qui devient
   structure (avec la coupure de l'alerte à la rétrogradation d'un admin, à confirmer),
   profil public d'une ancienne artiste devenue structure, « Je suis finalement artiste »
   avant l'envoi de la demande, motif de refus, compteur « N artistes intéressés »,
-  longueur de la description, adresse du profil public sur le tableau de bord. La
+  longueur de la description, adresse du profil public sur le tableau de bord, tiret
+  long dans le titre des onglets (question 9, ajoutée le 28/12/2026). La
   question des emails de confirmation en « vous » est tranchée (Gaëlle, 19/12/2026 :
   « vous » pour les structures, appliqué). Reste à lui faire confirmer un écart voulu :
   les textes neutres de la confirmation de l'adresse (page sans souvenir de
@@ -145,6 +153,41 @@ Hors périmètre de la règle « Structure seulement », à discuter plus tard :
 - **`app:promote-admin`** (`PromoteAdminCommand`) part encore de `getRoles()` et
   enregistre `ROLE_USER` en base. Sans effet sur les droits, mais contraire à la règle
   d'ADR-0046 : modifier les rôles à partir de `getStoredRoles()`.
+- **Compte créé avec l'adresse d'une autre personne** (défaut venu de main, vu à la
+  relecture du 28/12/2026, **à trancher avec Gaëlle**) : n'importe qui peut s'inscrire
+  avec l'adresse d'une autre personne et un mot de passe de son choix. Si la vraie
+  propriétaire de l'adresse confirme ensuite ce compte (bouton « Recevoir un nouveau
+  lien de confirmation » de la page de connexion, ou formulaire public de renvoi), elle
+  est connectée, mais le compte garde le mot de passe de son créateur : il peut y entrer
+  à son tour et voir ce qu'elle y met (messages, candidatures et notes, coordonnées de
+  versement), jusqu'à ce qu'elle change de mot de passe. Le refus Google d'un compte non
+  confirmé évite déjà ce piège : il mène à « Mot de passe oublié », qui remplace le mot
+  de passe et confirme l'adresse (ADR-0043, complément du 28/12/2026). Piste à
+  discuter : après le clic sur le lien de confirmation, ne connecter automatiquement que
+  le navigateur qui a fait l'inscription (`PendingVerificationSessionService`) ;
+  ailleurs, message « Adresse confirmée » et passage par la page de connexion, où
+  « Mot de passe oublié » sert à qui n'a jamais choisi ce mot de passe. À éviter :
+  laisser une nouvelle inscription remplacer le mot de passe d'un compte non confirmé
+  (l'ancien lien de confirmation resterait valable).
+- **`/verifier-email?id=N` avec une fausse signature** (défaut antérieur, vu à la
+  relecture du 28/12/2026) : depuis la correction de la fuite d'adresses, la page ne
+  montre plus rien du compte, mais la réponse change encore selon le compte. Identifiant
+  inconnu : retour à l'inscription (« Ce compte n'existe plus »). Compte confirmé : page
+  de connexion (« Ce compte est déjà confirmé »). Compte pas encore confirmé (ou
+  anonymisé) : page de confirmation. En parcourant les numéros, on apprend combien de
+  comptes existent et lesquels ne sont pas confirmés, sans adresse ni type. Impact très
+  faible : par adresse, la plateforme donne déjà ces signaux (« Cet email est déjà
+  utilisé. » à l'inscription, refus « pas encore confirmée » avant le contrôle du mot de
+  passe). Pour fermer ce canal : la même réponse neutre que pour un compte non confirmé
+  dans les deux premiers cas, sauf si la signature du lien est valable
+  (`UriSigner::checkRequest()`) ; adapter `EmailVerificationLinkTest` (tests 5 et 6) et
+  `AuthFlashMessagesTest::testLoginPageShowsInfoFlash` (lui donner un vrai lien expiré,
+  `expiredVerifyUrl()`).
+- **Tirets longs venus de main** : titres d'onglet (« Titre — Bazaart », question 9
+  d'ADR-0046) et sujets de quatre emails (`LiveService`, `ForumService`,
+  `CourseProposalService`, `EventRegistrationService`). Les pieds de page et les
+  en-têtes des emails de main sont passés le 28/12/2026 à « Bazaart, Pôle Lab : … » et
+  « BAZAART : … », comme ceux des emails de ce lot.
 - **Page admin Utilisateurs** : les profils artiste et organisation sont chargés compte
   par compte (requêtes N+1), déjà avant ADR-0046.
 - **Saisies mal encodées** : `StructureApplicationData` refuse l'UTF-8 invalide et

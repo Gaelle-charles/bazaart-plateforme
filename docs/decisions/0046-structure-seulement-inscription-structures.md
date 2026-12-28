@@ -277,7 +277,8 @@ ADR-0037). La migration donne `ROLE_ARTIST` aux membres sans étiquette, sauf
 - Le délai « 48 h ouvrées » n'apparaît plus qu'une fois, sur l'écran « Demande envoyée ».
   Ailleurs : « vous recevrez un email dès qu'une décision sera prise ».
 - « Vous » pour les structures, « tu » pour les artistes, « Bazaart » dans tout texte
-  modifié, aucun tiret long dans les nouveaux libellés. Les pages et messages destinés
+  modifié, aucun tiret long dans les nouveaux libellés (sauf, pour l'instant, le titre
+  des onglets, « Titre — Bazaart » : question 9). Les pages et messages destinés
   aux structures disent « opportunités recommandées », jamais « matching ».
 - **Confirmation de l'adresse** (décision de Gaëlle du 19/12/2026, question 6) :
   - l'email de confirmation, sujet compris (« [Bazaart] Confirmez votre adresse
@@ -440,7 +441,7 @@ Repris dans `docs/a-voir-ensuite.md`, à discuter plus tard :
 
 ## Questions ouvertes (à trancher par Gaëlle)
 
-Les questions 1 et 2 demandent l'avis de Gaëlle. Pour chacune, le choix par défaut est
+Les questions 1, 2 et 9 demandent l'avis de Gaëlle. Pour chacune, le choix par défaut est
 déjà appliqué : le lot est livré sans attendre la réponse, et une autre réponse ne change
 qu'une petite partie du lot. Les questions 3 à 8 sont des choix du lead dev, signalés
 **[à confirmer]** plus haut. Elles ne bloquent pas le lot non plus. La question 6 a été
@@ -497,6 +498,19 @@ artistes compris).
    bazaart.fr/… » disparaît, car cette adresse n'existe pas. Choix appliqué : rien ne la
    remplace pour l'instant. Autre réponse possible : afficher plus tard la vraie adresse
    (`/profile/artist/{id}`) aux artistes.
+9. **Tiret long dans le titre des onglets** (question ajoutée à la relecture du
+   28/12/2026). Le point 11 interdit le tiret long dans les nouveaux libellés. Pourtant,
+   les titres d'onglet (`<title>`) ajoutés ou réécrits par ce lot et par Mon atelier
+   suivent la convention du site, « Titre — Bazaart » : 8 titres, dont « Demandes de
+   compte structure — Admin Bazaart » et « Recevoir un nouveau lien — Bazaart », et 9
+   assertions de test les figent. Sur main, 60 titres suivent cette convention et 20
+   autres utilisent « · ».
+   - Choix par défaut appliqué : la convention du site est gardée pour les titres
+     d'onglet, vus comme une exception à la règle.
+   - Autres réponses possibles : écrire cette exception dans les règles du dépôt ; ou
+     changer le séparateur sur tout le site (par exemple « Titre · Bazaart »), dans un
+     lot à part, tests compris. Changer les seuls titres de ce lot rendrait le site
+     incohérent.
 
 Questions tranchées après la relecture de la spécification : le choix d'inscription
 s'appelle « Structure », et non « Organisation » (Décision, point 4, confirmé par Gaëlle
