@@ -21,6 +21,8 @@ use SymfonyCasts\Bundle\VerifyEmail\VerifyEmailHelperInterface;
  * Il encapsule deux responsabilités :
  *
  *   1. sendVerificationEmail() — Génère une URL signée et envoie l'email de confirmation
+ *      resendIfPending()       — Même envoi à partir d'une adresse, seulement si le
+ *                                compte attend sa confirmation (renvoi du lien)
  *   2. handleVerification()    — Valide la signature lors du clic sur le lien
  *
  * ─── Comment fonctionne symfonycasts/verify-email-bundle ? ─────────────────────
@@ -36,9 +38,13 @@ use SymfonyCasts\Bundle\VerifyEmail\VerifyEmailHelperInterface;
  *
  * ─── Expiration ────────────────────────────────────────────────────────────────
  *
- * La durée de validité est configurable dans config/packages/verify_email.yaml.
- * Nous la laissons à la valeur par défaut du bundle (1 heure) pour rester cohérent
- * avec PasswordResetService (aussi 1 heure).
+ * La durée de validité se règle dans config/packages/symfonycasts_verify_email.yaml
+ * (clé lifetime, en secondes). Elle est de 24 heures depuis l'ADR-0043 (avant :
+ * 1 heure, la valeur par défaut du bundle). Le lien de réinitialisation du mot de
+ * passe (PasswordResetService) reste à 1 heure : voir le commentaire du fichier yaml.
+ *
+ * La durée AFFICHÉE (email, page /verifier-email/confirmation) vient d'une seule
+ * constante, LINK_VALIDITY_LABEL ci-dessous, à garder synchronisée avec le yaml.
  *
  * ─── Sécurité ──────────────────────────────────────────────────────────────────
  *
@@ -51,6 +57,16 @@ class EmailVerificationService
     /** Adresse expéditrice — cohérente avec PasswordResetService et les autres services email */
     private const FROM_EMAIL = 'noreply@bazaart.fr';
     private const FROM_NAME  = 'Bazaart';
+
+    /**
+     * Durée de validité du lien, telle qu'on l'écrit à la personne.
+     *
+     * Publique : AuthController la passe aussi à la page /verifier-email/confirmation,
+     * pour que l'email et la page disent la même chose.
+     * ⚠️ À garder synchronisée avec lifetime (86400 secondes) dans
+     * config/packages/symfonycasts_verify_email.yaml.
+     */
+    public const LINK_VALIDITY_LABEL = '24 heures';
 
     public function __construct(
         private readonly VerifyEmailHelperInterface $verifyEmailHelper,
@@ -65,7 +81,8 @@ class EmailVerificationService
      * Génère une URL signée et envoie l'email de confirmation à l'utilisateur.
      *
      * L'URL signée est générée par VerifyEmailHelper et pointe vers la route
-     * app_verify_email. Elle contient une signature HMAC qui expire après 1 heure.
+     * app_verify_email. Elle contient une signature HMAC qui expire après 24 heures
+     * (lifetime dans symfonycasts_verify_email.yaml).
      *
      * En cas d'échec SMTP, l'erreur est loguée sans remonter d'exception
      * (même comportement que PasswordResetService::sendResetEmail()).
@@ -112,7 +129,7 @@ class EmailVerificationService
             $extraParams,
         );
 
-        // L'URL complète avec signature, valide pour 1 heure
+        // L'URL complète avec signature, valide pour 24 heures
         $verifyUrl = $signatureComponents->getSignedUrl();
 
         // ── Étape 2 : Envoyer l'email ─────────────────────────────────────────
@@ -130,8 +147,9 @@ class EmailVerificationService
                 ->context([
                     'user'         => $user,
                     'verifyUrl'    => $verifyUrl,
-                    // Durée lisible pour l'utilisateur — cohérent avec le token d'expiration du bundle
-                    'expiresIn'    => '1 heure',
+                    // Durée lisible pour l'utilisateur — même constante que sur la page
+                    // /verifier-email/confirmation (cf. LINK_VALIDITY_LABEL)
+                    'expiresIn'    => self::LINK_VALIDITY_LABEL,
                 ]);
 
             $this->mailer->send($email);
@@ -153,6 +171,36 @@ class EmailVerificationService
                 ]
             );
         }
+    }
+
+    // ─── Méthode 1 bis : Renvoi du lien, à partir d'une adresse ──────────────
+
+    /**
+     * Renvoie un lien de confirmation à cette adresse, SI elle correspond à un
+     * compte qui attend encore sa confirmation. Sinon, ne fait rien.
+     *
+     * Appelée par AuthController::resendVerificationEmail(), dont le formulaire est
+     * public : n'importe qui peut y taper n'importe quelle adresse.
+     *
+     * Elle ne renvoie rien (void), exprès : le contrôleur ne doit pas savoir si un
+     * email est parti, pour répondre pareil dans tous les cas (anti-énumération des
+     * comptes). Même principe que PasswordResetService::requestReset().
+     *
+     * @param string      $email  Adresse déjà validée par le contrôleur (format email)
+     * @param string|null $intent Intention à porter dans le lien (cf. sendVerificationEmail())
+     */
+    public function resendIfPending(string $email, ?string $intent = null): void
+    {
+        // Recherche exacte, comme la connexion : l'adresse est enregistrée telle
+        // qu'elle a été saisie à l'inscription.
+        $user = $this->em->getRepository(User::class)->findOneBy(['email' => $email]);
+
+        // Aucun compte, ou compte déjà confirmé : on n'envoie rien, en silence.
+        if ($user === null || $user->isVerified()) {
+            return;
+        }
+
+        $this->sendVerificationEmail($user, $intent);
     }
 
     // ─── Méthode 2 : Validation du lien de confirmation ──────────────────────

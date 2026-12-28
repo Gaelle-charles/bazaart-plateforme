@@ -290,7 +290,7 @@ Pour **modifier** des rôles, partir des rôles stockés (`User::getStoredRoles(
 - id, email (unique), password (bcrypt)
 - roles: json (liste JSON des rôles stockés ; ROLE_USER n'a pas besoin d'y figurer, getRoles() l'ajoute)
 - createdAt (readonly), isVerified
-- structureRequestedAt (nullable) : date du choix « Structure » à l'inscription, effacée à la validation ou par « Je suis finalement artiste » (ADR-0044)
+- structureRequestedAt (nullable) : date du choix « Structure » à l'inscription, effacée à la validation, par « Je suis finalement artiste » ou à la suppression du compte (ADR-0044, AccountErasureService)
 ```
 
 ### Resource (existante, à adapter)

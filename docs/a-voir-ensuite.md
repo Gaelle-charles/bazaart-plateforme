@@ -71,12 +71,10 @@ Hors périmètre de la règle « Structure seulement », à discuter plus tard :
   examen par l'équipe alors qu'une structure validée publie directement. À trancher.
 - **Lien de désinscription des alertes** : il mène à une page payante pour un compte
   gratuit (`app/templates/emails/resource_alert.html.twig`).
-- **Nom d'auteur** : sans profil artiste, la partie locale de l'email sert de nom dans le
-  forum et le fil (`app/templates/forum/thread.html.twig`,
-  `app/templates/post/feed.html.twig`).
-- **Formulaire admin « Créer un utilisateur »** (`/admin/users`) : il n'envoie ni
-  prénom, ni nom, ni confirmation du mot de passe, que l'inscription exige. Aucune
-  création n'aboutit.
+- Réglés sur main, intégrée dans cette branche le 28/12/2026 : le nom d'auteur du
+  forum et du fil (`User::getPublicName()`, jamais l'email) et le formulaire admin
+  « Créer un utilisateur » (`AuthService::createByAdmin()`, qui crée toujours un compte
+  artiste, même si la requête porte un choix « Structure »).
 - Questions ouvertes d'ADR-0044 : abonnement et alerte d'un artiste qui devient
   structure, profil public d'une ancienne artiste devenue structure, « Je suis finalement
   artiste » avant l'envoi de la demande, motif de refus, compteur « N artistes
@@ -87,22 +85,17 @@ Hors périmètre de la règle « Structure seulement », à discuter plus tard :
 
 - **PHPStan et tests**, lancés sur tout le code pendant le lot ADR-0044 (décembre 2026).
   Restent, antérieurs à ce lot :
-  - 3 erreurs PHPStan. `NotificationService::markAllAsRead()` et
-    `markReadForRelatedEntity()` appellent `$em->clear(Notification::class)` : avec
-    Doctrine ORM 3, l'argument est ignoré et tout l'EntityManager est vidé, contrairement
-    au commentaire. Choisir un rafraîchissement ciblé ou assumer le `clear()` complet,
-    puis retirer l'entrée de la baseline. L'entrée de baseline de `DiscoverSourcesCommand`
-    ne correspond plus à rien : la retirer.
+  - PHPStan : plus d'erreur depuis l'intégration de main (28/12/2026), qui a corrigé
+    `NotificationService` et retiré l'entrée de baseline de `DiscoverSourcesCommand`.
   - 18 échecs E2E connus : `PaywallLotDTest` (9), `SwipeLotCTest` (4,
     `testAlertEndpoint_*`), `ResourceSubmissionTest` (3, voir « Soumission
     d'opportunités par les artistes »), `CourseEnrollmentTest` (1),
     `ProjectImportAndProfileTest` (1).
-  - 35 notices PHPUnit dans les tests unitaires (`SubscriptionCheckerTest`,
-    `CreatorPayoutServiceValidationTest`, `RgpdServiceTest`).
-- **Page de connexion sans messages** : `auth/login.html.twig` n'affiche aucun message
-  flash. Un message posé avant une redirection vers `/login` (« Ton compte est déjà
-  confirmé… », « Votre mot de passe a bien été réinitialisé… ») ne s'affiche que plus
-  tard, sur une autre page.
+  - 40 notices PHPUnit dans les tests unitaires (`SubscriptionCheckerTest` 19,
+    `CreatorPayoutServiceValidationTest` 11, `RgpdServiceTest` 10, dont les tests venus
+    de main) : doubles sans attente, sans `#[AllowMockObjectsWithoutExpectations]`.
+- La page de connexion affiche ses messages flash depuis l'intégration de main
+  (`auth/_flash_messages.html.twig`).
 - **`app:promote-admin`** (`PromoteAdminCommand`) part encore de `getRoles()` et
   enregistre `ROLE_USER` en base. Sans effet sur les droits, mais contraire à la règle
   d'ADR-0044 : modifier les rôles à partir de `getStoredRoles()`.

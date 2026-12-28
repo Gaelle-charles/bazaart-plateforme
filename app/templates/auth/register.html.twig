@@ -53,9 +53,16 @@
             </header>
 
             {# ── Messages d'erreur et de succès ────────────────────────────────
-             # AuthController injecte une variable error directe (string ou null)
-             # pour les erreurs de validation (email invalide, mot de passe faible…).
-             # Les autres messages transitent par addFlash() → app.flashes.
+             # Deux canaux :
+             #   1. Une variable $error directe (string ou null), injectée par
+             #      AuthController::renderRegister() quand il ré-affiche le formulaire
+             #      (email invalide, mot de passe faible, email déjà utilisé…).
+             #   2. Les messages flash, laissés par un contrôleur AVANT une redirection
+             #      vers /register (lien de confirmation invalide, trop de tentatives
+             #      d'inscription, renvoi de l'email refusé…). Ils sont affichés par le
+             #      partial commun auth/_flash_messages.html.twig. Avant, cette page
+             #      n'affichait que les succès : les erreurs restaient en session et
+             #      ressortaient plus tard sur une autre page.
              # ──────────────────────────────────────────────────────────────────── #}
 
             {# Erreur directe injectée par le contrôleur (affichée en premier) #}
@@ -65,22 +72,8 @@
                 </div>
             {% endif %}
 
-            {# Erreurs envoyées par une redirection vers cette page : limite de débit de
-               l'inscription, lien de confirmation invalide, renvoi de l'email refusé…
-               Sans cette boucle, ces messages restaient en session sans être affichés. #}
-            {% for message in app.flashes('error') %}
-                <div class="auth-flash-error" role="alert">
-                    {{ message }}
-                </div>
-            {% endfor %}
-
-            {# Flash succès (rarement affiché ici : après une inscription réussie, le
-               contrôleur redirige vers la page « vérifie ta boîte mail ») #}
-            {% for message in app.flashes('success') %}
-                <div class="auth-flash-success" role="status">
-                    {{ message }}
-                </div>
-            {% endfor %}
+            {# Messages flash (erreur, succès, info) #}
+            {% include 'auth/_flash_messages.html.twig' %}
 
             {# ── Choix « Artiste » ou « Structure » (ADR-0044, D1 et D2) ─────────────
              # Placé AU-DESSUS du bouton Google : ce bouton porte le choix

@@ -5,7 +5,7 @@
     {% include '_partials/sidebar_artiste.html.twig' %}
 {% endblock %}
 
-{% block title %}Démarrer une conversation avec {{ otherUser.email|split('@')|first }} — BazaArt{% endblock %}
+{% block title %}Démarrer une conversation avec {{ otherUser.publicName }} — BazaArt{% endblock %}
 {% block page_title %}Messages{% endblock %}
 
 {% block stylesheets %}
@@ -54,12 +54,12 @@
 
     {# Avatar de l'interlocuteur #}
     <div class="new-conv-header__avatar" aria-hidden="true">
-        {{ otherUser.email|split('@')|first|slice(0, 2)|upper }}
+        {{ otherUser.publicName|slice(0, 2)|upper }}
     </div>
 
     <div class="new-conv-header__info">
         <h2 class="new-conv-header__title">
-            Démarrer une conversation avec {{ otherUser.email|split('@')|first }}
+            Démarrer une conversation avec {{ otherUser.publicName }}
         </h2>
         <div class="new-conv-header__subtitle">
             Votre message sera privé et visible uniquement par vous deux.
@@ -87,7 +87,7 @@
             id="message-content"
             name="content"
             class="new-conv-card__textarea"
-            placeholder="Écrivez votre premier message à {{ otherUser.email|split('@')|first }}..."
+            placeholder="Écrivez votre premier message à {{ otherUser.publicName }}..."
             rows="5"
             maxlength="5000"
             required

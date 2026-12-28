@@ -309,9 +309,12 @@ n'est appliqué.
   comme logo.
 - **RGPD** : l'export de données contient le profil d'organisation et le marqueur de
   demande. L'anonymisation efface en place le profil d'organisation (nom remplacé par
-  « Structure supprimée » ; SIRET, email de contact, description, site, localisation et
-  logo effacés) et le marqueur. Raison : ce lot ouvre l'inscription « Structure » au
-  public, et crée donc ces données pour de nouveaux comptes.
+  « Compte supprimé », comme pour tout compte supprimé, ADR-0041 ; SIRET, email de
+  contact, description, site, localisation et logo effacés ; dates d'une demande pas
+  encore validée effacées) et le marqueur. Raison : ce lot ouvre l'inscription
+  « Structure » au public, et crée donc ces données pour de nouveaux comptes.
+  L'effacement passe par `AccountErasureService` (ADR-0041), qui appelle
+  `OrganizationProfileService::anonymizeProfile()`.
 
 ## Conséquences
 
@@ -362,13 +365,15 @@ Repris dans `docs/a-voir-ensuite.md`, à discuter plus tard :
 
 Également hors périmètre, repérés pendant l'étude :
 
-- le formulaire admin « Créer un utilisateur », déjà cassé ;
+- le formulaire admin « Créer un utilisateur », déjà cassé (réparé depuis sur main :
+  `AuthService::createByAdmin()`, qui crée toujours un compte artiste) ;
 - la page 404 sur l'ancienne page artiste d'un compte devenu structure (question 2) ;
 - le durcissement du service des fichiers envoyés (ticket séparé) ;
 - le lien de désinscription des emails d'alerte, qui mène à une page payante pour un
   compte gratuit ;
 - le nom d'auteur dans le forum et le fil, qui reprend la partie locale de l'email quand
-  il n'y a pas de profil artiste.
+  il n'y a pas de profil artiste (corrigé depuis sur main : `User::getPublicName()`, qui
+  n'affiche jamais l'email).
 
 ## Questions ouvertes (à trancher par Gaëlle)
 

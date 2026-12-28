@@ -94,7 +94,9 @@ class ArticleService
             if ($article->getDiscipline() !== null) {
                 $disciplines[$article->getDiscipline()->getId()] = $article->getDiscipline();
             }
-            if ($article->getFeaturedArtist() !== null) {
+            // Le filtre « par artiste » affiche le nom de scène : on n'y propose
+            // pas le profil d'un compte anonymisé (RGPD), qui ne doit plus apparaître.
+            if ($article->getFeaturedArtist() !== null && $article->getFeaturedArtist()->isPubliclyVisible()) {
                 $artists[$article->getFeaturedArtist()->getId()] = $article->getFeaturedArtist();
             }
             if ($article->getPublishedAt() !== null) {
@@ -167,7 +169,8 @@ class ArticleService
      * (findAllForDirectory()) : depuis ADR-0044, l'annuaire écarte les comptes qui
      * n'ont plus ROLE_ARTIST (structures validées) et les comptes anonymisés. Un
      * article déjà publié doit garder son artiste dans la liste, même si ce compte
-     * est devenu une structure.
+     * est devenu une structure. Les comptes supprimés restent écartés (RGPD) : on ne
+     * peut pas consacrer un nouvel article à leur profil.
      *
      * @return array{rubriques: list<ArticleRubrique>, disciplines: Discipline[], artists: ArtistProfile[]}
      */

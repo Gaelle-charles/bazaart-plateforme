@@ -8,7 +8,7 @@ RAPPEL — Votre live démarre dans moins de 24 heures
 {{ live.title|upper }}
 
 Date     : {{ live.scheduledAt|date('d/m/Y à H\\hi') }}
-Animé par : {{ live.hostedBy.email|split('@')|first }}
+Animé par : {{ live.hostedBy.publicName }}
 
 {% if live.description %}
 Description :

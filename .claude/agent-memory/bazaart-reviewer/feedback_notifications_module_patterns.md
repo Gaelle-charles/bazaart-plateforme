@@ -24,7 +24,7 @@ Relecture initiale le 2026-05-23. Relecture de suivi le 2026-05-25. Relecture c�
 - `read_at` colonne ajoutée : entité + migration `Version20260526004011.php` cohérents.
 - `markAsRead()` sur l'entité : n'écrase pas `readAt` si déjà renseignée (protection première lecture).
 - `markAllAsReadForUser()` filtre `n.isRead = false` → n'écrase pas `readAt` des notifs déjà lues.
-- `NotificationService::markAllAsRead()` appelle `em->clear(Notification::class)` après le DQL UPDATE — corrige la désynchronisation Unit of Work signalée lors de la relecture précédente.
+- `NotificationService::markAllAsRead()` et `markReadForRelatedEntity()` détachent après le DQL UPDATE les seules notifications chargées que l'UPDATE a modifiées (`detachLoadedNotifications()`, 2026-12-21). Ne PAS revenir à `em->clear(Notification::class)` : en Doctrine ORM 3, `clear()` ne prend plus d'argument et vidait tout le Unit of Work (utilisateur connecté détaché). Tests : `tests/E2E/NotificationMarkReadTest.php`.
 - `rejectResource()` envoie une notification `ResourceValidated` avec `data['status'] = 'refusée'` — cas rejet couvert.
 - `getLink()` correctement marqué `@deprecated` avec note de suppression V2.
 - `ResourceAlertRepository::findAllActive()` ne contient plus de CASE WHEN dans orderBy() — le tri est délégué au PHP (usort), conformément au retour de relecture précédente [[feedback_dql_case_orderby]].

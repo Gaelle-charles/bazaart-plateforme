@@ -18,6 +18,20 @@ use Symfony\Component\Security\Core\User\UserInterface;
 #[ORM\HasLifecycleCallbacks]
 class User implements UserInterface, PasswordAuthenticatedUserInterface
 {
+    /**
+     * Nom qui remplace celui d'un compte supprimé, partout où il apparaissait :
+     * nom public (getPublicName()), nom d'affichage du profil artiste et nom du
+     * profil de structure (AccountErasureService).
+     */
+    public const DELETED_ACCOUNT_NAME = 'Compte supprimé';
+
+    /**
+     * Domaine des adresses qui remplacent l'e-mail d'un compte supprimé
+     * (« anonymise_{id}@bazaart-deleted.fr », RgpdService::anonymizeUser()).
+     * Aucun e-mail n'est envoyé vers ce domaine (DeletedAccountMailGuard).
+     */
+    public const DELETED_ACCOUNT_EMAIL_DOMAIN = 'bazaart-deleted.fr';
+
     #[ORM\Id]
     #[ORM\GeneratedValue]
     #[ORM\Column(type: 'integer')]
@@ -68,6 +82,31 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
      */
     #[ORM\Column(type: 'datetime', nullable: true)]
     private ?\DateTimeInterface $anonymizedAt = null;
+
+    /**
+     * Date de la dernière connexion : formulaire, Google ou « se souvenir de moi ».
+     *
+     * Mise à jour par RecordLastLoginListener. Sert à repérer les comptes
+     * inactifs depuis 3 ans (InactiveAccountService, ADR-0042).
+     *
+     * Null → la personne ne s'est pas connectée depuis l'ajout de ce champ : on
+     * compte alors depuis l'inscription (UserRepository::findInactiveNotWarned()).
+     * Pour les comptes qui existaient avant, la migration a mis la date de mise
+     * en ligne.
+     */
+    #[ORM\Column(type: 'datetime', nullable: true)]
+    private ?\DateTimeInterface $lastLoginAt = null;
+
+    /**
+     * Date de l'e-mail qui prévient que le compte, inactif depuis 3 ans, va être
+     * supprimé (InactiveAccountService, ADR-0042).
+     *
+     * Null → pas d'effacement prévu. Se reconnecter remet ce champ à null
+     * (RecordLastLoginListener) ; sans reconnexion, le compte est supprimé
+     * 30 jours après cette date.
+     */
+    #[ORM\Column(type: 'datetime', nullable: true)]
+    private ?\DateTimeInterface $inactivityWarningSentAt = null;
 
     /**
      * Date de fin de l'essai gratuit d'un mois (ADR-0028).
@@ -376,6 +415,30 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
     public function isAnonymized(): bool
     {
         return $this->anonymizedAt !== null;
+    }
+
+    public function getLastLoginAt(): ?\DateTimeInterface
+    {
+        return $this->lastLoginAt;
+    }
+
+    public function setLastLoginAt(?\DateTimeInterface $lastLoginAt): static
+    {
+        $this->lastLoginAt = $lastLoginAt;
+
+        return $this;
+    }
+
+    public function getInactivityWarningSentAt(): ?\DateTimeInterface
+    {
+        return $this->inactivityWarningSentAt;
+    }
+
+    public function setInactivityWarningSentAt(?\DateTimeInterface $inactivityWarningSentAt): static
+    {
+        $this->inactivityWarningSentAt = $inactivityWarningSentAt;
+
+        return $this;
     }
 
     public function getArtistProfile(): ?ArtistProfile
@@ -754,5 +817,41 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
         $this->structureRequestedAt = $structureRequestedAt;
 
         return $this;
+    }
+
+    /**
+     * Nom sous lequel le membre apparaît aux autres membres.
+     *
+     * Règle décidée par Gaëlle : on n'affiche jamais l'e-mail, même en partie.
+     * On prend le premier qui existe :
+     *   1. compte supprimé (anonymisé, RGPD) → « Compte supprimé » ;
+     *   2. artiste → le nom d'affichage public de son profil ;
+     *   3. structure → le nom de l'organisation ;
+     *   4. sinon → le prénom donné à l'inscription ;
+     *   5. ancien compte sans prénom → « Membre ».
+     *
+     * En Twig : {{ user.publicName }}. Doctrine charge les profils artiste et
+     * organisation en même temps que le compte (côté inverse d'une relation
+     * un-à-un) : les lire ici ne coûte aucune requête de plus.
+     */
+    public function getPublicName(): string
+    {
+        if ($this->isAnonymized()) {
+            return self::DELETED_ACCOUNT_NAME;
+        }
+
+        $candidates = [
+            $this->artistProfile?->getDisplayName(),
+            $this->organizationProfile?->getName(),
+            $this->firstName,
+        ];
+
+        foreach ($candidates as $name) {
+            if ($name !== null && trim($name) !== '') {
+                return trim($name);
+            }
+        }
+
+        return 'Membre';
     }
 }

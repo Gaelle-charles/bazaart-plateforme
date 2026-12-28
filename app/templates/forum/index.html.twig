@@ -436,14 +436,15 @@
             {# ── Barre horizontale (toujours visible) ──────────────────── #}
             <div class="fi-composer__top-bar">
 
-                {# Avatar initiales : rond Lavande (couleur de l'espace), lettre de l'email #}
+                {# Avatar initiales : rond Lavande (couleur de l'espace), lettre du nom public #}
                 <div class="fi-composer__avatar" aria-hidden="true">
                     {% if app.user %}
                         {#
-                            Extrait la première lettre de la partie locale de l'email.
-                            Exemple : "gaelle@bazaart.fr" → "G"
+                            Première lettre du nom public (User::getPublicName()) :
+                            nom d'affichage de l'artiste, sinon nom de la structure,
+                            sinon prénom. Jamais l'e-mail.
                         #}
-                        {{ app.user.email|split('@')|first|slice(0,1)|upper }}
+                        {{ app.user.publicName|slice(0,1)|upper }}
                     {% else %}
                         ?
                     {% endif %}
@@ -663,7 +664,7 @@
             <div class="fi-composer__top-bar">
                 <div class="fi-composer__avatar" aria-hidden="true">
                     {% if app.user %}
-                        {{ app.user.email|split('@')|first|slice(0,1)|upper }}
+                        {{ app.user.publicName|slice(0,1)|upper }}
                     {% else %}
                         ?
                     {% endif %}

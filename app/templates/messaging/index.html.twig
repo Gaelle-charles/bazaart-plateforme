@@ -137,21 +137,21 @@
             <a href="{{ path('app_messaging_show', { id: conversation.id }) }}"
                class="msg-item {% if unread > 0 %}msg-item--unread{% endif %}"
                role="listitem"
-               title="Conversation avec {{ otherUser ? otherUser.email|split('@')|first : 'utilisateur inconnu' }}">
+               title="Conversation avec {{ otherUser ? otherUser.publicName : 'utilisateur inconnu' }}">
 
                 {# Avatar rond avec les 2 initiales de l'interlocuteur #}
                 <div class="msg-avatar" aria-hidden="true">
                     {#
-                        Génère 2 lettres en majuscules depuis l'email de l'interlocuteur.
+                        Génère 2 lettres en majuscules depuis le nom public de l'interlocuteur.
                         Si otherUser est null (conversation orpheline), on affiche "??"
                     #}
-                    {{ otherUser ? (otherUser.email|split('@')|first|slice(0, 2)|upper) : '??' }}
+                    {{ otherUser ? (otherUser.publicName|slice(0, 2)|upper) : '??' }}
                 </div>
 
                 {# Nom et date d'activité de la conversation #}
                 <div class="msg-body">
                     <div class="msg-body__name">
-                        {{ otherUser ? otherUser.email|split('@')|first : 'Utilisateur inconnu' }}
+                        {{ otherUser ? otherUser.publicName : 'Utilisateur inconnu' }}
                     </div>
                     <div class="msg-body__preview">
                         {# Affiche la date d'activité — on n'a pas de lastMessageContent

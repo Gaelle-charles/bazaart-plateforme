@@ -392,7 +392,7 @@
 {# ── Utilisateur en bas du sidebar ── #}
 {#
     Bloc fixé en bas grâce au "margin-top: auto" de .sd-user.
-    Affiche avatar (photo, logo ou initiales), nom et rôle.
+    Affiche avatar (photo, logo ou initiales), nom public et rôle.
     Lien de déconnexion discret à droite.
 #}
 <div class="sd-user">
@@ -402,19 +402,18 @@
               - structure validée (STRUCTURE_ONLY) : nom de la structure et son logo s'il
                 existe, comme l'ancienne barre de l'espace structure. Le voter garantit
                 que organizationProfile existe (profil partenaire validé) ;
-              - sinon, la règle d'avant : pseudo artiste s'il est défini, sinon la partie
-                locale de l'email. La photo du profil artiste ne s'affiche que si
-                ROLE_ARTIST est accordé : une structure validée qui était artiste garde
-                son ancien profil en base, mais ce n'est plus son visage sur la plateforme.
+              - sinon, le nom public (User::getPublicName()) : nom d'affichage de
+                l'artiste, sinon nom de la structure, sinon prénom. Jamais l'e-mail.
+                La photo du profil artiste ne s'affiche que si ROLE_ARTIST est accordé :
+                une structure validée qui était artiste garde son ancien profil en base,
+                mais ce n'est plus son visage sur la plateforme.
             Initiales : 2 premiers caractères du nom affiché, quand il n'y a pas d'image.
         #}
         {% if sdStructureOnly %}
             {% set sidebarDisplayName = app.user.organizationProfile.name %}
             {% set sidebarImage = app.user.organizationProfile.logoPath %}
         {% else %}
-            {% set sidebarDisplayName = (app.user.artistProfile is not null and app.user.artistProfile.displayName is not empty)
-                ? app.user.artistProfile.displayName
-                : app.user.email|split('@')|first %}
+            {% set sidebarDisplayName = app.user.publicName %}
             {% set sidebarImage = (sdArtist and app.user.artistProfile is not null)
                 ? app.user.artistProfile.avatarPath
                 : null %}
@@ -433,7 +432,7 @@
             {% endif %}
         </div>
         <div style="min-width: 0; flex: 1; overflow: hidden;">
-            {# Nom de la structure, pseudo artiste ou partie locale de l'email #}
+            {# Nom de la structure ou nom public, jamais l'e-mail #}
             <span class="sd-user__name">{{ sidebarDisplayName|e }}</span>
             {#
                 Rôle affiché (ADR-0044) : « Structure » pour une structure validée,

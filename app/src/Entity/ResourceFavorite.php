@@ -25,7 +25,9 @@ use Doctrine\ORM\Mapping as ORM;
  *             n'écrit plus dans cette table : elle est gardée, figée, comme
  *             sauvegarde de la reprise (migration Version20261217205550), puis sera
  *             supprimée avec cette entité et son repository par une migration
- *             séparée, une fois la reprise vérifiée en production.
+ *             séparée, une fois la reprise vérifiée en production. D'ici là, ses
+ *             lignes restent exportées (RgpdService) et effacées à la suppression
+ *             du compte (AccountErasureService).
  */
 #[ORM\Entity(repositoryClass: ResourceFavoriteRepository::class)]
 #[ORM\Table(name: 'resource_favorites')]

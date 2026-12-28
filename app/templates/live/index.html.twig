@@ -120,7 +120,7 @@
 
             <div class="lv-card__meta">
                 {# Hôte du live #}
-                <div>Animé par <strong>{{ live.hostedBy.email|split('@')|first|e }}</strong></div>
+                <div>Animé par <strong>{{ live.hostedBy.publicName|e }}</strong></div>
                 {# Compteur d'inscrits — info rapide sans ouvrir la page de détail #}
                 <div>{{ live.attendees|length }} inscrit(s)</div>
             </div>

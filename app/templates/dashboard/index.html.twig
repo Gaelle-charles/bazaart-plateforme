@@ -336,21 +336,17 @@
    base. Il ne doit plus servir de nom : pour structure_only, on prend le nom, le logo et
    la localisation de la structure (user.organizationProfile n'est jamais nul dans ce
    cas, le voter STRUCTURE_ONLY exige le profil partenaire).
-   Sinon, comme avant :
-     priorité 1 : displayName du profil artiste ;
-     priorité 2 : partie avant @ de l'email, en majuscules. #}
+   Sinon, le nom public du membre (User::getPublicName()) : nom d'affichage de
+   l'artiste, sinon nom de la structure, sinon prénom. Jamais l'e-mail, même en
+   partie. Image et lieu : ceux du profil artiste, s'il existe. #}
 {% if structure_only %}
     {% set displayName = user.organizationProfile.name %}
     {% set headerImage = user.organizationProfile.logoPath %}
     {% set headerLocation = user.organizationProfile.location %}
-{% elseif user.artistProfile is not null %}
-    {% set displayName = user.artistProfile.displayName is not empty ? user.artistProfile.displayName : (user.email|split('@')|first|upper) %}
-    {% set headerImage = user.artistProfile.avatarPath %}
-    {% set headerLocation = user.artistProfile.location %}
 {% else %}
-    {% set displayName = user.email|split('@')|first|upper %}
-    {% set headerImage = null %}
-    {% set headerLocation = null %}
+    {% set displayName = user.publicName %}
+    {% set headerImage = user.artistProfile is not null ? user.artistProfile.avatarPath : null %}
+    {% set headerLocation = user.artistProfile is not null ? user.artistProfile.location : null %}
 {% endif %}
 
 {# Initiales pour l'avatar (2 premiers caractères du displayName) #}
@@ -1212,17 +1208,17 @@
             {% for post in recent_posts %}
                 <div class="db-post-row">
 
-                    {# Avatar rond avec initiales (2 premiers caractères de l'email de l'auteur) #}
+                    {# Avatar rond avec initiales (2 premiers caractères du nom public de l'auteur) #}
                     <div class="db-avatar db-avatar{{ avatarStyles[loop.index0] }}"
                          aria-hidden="true">
-                        {{ post.author.email|slice(0, 2)|upper }}
+                        {{ post.author.publicName|slice(0, 2)|upper }}
                     </div>
 
                     <div class="db-post-row__content">
                         <div>
-                            {# Pseudo (partie avant @ de l'email) #}
+                            {# Nom public de l'auteur (jamais son e-mail) #}
                             <span class="db-post-row__name">
-                                {{ post.author.email|split('@')|first|e }}
+                                {{ post.author.publicName|e }}
                             </span>
                             {# Date en format court #}
                             <span class="db-post-row__date">

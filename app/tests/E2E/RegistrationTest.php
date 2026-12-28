@@ -174,8 +174,10 @@ class RegistrationTest extends AbstractE2ETestCase
         $this->assertResponseIsSuccessful();
 
         // Le message de la politique de mot de passe est affiché dans le bloc d'erreur
-        // du gabarit (div.auth-flash-error), et pas celui des champs obligatoires :
-        // c'est bien la force du mot de passe qui a bloqué l'inscription.
+        // du gabarit (div.auth-flash-error, variable $error d'AuthController), et pas
+        // celui des champs obligatoires : sans prénom ni nom dans le POST, la page
+        // affichait une autre erreur (« champs obligatoires ») et ce test passait
+        // sans jamais vérifier le mot de passe.
         $this->assertSelectorTextContains('.auth-flash-error', 'au moins 10 caractères');
 
         // L'utilisateur NE doit PAS exister en BDD (la validation a bloqué)

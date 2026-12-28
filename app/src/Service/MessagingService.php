@@ -163,16 +163,17 @@ class MessagingService
             // Crée une notification de type "new_message" pour l'autre participant.
             // On passe $sender=$author pour que NotificationService bloque l'auto-notification.
             // relatedEntityType='conversation' + relatedEntityId → lien vers la conversation.
-            // data['senderEmail'] → affiché dans le texte de la notification.
+            // data['senderName'] → affiché dans le texte de la notification.
             $this->notificationService->create(
                 recipient: $otherUser,
                 type: NotificationType::NewMessage,
                 relatedEntityType: 'conversation',
                 relatedEntityId: $conversation->getId(),
-                // On ne stocke que la partie locale de l'email (avant @) — RGPD :
-                // l'email complet est une donnée personnelle ; la partie locale suffit
-                // pour afficher "Nouveau message de marie" dans la notification.
-                data: ['senderEmail' => explode('@', $author->getEmail())[0]],
+                // On stocke le nom public de l'expéditeur (User::getPublicName()),
+                // jamais son e-mail, même en partie (décision de Gaëlle) :
+                // « Nouveau message de Kemi ». C'est le nom au moment de l'envoi :
+                // s'il change ensuite, la notification garde l'ancien.
+                data: ['senderName' => $author->getPublicName()],
                 sender: $author,
             );
         }

@@ -657,10 +657,10 @@ class StructureExperienceTest extends AbstractE2ETestCase
         $export = $this->downloadExport();
 
         self::assertIsArray($export['organization_profile']);
-        self::assertSame('Structure Export E2E', $export['organization_profile']['nom']);
-        self::assertTrue($export['organization_profile']['structure_validee']);
-        self::assertSame(StructureType::Association->label(), $export['organization_profile']['type']);
-        self::assertNotNull($export['organization_profile']['validee_le']);
+        self::assertSame('Structure Export E2E', $export['organization_profile']['name']);
+        self::assertTrue($export['organization_profile']['isStructurePartner']);
+        self::assertSame(StructureType::Association->label(), $export['organization_profile']['structureType']);
+        self::assertNotNull($export['organization_profile']['structureActivatedAt']);
 
         // Demande à envoyer : aucun profil, mais le choix fait à l'inscription.
         $this->switchTo($this->createPendingOrganisationUser('experience-rgpd-a-envoyer@test.fr'));
@@ -675,8 +675,9 @@ class StructureExperienceTest extends AbstractE2ETestCase
     /**
      * Effacement du compte (/profil/rgpd/delete-request) d'une structure validée : le
      * compte est anonymisé (la ligne users reste, datée), et le profil de la structure
-     * est effacé en place (nom « Structure supprimée », SIRET, description et email de
-     * contact vidés) ; le statut partenaire est gardé (il date les offres publiées).
+     * est effacé en place (nom « Compte supprimé » comme tout compte supprimé, ADR-0041 ;
+     * SIRET, description et email de contact vidés) ; le statut partenaire est gardé (il
+     * date les offres publiées).
      */
     public function testSuppressionDuCompteEffaceLeProfilDeStructure(): void
     {
@@ -708,11 +709,54 @@ class StructureExperienceTest extends AbstractE2ETestCase
 
         $erased = $this->em->find(OrganizationProfile::class, $profileId);
         self::assertNotNull($erased, 'Le profil de la structure est effacé en place, pas supprimé.');
-        self::assertSame('Structure supprimée', $erased->getName());
+        self::assertSame(User::DELETED_ACCOUNT_NAME, $erased->getName());
         self::assertNull($erased->getSiret());
         self::assertNull($erased->getDescription());
         self::assertNull($erased->getContactEmail());
         self::assertTrue($erased->isStructurePartner(), 'Le statut partenaire est gardé.');
+    }
+
+    /**
+     * Effacement du compte d'une demande de compte structure pas encore validée : le
+     * choix « Structure » fait à l'inscription et les dates de la demande sont effacés
+     * (AccountErasureService, ADR-0044) ; la demande sort donc de la liste de l'équipe.
+     * Même chose pour une inscription « Structure » dont la demande n'a pas été envoyée
+     * (aucun profil) : seul le marqueur existe, il est effacé.
+     */
+    public function testSuppressionDuCompteEffaceLaDemandeDeStructure(): void
+    {
+        $pending  = $this->createPendingOrganisationUser('experience-suppression-attente@test.fr', 'pending');
+        $toSend   = $this->createPendingOrganisationUser('experience-suppression-a-envoyer@test.fr');
+        $repository = $this->em->getRepository(OrganizationProfile::class);
+        self::assertSame(1, $repository->countPendingStructureApplications(), 'La demande en attente est listée.');
+        $pendingId = $pending->getId();
+        $toSendId  = $toSend->getId();
+
+        foreach ([$pending, $toSend] as $account) {
+            $this->switchTo($account);
+            $this->client->request('GET', '/profil/rgpd');
+            $this->assertResponseIsSuccessful();
+            $token = $this->getCsrfTokenFromHtml('#form-delete-account input[name="_token"]');
+            $this->client->request('POST', '/profil/rgpd/delete-request', ['_token' => $token]);
+            $this->assertResponseRedirects('/');
+        }
+
+        $this->em->clear();
+        $erasedPending = $this->em->find(User::class, $pendingId);
+        self::assertNotNull($erasedPending);
+        self::assertNull($erasedPending->getStructureRequestedAt());
+        self::assertNull($erasedPending->getStructureRequestStatus());
+        $profile = $erasedPending->getOrganizationProfile();
+        self::assertNotNull($profile, 'Le profil est effacé en place, pas supprimé.');
+        self::assertSame(User::DELETED_ACCOUNT_NAME, $profile->getName());
+        self::assertNull($profile->getStructureApplicationAt());
+        self::assertNull($profile->getStructureRejectedAt());
+        self::assertSame(0, $repository->countPendingStructureApplications(), 'La demande sort de la liste de l\'équipe.');
+
+        $erasedToSend = $this->em->find(User::class, $toSendId);
+        self::assertNotNull($erasedToSend);
+        self::assertNull($erasedToSend->getStructureRequestedAt());
+        self::assertNull($erasedToSend->getOrganizationProfile());
     }
 
     // ═════════════════════════════════════════════════════════════════════

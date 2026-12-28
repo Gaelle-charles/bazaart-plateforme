@@ -170,8 +170,11 @@ a.notif-item:not([aria-disabled="true"]):hover { background: var(--papier-2); pa
             #}
             {% set notifText = notification.type.label() %}
             {% if notification.type.value == 'new_message' %}
-                {% if notification.data and notification.data.senderEmail is defined %}
-                    {% set notifText = 'Nouveau message de ' ~ notification.data.senderEmail %}
+                {# Nom public de l'expéditeur (senderName). Les notifications plus
+                   anciennes gardaient le début de son e-mail (senderEmail) : on ne
+                   l'affiche plus, elles prennent le texte générique ci-dessous. #}
+                {% if notification.data and notification.data.senderName is defined %}
+                    {% set notifText = 'Nouveau message de ' ~ notification.data.senderName %}
                 {% else %}
                     {% set notifText = 'Vous avez reçu un nouveau message privé.' %}
                 {% endif %}

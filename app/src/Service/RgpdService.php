@@ -4,18 +4,30 @@ declare(strict_types=1);
 
 namespace App\Service;
 
+use App\Entity\Discipline;
+use App\Entity\ResourceType;
 use App\Entity\User;
+use App\Exception\SubscriptionCancellationException;
+use App\Repository\CommentRepository;
 use App\Repository\CourseEnrollmentRepository;
+use App\Repository\CoursePaymentRepository;
+use App\Repository\CourseProposalRepository;
 use App\Repository\CreatorPayoutProfileRepository;
+use App\Repository\ForumReactionRepository;
 use App\Repository\ForumReplyRepository;
 use App\Repository\ForumThreadRepository;
 use App\Repository\LessonProgressRepository;
 use App\Repository\LiveAttendeeRepository;
+use App\Repository\MatchConsultationRepository;
 use App\Repository\MessageRepository;
 use App\Repository\NotificationRepository;
 use App\Repository\OpportunityApplicationRepository;
+use App\Repository\PostLikeRepository;
 use App\Repository\PostRepository;
+use App\Repository\ResourceAlertRepository;
+use App\Repository\ResourceFavoriteRepository;
 use App\Repository\ResourceRepository;
+use App\Repository\SubscriptionRepository;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
 
@@ -57,10 +69,11 @@ use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
  * Cas particulier — OrganizationProfile (profil de structure, ADR-0044) :
  *   L'inscription « Structure » est ouverte au public : nom, SIRET, contacts et logo
  *   d'une structure sont des données à effacer. Le profil est effacé EN PLACE
- *   (OrganizationProfileService::anonymizeProfile()), jamais supprimé : la cascade
+ *   (AccountErasureService::erasePersonalData(), qui s'appuie sur
+ *   OrganizationProfileService::anonymizeProfile()), jamais supprimé : la cascade
  *   Doctrine `remove` de OrganizationProfile::$user (et l'orphanRemoval de
  *   User::$organizationProfile) supprimerait aussi la ligne `users`. Le fichier du logo
- *   est effacé du disque APRÈS le flush.
+ *   est effacé du disque APRÈS la transaction.
  */
 class RgpdService
 {
@@ -76,8 +89,14 @@ class RgpdService
      *   - CreatorPayoutProfileRepository : retrouver le profil de versement de l'utilisateur
      *   - CreatorDocumentStorage : supprimer le fichier de pièce d'identité sur le disque
      *
-     * Ajouté pour ADR-0044 :
-     *   - OrganizationProfileService : effacer en place le profil de structure et son logo
+     * Ajoutés pour un export complet (droit d'accès, art. 15) : commentaires,
+     * « j'aime », réactions forum, favoris, alerte ressources, abonnements,
+     * paiements et propositions de formation, cartes vues dans le matching.
+     *
+     * Ajouté pour « Mon atelier » (ADR-0040) :
+     *   - OpportunityApplicationRepository : exporter les candidatures de l'artiste.
+     *     Leur effacement, comme celui du profil de structure et de la demande de
+     *     compte structure (ADR-0044), est fait par AccountErasureService.
      */
     public function __construct(
         private readonly EntityManagerInterface $entityManager,
@@ -98,11 +117,22 @@ class RgpdService
         // Ces données (IBAN, SIRET, pièce d'identité) doivent être effacées à l'anonymisation.
         private readonly CreatorPayoutProfileRepository $creatorPayoutProfileRepository,
         private readonly CreatorDocumentStorage $creatorDocumentStorage,
-        // « Mon atelier » (ADR-0040) : candidatures, notes et échéances de l'artiste.
+        // Export complet — données qui manquaient jusqu'ici dans le fichier JSON.
+        private readonly CommentRepository $commentRepository,
+        private readonly PostLikeRepository $postLikeRepository,
+        private readonly ForumReactionRepository $forumReactionRepository,
+        private readonly ResourceFavoriteRepository $resourceFavoriteRepository,
+        private readonly ResourceAlertRepository $resourceAlertRepository,
+        private readonly MatchConsultationRepository $matchConsultationRepository,
+        private readonly SubscriptionRepository $subscriptionRepository,
+        private readonly CoursePaymentRepository $coursePaymentRepository,
+        private readonly CourseProposalRepository $courseProposalRepository,
+        // Suppression de compte : effacement des données personnelles (ADR-0041),
+        // y compris les candidatures de l'atelier et le profil de structure.
+        private readonly AccountErasureService $accountErasureService,
+        // « Mon atelier » (ADR-0040) : candidatures, notes et échéances de l'artiste
+        // (export ; l'effacement est fait par AccountErasureService).
         private readonly OpportunityApplicationRepository $applicationRepository,
-        // Profil de structure (ADR-0044) : effacement en place et logo sur le disque.
-        // Le profil lui-même se lit par la relation $user->getOrganizationProfile().
-        private readonly OrganizationProfileService $organizationProfileService,
     ) {}
 
     /**
@@ -137,6 +167,42 @@ class RgpdService
                 'portfolioUrl' => $profile->getPortfolioUrl(),
                 'socialLinks'  => $profile->getSocialLinks(),
                 'avatarPath'   => $profile->getAvatarPath(),
+                'disciplines'  => $profile->getDisciplines()
+                    ->map(static fn (Discipline $discipline): string => $discipline->getName())
+                    ->getValues(),
+                'legalStatus'  => $profile->getLegalStatus()?->value,
+                'createdAt'    => $profile->getCreatedAt()->format(\DateTimeInterface::ATOM),
+                'updatedAt'    => $profile->getUpdatedAt()->format(\DateTimeInterface::ATOM),
+            ];
+        }
+
+        // ── Profil organisation et demande de compte structure ─────────────────
+        // Absent de l'export jusqu'ici, alors que la personne y a saisi le nom de
+        // sa structure, un e-mail de contact, un SIRET, un logo...
+        // On n'exporte pas l'administrateur qui a validé le compte Structure :
+        // c'est une donnée sur un membre de l'équipe, pas sur la personne.
+        // ADR-0044 : le type de structure est exporté par son libellé
+        // (« Association »…), lisible par la personne, et l'état de la demande par
+        // ses dates (envoi, refus, validation). null si le compte n'a pas de profil.
+        $organizationData = null;
+        $organization = $user->getOrganizationProfile();
+        if ($organization !== null) {
+            $organizationData = [
+                'name'                   => $organization->getName(),
+                'structureType'          => $organization->getStructureType()?->label(),
+                'siret'                  => $organization->getSiret(),
+                'description'            => $organization->getDescription(),
+                'websiteUrl'             => $organization->getWebsiteUrl(),
+                'contactEmail'           => $organization->getContactEmail(),
+                'location'               => $organization->getLocation(),
+                'logoPath'               => $organization->getLogoPath(),
+                'isVerified'             => $organization->isVerified(),
+                'isStructurePartner'     => $organization->isStructurePartner(),
+                'structureApplicationAt' => $organization->getStructureApplicationAt()?->format(\DateTimeInterface::ATOM),
+                'structureRejectedAt'    => $organization->getStructureRejectedAt()?->format(\DateTimeInterface::ATOM),
+                'structureActivatedAt'   => $organization->getStructureActivatedAt()?->format(\DateTimeInterface::ATOM),
+                'createdAt'              => $organization->getCreatedAt()->format(\DateTimeInterface::ATOM),
+                'updatedAt'              => $organization->getUpdatedAt()->format(\DateTimeInterface::ATOM),
             ];
         }
 
@@ -153,6 +219,52 @@ class RgpdService
             ];
         }
 
+        // ── Ressources mises en favori ─────────────────────────────────────────
+        // findFavoritesByUser() charge les ressources dans la même requête.
+        // Depuis « Mon atelier » (ADR-0040), un favori est une candidature « À
+        // étudier » (rubrique atelier_candidatures) : cette table n'est plus écrite,
+        // elle garde la sauvegarde de la reprise. Elle contient encore des données
+        // de la personne, donc elle reste dans l'export tant qu'elle existe.
+        $favoritesData = [];
+        foreach ($this->resourceFavoriteRepository->findFavoritesByUser($user) as $favorite) {
+            $favoritesData[] = [
+                'resourceId'    => $favorite->getResource()->getId(),
+                'resourceTitle' => $favorite->getResource()->getTitle(),
+                'createdAt'     => $favorite->getCreatedAt()->format(\DateTimeInterface::ATOM),
+            ];
+        }
+
+        // ── Alerte « nouvelles ressources » ────────────────────────────────────
+        // Une seule alerte par personne, avec ses filtres (disciplines, types).
+        $alertData = null;
+        $alert = $this->resourceAlertRepository->findByUser($user);
+        if ($alert !== null) {
+            $alertData = [
+                'notifyOnNewResource' => $alert->isNotifyOnNewResource(),
+                'frequency'           => $alert->getFrequency()->value,
+                'disciplines'         => $alert->getFilterDisciplines()
+                    ->map(static fn (Discipline $discipline): string => $discipline->getName())
+                    ->getValues(),
+                'resourceTypes'       => $alert->getFilterResourceTypes()
+                    ->map(static fn (ResourceType $type): string => $type->getName())
+                    ->getValues(),
+                'createdAt'           => $alert->getCreatedAt()->format(\DateTimeInterface::ATOM),
+                'updatedAt'           => $alert->getUpdatedAt()->format(\DateTimeInterface::ATOM),
+            ];
+        }
+
+        // ── Cartes vues dans le matching ───────────────────────────────────────
+        // Chaque carte affichée est enregistrée (compteur de la formule gratuite).
+        // Si la ressource a été supprimée depuis, resourceId et resourceTitle valent null.
+        $matchingViewsData = [];
+        foreach ($this->matchConsultationRepository->findBy(['user' => $user]) as $consultation) {
+            $matchingViewsData[] = [
+                'resourceId'    => $consultation->getResource()?->getId(),
+                'resourceTitle' => $consultation->getResource()?->getTitle(),
+                'viewedAt'      => $consultation->getViewedAt()->format(\DateTimeInterface::ATOM),
+            ];
+        }
+
         // ── Posts communautaires ───────────────────────────────────────────────
         $postsData = [];
         foreach ($this->postRepository->findBy(['author' => $user]) as $post) {
@@ -160,6 +272,26 @@ class RgpdService
                 'id'        => $post->getId(),
                 'content'   => $post->getContent(),
                 'createdAt' => $post->getCreatedAt()?->format(\DateTimeInterface::ATOM),
+            ];
+        }
+
+        // ── Commentaires sous les posts ────────────────────────────────────────
+        $commentsData = [];
+        foreach ($this->commentRepository->findBy(['author' => $user]) as $comment) {
+            $commentsData[] = [
+                'id'        => $comment->getId(),
+                'postId'    => $comment->getPost()->getId(),
+                'content'   => $comment->getContent(),
+                'createdAt' => $comment->getCreatedAt()->format(\DateTimeInterface::ATOM),
+            ];
+        }
+
+        // ── « J'aime » donnés aux posts ────────────────────────────────────────
+        $postLikesData = [];
+        foreach ($this->postLikeRepository->findBy(['user' => $user]) as $like) {
+            $postLikesData[] = [
+                'postId'    => $like->getPost()->getId(),
+                'createdAt' => $like->getCreatedAt()->format(\DateTimeInterface::ATOM),
             ];
         }
 
@@ -194,6 +326,18 @@ class RgpdService
                 'content'   => $reply->getContent(),
                 'threadId'  => $reply->getThread()?->getId(),
                 'createdAt' => $reply->getCreatedAt()?->format(\DateTimeInterface::ATOM),
+            ];
+        }
+
+        // ── Réactions sur le forum ─────────────────────────────────────────────
+        // Une réaction porte soit sur un sujet, soit sur une réponse (l'autre vaut null).
+        $forumReactionsData = [];
+        foreach ($this->forumReactionRepository->findBy(['user' => $user]) as $reaction) {
+            $forumReactionsData[] = [
+                'type'      => $reaction->getType()->value,
+                'threadId'  => $reaction->getThread()?->getId(),
+                'replyId'   => $reaction->getReply()?->getId(),
+                'createdAt' => $reaction->getCreatedAt()->format(\DateTimeInterface::ATOM),
             ];
         }
 
@@ -260,6 +404,59 @@ class RgpdService
             }
         }
 
+        // ── Propositions de formation ──────────────────────────────────────────
+        // La note de l'équipe est incluse : elle est déjà envoyée par e-mail à la
+        // personne avec la réponse. On n'exporte pas qui l'a relue (un membre de
+        // l'équipe), seulement quand.
+        $courseProposalsData = [];
+        foreach ($this->courseProposalRepository->findByUser($user) as $proposal) {
+            $courseProposalsData[] = [
+                'title'          => $proposal->getTitle(),
+                'description'    => $proposal->getDescription(),
+                'targetAudience' => $proposal->getTargetAudience(),
+                'experience'     => $proposal->getExperience(),
+                'level'          => $proposal->getLevel()?->value,
+                'portfolioUrl'   => $proposal->getPortfolioUrl(),
+                'status'         => $proposal->getStatus()->value,
+                'adminNote'      => $proposal->getAdminNote(),
+                'reviewedAt'     => $proposal->getReviewedAt()?->format(\DateTimeInterface::ATOM),
+                'createdAt'      => $proposal->getCreatedAt()->format(\DateTimeInterface::ATOM),
+            ];
+        }
+
+        // ── Paiements de formations ────────────────────────────────────────────
+        $coursePaymentsData = [];
+        foreach ($this->coursePaymentRepository->findBy(['user' => $user]) as $payment) {
+            $coursePaymentsData[] = [
+                'courseId'              => $payment->getCourse()->getId(),
+                'courseTitle'           => $payment->getCourse()->getTitle(),
+                'amountInCents'         => $payment->getAmountInCents(),
+                'status'                => $payment->getStatus(),
+                'createdAt'             => $payment->getCreatedAt()->format(\DateTimeInterface::ATOM),
+                'refundedAt'            => $payment->getRefundedAt()?->format(\DateTimeInterface::ATOM),
+                'stripePaymentIntentId' => $payment->getStripePaymentIntentId(),
+            ];
+        }
+
+        // ── Abonnements ────────────────────────────────────────────────────────
+        // Les références Stripe sont les identifiants sous lesquels Stripe (le
+        // prestataire de paiement) connaît la personne : elles font partie de ses
+        // données. Ce ne sont pas des secrets : sans la clé d'API de Bazaart,
+        // elles ne donnent accès à rien.
+        $subscriptionsData = [];
+        foreach ($this->subscriptionRepository->findBy(['user' => $user]) as $subscription) {
+            $subscriptionsData[] = [
+                'plan'                 => $subscription->getPlan(),
+                'status'               => $subscription->getStatus(),
+                'currentPeriodEnd'     => $subscription->getCurrentPeriodEnd()->format(\DateTimeInterface::ATOM),
+                'canceledAt'           => $subscription->getCanceledAt()?->format(\DateTimeInterface::ATOM),
+                'createdAt'            => $subscription->getCreatedAt()->format(\DateTimeInterface::ATOM),
+                'updatedAt'            => $subscription->getUpdatedAt()->format(\DateTimeInterface::ATOM),
+                'stripeSubscriptionId' => $subscription->getStripeSubscriptionId(),
+                'stripeCustomerId'     => $subscription->getStripeCustomerId(),
+            ];
+        }
+
         // ── Profil de versement créateur ───────────────────────────────────────
         // RGPD art. 15 (droit d'accès) + art. 20 (portabilité) :
         //   L'utilisateur a le droit de savoir quelles données bancaires sont en BDD.
@@ -318,56 +515,58 @@ class RgpdService
             ];
         }
 
-        // ── Profil d'organisation et demande de compte structure (ADR-0044) ────
-        // null si le compte n'a pas de profil. Le type est exporté par son libellé
-        // (« Association »…), lisible par la personne. L'admin qui a validé
-        // (structureActivationValidatedBy) n'est pas exporté : c'est une donnée de
-        // l'équipe, pas de la personne.
-        $orgProfile = $user->getOrganizationProfile();
-        $organizationProfileData = $orgProfile === null ? null : [
-            'nom'                => $orgProfile->getName(),
-            'type'               => $orgProfile->getStructureType()?->label(),
-            'siret'              => $orgProfile->getSiret(),
-            'description'        => $orgProfile->getDescription(),
-            'site_web'           => $orgProfile->getWebsiteUrl(),
-            'email_contact'      => $orgProfile->getContactEmail(),
-            'localisation'       => $orgProfile->getLocation(),
-            'logo'               => $orgProfile->getLogoPath(),
-            'structure_validee'  => $orgProfile->isStructurePartner(),
-            'demande_envoyee_le' => $orgProfile->getStructureApplicationAt()?->format(\DateTimeInterface::ATOM),
-            'demande_refusee_le' => $orgProfile->getStructureRejectedAt()?->format(\DateTimeInterface::ATOM),
-            'validee_le'         => $orgProfile->getStructureActivatedAt()?->format(\DateTimeInterface::ATOM),
-            'cree_le'            => $orgProfile->getCreatedAt()->format(\DateTimeInterface::ATOM),
-        ];
-
         // ── Assemblage final ───────────────────────────────────────────────────
         // Structure JSON conforme aux recommandations CNIL pour l'export de données.
         return [
             'export_date'         => (new \DateTime())->format(\DateTimeInterface::ATOM),
             'platform'            => 'Bazaart — bazaart.fr',
+            // Volontairement absents : le mot de passe et le jeton de réinitialisation.
+            // Même hachés, ce sont des clés d'accès au compte : les mettre dans un
+            // fichier téléchargeable affaiblirait sa sécurité.
             'user'                => [
                 'id'          => $user->getId(),
                 'email'       => $user->getEmail(),
+                // Prénom et nom saisis à l'inscription (absents de l'export jusqu'ici).
+                'firstName'   => $user->getFirstName(),
+                'lastName'    => $user->getLastName(),
                 'roles'       => $user->getRoles(),
                 'isVerified'  => $user->isVerified(),
                 'createdAt'   => $user->getCreatedAt()?->format(\DateTimeInterface::ATOM),
+                // Réponses à l'onboarding et fin de la période d'essai.
+                'onboardingCompleted' => $user->isOnboardingCompleted(),
+                'lookingFor'          => $user->getLookingFor(),
+                'lookingForOther'     => $user->getLookingForOther(),
+                'trialEndsAt'         => $user->getTrialEndsAt()?->format(\DateTimeInterface::ATOM),
+                // Dernière connexion et, si le compte est inactif depuis 3 ans,
+                // date de l'e-mail qui annonce sa suppression (ADR-0042).
+                'lastLoginAt'             => $user->getLastLoginAt()?->format(\DateTimeInterface::ATOM),
+                'inactivityWarningSentAt' => $user->getInactivityWarningSentAt()?->format(\DateTimeInterface::ATOM),
                 // Choix « Structure » fait à l'inscription (ADR-0044), null sinon
                 // ou une fois la structure validée.
-                'structureRequestedAt' => $user->getStructureRequestedAt()?->format(\DateTimeInterface::ATOM),
+                'structureRequestedAt'    => $user->getStructureRequestedAt()?->format(\DateTimeInterface::ATOM),
             ],
-            'artist_profile'      => $artistProfileData,
+            'artist_profile'       => $artistProfileData,
             // Profil de structure et état de la demande (ADR-0044), null sans profil
-            'organization_profile' => $organizationProfileData,
-            'resources_submitted' => $resourcesData,
-            'posts'               => $postsData,
-            'messages_sent'       => $messagesData,
-            'forum_threads'       => $threadsData,
-            'forum_replies'       => $repliesData,
+            'organization_profile' => $organizationData,
+            'resources_submitted'  => $resourcesData,
+            'resource_favorites'   => $favoritesData,
+            'resource_alert'       => $alertData,
+            'matching_views'       => $matchingViewsData,
+            'posts'                => $postsData,
+            'comments'             => $commentsData,
+            'post_likes'           => $postLikesData,
+            'messages_sent'        => $messagesData,
+            'forum_threads'        => $threadsData,
+            'forum_replies'        => $repliesData,
+            'forum_reactions'      => $forumReactionsData,
             'notifications'        => $notifData,
             'live_registrations'   => $livesData,
             // Données de formation — ajoutées conformément au droit à la portabilité
             'course_enrollments'   => $enrollmentsData,
             'lesson_progress'      => $lessonProgressData,
+            'course_proposals'     => $courseProposalsData,
+            'course_payments'      => $coursePaymentsData,
+            'subscriptions'        => $subscriptionsData,
             // Données de versement créateur — IBAN masqué, SIRET et statut exportés
             'creator_payout'       => $payoutProfileExport,
             // Mon atelier : candidatures suivies (catalogue et extérieures), avec les notes
@@ -379,23 +578,35 @@ class RgpdService
      * Anonymise un compte utilisateur (droit à l'effacement — RGPD art. 17).
      *
      * Opérations effectuées :
+     *   0. Arrête chez Stripe les abonnements en cours (AccountErasureService).
+     *      Si Stripe ne répond pas, une SubscriptionCancellationException est levée
+     *      AVANT toute autre opération : rien n'est modifié, le membre peut réessayer.
      *   1. Supprime le profil de versement créateur (IBAN, BIC, SIRET) + fichier d'identité
      *      → données bancaires et biométriques : pas de raison de les conserver (minimisation)
-     *   2. Supprime les candidatures de « Mon atelier » (ADR-0040), notes comprises
-     *   3. Efface en place le profil d'organisation (nom, SIRET, contacts, logo) et le
-     *      choix « Structure » fait à l'inscription (ADR-0044) ; le fichier du logo est
-     *      effacé du disque après le flush
-     *   4. Remplace l'email par un pseudonyme non identifiant
-     *   5. Invalide le mot de passe (hash d'une chaîne aléatoire → compte inutilisable)
-     *   6. Réinitialise les rôles à ROLE_USER (retire les privilèges éventuels)
-     *   7. Marque le compte comme non vérifié
-     *   8. Enregistre la date d'anonymisation (traçabilité RGPD)
-     *   9. Persiste les changements en base de données (un seul flush)
+     *   2. Remplace l'email par un pseudonyme non identifiant
+     *   3. Invalide le mot de passe (hash d'une chaîne aléatoire → compte inutilisable)
+     *   4. Réinitialise les rôles à ROLE_USER (retire les privilèges éventuels)
+     *   5. Marque le compte comme non vérifié
+     *   6. Enregistre la date d'anonymisation (traçabilité RGPD) ; un compte déjà
+     *      anonymisé garde sa date d'origine
+     *   7. Efface les données personnelles : prénom, nom, profils artiste et
+     *      structure, photos, notifications, favoris… (AccountErasureService,
+     *      décision de Gaëlle du 21/12/2026, ADR-0041), ainsi que les candidatures
+     *      de « Mon atelier », notes comprises (ADR-0040), le choix « Structure »
+     *      fait à l'inscription et les dates d'une demande de compte structure pas
+     *      encore validée (ADR-0044)
+     *   8. Persiste le tout en une seule transaction, puis supprime les fichiers
+     *      (photo, logo) une fois la transaction validée
+     *
+     * Peut être rappelée sur un compte déjà supprimé : c'est ce que fait la
+     * commande app:rgpd:effacer-comptes-supprimes pour les comptes supprimés
+     * avant l'effacement (ADR-0041).
      *
      * Ce que cette méthode NE fait PAS :
-     *   - Ne supprime pas les posts, ressources, messages (intégrité référentielle)
-     *   - Ne supprime pas les notifications (elles se nettoieront naturellement)
-     *   - Ne touche pas à ArtistProfile (données non-sensibles, décision scope V1)
+     *   - Ne supprime pas les posts, ressources, messages (intégrité référentielle) :
+     *     ils restent affichés sous « Compte supprimé » (User::getPublicName())
+     *   - Ne supprime pas l'historique des paiements et abonnements (obligation
+     *     comptable) : un abonnement arrêté reste en base, au statut « canceled »
      *   - Ne supprime pas l'entité OrganizationProfile : elle est effacée en place, car
      *     sa suppression supprimerait aussi la ligne users (cascade Doctrine)
      *
@@ -406,6 +617,8 @@ class RgpdService
      *   d'origine ni se connecter avec.
      *
      * @param User $user L'utilisateur à anonymiser
+     *
+     * @throws SubscriptionCancellationException si un abonnement n'a pas pu être arrêté
      */
     public function anonymizeUser(User $user): void
     {
@@ -418,6 +631,13 @@ class RgpdService
         $userId = $user->getId() ?? throw new \LogicException(
             'Impossible d\'anonymiser un utilisateur sans identifiant persisté en base.'
         );
+
+        // ── Arrêt des abonnements ─────────────────────────────────────────────
+        // En premier : si Stripe échoue, l'exception part avant toute
+        // modification (pièce d'identité comprise). Une fois le compte supprimé,
+        // la personne ne pourrait plus se connecter pour arrêter elle-même ses
+        // prélèvements.
+        $this->accountErasureService->stopSubscriptions($user);
 
         // ── Suppression du profil de versement créateur ───────────────────────
         // RGPD art. 5 — principe de minimisation des données :
@@ -453,38 +673,14 @@ class RgpdService
             $this->entityManager->remove($payoutProfile);
         }
 
-        // ── Suppression des candidatures de « Mon atelier » (ADR-0040) ────────
-        // Notes, échéances, candidatures extérieures : ce sont des données
-        // personnelles sans intérêt une fois le compte effacé. Même raison que
-        // pour le profil de versement : la ligne users n'est pas supprimée, donc
-        // la cascade ON DELETE de opportunity_applications.user_id ne joue pas.
-        // remove() plutôt qu'un DELETE direct : la suppression part dans le même
-        // flush() que le reste, donc dans la même transaction.
-        // (Le compteur public « N artistes intéressés » baisse en conséquence.)
-        foreach ($this->applicationRepository->findAllForUser($user) as $application) {
-            $this->entityManager->remove($application);
-        }
-
-        // ── Profil d'organisation et demande de compte structure (ADR-0044) ────
-        // Effacé EN PLACE (voir OrganizationProfileService::anonymizeProfile()) : supprimer
-        // l'entité, ou la détacher du compte (orphanRemoval), supprimerait aussi la ligne
-        // users par cascade. Le marqueur du choix « Structure » à l'inscription est effacé
-        // lui aussi, même sans profil (demande pas encore envoyée).
-        $user->setStructureRequestedAt(null);
-        $logoToDelete = null;
-        $orgProfile = $user->getOrganizationProfile();
-        if ($orgProfile !== null) {
-            // Renvoie le chemin du logo, effacé du disque seulement après le flush.
-            $logoToDelete = $this->organizationProfileService->anonymizeProfile($orgProfile);
-        }
-
         // ── Remplacement de l'email ────────────────────────────────────────────
         // Format : "anonymise_{id}@bazaart-deleted.fr"
         // - Unique grâce à l'id (évite les conflits d'unicité en BDD)
         // - Clairement identifiable comme anonymisé (facilite la maintenance)
         // - Domaine factice (@bazaart-deleted.fr) qui n'existe pas → pas d'email
-        //   accidentellement envoyé vers une adresse réelle
-        $user->setEmail(sprintf('anonymise_%d@bazaart-deleted.fr', $userId));
+        //   accidentellement envoyé vers une adresse réelle ; de plus, aucun e-mail
+        //   ne part vers ce domaine (DeletedAccountMailGuard)
+        $user->setEmail(sprintf('anonymise_%d@%s', $userId, User::DELETED_ACCOUNT_EMAIL_DOMAIN));
 
         // ── Invalidation du mot de passe ───────────────────────────────────────
         // On hache une chaîne aléatoire de 32 octets (256 bits d'entropie).
@@ -506,22 +702,28 @@ class RgpdService
         // ── Horodatage de l'anonymisation ──────────────────────────────────────
         // Conserve la date pour les audits RGPD (registre des traitements).
         // C'est la seule donnée "personnelle" restante — mais une date n'identifie pas.
-        $user->setAnonymizedAt(new \DateTime());
+        // Un compte déjà supprimé (commande app:rgpd:effacer-comptes-supprimes) garde
+        // la date de sa demande d'origine.
+        if ($user->getAnonymizedAt() === null) {
+            $user->setAnonymizedAt(new \DateTime());
+        }
 
-        // ── Persistance en base de données ─────────────────────────────────────
-        // flush() envoie toutes les opérations en attente en une seule transaction :
-        //   - DELETE sur creator_payout_profiles (si profil présent, see remove() ci-dessus)
-        //   - DELETE sur opportunity_applications (candidatures de l'atelier)
-        //   - UPDATE sur organization_profiles (profil de structure effacé en place)
-        //   - UPDATE sur users (email, password, rôles, isVerified, anonymizedAt,
-        //     structure_requested_at)
+        // ── Effacement des données personnelles et persistance ─────────────────
+        // Tout part dans une seule transaction :
+        //   - DELETE sur creator_payout_profiles (si profil présent, voir remove() ci-dessus)
+        //   - DELETE des notifications, favoris, alerte, candidatures de l'atelier…
+        //     (AccountErasureService)
+        //   - UPDATE sur users (dont structure_requested_at), artist_profiles,
+        //     organization_profiles (profil de structure effacé en place)
         // L'atomicité garantit qu'on n'a pas de compte "à moitié anonymisé" si une
         // erreur survient en cours de traitement.
-        $this->entityManager->flush();
+        $filesToDelete = [];
+        $this->entityManager->wrapInTransaction(function () use ($user, &$filesToDelete): void {
+            $filesToDelete = $this->accountErasureService->erasePersonalData($user);
+            $this->entityManager->flush();
+        });
 
-        // ── Fichier du logo ────────────────────────────────────────────────────
-        // Effacé après le flush : si la transaction échoue, rien n'est perdu (le
-        // profil en base pointe encore vers un fichier présent). Sans effet pour null.
-        $this->organizationProfileService->deleteLogoFile($logoToDelete);
+        // Photo et logo : supprimés seulement une fois la transaction validée.
+        $this->accountErasureService->deleteFiles($filesToDelete);
     }
 }

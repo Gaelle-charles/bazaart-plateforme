@@ -3,7 +3,7 @@
 
     Variables disponibles (passées par OnboardingService::sendWelcomeEmail) :
       - user        : App\Entity\User  -- l'utilisateur qui vient de finir l'onboarding
-      - displayName : string           -- nom d'affichage (depuis ArtistProfile ou email)
+      - displayName : string           -- nom public du membre (User::getPublicName())
 
     Ce template est AUTONOME : pas de {% extends %} car les emails ne peuvent pas
     hériter du layout Twig standard (pas de session, pas de JS, client email limité).

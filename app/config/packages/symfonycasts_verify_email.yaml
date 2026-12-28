@@ -1,11 +1,19 @@
 symfonycasts_verify_email:
-    # Durée de validité du lien de confirmation en secondes.
-    # 3600 = 1 heure — cohérent avec PasswordResetService (même durée).
+    # Durée de validité du lien de confirmation d'inscription, en secondes.
+    # 86400 = 24 heures (décision de Gaëlle du 21/12/2026, ADR-0043).
     #
-    # Pour allonger (ex. 24h pour les utilisateurs sur mobile) :
-    #   lifetime: 86400
+    # Pourquoi 24 heures et plus 1 heure ?
+    #   Avec 1 heure, une personne qui lisait ses mails plus tard (le lendemain,
+    #   sur un autre appareil) trouvait un lien déjà expiré.
     #
-    # Cette valeur doit rester synchronisée avec le commentaire dans
-    # EmailVerificationService (expiresIn: '1 heure') et dans
-    # le template emails/verify_email.html.twig.
-    lifetime: 3600
+    # Contrepartie à connaître :
+    #   ce lien CONNECTE aussi la personne à son compte (AuthController::verifyEmail()
+    #   appelle Security::login() après la confirmation). Pendant 24 heures, quelqu'un
+    #   qui a accès à sa boîte mail peut donc entrer dans le compte avec ce lien.
+    #   Le lien de réinitialisation du mot de passe reste, lui, à 1 heure
+    #   (PasswordResetService) : il permet de changer le mot de passe, on le garde court.
+    #
+    # Cette valeur doit rester synchronisée avec la durée affichée, définie à un
+    # seul endroit : EmailVerificationService::LINK_VALIDITY_LABEL ('24 heures'),
+    # reprise par l'email de confirmation et par la page /verifier-email/confirmation.
+    lifetime: 86400

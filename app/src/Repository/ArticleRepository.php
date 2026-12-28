@@ -40,6 +40,9 @@ class ArticleRepository extends ServiceEntityRepository
             // éviter une requête par ligne dans la liste (problème N+1).
             ->leftJoin('a.discipline', 'd')->addSelect('d')
             ->leftJoin('a.featuredArtist', 'fa')->addSelect('fa')
+            // Compte de l'artiste présenté : ArticleService le lit (isPubliclyVisible())
+            // pour écarter du filtre « par artiste » les comptes anonymisés (RGPD).
+            ->leftJoin('fa.user', 'fau')->addSelect('fau')
             ->where('a.status = :status')
             ->setParameter('status', ArticleStatus::Published)
             ->orderBy('a.publishedAt', 'DESC');

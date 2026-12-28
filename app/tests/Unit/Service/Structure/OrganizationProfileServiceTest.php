@@ -318,13 +318,14 @@ class OrganizationProfileServiceTest extends TestCase
         $oldFile     = $this->existingLogo($profile, 'logo_ancien.png');
         $appliedAt   = $profile->getStructureApplicationAt();
         $activatedAt = $profile->getStructureActivatedAt();
-        // Ni persist, ni remove, ni flush : c'est RgpdService qui enregistre.
+        // Ni persist, ni remove, ni flush : c'est RgpdService::anonymizeUser() qui
+        // enregistre (anonymizeProfile() est appelée par AccountErasureService).
         $this->em->expects(self::never())->method(self::anything());
 
         $logoToDelete = $this->service()->anonymizeProfile($profile);
 
         self::assertSame('uploads/logos/logo_ancien.png', $logoToDelete);
-        self::assertSame('Structure supprimée', $profile->getName());
+        self::assertSame(User::DELETED_ACCOUNT_NAME, $profile->getName());
         self::assertNull($profile->getSiret());
         self::assertNull($profile->getDescription());
         self::assertNull($profile->getWebsiteUrl());
@@ -339,7 +340,8 @@ class OrganizationProfileServiceTest extends TestCase
         // Le profil reste relié au compte, des deux côtés : rien n'est supprimé.
         self::assertSame($user, $profile->getUser());
         self::assertSame($profile, $user->getOrganizationProfile());
-        // Le fichier n'est pas effacé ici : RgpdService le fait après son flush.
+        // Le fichier n'est pas effacé ici : AccountErasureService::deleteFiles() le fait
+        // une fois la transaction validée.
         self::assertFileExists($oldFile);
     }
 
@@ -365,7 +367,7 @@ class OrganizationProfileServiceTest extends TestCase
         $logoToDelete = $this->service()->anonymizeProfile($profile);
 
         self::assertNull($logoToDelete, 'Pas de logo : rien à effacer du disque.');
-        self::assertSame('Structure supprimée', $profile->getName());
+        self::assertSame(User::DELETED_ACCOUNT_NAME, $profile->getName());
         self::assertNull($profile->getContactEmail());
         self::assertNull($profile->getStructureApplicationAt());
         self::assertNull($profile->getStructureRejectedAt());

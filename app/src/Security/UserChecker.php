@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Security;
 
 use App\Entity\User;
+use App\Exception\EmailNotVerifiedException;
 use Symfony\Component\Security\Core\Exception\CustomUserMessageAccountStatusException;
 use Symfony\Component\Security\Core\User\UserCheckerInterface;
 use Symfony\Component\Security\Core\User\UserInterface;
@@ -50,6 +51,7 @@ class UserChecker implements UserCheckerInterface
      * de Symfony Security.
      *
      * @throws CustomUserMessageAccountStatusException si le compte est anonymisé
+     * @throws EmailNotVerifiedException si l'adresse email n'est pas encore confirmée
      */
     public function checkPreAuth(UserInterface $user): void
     {
@@ -88,11 +90,22 @@ class UserChecker implements UserCheckerInterface
         //  voir GoogleAuthenticator::authenticate() — donc ce bloc ne les bloque pas.)
         //
         // Message avec instruction claire : l'utilisateur sait quoi faire.
+        //
+        // Exception dédiée (EmailNotVerifiedException) : la page de connexion la
+        // reconnaît et affiche, sous ce message, un bouton « Recevoir un nouveau lien
+        // de confirmation » qui reprend l'adresse saisie (cf. AuthController::login()).
+        // Avant, le message renvoyait vers /verifier-email/confirmation, une page qui,
+        // sans session, redirigeait vers /register : une impasse.
+        //
+        // À savoir : checkPreAuth() s'exécute AVANT la vérification du mot de passe.
+        // Ce message, et donc le bouton, s'affichent aussi avec un mauvais mot de
+        // passe. Le bouton ne donne pas plus de pouvoir que le formulaire public de
+        // /verifier-email/confirmation : même limite de 3 renvois / 10 min / adresse.
         if (!$user->isVerified()) {
-            throw new CustomUserMessageAccountStatusException(
+            throw new EmailNotVerifiedException(
                 'Ton adresse email n\'est pas encore confirmée. '
-                . 'Consulte ta boite mail et clique sur le lien de confirmation. '
-                . 'Si tu ne retrouves pas l\'email, va sur /verifier-email/confirmation pour en recevoir un nouveau.'
+                . 'Clique sur le lien reçu par email ; s\'il a expiré ou si tu ne le retrouves pas, '
+                . 'demande un nouveau lien ci-dessous.'
             );
         }
     }

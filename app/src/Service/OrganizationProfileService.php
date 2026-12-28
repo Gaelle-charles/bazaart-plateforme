@@ -15,7 +15,8 @@ use Symfony\Component\HttpFoundation\File\UploadedFile;
  *
  * Trois opérations :
  *   - saveProfile()       : modification du profil depuis /profile/organization/edit ;
- *   - anonymizeProfile()  : effacement en place des données, pour RgpdService ;
+ *   - anonymizeProfile()  : effacement en place des données, pour AccountErasureService
+ *                           (suppression du compte, RgpdService::anonymizeUser()) ;
  *   - deleteLogoFile()    : effacement d'un logo sur le disque, toujours APRÈS le flush.
  *
  * Le profil lui-même est créé par la demande de compte structure
@@ -127,26 +128,30 @@ class OrganizationProfileService
 
     /**
      * Efface EN PLACE les données d'un profil d'organisation (RGPD, droit à l'effacement).
-     * Appelé par RgpdService::anonymizeUser(), qui fait le flush. Cette méthode ne fait
-     * ni persist, ni remove, ni flush.
+     * Appelé par AccountErasureService::erasePersonalData(), dans la transaction de
+     * RgpdService::anonymizeUser(), qui fait le flush. Cette méthode ne fait ni persist,
+     * ni remove, ni flush. AccountErasureService::remainingPersonalData() reprend ces
+     * règles : ce qui est ajouté ici doit l'être là aussi.
      *
      * Ne JAMAIS supprimer l'entité ni appeler User::setOrganizationProfile(null) :
      * OrganizationProfile::$user est en cascade remove et User::$organizationProfile en
      * orphanRemoval. L'une ou l'autre supprimerait la ligne users, que l'anonymisation
      * doit garder (intégrité des posts, ressources et messages).
      *
-     * Les offres déjà publiées restent liées au profil et affichent « Structure supprimée ».
+     * Les offres déjà publiées restent liées au profil et affichent « Compte supprimé »
+     * (User::DELETED_ACCOUNT_NAME, le nom de tout compte supprimé : ADR-0041).
      * Le type de structure, le statut partenaire et les dates de validation sont gardés :
      * ils n'identifient personne et datent les offres.
      *
-     * @return string|null chemin du logo à effacer du disque APRÈS le flush
-     *                     (deleteLogoFile()), ou null si le profil n'avait pas de logo
+     * @return string|null chemin du logo à effacer du disque APRÈS la transaction
+     *                     (AccountErasureService::deleteFiles()), ou null si le profil
+     *                     n'avait pas de logo
      */
     public function anonymizeProfile(OrganizationProfile $profile): ?string
     {
         $logoPath = $profile->getLogoPath();
 
-        $profile->setName('Structure supprimée');
+        $profile->setName(User::DELETED_ACCOUNT_NAME);
         $profile->setSiret(null);
         $profile->setDescription(null);
         $profile->setWebsiteUrl(null);
@@ -170,9 +175,10 @@ class OrganizationProfileService
     /**
      * Supprime le fichier d'un logo du disque s'il existe. Sans effet pour null.
      *
-     * Publique pour RgpdService, qui l'appelle après son propre flush avec le chemin
-     * renvoyé par anonymizeProfile(). Toujours appelée APRÈS le flush : si la
-     * transaction échoue, le profil en base pointe encore vers un fichier présent.
+     * Toujours appelée APRÈS le flush : si la transaction échoue, le profil en base
+     * pointe encore vers un fichier présent. (À la suppression d'un compte, le logo
+     * renvoyé par anonymizeProfile() est effacé par AccountErasureService::deleteFiles(),
+     * qui vérifie en plus que le chemin reste dans le dossier des logos.)
      *
      * @param string|null $logoPath chemin relatif à public/ (ex. « uploads/logos/logo_….png »)
      */

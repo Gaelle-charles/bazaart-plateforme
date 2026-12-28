@@ -431,6 +431,10 @@ connaître pour les lots suivants :
   doublon (ni d'erreur 500).
 - **Table de sauvegarde et RGPD** : `resource_favorites`, gelée, n'est pas effacée par
   l'anonymisation d'un compte. Raison de plus pour la supprimer dès la reprise vérifiée.
+  Mise à jour à l'intégration de main : la suppression d'un compte (`AccountErasureService`,
+  ADR-0041) efface désormais ses favoris de cette table, et ses candidatures. Les comptes
+  supprimés avant gardent des lignes, recopiées en candidatures par la migration : la
+  commande `app:rgpd:effacer-comptes-supprimes` les efface.
 
 ## Options écartées
 

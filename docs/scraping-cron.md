@@ -94,6 +94,13 @@ Ajouter les lignes suivantes :
 # 11h UTC = 7h en Guadeloupe, du lundi au vendredi. Chaque membre ne reçoit un email
 # que si elle a des tâches en retard / du jour / des 3 prochains jours.
 0 11 * * 1-5 /usr/bin/docker exec bazaart_platform_app php bin/console app:projets:rappels --env=prod >> /var/log/bazaart-projets.log 2>&1
+
+# ── RGPD : durées de conservation, chaque jour à 12h UTC = 8h en Guadeloupe (ADR-0042)
+# Supprime les comptes prévenus il y a 30 jours sans reconnexion, prévient par e-mail
+# les comptes sans connexion depuis 3 ans (50 par nuit au plus), efface les paiements
+# de plus de 10 ans des comptes supprimés. Rien avant fin 2029 (comptes) et 2037
+# (paiements). Le journal ne contient que des numéros de compte.
+0 12 * * * /usr/bin/docker exec bazaart_platform_app php bin/console app:rgpd:durees-de-conservation --env=prod >> /var/log/bazaart-rgpd.log 2>&1
 ```
 
 ### Explication de l'expression cron RSS (`0 */6 * * *`)
