@@ -519,90 +519,145 @@ de Gaëlle du 19/12/2026).
 
 ## Mise en service
 
+Une fois cette branche fusionnée, toute mise en ligne lance les deux migrations
+(Version20261217205550 et Version20261218100000), quelle que soit la demande mise en ligne.
+Les étapes 1 à 3 passent donc avant la prochaine mise à jour du serveur. Les deux numéros
+sont plus anciens que des migrations déjà passées en production : Doctrine les exécute avec
+les autres migrations en attente, dans l'ordre des numéros, sans avertissement. Elles ne
+dépendent ni de Version20261221200000 ni de Version20261228120000 (tables et colonnes
+distinctes).
+
 Dans l'ordre :
 
 1. **Avant la migration**, lancer les requêtes de contrôle ci-dessous (lecture seule, en
    production). Donner à Gaëlle la liste des structures qui perdront `ROLE_ARTIST`
-   (requête 2, avec leurs lignes de Mon atelier, leur alerte et leur abonnement).
-2. **Corriger à la main** les lignes de la requête 4 : elle doit renvoyer 0.
+   (requête 2, avec leur nombre de favoris, leur alerte et leur abonnement).
+2. **Corriger à la main** les lignes de la requête 4 : elle doit renvoyer 0. Puis relancer
+   les requêtes : la liste à donner à Gaëlle est celle de la requête 2 de ce second
+   passage, car une correction peut en retirer une structure.
 3. **Vérifier les fichiers déjà envoyés** : les logos et les avatars enregistrés doivent
    être des images (commande ci-dessous). Tout autre fichier est signalé à Gaëlle avant
    d'être retiré à la main.
-4. **Migrer** (`php bin/console doctrine:migrations:migrate`).
+4. **Mettre à jour le serveur.** Le bloc de mise à jour donné à Gaëlle vérifie d'abord que
+   la requête 4 renvoie 0 et qu'une sauvegarde complète du jour existe ; sinon il s'arrête
+   sans rien changer. Il lance ensuite
+   `php bin/console doctrine:migrations:migrate --no-interaction --all-or-nothing` : toutes
+   les migrations en attente passent dans une seule transaction, donc si l'une échoue,
+   aucune n'est appliquée. Sans `--all-or-nothing`, chaque migration a sa propre
+   transaction, et un échec dans Version20261218100000 laisserait Version20261217205550
+   appliquée. En cas d'échec, le bloc affiche une ligne « ECHEC » : la base reste dans son
+   état d'avant, mais le nouveau code tourne déjà, donc l'erreur se traite tout de suite.
 5. **Après la migration**, lancer les contrôles de fin : ils doivent tous renvoyer 0.
 6. **Avant de valider une demande déjà en attente**, regarder la puce « Compte artiste »
    de la liste des demandes. Ces artistes n'ont pas vu l'avertissement de conversion :
    les contacter avant de valider.
 
-Requêtes de contrôle, avant la migration :
+Requêtes de contrôle, avant la migration. Les requêtes 2 à 4 lisent les rôles comme
+l'étape a les remettra (colonne `r` de `ur`) : un compte dont les rôles sont un objet JSON
+y figure comme les autres.
 
 ```sql
--- 1. Rôles stockés en objet JSON (remis en liste par l'étape a)
+BEGIN TRANSACTION READ ONLY;
+
+-- 1. Rôles stockés en objet JSON (pour information : l'étape a les remet en liste, et les
+--    requêtes 2 à 4 les comptent déjà)
 SELECT id, email, roles FROM users WHERE json_typeof(roles) = 'object';
 
--- 2. Structures qui perdront ROLE_ARTIST (étape d) : lignes d'atelier qu'elles ne verront plus,
---    état du profil, alerte email (coupée par l'étape c) et abonnement en cours (non résilié)
-SELECT u.id, u.email, op.name, op.is_structure_partner, op.structure_application_at,
-       (SELECT COUNT(*) FROM opportunity_applications a WHERE a.user_id = u.id) AS lignes_atelier,
-       (SELECT ra.notify_on_new_resource FROM resource_alerts ra WHERE ra.user_id = u.id) AS alerte_active,
-       (SELECT COUNT(*) FROM subscriptions s WHERE s.user_id = u.id
+-- 2. Structures qui perdront ROLE_ARTIST (étape d) : favoris (recopiés dans Mon atelier par
+--    Version20261217205550, qu'elles ne verront plus), état du profil, alerte email (coupée
+--    par l'étape c) et abonnement en cours (non résilié)
+WITH ur AS (SELECT u.id, u.email, u.roles, u.anonymized_at,
+       CASE json_typeof(u.roles) WHEN 'object' THEN (SELECT COALESCE(jsonb_agg(e.value), '[]'::jsonb) FROM json_each_text(u.roles) AS e)
+            ELSE CAST(u.roles AS jsonb) END AS r
+     FROM users u WHERE json_typeof(u.roles) IN ('array', 'object'))
+SELECT ur.id, ur.email, op.name, op.is_structure_partner, op.structure_application_at,
+       (SELECT COUNT(*) FROM resource_favorites f WHERE f.user_id = ur.id) AS favoris,
+       (SELECT ra.notify_on_new_resource FROM resource_alerts ra WHERE ra.user_id = ur.id) AS alerte_active,
+       (SELECT COUNT(*) FROM subscriptions s WHERE s.user_id = ur.id
           AND s.status IN ('active', 'trialing') AND s.current_period_end > LOCALTIMESTAMP(0)) AS abonnements_actifs
-FROM users u
-LEFT JOIN organization_profiles op ON op.user_id = u.id
-WHERE json_typeof(u.roles) = 'array'
-  AND CAST(u.roles AS jsonb) @> '["ROLE_STRUCTURE"]'::jsonb
-  AND CAST(u.roles AS jsonb) @> '["ROLE_ARTIST"]'::jsonb
-  AND NOT (CAST(u.roles AS jsonb) @> '["ROLE_ADMIN"]'::jsonb);
+FROM ur
+LEFT JOIN organization_profiles op ON op.user_id = ur.id
+WHERE ur.r @> '["ROLE_STRUCTURE"]'::jsonb
+  AND ur.r @> '["ROLE_ARTIST"]'::jsonb
+  AND NOT (ur.r @> '["ROLE_ADMIN"]'::jsonb);
 
--- 3. Comptes sans étiquette qui recevront ROLE_ARTIST (étape b, hors lignes de la requête 1)
-SELECT u.id, u.email, u.roles FROM users u
-WHERE u.anonymized_at IS NULL
-  AND json_typeof(u.roles) = 'array'
-  AND NOT (CAST(u.roles AS jsonb) @> '["ROLE_ARTIST"]'::jsonb)
-  AND NOT (CAST(u.roles AS jsonb) @> '["ROLE_ADMIN"]'::jsonb)
-  AND NOT (CAST(u.roles AS jsonb) @> '["ROLE_PROJECT"]'::jsonb)
-  AND NOT (CAST(u.roles AS jsonb) @> '["ROLE_STRUCTURE"]'::jsonb)
-  AND NOT EXISTS (SELECT 1 FROM organization_profiles op WHERE op.user_id = u.id
+-- 3. Comptes sans étiquette qui recevront ROLE_ARTIST (étape b)
+WITH ur AS (SELECT u.id, u.email, u.roles, u.anonymized_at,
+       CASE json_typeof(u.roles) WHEN 'object' THEN (SELECT COALESCE(jsonb_agg(e.value), '[]'::jsonb) FROM json_each_text(u.roles) AS e)
+            ELSE CAST(u.roles AS jsonb) END AS r
+     FROM users u WHERE json_typeof(u.roles) IN ('array', 'object'))
+SELECT ur.id, ur.email, ur.roles FROM ur
+WHERE ur.anonymized_at IS NULL
+  AND NOT (ur.r @> '["ROLE_ARTIST"]'::jsonb)
+  AND NOT (ur.r @> '["ROLE_ADMIN"]'::jsonb)
+  AND NOT (ur.r @> '["ROLE_PROJECT"]'::jsonb)
+  AND NOT (ur.r @> '["ROLE_STRUCTURE"]'::jsonb)
+  AND NOT EXISTS (SELECT 1 FROM organization_profiles op WHERE op.user_id = ur.id
                   AND (op.is_structure_partner = true OR op.structure_application_at IS NOT NULL));
 
 -- 4. ROLE_STRUCTURE stocké sans profil partenaire (doit renvoyer 0 avant de migrer)
-SELECT u.id, u.email, u.roles, op.id AS profil_id, op.name,
+WITH ur AS (SELECT u.id, u.email, u.roles, u.anonymized_at,
+       CASE json_typeof(u.roles) WHEN 'object' THEN (SELECT COALESCE(jsonb_agg(e.value), '[]'::jsonb) FROM json_each_text(u.roles) AS e)
+            ELSE CAST(u.roles AS jsonb) END AS r
+     FROM users u WHERE json_typeof(u.roles) IN ('array', 'object'))
+SELECT ur.id, ur.email, ur.roles, op.id AS profil_id, op.name,
        op.is_structure_partner, op.structure_application_at
-FROM users u
-LEFT JOIN organization_profiles op ON op.user_id = u.id
-WHERE json_typeof(u.roles) = 'array'
-  AND CAST(u.roles AS jsonb) @> '["ROLE_STRUCTURE"]'::jsonb
-  AND NOT (CAST(u.roles AS jsonb) @> '["ROLE_ADMIN"]'::jsonb)
+FROM ur
+LEFT JOIN organization_profiles op ON op.user_id = ur.id
+WHERE ur.r @> '["ROLE_STRUCTURE"]'::jsonb
+  AND NOT (ur.r @> '["ROLE_ADMIN"]'::jsonb)
   AND (op.id IS NULL OR op.is_structure_partner = false);
+
+ROLLBACK;
 ```
 
 - La colonne `users.roles` est de type `json`, pas `jsonb` : chaque test passe par
-  `CAST(roles AS jsonb)`.
-- Requête 3 : avant la migration, `structure_rejected_at` n'existe pas encore. Toute
-  demande ancienne compte donc comme une demande en cours. C'est voulu : l'aperçu est
-  prudent.
+  `CAST(roles AS jsonb)`. `ur` ne garde que les rôles en liste ou en objet, les seuls que
+  la migration traite.
+- psql est lancé avec `-v ON_ERROR_STOP=1`. Sans cette option, une requête en échec annule
+  la transaction, les suivantes sont refusées une à une, et la fin du bloc s'affiche quand
+  même.
+- Requête 2 : avant la mise à jour, la table `opportunity_applications` n'existe pas
+  encore. La requête compte donc les favoris (`resource_favorites`), que la migration de
+  Mon atelier recopie un par un en candidatures « À étudier ».
+- Requête 3 : avant la migration, `users.structure_requested_at` et
+  `organization_profiles.structure_rejected_at` n'existent pas encore. La migration les
+  ajoute vides : l'étape b voit donc les mêmes comptes que la requête 3, et l'aperçu est
+  exact.
 - Requête 4 : l'ancien code produisait ce cas (un refus après une validation remettait
   `is_structure_partner` à faux sans retirer `ROLE_STRUCTURE`). Pour chaque ligne, Gaëlle
   choisit :
   - la structure est légitime : la revalider
-    (`UPDATE organization_profiles SET is_structure_partner = true WHERE id = <profil_id>`) ;
+    (`UPDATE organization_profiles SET is_structure_partner = true WHERE id = <profil_id>`).
+    Sans profil (`profil_id` vide), seul le retrait est possible ;
   - sinon : retirer `ROLE_STRUCTURE`
     (`UPDATE users SET roles = CAST(CAST(roles AS jsonb) - 'ROLE_STRUCTURE' AS json) WHERE id = <id>`).
-    Le compte garde `ROLE_ARTIST`, et l'étape d ne le touche pas.
-- Les lignes de la requête 1 sont relues avec les mêmes questions, à la main.
+    Le compte garde ses autres rôles, et l'étape d ne le touche plus. Si la colonne `roles`
+    de la ligne commence par `{` (rôles en objet), la remettre d'abord en liste avec la
+    requête de l'étape a, limitée au compte :
+    `UPDATE users SET roles = COALESCE((SELECT json_agg(r.role_value ORDER BY r.ord) FROM json_each_text(users.roles) WITH ORDINALITY AS r(role_key, role_value, ord)), '[]'::json) WHERE id = <id> AND json_typeof(roles) = 'object'`.
+    Sur un objet, l'opérateur `-` retire une clé et non une valeur : sans cette étape, le
+    retrait répond `UPDATE 1` sans rien changer.
 
-Fichiers déjà envoyés (lecture seule, sur le serveur, depuis le dossier `app/`). Seuls les
-fichiers nommés par l'application (`logo_…`, `avatar_…`) sont listés :
+Fichiers déjà envoyés (lecture seule, sur le serveur). Les envois sont dans le volume
+Docker `uploads_data`, monté sur `public/uploads` dans le conteneur : le dossier
+`app/public/uploads` de l'hôte ne les voit pas, et l'image `php:8.3-fpm-alpine` n'a pas la
+commande `file`. La vérification passe donc par PHP, dans le conteneur. Seuls les fichiers
+nommés par l'application (`logo_…`, `avatar_…`) sont lus :
 
 ```bash
-find public/uploads/logos public/uploads/avatars -maxdepth 1 -type f \( -name 'logo_*' -o -name 'avatar_*' \) -exec file --mime-type {} +
+docker exec bazaart_platform_app php -r '$n = 0; $k = 0; foreach (array_merge(glob("public/uploads/logos/logo_*") ?: [], glob("public/uploads/avatars/avatar_*") ?: []) as $f) { $n++; $m = mime_content_type($f); if (!in_array($m, ["image/jpeg", "image/png", "image/webp", "image/gif"], true)) { $k++; echo "A REGARDER : ", $m, "  ", $f, PHP_EOL; } } echo "FICHIERS VERIFIES : ", $n, ", A REGARDER : ", $k, PHP_EOL;'
 ```
 
-Toute ligne qui n'est pas une image JPEG, PNG, WebP ou GIF est transmise à Gaëlle. Le
-fichier est ensuite retiré à la main, et le chemin correspondant mis à `NULL` en base
-(`organization_profiles.logo_path` ou `artist_profiles.avatar_path`).
+La commande finit par « FICHIERS VERIFIES : <nombre>, A REGARDER : <nombre> ». Chaque
+ligne « A REGARDER » est un fichier qui n'est pas une image JPEG, PNG, WebP ou GIF : elle
+est transmise à Gaëlle. Le fichier est ensuite retiré dans le conteneur
+(`docker exec bazaart_platform_app rm public/uploads/logos/<fichier>`, ou `avatars/`), et le
+chemin correspondant mis à `NULL` en base (`organization_profiles.logo_path` ou
+`artist_profiles.avatar_path`).
 
-Contrôles après la migration (chaque requête doit renvoyer 0) :
+Contrôles après la migration. Chaque requête doit renvoyer 0 ; le bloc donné à Gaëlle les
+affiche sous la forme « controle 1 : 0 » à « controle 3 : 0 ».
 
 ```sql
 SELECT COUNT(*) FROM users WHERE json_typeof(roles) <> 'array';
@@ -610,5 +665,10 @@ SELECT COUNT(*) FROM users
 WHERE CAST(roles AS jsonb) @> '["ROLE_STRUCTURE"]'::jsonb
   AND CAST(roles AS jsonb) @> '["ROLE_ARTIST"]'::jsonb
   AND NOT (CAST(roles AS jsonb) @> '["ROLE_ADMIN"]'::jsonb);
--- puis la requête 4 ci-dessus, en remplaçant SELECT … par SELECT COUNT(*)
+SELECT COUNT(*) FROM users u
+LEFT JOIN organization_profiles op ON op.user_id = u.id
+WHERE json_typeof(u.roles) = 'array'
+  AND CAST(u.roles AS jsonb) @> '["ROLE_STRUCTURE"]'::jsonb
+  AND NOT (CAST(u.roles AS jsonb) @> '["ROLE_ADMIN"]'::jsonb)
+  AND (op.id IS NULL OR op.is_structure_partner = false);
 ```
