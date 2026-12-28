@@ -112,8 +112,13 @@ class AuthService
      */
     private function buildNewUser(RegisterDTO $dto): ?User
     {
-        // Vérifie si l'email est déjà pris
-        if ($this->userRepository->findOneBy(['email' => $dto->email]) !== null) {
+        // Vérifie si l'email est déjà pris, SANS tenir compte des majuscules
+        // (ADR-0044) : « alice@exemple.fr » est refusée si « Alice@Exemple.fr » a
+        // déjà un compte. Sinon la même boîte mail aurait deux comptes, et la
+        // connexion n'en retrouverait qu'un.
+        // L'adresse est ensuite enregistrée telle qu'elle a été tapée (pas de
+        // mise en minuscules) : ce sont les recherches qui ignorent la casse.
+        if ($this->userRepository->findOneByEmailIgnoringCase($dto->email) !== null) {
             return null;
         }
 
@@ -145,7 +150,9 @@ class AuthService
      */
     public function authenticate(string $email, string $password): ?User
     {
-        $user = $this->userRepository->findOneBy(['email' => $email]);
+        // Même recherche que la connexion par formulaire : sans tenir compte des
+        // majuscules de l'adresse (ADR-0044).
+        $user = $this->userRepository->findOneByEmailIgnoringCase($email);
 
         if ($user === null) {
             return null;

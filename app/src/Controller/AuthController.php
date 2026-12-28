@@ -685,9 +685,10 @@ class AuthController extends AbstractController
         // Priorité au formulaire (champ caché ou adresse saisie), repli sur la session.
         //
         // trim() : un espace copié-collé avec l'adresse ne doit pas la rendre invalide.
-        // Pas de mise en minuscules : l'inscription enregistre l'adresse telle quelle
-        // et la connexion la compare telle quelle ; on fait comme elles, sinon une
-        // adresse inscrite avec une majuscule ne serait plus retrouvée.
+        // L'adresse saisie garde ses majuscules : le message de confirmation la
+        // reprend telle quelle (pour repérer une faute de frappe), et c'est
+        // EmailVerificationService qui retrouve le compte sans tenir compte des
+        // majuscules (ADR-0044).
         $email = trim($request->request->getString('email'));
         if ($email === '') {
             $sessionEmail = $request->getSession()->get('pending_verification_email');
@@ -704,7 +705,13 @@ class AuthController extends AbstractController
         // On limite par email (et non par IP) pour éviter qu'un attaquant
         // spamme la boîte d'un utilisateur en changeant d'IP.
         // 3 renvois / 10 min est suffisamment généreux pour une utilisation normale.
-        $limiter = $this->verifyEmailLimiter->create($email);
+        //
+        // Clé en minuscules (ADR-0044) : le compte est retrouvé sans tenir compte des
+        // majuscules, donc « Alice@… », « ALICE@… » et « alice@… » envoient tous un
+        // lien à la même boîte. Sans mb_strtolower(), chaque variante aurait son
+        // propre compteur, et il suffirait de changer une majuscule pour dépasser
+        // la limite de 3 renvois.
+        $limiter = $this->verifyEmailLimiter->create(mb_strtolower($email));
         $limit   = $limiter->consume(1);
 
         if (!$limit->isAccepted()) {

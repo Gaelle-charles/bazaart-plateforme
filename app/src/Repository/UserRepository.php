@@ -7,18 +7,99 @@ namespace App\Repository;
 use App\Entity\User;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\Persistence\ManagerRegistry;
+use Symfony\Bridge\Doctrine\Security\User\UserLoaderInterface;
 use Symfony\Component\Security\Core\Exception\UnsupportedUserException;
 use Symfony\Component\Security\Core\User\PasswordAuthenticatedUserInterface;
 use Symfony\Component\Security\Core\User\PasswordUpgraderInterface;
 
 /**
  * @extends ServiceEntityRepository<User>
+ *
+ * UserLoaderInterface : c'est ce repository qui charge le compte à la connexion
+ * (voir loadUserByIdentifier() et le fournisseur « entity » de security.yaml).
  */
-class UserRepository extends ServiceEntityRepository implements PasswordUpgraderInterface
+class UserRepository extends ServiceEntityRepository implements PasswordUpgraderInterface, UserLoaderInterface
 {
     public function __construct(ManagerRegistry $registry)
     {
         parent::__construct($registry, User::class);
+    }
+
+    /**
+     * Retrouve un compte par son adresse email SANS tenir compte des majuscules
+     * (ADR-0044) : « Alice@Exemple.fr », « alice@exemple.fr » et « ALICE@EXEMPLE.FR »
+     * désignent le même compte.
+     *
+     * POURQUOI ?
+     *   L'adresse est enregistrée telle qu'elle a été tapée à l'inscription, et un
+     *   téléphone met souvent une majuscule à la première lettre. Une recherche
+     *   exacte (findOneBy) ratait le compte dès que la personne retapait son adresse
+     *   autrement : pas d'email de réinitialisation, connexion refusée, et un
+     *   deuxième compte, vide, créé à la connexion Google (Google renvoie en général
+     *   l'adresse en minuscules).
+     *
+     * EN DEUX ÉTAPES :
+     *   1. Recherche EXACTE d'abord. Elle utilise l'index unique de la colonne email
+     *      (rapide) et, si deux comptes ne diffèrent que par la casse (doublons créés
+     *      avant cette correction), elle garde celui écrit exactement comme la saisie.
+     *   2. Sinon, comparaison en minuscules des deux côtés, faite par PostgreSQL :
+     *      LOWER(u.email) = LOWER(:email). Les deux adresses passent ainsi par la
+     *      même fonction, avec les mêmes règles. S'il reste plusieurs comptes, on
+     *      prend le plus ancien (plus petit id) : le résultat est toujours le même.
+     *
+     * Les espaces autour de la saisie sont retirés (trim), comme à l'inscription.
+     *
+     * Utilisée par : la connexion (loadUserByIdentifier() ci-dessous), la connexion
+     * Google, le contrôle des doublons à l'inscription, « Mot de passe oublié », le
+     * renvoi du lien de confirmation et la commande app:promote-admin.
+     *
+     * @param string $email Adresse saisie, avec ou sans majuscules
+     * @return User|null null si aucun compte n'a cette adresse
+     */
+    public function findOneByEmailIgnoringCase(string $email): ?User
+    {
+        $email = trim($email);
+        if ($email === '') {
+            return null;
+        }
+
+        // ── 1. Recherche exacte (index unique sur users.email) ────────────────
+        $user = $this->findOneBy(['email' => $email]);
+        if ($user !== null) {
+            return $user;
+        }
+
+        // ── 2. Recherche sans tenir compte des majuscules ─────────────────────
+        // setMaxResults(1) + orderBy(id) : un seul compte, toujours le même,
+        // même s'il existe des doublons qui ne diffèrent que par la casse.
+        /** @var User|null $user */
+        $user = $this->createQueryBuilder('u')
+            ->andWhere('LOWER(u.email) = LOWER(:email)')
+            ->setParameter('email', $email)
+            ->orderBy('u.id', 'ASC')
+            ->setMaxResults(1)
+            ->getQuery()
+            ->getOneOrNullResult();
+
+        return $user;
+    }
+
+    /**
+     * Charge le compte qui se connecte, avec le formulaire de connexion
+     * (form_login) ou avec le cookie « se souvenir de moi » (remember_me).
+     *
+     * CONVENTION SYMFONY : dans security.yaml, le fournisseur « entity » n'a pas
+     * d'option « property: email ». Symfony appelle alors cette méthode, à
+     * condition que le repository implémente UserLoaderInterface. C'est la façon
+     * documentée de charger l'utilisateur avec sa propre requête. Avec
+     * « property: email », Symfony faisait un findOneBy(['email' => …]) exact.
+     *
+     * Retourner null veut dire « compte introuvable » : Symfony affiche alors son
+     * message habituel d'identifiants invalides, sans dire si l'adresse existe.
+     */
+    public function loadUserByIdentifier(string $identifier): ?User
+    {
+        return $this->findOneByEmailIgnoringCase($identifier);
     }
 
     public function upgradePassword(PasswordAuthenticatedUserInterface $user, string $newHashedPassword): void

@@ -32,7 +32,8 @@ use Symfony\Component\Security\Http\EntryPoint\AuthenticationEntryPointInterface
  * 2. Google redirige vers /connect/google/callback avec un code d'autorisation
  * 3. Cet authenticator est déclenché sur cette route (supports())
  * 4. Il échange le code contre un token, récupère l'email Google
- * 5. Si l'email existe en base → connexion. Sinon → création automatique du compte.
+ * 5. Si l'email existe en base (majuscules comprises : « Alice@… » = « alice@… »,
+ *    ADR-0044) → connexion. Sinon → création automatique du compte.
  *
  * AuthenticationEntryPointInterface permet à Symfony de savoir où rediriger
  * un utilisateur non connecté qui tente d'accéder à une page protégée.
@@ -88,8 +89,13 @@ class GoogleAuthenticator extends OAuth2Authenticator implements AuthenticationE
 
                     $email = $googleUser->getEmail();
 
-                    // Cherche un compte existant avec cet email
-                    $user = $this->userRepository->findOneBy(['email' => $email]);
+                    // Cherche un compte existant avec cet email, SANS tenir compte des
+                    // majuscules (ADR-0044). Google renvoie en général l'adresse en
+                    // minuscules (« alice@gmail.com ») : une recherche exacte ratait
+                    // le compte d'une personne inscrite par le formulaire en
+                    // « Alice@gmail.com », et le bloc ci-dessous lui créait un
+                    // deuxième compte, vide.
+                    $user = $this->userRepository->findOneByEmailIgnoringCase($email);
 
                     if ($user === null) {
                         // Première connexion Google : création automatique du compte.
