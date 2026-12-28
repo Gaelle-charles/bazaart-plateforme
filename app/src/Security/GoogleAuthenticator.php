@@ -88,8 +88,12 @@ class GoogleAuthenticator extends OAuth2Authenticator implements AuthenticationE
 
                     $email = $googleUser->getEmail();
 
-                    // Cherche un compte existant avec cet email
-                    $user = $this->userRepository->findOneBy(['email' => $email]);
+                    // Cherche un compte existant avec cet email, sans tenir compte
+                    // des majuscules (ADR-0044). Google donne en général l'adresse
+                    // en minuscules : avec une recherche exacte, une personne
+                    // inscrite en « Alice@gmail.com » se retrouvait avec un second
+                    // compte.
+                    $user = $this->userRepository->findOneByEmailIgnoringCase($email);
 
                     if ($user === null) {
                         // Première connexion Google : création automatique du compte.

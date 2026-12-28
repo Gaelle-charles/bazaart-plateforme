@@ -112,11 +112,12 @@ class ForgotPasswordController extends AbstractController
             }
 
             // ── Récupérer et nettoyer l'email saisi ───────────────────────────
-            // strtolower : on normalise en minuscules car les emails sont
-            // insensibles à la casse. Sans ça, un utilisateur inscrit en minuscules
-            // qui taperait "Alice@Exemple.fr" ne serait pas retrouvé (findOneBy est
-            // sensible à la casse) et ne recevrait jamais son email de réinitialisation.
-            $email = strtolower(trim((string) $request->request->get('email', '')));
+            // Seulement trim() : les majuscules sont gérées par la recherche du
+            // compte, insensible à la casse (UserRepository::findOneByEmailIgnoringCase(),
+            // ADR-0044). Avant, on mettait l'adresse en minuscules ici, puis on
+            // cherchait à l'identique : un compte inscrit avec une majuscule n'était
+            // jamais retrouvé.
+            $email = trim((string) $request->request->get('email', ''));
 
             // ── Appeler le service — il gère silencieusement les cas invalides ─
             // requestReset() ne lève jamais d'exception (anti-énumération).

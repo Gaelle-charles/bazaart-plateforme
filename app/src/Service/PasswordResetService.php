@@ -84,7 +84,13 @@ class PasswordResetService
         // ── 1. Chercher l'utilisateur par email ───────────────────────────────
         // Si l'email n'existe pas, on sort silencieusement (anti-énumération).
         // Le contrôleur affichera le même message que si l'email existe.
-        $user = $this->userRepository->findOneBy(['email' => $email]);
+        //
+        // Recherche insensible aux majuscules (ADR-0044) : avant, le contrôleur
+        // mettait l'adresse en minuscules puis on cherchait à l'identique, alors
+        // que l'inscription garde les majuscules. Un compte « Alice@Exemple.fr »
+        // ne recevait donc jamais cet email, quelle que soit l'adresse tapée.
+        // L'email part à l'adresse ENREGISTRÉE du compte, pas à celle tapée.
+        $user = $this->userRepository->findOneByEmailIgnoringCase($email);
 
         if ($user === null) {
             // Email inexistant — on ne lève pas d'exception pour ne pas révéler

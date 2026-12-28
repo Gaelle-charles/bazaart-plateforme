@@ -662,7 +662,8 @@ class AuthController extends AbstractController
      * se voyait.
      *
      * ── Rate limiting ─────────────────────────────────────────────────────────
-     * 3 renvois / 10 min / adresse (verify_email_limiter, framework.yaml).
+     * 3 renvois / 10 min / adresse, quelle que soit sa casse (verify_email_limiter,
+     * framework.yaml).
      * Le compteur est consommé AVANT de chercher le compte : la limite s'applique
      * à toutes les adresses de la même façon, ce qui garde la réponse neutre.
      *
@@ -685,9 +686,8 @@ class AuthController extends AbstractController
         // Priorité au formulaire (champ caché ou adresse saisie), repli sur la session.
         //
         // trim() : un espace copié-collé avec l'adresse ne doit pas la rendre invalide.
-        // Pas de mise en minuscules : l'inscription enregistre l'adresse telle quelle
-        // et la connexion la compare telle quelle ; on fait comme elles, sinon une
-        // adresse inscrite avec une majuscule ne serait plus retrouvée.
+        // Pas de mise en minuscules ici : la recherche du compte ignore déjà les
+        // majuscules (UserRepository::findOneByEmailIgnoringCase(), ADR-0044).
         $email = trim($request->request->getString('email'));
         if ($email === '') {
             $sessionEmail = $request->getSession()->get('pending_verification_email');
@@ -704,7 +704,12 @@ class AuthController extends AbstractController
         // On limite par email (et non par IP) pour éviter qu'un attaquant
         // spamme la boîte d'un utilisateur en changeant d'IP.
         // 3 renvois / 10 min est suffisamment généreux pour une utilisation normale.
-        $limiter = $this->verifyEmailLimiter->create($email);
+        //
+        // Clé en minuscules (ADR-0044) : le compte est retrouvé quelle que soit la
+        // casse tapée. Sans ça, « alice@… », « Alice@… », « ALICE@… »… auraient
+        // chacune leur propre limite, soit autant de séries de 3 emails vers la
+        // même boîte.
+        $limiter = $this->verifyEmailLimiter->create(mb_strtolower($email));
         $limit   = $limiter->consume(1);
 
         if (!$limit->isAccepted()) {
