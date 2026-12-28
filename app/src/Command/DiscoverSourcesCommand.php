@@ -294,7 +294,9 @@ class DiscoverSourcesCommand extends Command
         // déduplication / création / auto-validation. Retourne true si le plafond
         // global est atteint (l'appelant doit alors arrêter sa boucle).
         //
-        // @param array{nom: string, url: string|null, pays_zone: string|null, discipline: string|null, raison: string|null} $candidate
+        // Le type exact de $candidate est déclaré par un « @var » au début du corps
+        // de la closure (juste après « ): bool { »), et non au-dessus d'elle :
+        // l'explication se trouve à cet endroit.
         $processCandidate = function (
             array $candidate,
             string $origine,
@@ -311,13 +313,40 @@ class DiscoverSourcesCommand extends Command
             &$autoValidatedRss,
             &$autoValidatedDup,
         ): bool {
+            // Type exact de $candidate : celui que renvoie LlmExtractorService::discoverSources().
+            //
+            // Pourquoi un « @var » ici, et pas un « @param » au-dessus de la closure ?
+            //   - PHPStan ne lit jamais les commentaires « // » : écrit en « // @param »,
+            //     ce type lui était invisible.
+            //   - Il ne lit pas non plus les @param d'une closure, même écrits en vrai
+            //     PHPDoc « /** ... */ » : il ne les lit que sur les fonctions et les
+            //     méthodes (vérifié avec PHPStan 2.2).
+            //   Sans la ligne ci-dessous, il ne voit donc qu'un « array » dont il ne
+            //   connaît pas les clés, et il ne vérifie rien sur les candidats. Un @var
+            //   qui nomme la variable ($candidate), placé en tête du corps, lui donne
+            //   le type exact pour toute la suite de la closure.
+            //
+            // Attention : PHPStan croit ce @var sur parole (il vérifie seulement que
+            // c'est bien un tableau, comme l'annonce « array $candidate »). Le même
+            // type figure dans les « @param callable(...) » de discoverFromAggregators()
+            // et discoverFromOpportunities(), et là, PHPStan vérifie chaque appel de
+            // $processCandidate. Si le type renvoyé par discoverSources() change, il
+            // faut donc aussi mettre ce @var à jour à la main : PHPStan ne le
+            // signalera pas.
+            /** @var array{nom: string, url: string|null, pays_zone: string|null, discipline: string|null, raison: string|null} $candidate */
+
             // Vérification 1 : URL présente ?
             $url = $candidate['url'] ?? null;
             if (empty($url)) {
                 if ($dryRun) {
+                    // Pas de « ?? '?' » après $candidate['nom'] : la clé 'nom' existe
+                    // toujours et contient toujours une chaîne non vide, car
+                    // LlmExtractorService écarte les organismes sans nom (voir
+                    // mapItemsToSources()). Une valeur de repli ne servirait jamais :
+                    // c'est ce que PHPStan signalait sur l'ancien « ?? '?' ».
                     $io->text(sprintf(
                         '  [DRY-RUN] SKIP (pas d\'URL) : %s',
-                        $candidate['nom'] ?? '?'
+                        $candidate['nom']
                     ));
                 }
                 $skippedNoUrl++;
