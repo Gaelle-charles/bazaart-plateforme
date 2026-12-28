@@ -30,7 +30,7 @@ use Symfony\Component\Mime\RawMessage;
  * La page « Mes coordonnées de versement » promet : « Elles seront supprimées sur
  * ta demande ou 6 mois après le dernier versement. » L'équipe note chaque
  * virement (« Noter le versement ») ; la tâche de nuit efface le dossier 6 mois
- * après.
+ * après ; « Effacer ce dossier » l'efface tout de suite, sur demande.
  *
  * SCÉNARIOS :
  *   1. « Noter le versement » sur un dossier validé : le jour est noté, l'admin et
@@ -45,6 +45,7 @@ use Symfony\Component\Mime\RawMessage;
  *   7. Pièce d'identité impossible à supprimer : rien n'est effacé, échec signalé
  *   8. E-mail en échec : le dossier est quand même effacé
  *   9. Export « Mes données » : le jour du dernier versement y figure
+ *  10. « Effacer ce dossier » depuis l'admin, sur demande de l'artiste
  */
 final class CreatorPayoutRetentionTest extends AbstractE2ETestCase
 {
@@ -363,6 +364,48 @@ final class CreatorPayoutRetentionTest extends AbstractE2ETestCase
 
         $this->assertIsArray($export['creator_payout']);
         $this->assertSame('2026-12-01', $export['creator_payout']['dernier_versement_le']);
+    }
+
+    // ─── 10. « Effacer ce dossier » ──────────────────────────────────────────
+
+    public function testEffacerCeDossier_DepuisLAdmin_SurDemandeDeLArtiste(): void
+    {
+        $creator = $this->createArtistUser();
+        $other = $this->createArtistUser('autre@test.fr');
+        $profile = $this->dossier($creator, withDocument: true);
+        $this->dossier($other, CreatorVerificationStatus::Pending);
+        $document = $this->storage()->getAbsolutePath((string) $profile->getIdentityDocumentPath());
+
+        $this->loginAs($this->createAdminUser());
+        $crawler = $this->client->request('GET', '/admin/versements');
+        $this->assertCount(2, $crawler->filter('form[action$="/effacer"]'), 'Le bouton est sur chaque dossier, validé ou en attente.');
+
+        $form = $crawler->filter(sprintf('form[action="/admin/versements/%d/effacer"]', $profile->getId()))->form();
+        $this->client->submit($form);
+        $this->assertResponseRedirects('/admin/versements');
+        $crawler = $this->client->followRedirect();
+
+        $this->assertStringContainsString('Dossier effacé : pièce d\'identité, titulaire, IBAN, BIC et SIRET.', $crawler->filter('body')->text());
+        $this->assertSame([$other->getId()], $this->remainingOwnerIds(), 'Seul ce dossier est effacé.');
+        $this->assertFileDoesNotExist($document);
+
+        // L'artiste retrouve une page vide, prête pour un nouveau dossier.
+        $this->loginAs($creator);
+        $crawler = $this->client->request('GET', '/compte/versement');
+        $this->assertResponseIsSuccessful();
+        $this->assertCount(0, $crawler->filter('.pf-status-card'));
+    }
+
+    public function testEffacerCeDossier_JetonInvalide_RienNEstEfface(): void
+    {
+        $creator = $this->createArtistUser();
+        $profile = $this->dossier($creator);
+
+        $this->loginAs($this->createAdminUser());
+        $this->client->request('POST', sprintf('/admin/versements/%d/effacer', $profile->getId()), ['_token' => 'faux']);
+
+        $this->assertResponseRedirects('/admin/versements');
+        $this->assertSame([$creator->getId()], $this->remainingOwnerIds());
     }
 
     // ─── Outils ──────────────────────────────────────────────────────────────

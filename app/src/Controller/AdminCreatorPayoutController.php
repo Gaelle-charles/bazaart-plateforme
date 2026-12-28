@@ -29,7 +29,8 @@ use Symfony\Component\Security\Http\Attribute\IsGranted;
  *
  * VERSEMENTS (ADR-0044) : « Noter le versement » enregistre le jour d'un virement
  * fait au créateur ; sans nouveau versement, la tâche de nuit efface le dossier
- * 6 mois après. Toutes les règles sont dans CreatorPayoutService.
+ * 6 mois après. « Effacer ce dossier » l'efface tout de suite, quand le créateur
+ * le demande. Toutes les règles sont dans CreatorPayoutService.
  *
  * Préfixe : /admin/versements (cohérent avec la sidebar admin existante).
  */
@@ -203,6 +204,29 @@ class AdminCreatorPayoutController extends AbstractController
             $profile->getLastPayoutAt()?->format('d/m/Y'),
             $this->retentionService->erasureDayOf($profile)?->format('d/m/Y'),
         ));
+        return $this->redirectToRoute('app_admin_creator_payout_index');
+    }
+
+    /**
+     * Efface tout le dossier (pièce d'identité, titulaire, IBAN, BIC, SIRET),
+     * quand le créateur le demande.
+     *
+     * POST /admin/versements/{id}/effacer
+     */
+    #[Route('/{id}/effacer', name: 'erase', methods: ['POST'], requirements: ['id' => '\d+'])]
+    public function erase(CreatorPayoutProfile $profile, Request $request): Response
+    {
+        if (!$this->isCsrfTokenValid('payout_erase_' . $profile->getId(), $request->request->get('_token'))) {
+            $this->addFlash('error', 'Token de sécurité invalide.');
+            return $this->redirectToRoute('app_admin_creator_payout_index');
+        }
+
+        if (!$this->payoutService->erase($profile)) {
+            $this->addFlash('error', 'La pièce d\'identité n\'a pas pu être supprimée du serveur : rien n\'a été effacé. Réessaie, et préviens un développeur si cela recommence.');
+            return $this->redirectToRoute('app_admin_creator_payout_index');
+        }
+
+        $this->addFlash('success', 'Dossier effacé : pièce d\'identité, titulaire, IBAN, BIC et SIRET. Le créateur pourra en déposer un nouveau, à vérifier.');
         return $this->redirectToRoute('app_admin_creator_payout_index');
     }
 }

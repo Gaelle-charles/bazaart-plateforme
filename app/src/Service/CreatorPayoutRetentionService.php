@@ -30,7 +30,8 @@ use Symfony\Component\Mime\Address;
  * redonner ses coordonnées avant un prochain versement.
  *
  * Un dossier sans versement noté n'est jamais effacé ici : il reste jusqu'à la
- * suppression du compte du créateur.
+ * demande du créateur (bouton « Effacer ce dossier » de l'admin) ou la
+ * suppression de son compte.
  */
 class CreatorPayoutRetentionService
 {

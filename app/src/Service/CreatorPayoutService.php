@@ -21,9 +21,9 @@ use Symfony\Component\Mime\Email;
  *   - Gérer le stockage sécurisé de la pièce d'identité (délégué à CreatorDocumentStorage).
  *   - Repasser le statut à Pending à chaque modification (re-vérification admin).
  *   - Décisions admin : valider ou refuser avec notification email.
- *   - Noter les versements et effacer un dossier (ADR-0044) : la tâche de nuit
- *     efface le dossier 6 mois après le dernier versement
- *     (CreatorPayoutRetentionService).
+ *   - Noter les versements et effacer un dossier (ADR-0044) : l'effacement sert
+ *     au bouton admin « Effacer ce dossier » et à la tâche de nuit, 6 mois après
+ *     le dernier versement (CreatorPayoutRetentionService).
  *
  * Le contrôleur (CreatorPayoutController) ne contient aucune logique métier —
  * il orchestre uniquement la requête HTTP → ce service → la réponse HTTP.
@@ -245,9 +245,10 @@ class CreatorPayoutService
      * le SIRET. Le compte du créateur reste : il peut déposer de nouvelles
      * coordonnées, qui forment un nouveau dossier à vérifier.
      *
-     * Utilisé par la tâche de nuit, 6 mois après le dernier versement
-     * (CreatorPayoutRetentionService). La suppression du compte a son propre
-     * effacement, dans la même transaction que le reste
+     * Utilisé par le bouton « Effacer ce dossier » de /admin/versements, quand le
+     * créateur le demande, et par la tâche de nuit, 6 mois après le dernier
+     * versement (CreatorPayoutRetentionService). La suppression du compte a son
+     * propre effacement, dans la même transaction que le reste
      * (RgpdService::anonymizeUser()).
      *
      * Le fichier part en premier : si le disque refuse de le supprimer, rien

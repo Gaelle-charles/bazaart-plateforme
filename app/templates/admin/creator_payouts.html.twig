@@ -15,13 +15,15 @@
     VERSEMENTS (ADR-0044) :
       - « Noter le versement » (dossiers validés) : jour du virement, aujourd'hui
         par défaut. Sans nouveau versement, le dossier est effacé 6 mois après.
+      - « Effacer ce dossier » (tous les dossiers) : quand le créateur demande
+        l'effacement de ses coordonnées. Confirmation demandée avant.
 
     SÉCURITÉ :
       - Le lien "Voir le document" appelle app_admin_creator_payout_document
         qui contrôle ROLE_ADMIN et streame le fichier via BinaryFileResponse.
       - JAMAIS de lien direct vers le fichier sur le disque.
       - Les formulaires valider/refuser sont protégés par CSRF (token 'payout_review_{id}'),
-        celui des versements par 'payout_record_{id}'.
+        ceux des versements par 'payout_record_{id}' et 'payout_erase_{id}'.
 
     Design : kit du site — titre .kit-title, dossiers en tuiles contour (.ak-card),
     statuts .ak-status, boutons en pilules, historique en lignes d'index (.ak-rows).
@@ -60,15 +62,18 @@
     .cpd-quote { font-family: var(--serif); font-style: italic; font-size: 15px; color: var(--cafe); }
 
     /* Versements (ADR-0044) : une ligne pleine largeur sous le dossier, avec le
-       dernier versement et le bouton pour en noter un. */
+       dernier versement, le bouton pour en noter un et, à droite, l'effacement. */
     .cpd-payout { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
     .cpd-payout .ak-meta { color: var(--cafe); }
     /* Champ date compact, à la hauteur des petites pilules. */
     .cpd-date { width: auto; min-height: 0; padding: 4px 8px; font-family: var(--mono); font-size: 12px; }
+    .cpd-erase { display: inline-flex; margin: 0 0 0 auto; }
+    .ak-card__foot .cpd-erase { display: flex; justify-content: flex-end; margin-top: 12px; }
 </style>
 {% endblock %}
 
 {% block content %}
+{% import _self as cpd %}
 {# Jour du versement proposé par défaut, et le plus tard possible : aujourd'hui. #}
 {% set today = 'now'|date('Y-m-d') %}
 
@@ -197,6 +202,8 @@
                         </button>
                     </div>
                 </form>
+                {# Formulaire à part : un formulaire ne peut pas en contenir un autre. #}
+                {{ cpd.erase_form(profile) }}
             </div>
 
         </div>
@@ -259,9 +266,9 @@
                 </a>
             {% endif %}
 
-            {# ── Versements (ADR-0044), seulement sur un dossier validé ── #}
-            {% if profile.isVerified() %}
-                <div class="cpd-payout">
+            {# ── Versements (ADR-0044) ── #}
+            <div class="cpd-payout">
+                {% if profile.isVerified() %}
                     <span class="ak-meta">
                         {% if profile.lastPayoutAt %}
                             Dernier versement le {{ profile.lastPayoutAt|date('d/m/Y') }}
@@ -284,11 +291,28 @@
                                required>
                         <button type="submit" class="pill pill--sm pill--bold pill--sauge">Noter le versement</button>
                     </form>
-                </div>
-            {% endif %}
+                {% endif %}
+                {{ cpd.erase_form(profile) }}
+            </div>
         </li>
     {% endfor %}
     </ul>
 {% endif %}
 
 {% endblock %}
+
+{#
+    Bouton « Effacer ce dossier », sur chaque dossier : quand le créateur demande
+    l'effacement de ses coordonnées (la page « Mes coordonnées de versement » le
+    lui promet). Effacement définitif : on demande confirmation, avec le nom du
+    titulaire pour ne pas se tromper de dossier.
+#}
+{% macro erase_form(profile) %}
+    <form method="post"
+          action="{{ path('app_admin_creator_payout_erase', {id: profile.id}) }}"
+          class="cpd-erase"
+          onsubmit="return confirm('Effacer le dossier de {{ profile.accountHolderName|e('js') }} ? Sa pièce d\'identité, son IBAN, son BIC et son SIRET seront supprimés pour de bon. À faire quand le créateur le demande.')">
+        <input type="hidden" name="_token" value="{{ csrf_token('payout_erase_' ~ profile.id) }}">
+        <button type="submit" class="pill pill--sm ak-btn-reject">Effacer ce dossier</button>
+    </form>
+{% endmacro %}
