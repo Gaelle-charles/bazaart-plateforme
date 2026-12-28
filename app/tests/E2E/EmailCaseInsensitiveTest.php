@@ -6,6 +6,7 @@ namespace App\Tests\E2E;
 
 use App\Entity\User;
 use Symfony\Component\Mime\Email;
+use Symfony\Component\RateLimiter\RateLimiterFactory;
 
 /**
  * EmailCaseInsensitiveTest — un compte se retrouve quelle que soit la casse de son
@@ -27,6 +28,8 @@ use Symfony\Component\Mime\Email;
  *   5. L'inscription refuse une adresse déjà prise, à la casse près.
  *   6. Deux comptes qui ne diffèrent que par la casse (possible avant cette
  *      correction) : l'adresse identique l'emporte, sinon le compte le plus ancien.
+ *   7. La limite de renvois du lien de confirmation compte ensemble toutes les
+ *      casses d'une adresse : changer les majuscules ne donne pas de nouveaux envois.
  *
  * La connexion Google n'est pas testée ici (il faudrait simuler Google) : elle
  * appelle la même méthode, UserRepository::findOneByEmailIgnoringCase().
@@ -181,6 +184,59 @@ class EmailCaseInsensitiveTest extends AbstractE2ETestCase
         $this->requestPasswordReset('FANNY.DOUBLE@EXEMPLE.FR');
         $this->assertEmailCount(1);
         $this->assertSame('fanny.double@exemple.fr', $this->lastEmailRecipient());
+    }
+
+    // ─── Test 7 : limite de renvois, toutes casses confondues ────────────────
+
+    /**
+     * Le compte est retrouvé quelle que soit la casse tapée : la limite de renvois
+     * (3 / 10 min / adresse en prod) doit donc compter « gael.limite@… » et
+     * « GAEL.LIMITE@… » ensemble. Sinon, chaque variante aurait droit à ses propres
+     * envois, tous vers la même boîte mail.
+     *
+     * La limite vit dans Redis (pool cache.app), y compris en test : on l'épuise
+     * pour l'adresse en minuscules, puis on demande un renvoi en majuscules.
+     */
+    public function testResendLimitCountsAllCasesTogether(): void
+    {
+        $this->createTestUser(
+            email:    'Gael.Limite@Exemple.fr',
+            password: 'TestPass12!',
+            verified: false,
+        );
+
+        /** @var RateLimiterFactory $factory */
+        $factory = static::getContainer()->get('limiter.verify_email_limiter');
+        $limiter = $factory->create('gael.limite@exemple.fr');
+        $limiter->reset();
+
+        try {
+            // Épuise la limite de l'adresse en minuscules (1000 en test, 3 en prod).
+            $remaining = $limiter->consume(1)->getRemainingTokens();
+            if ($remaining > 0) {
+                $limiter->consume($remaining);
+            }
+
+            $this->client->request('GET', '/verifier-email/confirmation');
+            $this->assertResponseIsSuccessful();
+            $csrfToken = $this->getCsrfTokenFromHtml('input[name="_csrf_token"]');
+
+            $this->client->request('POST', '/verifier-email/renvoyer', [
+                'email'       => 'GAEL.LIMITE@Exemple.fr',
+                '_csrf_token' => $csrfToken,
+            ]);
+
+            // Avant la correction : nouvelle limite pour cette casse, donc 1 email.
+            $this->assertEmailCount(0);
+            $this->assertResponseRedirects('/verifier-email/confirmation');
+
+            $this->client->followRedirect();
+            $this->assertSelectorTextContains('body', 'Trop de demandes');
+        } finally {
+            // Redis garde la limite 10 minutes : on la remet à zéro pour les
+            // tests suivants et les prochains lancements.
+            $limiter->reset();
+        }
     }
 
     // ─── Outils ──────────────────────────────────────────────────────────────

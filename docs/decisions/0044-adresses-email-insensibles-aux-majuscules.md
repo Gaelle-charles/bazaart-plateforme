@@ -55,6 +55,10 @@ Option 2.
   l'adresse identique à celle tapée l'emporte ; sinon, le compte le plus ancien (plus
   petit id).
 - Les emails partent toujours à l'adresse enregistrée du compte, pas à celle tapée.
+- La limite de renvoi du lien de confirmation (3 par 10 minutes et par adresse) compte
+  l'adresse en minuscules. Sinon, comme le compte est retrouvé quelle que soit la casse,
+  chaque variante (« alice@… », « Alice@… », « ALICE@… »…) aurait sa propre limite, et
+  autant d'emails partiraient vers la même boîte.
 - Les nouvelles inscriptions gardent l'adresse telle qu'elle est saisie.
 
 ## Conséquences
