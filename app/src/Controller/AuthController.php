@@ -687,7 +687,7 @@ class AuthController extends AbstractController
         //
         // trim() : un espace copié-collé avec l'adresse ne doit pas la rendre invalide.
         // Pas de mise en minuscules ici : la recherche du compte ignore déjà les
-        // majuscules (UserRepository::findOneByEmailIgnoringCase(), ADR-0044).
+        // majuscules (UserRepository::findOneByEmailIgnoringCase(), ADR-0045).
         $email = trim($request->request->getString('email'));
         if ($email === '') {
             $sessionEmail = $request->getSession()->get('pending_verification_email');
@@ -705,7 +705,7 @@ class AuthController extends AbstractController
         // spamme la boîte d'un utilisateur en changeant d'IP.
         // 3 renvois / 10 min est suffisamment généreux pour une utilisation normale.
         //
-        // Clé en minuscules (ADR-0044) : le compte est retrouvé quelle que soit la
+        // Clé en minuscules (ADR-0045) : le compte est retrouvé quelle que soit la
         // casse tapée. Sans ça, « alice@… », « Alice@… », « ALICE@… »… auraient
         // chacune leur propre limite, soit autant de séries de 3 emails vers la
         // même boîte.

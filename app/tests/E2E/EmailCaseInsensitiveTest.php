@@ -5,12 +5,23 @@ declare(strict_types=1);
 namespace App\Tests\E2E;
 
 use App\Entity\User;
+use App\Repository\UserRepository;
+use App\Security\GoogleAuthenticator;
+use App\Service\MatchingFormSessionService;
+use KnpU\OAuth2ClientBundle\Client\ClientRegistry;
+use KnpU\OAuth2ClientBundle\Client\OAuth2ClientInterface;
+use League\OAuth2\Client\Provider\GoogleUser;
+use League\OAuth2\Client\Token\AccessToken;
+use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\Mime\Email;
+use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
 use Symfony\Component\RateLimiter\RateLimiterFactory;
+use Symfony\Component\Routing\RouterInterface;
+use Symfony\Component\Security\Core\Authorization\AuthorizationCheckerInterface;
 
 /**
  * EmailCaseInsensitiveTest — un compte se retrouve quelle que soit la casse de son
- * adresse email (ADR-0044).
+ * adresse email (ADR-0045).
  *
  * Le bug corrigé :
  *   Les adresses sont enregistrées telles qu'elles ont été saisies à l'inscription,
@@ -30,9 +41,8 @@ use Symfony\Component\RateLimiter\RateLimiterFactory;
  *      correction) : l'adresse identique l'emporte, sinon le compte le plus ancien.
  *   7. La limite de renvois du lien de confirmation compte ensemble toutes les
  *      casses d'une adresse : changer les majuscules ne donne pas de nouveaux envois.
- *
- * La connexion Google n'est pas testée ici (il faudrait simuler Google) : elle
- * appelle la même méthode, UserRepository::findOneByEmailIgnoringCase().
+ *   8. La connexion Google retrouve le compte inscrit avec des majuscules, sans en
+ *      créer un second.
  *
  * Note sur les emails : Symfony garde la trace des emails de la DERNIÈRE requête :
  * assertEmailCount() doit donc être appelé juste après le POST.
@@ -159,7 +169,7 @@ class EmailCaseInsensitiveTest extends AbstractE2ETestCase
     // ─── Test 6 : deux comptes qui ne diffèrent que par la casse ─────────────
 
     /**
-     * Avant l'ADR-0044, l'inscription comparait les adresses à l'identique : deux
+     * Avant l'ADR-0045, l'inscription comparait les adresses à l'identique : deux
      * comptes peuvent exister pour « fanny.double@… » et « Fanny.Double@… ». Règle :
      * l'adresse identique à celle tapée l'emporte, sinon le compte le plus ancien.
      */
@@ -239,7 +249,80 @@ class EmailCaseInsensitiveTest extends AbstractE2ETestCase
         }
     }
 
+    // ─── Test 8 : connexion Google ───────────────────────────────────────────
+
+    /**
+     * Google donne en général l'adresse en minuscules. Avant la correction, une
+     * personne inscrite par le formulaire en « Alice.Martin@gmail.com » se
+     * retrouvait connectée à un SECOND compte, vide, créé à la volée.
+     *
+     * Pas de vrai appel à Google : le client OAuth est remplacé par un bouchon
+     * (stub) qui renvoie un jeton et une adresse factices. Le reste est le vrai
+     * GoogleAuthenticator, avec la vraie base de test.
+     */
+    public function testGoogleLoginFindsAccountRegisteredWithCapitals(): void
+    {
+        $existing = $this->createTestUser(
+            email:    'Alice.Martin@gmail.com',
+            password: 'TestPass12!',
+        );
+
+        $passport = $this->googleAuthenticatorReturning('alice.martin@gmail.com')
+            ->authenticate(new Request());
+
+        // getUser() lance la recherche du compte (le « user loader » du badge).
+        $user = $passport->getUser();
+        $this->assertInstanceOf(User::class, $user);
+        $this->assertSame($existing->getId(), $user->getId(), 'Google doit retrouver le compte existant.');
+        $this->assertSame(
+            1,
+            $this->countAccountsIgnoringCase('alice.martin@gmail.com'),
+            'Aucun second compte ne doit être créé.',
+        );
+    }
+
     // ─── Outils ──────────────────────────────────────────────────────────────
+
+    /**
+     * Le vrai GoogleAuthenticator, branché sur un faux client Google qui répond
+     * comme Google après « Se connecter avec Google » : un jeton d'accès, puis le
+     * profil avec l'adresse $googleEmail.
+     */
+    private function googleAuthenticatorReturning(string $googleEmail): GoogleAuthenticator
+    {
+        $googleClient = $this->createStub(OAuth2ClientInterface::class);
+        $googleClient->method('getAccessToken')->willReturn(new AccessToken(['access_token' => 'jeton-factice']));
+        $googleClient->method('fetchUserFromToken')->willReturn(new GoogleUser([
+            'sub'   => '123456789',
+            'email' => $googleEmail,
+        ]));
+
+        $clientRegistry = $this->createStub(ClientRegistry::class);
+        $clientRegistry->method('getClient')->willReturn($googleClient);
+
+        $container = static::getContainer();
+
+        /** @var RouterInterface $router */
+        $router = $container->get(RouterInterface::class);
+        /** @var UserRepository $userRepository */
+        $userRepository = $container->get(UserRepository::class);
+        /** @var UserPasswordHasherInterface $hasher */
+        $hasher = $container->get(UserPasswordHasherInterface::class);
+        /** @var AuthorizationCheckerInterface $authChecker */
+        $authChecker = $container->get(AuthorizationCheckerInterface::class);
+        /** @var MatchingFormSessionService $matchingFormSession */
+        $matchingFormSession = $container->get(MatchingFormSessionService::class);
+
+        return new GoogleAuthenticator(
+            $clientRegistry,
+            $router,
+            $userRepository,
+            $this->em,
+            $hasher,
+            $authChecker,
+            $matchingFormSession,
+        );
+    }
 
     /**
      * Envoie le formulaire « Mot de passe oublié » avec cette adresse, et vérifie la

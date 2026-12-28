@@ -45,7 +45,7 @@ class PromoteAdminCommand extends Command
 
         // Argument obligatoire (InputArgument::REQUIRED) : toujours une chaîne.
         $email = (string) $input->getArgument('email');
-        // Insensible aux majuscules, comme partout ailleurs (ADR-0044)
+        // Insensible aux majuscules, comme partout ailleurs (ADR-0045)
         $user  = $this->userRepository->findOneByEmailIgnoringCase($email);
 
         if ($user === null) {

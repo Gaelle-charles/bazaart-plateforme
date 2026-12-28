@@ -182,7 +182,7 @@ class ProjectMemberService
     /**
      * Recherche insensible à la casse (« Mllebelamour@… » = « mllebelamour@… »).
      *
-     * Même recherche que la connexion et le reste du site (ADR-0044), y compris
+     * Même recherche que la connexion et le reste du site (ADR-0045), y compris
      * la règle en cas de doublon : l'adresse identique l'emporte, sinon le compte
      * le plus ancien.
      */
