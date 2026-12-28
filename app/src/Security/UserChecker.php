@@ -105,7 +105,7 @@ class UserChecker implements UserCheckerInterface
         // Formulation NEUTRE (ni « tu » ni « vous ») : ce message s'affiche avant la
         // vérification du mot de passe, à quiconque tape l'adresse. Le pronom d'un
         // compte (« vous » pour une structure, décision de Gaëlle du 19/12/2026,
-        // ADR-0044) révélerait son type. L'email de confirmation, lui, suit le compte.
+        // ADR-0046) révélerait son type. L'email de confirmation, lui, suit le compte.
         if (!$user->isVerified()) {
             throw new EmailNotVerifiedException(
                 'Cette adresse email n\'est pas encore confirmée. '

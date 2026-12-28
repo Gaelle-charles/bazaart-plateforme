@@ -3,7 +3,7 @@
 {#
  # organization_profile/edit.html.twig — Édition du profil de la structure (kit du site)
  #
- # ADR-0044 : page réservée aux structures VALIDÉES (StructureVoter::STRUCTURE_VIEW_DASHBOARD).
+ # ADR-0046 : page réservée aux structures VALIDÉES (StructureVoter::STRUCTURE_VIEW_DASHBOARD).
  # Avant la validation, le profil se complète et se corrige dans la demande de compte
  # structure (/structure/register). Cette page ne crée donc jamais de profil.
  #
@@ -203,9 +203,9 @@
                 </div>
 
                 {#
-                 # Type de structure (ADR-0044, D8) — obligatoire. Même liste que la
+                 # Type de structure (ADR-0046, D8) — obligatoire. Même liste que la
                  # demande de compte structure (StructureType::cases()). Les profils
-                 # validés avant ADR-0044 n'ont pas de type : la première modification
+                 # validés avant ADR-0046 n'ont pas de type : la première modification
                  # le demande (validate() l'exige).
                  # « is same as » : les cas d'une énumération sont des objets uniques.
                 #}

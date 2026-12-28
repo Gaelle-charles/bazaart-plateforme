@@ -18,9 +18,9 @@ use Symfony\Component\Security\Core\Authorization\AuthorizationCheckerInterface;
 use Symfony\Component\Security\Http\Util\TargetPathTrait;
 
 /**
- * Où envoyer la personne juste après sa connexion (ADR-0044).
+ * Où envoyer la personne juste après sa connexion (ADR-0046).
  *
- * C'est la SEULE source de l'ordre des redirections après connexion. Avant ADR-0044,
+ * C'est la SEULE source de l'ordre des redirections après connexion. Avant ADR-0046,
  * cet ordre était écrit deux fois (LoginSuccessHandler et GoogleAuthenticator), et la
  * copie Google ignorait la page demandée. Trois entrées passent désormais par ici :
  *   - le formulaire de connexion (LoginSuccessHandler, success_handler de security.yaml) ;

@@ -14,7 +14,7 @@ use App\Enum\SignupProfileType;
  *
  * Champs obligatoires : firstName, lastName, email, password, confirmPassword.
  * Champs facultatifs : displayName (nom de scène / nom d'artiste affiché) et
- *                      profileType (choix « Artiste » ou « Structure », ADR-0044).
+ *                      profileType (choix « Artiste » ou « Structure », ADR-0046).
  */
 class RegisterDTO
 {
@@ -32,7 +32,7 @@ class RegisterDTO
      *                                     peut être défini plus tard à l'onboarding)
      * @param SignupProfileType $profileType Choix fait sur la page d'inscription :
      *                                       « Artiste » par défaut, ou « Structure »
-     *                                       (valeur technique 'organisation', ADR-0044, D1)
+     *                                       (valeur technique 'organisation', ADR-0046, D1)
      */
     public function __construct(
         public readonly string  $firstName,
@@ -91,7 +91,7 @@ class RegisterDTO
         // Ainsi un champ laissé vide → displayName = null (pas une chaîne vide).
         $displayName = trim((string) ($data['display_name'] ?? '')) ?: null;
 
-        // ── Choix « Artiste » ou « Structure » (ADR-0044, D1) ────────────────
+        // ── Choix « Artiste » ou « Structure » (ADR-0046, D1) ────────────────
         // Le libellé affiché dit « Structure », la valeur envoyée reste 'organisation'
         // (champ caché profile_type, voir SignupProfileType).
         // Liste blanche : toute valeur inconnue donne « Artiste » (défaut ADR-0029).

@@ -48,7 +48,7 @@
     .adm-role-chip--admin     { background: var(--cafe); border-color: var(--cafe); color: var(--papier); }
     .adm-role-chip--structure { background: var(--bleu-caraibe); border-color: var(--bleu-caraibe); color: var(--marine); }
     .adm-role-chip--artist    { background: var(--moutarde); border-color: var(--moutarde); color: var(--cafe); }
-    /* Demande de compte structure pas encore décidée (ADR-0044) : contour en
+    /* Demande de compte structure pas encore décidée (ADR-0046) : contour en
        pointillés Bleu caraïbe, la couleur de la puce « Structure », sans aplat. */
     .adm-role-chip--pending   { background: transparent; border: 1.5px dashed var(--bleu-caraibe); color: var(--cafe); }
 
@@ -216,7 +216,7 @@
                             {% endif %}
 
                             {#
-                              Demande de compte structure (ADR-0044, D3) :
+                              Demande de compte structure (ADR-0046, D3) :
                               User::getStructureRequestStatus() vaut 'to_send' (inscription
                               « Structure », demande pas encore envoyée), 'pending' (envoyée,
                               en attente de décision), 'rejected' (refusée, pas encore
@@ -257,7 +257,7 @@
                         {% if user.organizationProfile %}
                             <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
                                 <span style="font-size:13px; font-weight:500;">{{ user.organizationProfile.name }}</span>
-                                {# Type de structure (ADR-0044, D8). Absent pour les profils
+                                {# Type de structure (ADR-0046, D8). Absent pour les profils
                                    créés avant le type obligatoire : rien n'est affiché. #}
                                 {% if user.organizationProfile.structureType %}<span class="adm-cell-empty">{{ user.organizationProfile.structureType.label }}</span>{% endif %}
                                 {% if user.organizationProfile.isVerified %}

@@ -11,7 +11,7 @@ use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\HttpFoundation\File\UploadedFile;
 
 /**
- * Profil d'une structure validée : mise à jour, logo contrôlé, effacement RGPD (ADR-0044).
+ * Profil d'une structure validée : mise à jour, logo contrôlé, effacement RGPD (ADR-0046).
  *
  * Trois opérations :
  *   - saveProfile()       : modification du profil depuis /profile/organization/edit ;
@@ -54,7 +54,7 @@ class OrganizationProfileService
     /**
      * $projectDir : racine du projet Symfony (services.yaml), pour écrire dans public/.
      *
-     * OrganizationProfileRepository n'est plus injecté (ADR-0044) : il ne servait qu'à
+     * OrganizationProfileRepository n'est plus injecté (ADR-0046) : il ne servait qu'à
      * retrouver ou créer le profil dans saveProfile(), qui lit désormais le profil du
      * compte et n'en crée plus.
      */
@@ -64,7 +64,7 @@ class OrganizationProfileService
     ) {}
 
     /**
-     * Met à jour le profil d'une structure validée (/profile/organization/edit, ADR-0044).
+     * Met à jour le profil d'une structure validée (/profile/organization/edit, ADR-0046).
      *
      * Les champs sont déjà validés par StructureApplicationData::validate() (appelé par
      * le contrôleur, sans case de conversion) ; le logo est contrôlé ici. Ne crée jamais

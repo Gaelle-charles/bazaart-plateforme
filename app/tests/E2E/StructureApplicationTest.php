@@ -10,7 +10,7 @@ use App\Enum\StructureType;
 use Symfony\Component\DomCrawler\Crawler;
 
 /**
- * Formulaire de demande de compte structure (/structure/register, ADR-0044) : envoi,
+ * Formulaire de demande de compte structure (/structure/register, ADR-0046) : envoi,
  * validation (D8 : type obligatoire), renvoi après un refus (D5), conversion d'un
  * artiste (D7 : avertissement et case obligatoire), et bouton « Je suis finalement
  * artiste » (D5).
@@ -289,7 +289,7 @@ class StructureApplicationTest extends AbstractE2ETestCase
     }
 
     /**
-     * Abonnement en cours (choix par défaut d'ADR-0044, question 1) : la validation ne
+     * Abonnement en cours (choix par défaut d'ADR-0046, question 1) : la validation ne
      * le résilie pas, l'avertissement le dit et donne le lien de gestion. Sans
      * abonnement, ce paragraphe n'apparaît pas. Un admin n'a ni avertissement ni case
      * (il garde ses rôles stockés à la validation), et son envoi sans la case passe.
@@ -487,7 +487,7 @@ class StructureApplicationTest extends AbstractE2ETestCase
 
     /**
      * Même bouton pour un compte inscrit comme « Structure » qui n'a pas encore envoyé
-     * sa demande (choix à confirmer d'ADR-0044 : sinon il serait renvoyé vers le
+     * sa demande (choix à confirmer d'ADR-0046 : sinon il serait renvoyé vers le
      * formulaire à chaque connexion). Avant cela, un jeton CSRF invalide ne change rien.
      */
     public function testJeSuisFinalementArtisteDepuisUneInscriptionOrganisation(): void

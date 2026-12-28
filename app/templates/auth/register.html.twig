@@ -13,7 +13,7 @@
  # est en strict_variables en test) :
  #   - error       : ?string, message d'erreur de validation (email invalide, mot de passe
  #                   faible, jeton CSRF invalide…), ou null ;
- #   - profileType : 'artiste' ou 'organisation', le choix présélectionné (ADR-0044, D1).
+ #   - profileType : 'artiste' ou 'organisation', le choix présélectionné (ADR-0046, D1).
  #                   Le choix visible s'appelle « Structure » ; la valeur technique reste
  #                   'organisation' (SignupProfileType::Organisation).
  #
@@ -75,7 +75,7 @@
             {# Messages flash (erreur, succès, info) #}
             {% include 'auth/_flash_messages.html.twig' %}
 
-            {# ── Choix « Artiste » ou « Structure » (ADR-0044, D1 et D2) ─────────────
+            {# ── Choix « Artiste » ou « Structure » (ADR-0046, D1 et D2) ─────────────
              # Placé AU-DESSUS du bouton Google : ce bouton porte le choix
              # (?profil=organisation), il doit donc être fait avant.
              #
@@ -148,7 +148,7 @@
             {# ══════════════════════════════════════════════════════════════════
              # FORMULAIRE D'INSCRIPTION
              #
-             # AuthController::register() lit profile_type (ADR-0044) : « Artiste »
+             # AuthController::register() lit profile_type (ADR-0046) : « Artiste »
              # donne ROLE_ARTIST, « Structure » un compte sans rôle avec une demande
              # à envoyer. Le profil d'organisation est créé plus tard, par la demande
              # de compte structure (/structure/register), après la confirmation de l'email.
@@ -199,7 +199,7 @@
                  # Si l'artiste le remplit ici, la valeur est stockée en session
                  # (bazaart_matching_form['display_name']) pour pré-remplir l'onboarding.
                  #
-                 # ADR-0044 : caché pour une structure (attribut hidden, rendu serveur et
+                 # ADR-0046 : caché pour une structure (attribut hidden, rendu serveur et
                  # script). Une structure n'a pas de nom de scène : le script vide le champ
                  # quand on choisit « Structure », et RegisterDTO ignore la valeur pour ce
                  # choix. Le texte d'aide reste en « tu » : seuls les artistes le voient.
@@ -290,7 +290,7 @@
              # mais sera complétée par une case à cocher en V2 (RGPD section 9).
              #
              # Texte neutre (ni « tu » ni « vous ») : la page est lue par les artistes
-             # et par les structures (ADR-0044).
+             # et par les structures (ADR-0046).
              #
              # Les routes app_cgu et app_privacy n'existent pas encore : on utilise
              # des URLs statiques (pages /cgu et /confidentialite prévues dans le
@@ -315,7 +315,7 @@
 {{ parent() }}
 <script>
 /**
- * Choix « Artiste » ou « Structure » (ADR-0044). Les choix sont des liens : sans
+ * Choix « Artiste » ou « Structure » (ADR-0046). Les choix sont des liens : sans
  * JavaScript, ils rechargent la page avec ?profil=… et le serveur rend le bon état.
  * Ici, on évite le rechargement : champ caché, lien Google, champ « Nom affiché »,
  * texte d'aide et adresse de la page sont mis à jour sur place.

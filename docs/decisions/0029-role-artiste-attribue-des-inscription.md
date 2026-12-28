@@ -1,7 +1,7 @@
 # ADR-0029 — ROLE_ARTIST attribué dès l'inscription (suppression du statut "user seul")
 
 - **Date** : 2026-06-27
-- **Statut** : arbitré, en partie remplacé par ADR-0044 (18/12/2026)
+- **Statut** : arbitré, en partie remplacé par ADR-0046 (18/12/2026)
 - **Décidé par** : Gaëlle
 
 ## Contexte
@@ -67,7 +67,7 @@ réinitialiser à `ROLE_USER` (compte en cours de suppression, ne doit pas reste
   incomplet, et les cartes une fois complet.
 - **Structures** : ~~parcours inchangé (`/structure/register` + validation admin ajoute
   `ROLE_STRUCTURE`). Possibilité d'affiner plus tard (retirer `ROLE_ARTIST` quand on
-  devient structure) si le double rôle pose problème.~~ Remplacé par ADR-0044 : le choix
+  devient structure) si le double rôle pose problème.~~ Remplacé par ADR-0046 : le choix
   « Structure » à l'inscription ne donne pas `ROLE_ARTIST`, et la validation d'une
   structure retire `ROLE_ARTIST` (règle « Structure seulement »).
 - **À surveiller** : aucune route ne doit supposer que `ROLE_ARTIST` implique un profil
@@ -75,7 +75,7 @@ réinitialiser à `ROLE_USER` (compte en cours de suppression, ne doit pas reste
 
 ## Mise à jour (18/12/2026)
 
-ADR-0044 garde `ROLE_ARTIST` dès l'inscription pour le choix « Artiste » (inscription par
+ADR-0046 garde `ROLE_ARTIST` dès l'inscription pour le choix « Artiste » (inscription par
 formulaire ou par Google), mais pas pour le choix « Structure ». C'est en partie
 l'option C ci-dessus : le choix est demandé à l'inscription, mais `ROLE_STRUCTURE` n'est
 donné qu'à la validation par l'équipe. Une structure validée n'a jamais

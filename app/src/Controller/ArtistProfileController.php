@@ -21,7 +21,7 @@ use Symfony\Component\Security\Http\Attribute\IsGranted;
  * Gère les pages liées au profil artiste.
  * #[IsGranted('ROLE_USER')] = toutes les routes de ce controller nécessitent d'être connecté.
  *
- * ADR-0044 (D6) : son propre profil artiste (show, edit) est réservé aux comptes qui
+ * ADR-0046 (D6) : son propre profil artiste (show, edit) est réservé aux comptes qui
  * ont droit au matching (MatchingVoter::MATCHING_FORM). Une structure validée ou une
  * demande de compte structure est renvoyée vers le tableau de bord : sans cette garde,
  * edit() créerait un profil artiste pour n'importe quel compte connecté. L'annuaire
@@ -46,7 +46,7 @@ class ArtistProfileController extends AbstractController
     #[Route('', name: 'show')]
     public function show(): Response
     {
-        // ADR-0044 : pas de profil artiste pour un compte structure.
+        // ADR-0046 : pas de profil artiste pour un compte structure.
         $denied = $this->denyStructureAccounts();
         if ($denied !== null) {
             return $denied;
@@ -75,7 +75,7 @@ class ArtistProfileController extends AbstractController
     #[Route('/edit', name: 'edit', methods: ['GET', 'POST'])]
     public function edit(Request $request): Response
     {
-        // ADR-0044 : pas de profil artiste pour un compte structure (avant le CSRF :
+        // ADR-0046 : pas de profil artiste pour un compte structure (avant le CSRF :
         // un POST ne doit rien créer).
         $denied = $this->denyStructureAccounts();
         if ($denied !== null) {
@@ -180,7 +180,7 @@ class ArtistProfileController extends AbstractController
     }
 
     /**
-     * ADR-0044 (D6) : le profil artiste est réservé aux comptes qui ont droit au
+     * ADR-0046 (D6) : le profil artiste est réservé aux comptes qui ont droit au
      * matching ; une structure ou une demande de structure n'en crée pas.
      *
      * Renvoie vers le tableau de bord, qui affiche les messages flash.

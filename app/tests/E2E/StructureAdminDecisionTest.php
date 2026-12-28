@@ -12,7 +12,7 @@ use Symfony\Bridge\Twig\Mime\TemplatedEmail;
 use Symfony\Component\DomCrawler\Crawler;
 
 /**
- * Décisions de l'équipe Bazaart sur les demandes de compte structure (ADR-0044) :
+ * Décisions de l'équipe Bazaart sur les demandes de compte structure (ADR-0046) :
  *   - D4 : validation (règle « Structure seulement » : ROLE_STRUCTURE ajouté,
  *     ROLE_ARTIST retiré sauf pour un admin, alerte email coupée, email à l'adresse
  *     de connexion) ;
@@ -20,7 +20,7 @@ use Symfony\Component\DomCrawler\Crawler;
  *     email qui propose « Je suis finalement artiste » seulement à un compte sans rôle) ;
  *   - D3 : puces des demandes sur la page admin Utilisateurs, type de structure et
  *     puce « Compte artiste » dans la liste des demandes ;
- *   - règle des admins (ADR-0044, §1) : la rétrogradation ne rend pas ROLE_ARTIST à une
+ *   - règle des admins (ADR-0046, §1) : la rétrogradation ne rend pas ROLE_ARTIST à une
  *     structure ni à une demande de structure, et les rôles restent une liste JSON.
  *
  * Les jetons CSRF sont lus dans le HTML des pages admin, comme un vrai clic :
@@ -417,7 +417,7 @@ class StructureAdminDecisionTest extends AbstractE2ETestCase
     }
 
     // ═════════════════════════════════════════════════════════════════════
-    // Bouton « Admin » de la page Utilisateurs (ADR-0044, §1)
+    // Bouton « Admin » de la page Utilisateurs (ADR-0046, §1)
     // ═════════════════════════════════════════════════════════════════════
 
     /**
@@ -435,7 +435,7 @@ class StructureAdminDecisionTest extends AbstractE2ETestCase
      * Alerte email des nouvelles opportunités (créée quand le compte avait le matching,
      * par la hiérarchie de ROLE_ADMIN) : coupée pour les trois comptes qui finissent
      * sans ROLE_ARTIST (ils perdent le matching), gardée pour l'admin qui redevient
-     * artiste. Même règle qu'à la validation (ADR-0044, D4) : sans abonnement, la
+     * artiste. Même règle qu'à la validation (ADR-0046, D4) : sans abonnement, la
      * page de réglage des alertes leur serait fermée.
      */
     public function testRetrogradationAdminNeDonnePasRoleArtisteAUneStructure(): void

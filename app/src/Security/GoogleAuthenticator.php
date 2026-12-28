@@ -37,7 +37,7 @@ use Symfony\Component\Security\Http\EntryPoint\AuthenticationEntryPointInterface
  * 3. Cet authenticator est déclenché sur cette route (supports()) ;
  * 4. Il échange le code contre un token, récupère l'email Google ;
  * 5. Si l'email existe en base → connexion, rôles inchangés. Sinon → création
- *    automatique du compte, avec les rôles du choix mémorisé (ADR-0044, D2) ;
+ *    automatique du compte, avec les rôles du choix mémorisé (ADR-0046, D2) ;
  * 6. La redirection après connexion est décidée par PostLoginRedirectResolver,
  *    exactement comme pour le formulaire de connexion.
  *
@@ -54,12 +54,12 @@ class GoogleAuthenticator extends OAuth2Authenticator implements AuthenticationE
         private readonly EntityManagerInterface       $em,
         private readonly UserPasswordHasherInterface  $passwordHasher,
         // Choix « Artiste » ou « Structure » gardé en session pendant l'aller-retour
-        // chez Google (ADR-0044, D2), et signal « compte existant » (étape 0 bis du
+        // chez Google (ADR-0046, D2), et signal « compte existant » (étape 0 bis du
         // résolveur). Toute la connaissance de ces clés de session reste dans ce service.
         private readonly SignupProfileSessionService  $signupProfileSession,
         // Même règle de rôles qu'une inscription par formulaire (applySignupProfile()).
         private readonly AuthService                  $authService,
-        // Seule source de l'ordre des redirections après connexion (ADR-0044). Avant,
+        // Seule source de l'ordre des redirections après connexion (ADR-0046). Avant,
         // cet ordre était recopié ici, sans la page demandée avant la connexion.
         private readonly PostLoginRedirectResolver    $redirectResolver,
     ) {}
@@ -79,7 +79,7 @@ class GoogleAuthenticator extends OAuth2Authenticator implements AuthenticationE
      */
     public function authenticate(Request $request): Passport
     {
-        // ADR-0044 (D2) : choix fait sur le bouton Google de la page d'inscription,
+        // ADR-0046 (D2) : choix fait sur le bouton Google de la page d'inscription,
         // mémorisé par GoogleController::connect(). Lu et EFFACÉ tout de suite, avant
         // l'échange avec Google : il ne sert qu'une fois. Si Google échoue ensuite, le
         // choix est perdu, mais un nouveau clic le renvoie (le bouton porte ?profil=).
@@ -159,7 +159,7 @@ class GoogleAuthenticator extends OAuth2Authenticator implements AuthenticationE
      * Même ordre de redirections que le formulaire de connexion : tout est décidé par
      * PostLoginRedirectResolver (demande de structure à envoyer, signal « compte
      * existant », matching, page demandée, admin, espace projets, structure validée,
-     * tableau de bord). Changement assumé avec ADR-0044 : une connexion Google suit
+     * tableau de bord). Changement assumé avec ADR-0046 : une connexion Google suit
      * désormais la page demandée avant la connexion, comme le formulaire.
      */
     public function onAuthenticationSuccess(Request $request, TokenInterface $token, string $firewallName): ?Response
@@ -176,7 +176,7 @@ class GoogleAuthenticator extends OAuth2Authenticator implements AuthenticationE
     {
         $session = $request->getSession();
 
-        // ADR-0044 : un essai Google refusé ne doit pas laisser derrière lui le signal
+        // ADR-0046 : un essai Google refusé ne doit pas laisser derrière lui le signal
         // « compte existant » (posé par authenticate() avant que UserChecker refuse le
         // compte) : sinon le message « Un compte existe déjà… » s'afficherait à la
         // connexion suivante, sans rapport avec elle.

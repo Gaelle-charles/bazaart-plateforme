@@ -15,7 +15,7 @@
  #                          même liste, enrichie des droits d'annulation (Phase 3)
  #   - atelier_tile       : {openTotal, next, today}|null : tuile « Mon atelier » (ADR-0040),
  #                          null pour qui n'a pas accès à l'atelier
- #   - structure_request  : 'to_send'|'pending'|'rejected'|null (ADR-0044) : état de la
+ #   - structure_request  : 'to_send'|'pending'|'rejected'|null (ADR-0046) : état de la
  #                          demande de compte structure (User::getStructureRequestStatus())
  #   - structure_pending  : bool : demande de compte structure sans droit artiste (état B,
  #                          StructureVoter::STRUCTURE_PENDING)
@@ -24,7 +24,7 @@
  #                          user.organizationProfile n'est jamais nul (le voter exige le
  #                          profil partenaire).
  #
- # Comptes structure (ADR-0044) : ce gabarit reste celui de TOUS les comptes non admin,
+ # Comptes structure (ADR-0046) : ce gabarit reste celui de TOUS les comptes non admin,
  # structure validée comprise. C'est ici que s'affichent les inscriptions aux événements
  # et formations (lien visio, adresse, annulation) et l'abonnement. La page s'adapte :
  #   - structure validée : nom et logo de la structure, pastille « Structure », tuile
@@ -165,7 +165,7 @@
    Ces commentaires CSS partent dans la page : ils ne citent aucun libellé affiché,
    pour qu'une recherche de texte dans la réponse ne les trouve pas. */
 .db-profile-foot { justify-content: flex-start; align-items: center; flex-wrap: wrap; }
-/* Lien discret vers la demande de compte structure (ADR-0044, D7), à côté du lien
+/* Lien discret vers la demande de compte structure (ADR-0046, D7), à côté du lien
    vers le profil artiste. Pas de marge à gauche : le pied de tuile (.tile__foot)
    espace déjà ses éléments (gap de 12 px du kit). */
 .db-structure-link { font: 400 12px var(--mono); letter-spacing: .04em; color: var(--ink-mute); text-decoration: underline; }
@@ -332,7 +332,7 @@
 {% set notifCount = unread_notifications_count() %}
 
 {# Identité affichée dans la tuile de bienvenue : nom, image ronde et étiquette de lieu.
-   ADR-0044 : une structure validée qui était artiste garde son ancien profil artiste en
+   ADR-0046 : une structure validée qui était artiste garde son ancien profil artiste en
    base. Il ne doit plus servir de nom : pour structure_only, on prend le nom, le logo et
    la localisation de la structure (user.organizationProfile n'est jamais nul dans ce
    cas, le voter STRUCTURE_ONLY exige le profil partenaire).
@@ -418,7 +418,7 @@
                 </div>
 
                 {#
-                    Pastilles de rôle (ADR-0044). Une structure validée voit « Structure »
+                    Pastilles de rôle (ADR-0046). Une structure validée voit « Structure »
                     seule ; une artiste qui demande un compte structure voit « ★ Artiste » et
                     « Structure en attente » ; une demande de compte structure (sans rôle)
                     voit « Structure en attente » ou « Demande structure refusée ».
@@ -452,7 +452,7 @@
         </p>
 
         {#
-            Lien principal du compte (ADR-0044), même règle que les pages visées :
+            Lien principal du compte (ADR-0046), même règle que les pages visées :
               - profil artiste pour qui a droit au matching (MatchingVoter::MATCHING_FORM :
                 artistes, membres sans rôle, ROLE_PROJECT seul) ;
               - espace structure pour une structure validée (structure_only) ;
@@ -478,7 +478,7 @@
 
 
     {#
-     # ── Tuile de droite (ADR-0044) ──────────────────────────────────────────
+     # ── Tuile de droite (ADR-0046) ──────────────────────────────────────────
      # La liste de complétude ci-dessous ne parle que du profil artiste. Elle est
      # remplacée :
      #   - pour une structure validée (structure_only) par « Mon espace structure » (D6) ;
@@ -612,7 +612,7 @@
 
         {#
             Pied de tuile. « Mon profil artiste → » suit la règle des pages du profil
-            artiste (MatchingVoter::MATCHING_FORM, ADR-0044 §5). Les anciennes
+            artiste (MatchingVoter::MATCHING_FORM, ADR-0046 §5). Les anciennes
             branches « Espace Structure → » et « Mon organisation → » ont disparu : les
             structures validées et les demandes de compte structure ont leur propre
             tuile ci-dessus.
@@ -878,7 +878,7 @@
                 </a>
             </div>
         {% else %}
-            {# ADR-0044 (D9) : « vous » pour une structure validée et pour une demande de
+            {# ADR-0046 (D9) : « vous » pour une structure validée et pour une demande de
                compte structure, « tu » pour les autres. Que l'abonnement vise aussi les
                structures reste une question produit (/tarifs est écrite pour les artistes). #}
             <span class="tile__label">Abonnement</span>
@@ -909,7 +909,7 @@
     <section class="span-8" aria-labelledby="db-resources-title">
 
         <div class="kit-section-head">
-            {# ADR-0044 : on écrit « vous » aux structures et aux demandes de compte
+            {# ADR-0046 : on écrit « vous » aux structures et aux demandes de compte
                structure, d'où le titre sans « pour toi » (un seul mot en italique, comme
                tous les titres du kit). #}
             <h2 class="kit-title kit-title--sm" id="db-resources-title">
@@ -1075,7 +1075,7 @@
 
                 {# 2. Mon atelier (ADR-0040) — remplace l'ancien raccourci « Favoris ».
                    Les comptes qui n'ont pas l'atelier gardent un raccourci utile
-                   (ADR-0044) : « Publier une offre » pour une structure validée,
+                   (ADR-0046) : « Publier une offre » pour une structure validée,
                    « Ma demande » pour une demande de compte structure, et sinon (pas
                    encore artiste) leurs alertes de nouvelles ressources. #}
                 {% if atelier_tile is not null %}
@@ -1160,7 +1160,7 @@
          # Résumé des préférences choisies pendant l'onboarding (user.lookingFor).
          # On n'a pas accès à ResourceAlert ici sans le passer depuis le contrôleur :
          # on affiche donc ce champ, lisible directement sur l'utilisateur.
-         # ADR-0044 : masqué pour une structure validée (structure_only) : ce sont les
+         # ADR-0046 : masqué pour une structure validée (structure_only) : ce sont les
          # choix d'onboarding de son ancien compte artiste.
         #}
         {% if not structure_only and user.lookingFor is not null and user.lookingFor|length > 0 %}

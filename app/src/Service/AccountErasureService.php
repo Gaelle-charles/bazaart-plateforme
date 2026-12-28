@@ -41,8 +41,8 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
  *     - le profil de structure : nom (remplacé par « Compte supprimé »), SIRET,
  *       description, site, e-mail de contact, ville, fichier logo ; pour une
  *       demande de compte structure pas encore validée, ses dates d'envoi et de
- *       refus (OrganizationProfileService::anonymizeProfile(), ADR-0044) ;
- *     - le choix « Structure » fait à l'inscription (ADR-0044) ;
+ *       refus (OrganizationProfileService::anonymizeProfile(), ADR-0046) ;
+ *     - le choix « Structure » fait à l'inscription (ADR-0046) ;
  *     - ce qui ne servait qu'à elle : notifications reçues, favoris, alerte,
  *       historique de matching, inscriptions aux lives à venir, candidatures de
  *       « Mon atelier » avec leurs notes (ADR-0040) ;
@@ -118,7 +118,7 @@ class AccountErasureService
         private readonly ConversationRepository $conversationRepository,
         private readonly StripeService $stripeService,
         private readonly LoggerInterface $logger,
-        // Profil de structure (ADR-0044) : ses règles d'effacement en place
+        // Profil de structure (ADR-0046) : ses règles d'effacement en place
         // (anonymizeProfile()) sont écrites une seule fois, dans son service.
         private readonly OrganizationProfileService $organizationProfileService,
         #[Autowire('%kernel.project_dir%')]
@@ -187,7 +187,7 @@ class AccountErasureService
             // servent plus à rien une fois le compte supprimé.
             ->setLastLoginAt(null)
             ->setInactivityWarningSentAt(null)
-            // Choix « Structure » fait à l'inscription (ADR-0044) : effacé même
+            // Choix « Structure » fait à l'inscription (ADR-0046) : effacé même
             // sans profil de structure (demande pas encore envoyée).
             ->setStructureRequestedAt(null);
 
@@ -210,7 +210,7 @@ class AccountErasureService
         // Même règle pour le nom de la structure, qui reste affiché sur les
         // ressources qu'elle a publiées : elles apparaissent sous « Compte supprimé ».
         // Effacé EN PLACE par OrganizationProfileService::anonymizeProfile()
-        // (ADR-0044) : SIRET, description, site, e-mail de contact, ville et logo
+        // (ADR-0046) : SIRET, description, site, e-mail de contact, ville et logo
         // vidés ; une demande pas encore validée perd ses dates et sort de la liste
         // de l'équipe. Jamais supprimé : la cascade supprimerait la ligne users.
         // La méthode renvoie le chemin du logo, supprimé après la transaction.
@@ -321,7 +321,7 @@ class AccountErasureService
             || $organizationProfile->getContactEmail() !== null
             || $organizationProfile->getLocation() !== null
             || $organizationProfile->getLogoPath() !== null
-            // Demande pas encore validée : ses dates d'envoi et de refus (ADR-0044).
+            // Demande pas encore validée : ses dates d'envoi et de refus (ADR-0046).
             || (!$organizationProfile->isStructurePartner() && (
                 $organizationProfile->getStructureApplicationAt() !== null
                 || $organizationProfile->getStructureRejectedAt() !== null

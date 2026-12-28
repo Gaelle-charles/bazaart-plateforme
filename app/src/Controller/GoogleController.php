@@ -18,7 +18,7 @@ use Symfony\Component\Routing\Attribute\Route;
  * Étape 1, /connect/google :
  *   L'utilisateur clique "Se connecter avec Google".
  *   On mémorise le choix « Artiste » ou « Structure » de la page d'inscription
- *   (ADR-0044, D2), puis on le redirige vers Google avec les scopes demandés
+ *   (ADR-0046, D2), puis on le redirige vers Google avec les scopes demandés
  *   (email + profil de base).
  *
  * Étape 2, /connect/google/callback :
@@ -45,7 +45,7 @@ class GoogleController extends AbstractController
         ClientRegistry $clientRegistry,
         SignupProfileSessionService $signupProfileSession,
     ): Response {
-        // ADR-0044 (D2) : le bouton Google de la page d'inscription porte le choix
+        // ADR-0046 (D2) : le bouton Google de la page d'inscription porte le choix
         // « Structure » (?profil=organisation, valeur technique). Liste blanche
         // (SignupProfileType::fromRequestValue()) : toute autre valeur, ou l'absence de
         // paramètre (bouton de la page de connexion), donne « Artiste », et remember()

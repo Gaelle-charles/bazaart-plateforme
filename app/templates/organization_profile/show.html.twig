@@ -5,12 +5,12 @@
  #
  # Variables transmises par OrganizationProfileController::show() :
  #   - profile : OrganizationProfile — le profil à afficher, jamais nul : la page est
- #     réservée aux structures validées (ADR-0044, StructureVoter::STRUCTURE_VIEW_DASHBOARD) ;
+ #     réservée aux structures validées (ADR-0046, StructureVoter::STRUCTURE_VIEW_DASHBOARD) ;
  #     les autres comptes sont renvoyés vers leur demande (/structure/register).
  #
  # Le contrôleur montre toujours le profil de l'utilisateur connecté (app.user).
  # Ce n'est pas une page publique : il n'y a ni annuaire ni page publique des
- # structures (ADR-0044, D9). L'email de contact n'est visible qu'ici et en admin.
+ # structures (ADR-0046, D9). L'email de contact n'est visible qu'ici et en admin.
  # → "isOwnProfile" est donc toujours true ici, on utilise : app.user == profile.user.
  #
  # Structure :
@@ -184,7 +184,7 @@
 
             {#
              # Site web : un vrai lien seulement pour une adresse http:// ou https://
-             # (ADR-0044). Les adresses enregistrées avant la validation serveur
+             # (ADR-0046). Les adresses enregistrées avant la validation serveur
              # (StructureApplicationData) n'ont pas été contrôlées : un « javascript: »
              # ne doit jamais devenir un lien cliquable. Sinon, texte simple.
             #}
@@ -231,7 +231,7 @@
              # On appelle directement profile.verified (→ isVerified() ou getVerified()).
              #
              # Pas de pastille « En attente de vérification » : cette page n'est ouverte
-             # qu'aux structures validées (ADR-0044), et la validation ne pose pas ce
+             # qu'aux structures validées (ADR-0046), et la validation ne pose pas ce
              # badge. La pastille annonçait donc une vérification que rien ne lance.
             #}
             {% if profile.verified %}

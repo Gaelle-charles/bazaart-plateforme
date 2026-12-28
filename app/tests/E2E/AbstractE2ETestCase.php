@@ -275,9 +275,9 @@ abstract class AbstractE2ETestCase extends WebTestCase
         return $org;
     }
 
-    // ─── Helpers « structures » (ADR-0044) ───────────────────────────────────
+    // ─── Helpers « structures » (ADR-0046) ───────────────────────────────────
     //
-    // Les quatre états d'un compte (ADR-0044, §2) :
+    // Les quatre états d'un compte (ADR-0046, §2) :
     //   A. artiste ................................ createArtistUser()
     //   B. structure en attente (inscription « Structure ») :
     //        'to_send', 'pending' ou 'rejected' ... createPendingOrganisationUser()
@@ -420,7 +420,7 @@ abstract class AbstractE2ETestCase extends WebTestCase
     /**
      * Crée un profil artiste minimal (nom d'artiste seulement) pour un compte existant.
      * Sert aussi à simuler l'ANCIEN profil artiste d'une structure validée, que la règle
-     * « Structure seulement » garde en base (ADR-0044). Même forme que
+     * « Structure seulement » garde en base (ADR-0046). Même forme que
      * SwipeLotCTest::createArtistProfileForUser().
      */
     protected function createArtistProfile(User $user, string $displayName): ArtistProfile
@@ -465,7 +465,7 @@ abstract class AbstractE2ETestCase extends WebTestCase
     /**
      * Crée le réglage d'alerte email des nouvelles opportunités d'un compte
      * (table resource_alerts, une ligne par compte). $active = false : ligne gardée
-     * mais alerte coupée, comme après la validation d'une structure (ADR-0044, D4).
+     * mais alerte coupée, comme après la validation d'une structure (ADR-0046, D4).
      * Même forme que SwipeLotCTest.
      */
     protected function createResourceAlert(User $user, bool $active = true): ResourceAlert

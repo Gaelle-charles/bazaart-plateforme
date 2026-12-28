@@ -32,7 +32,7 @@ use App\Repository\UserRepository;
  * inscription reçoit « Le prénom, le nom… sont obligatoires. », avant même les autres
  * contrôles : chaque POST de ce fichier envoie donc les deux champs (validPayload()).
  *
- * Le choix « Artiste » ou « Structure » (profile_type, ADR-0044) est testé dans
+ * Le choix « Artiste » ou « Structure » (profile_type, ADR-0046) est testé dans
  * StructureSignupTest. Ici, aucun profile_type n'est envoyé : c'est le défaut,
  * « Artiste ».
  */
@@ -132,7 +132,7 @@ class RegistrationTest extends AbstractE2ETestCase
         // L'activation ne se fait qu'après clic sur le lien de confirmation.
         $this->assertFalse($user->isVerified(), 'Un compte fraîchement inscrit doit avoir isVerified=false');
 
-        // ADR-0029 et ADR-0044 : sans choix (profile_type absent), l'inscription crée un
+        // ADR-0029 et ADR-0046 : sans choix (profile_type absent), l'inscription crée un
         // compte artiste. Rôles STOCKÉS (getStoredRoles(), sans le ROLE_USER que getRoles()
         // ajoute) et aucun marqueur de demande de compte structure.
         $this->assertSame(['ROLE_ARTIST'], $user->getStoredRoles(), 'Une inscription sans choix crée un compte artiste.');

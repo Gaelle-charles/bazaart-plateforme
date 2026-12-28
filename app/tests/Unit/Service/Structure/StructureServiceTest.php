@@ -20,7 +20,7 @@ use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 
 /**
- * StructureService (ADR-0044) : les quatre transitions d'une demande de compte structure,
+ * StructureService (ADR-0046) : les quatre transitions d'une demande de compte structure,
  * et le rôle admin (bouton « Admin » de la page Utilisateurs).
  *
  *   - applyAsStructure()           : demande et renvoi après refus ;
@@ -631,7 +631,7 @@ class StructureServiceTest extends TestCase
     // ═════════════════════════════════════════════════════════════════════════
 
     /**
-     * Rétrogradation : correspondance des rôles stockés avant et après (ADR-0044, §1 :
+     * Rétrogradation : correspondance des rôles stockés avant et après (ADR-0046, §1 :
      * la règle « Structure seulement » s'applique quand un admin perd ROLE_ADMIN).
      *
      * @param list<string> $storedRoles

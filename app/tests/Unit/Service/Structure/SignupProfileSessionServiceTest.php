@@ -12,7 +12,7 @@ use Symfony\Component\HttpFoundation\Session\Session;
 use Symfony\Component\HttpFoundation\Session\Storage\MockArraySessionStorage;
 
 /**
- * SignupProfileSessionService (ADR-0044, D2) : le choix « Artiste » ou « Structure »
+ * SignupProfileSessionService (ADR-0046, D2) : le choix « Artiste » ou « Structure »
  * (valeur technique 'organisation') fait sur le bouton Google, gardé en session le
  * temps de l'aller-retour chez Google.
  *

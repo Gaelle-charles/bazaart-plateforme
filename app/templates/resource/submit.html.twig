@@ -174,7 +174,7 @@
 <div class="submit-wrap">
 
     {# ── Chapeau introductif ──
-       Page réservée à ROLE_STRUCTURE (et aux admins) : écrite en « vous » (ADR-0044, D9).
+       Page réservée à ROLE_STRUCTURE (et aux admins) : écrite en « vous » (ADR-0046, D9).
        Même règle que ResourceService::createResource() : un admin, ou une structure
        validée (profil partenaire), publie directement ; sinon l'équipe examine
        l'opportunité avant de la publier. #}
@@ -197,7 +197,7 @@
        La logique de vérification est dans le contrôleur — ici on affiche
        juste le message adapté.
 
-       ADR-0044 : le profil d'organisation naît avec la demande de compte
+       ADR-0046 : le profil d'organisation naît avec la demande de compte
        structure (/structure/register), plus jamais sur /profile/organization/edit
        (réservé aux structures validées, qui renverrait vers la demande : on
        mène donc directement à la demande, sans boucle). La page n'est ouverte

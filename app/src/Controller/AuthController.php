@@ -71,7 +71,7 @@ class AuthController extends AbstractController
      * Depuis ADR-0033, ce signal de SESSION n'est plus qu'un REPLI : l'intention
      * "source de vérité" voyage désormais dans le LIEN de confirmation lui-même
      * (cf. EmailVerificationService::sendVerificationEmail() et verifyEmail()).
-     * ADR-0044 : effacé à une inscription « Structure » et à la confirmation d'email
+     * ADR-0046 : effacé à une inscription « Structure » et à la confirmation d'email
      * d'un compte sans droit au matching (le matching donnerait ROLE_ARTIST).
      */
     private const SESSION_INTENT_KEY = 'bazaart_register_intent';
@@ -145,7 +145,7 @@ class AuthController extends AbstractController
         // suffisait à rediriger, juste après une connexion réussie sur le VRAI
         // bazaart.fr, vers un site tiers : un vecteur d'hameçonnage crédible.
         //
-        // ADR-0044 : même règle que le résolveur, écrite une seule fois
+        // ADR-0046 : même règle que le résolveur, écrite une seule fois
         // (PostLoginRedirectResolver::SAFE_RELATIVE_PATH). Le chemin commence par '/',
         // le caractère suivant n'est NI '/' NI '\', et AUCUN caractère de contrôle ni
         // espace n'est accepté jusqu'à la fin : les navigateurs retirent tabulations et
@@ -201,7 +201,7 @@ class AuthController extends AbstractController
                 : $this->redirectToRoute('app_dashboard');
         }
 
-        // ── Choix « Artiste » ou « Structure » (ADR-0044, D1) ──────────────────
+        // ── Choix « Artiste » ou « Structure » (ADR-0046, D1) ──────────────────
         //
         // Le choix visible s'appelle « Structure » ; la valeur technique reste
         // 'organisation' (SignupProfileType::Organisation).
@@ -265,7 +265,7 @@ class AuthController extends AbstractController
                     $minutes > 1 ? 's' : ''
                 ));
 
-                // ADR-0044 : le choix « Structure » survit au refus pour excès de
+                // ADR-0046 : le choix « Structure » survit au refus pour excès de
                 // tentatives (la page se rouvre avec ce choix présélectionné).
                 return $this->redirectToRoute('app_register', $profileType === SignupProfileType::Organisation
                     ? ['profil' => SignupProfileType::Organisation->value]
@@ -312,7 +312,7 @@ class AuthController extends AbstractController
                     $isStructureSignup = $dto->profileType === SignupProfileType::Organisation;
 
                     if ($isStructureSignup) {
-                        // ── Inscription « Structure » (ADR-0044, D1) ─────────────
+                        // ── Inscription « Structure » (ADR-0046, D1) ─────────────
                         //
                         // Le compte n'est pas artiste : le lien de confirmation part
                         // SANS intention matching, et rien ne doit le ramener vers le
@@ -370,7 +370,7 @@ class AuthController extends AbstractController
                     // Stocke l'email en session pour pré-remplir la page "vérifie ta boîte"
                     // et pour le formulaire de renvoi, avec le choix fait à l'inscription :
                     // « Structure » écrit cette page en « vous », « Artiste » en « tu »
-                    // (décision de Gaëlle du 19/12/2026, ADR-0044). Chaque inscription
+                    // (décision de Gaëlle du 19/12/2026, ADR-0046). Chaque inscription
                     // remplace l'adresse et le choix précédents.
                     $this->pendingVerificationSession->rememberSignup(
                         $request->getSession(),
@@ -421,7 +421,7 @@ class AuthController extends AbstractController
      *      après l'expiration de sa session, ou depuis le message de refus de la
      *      page de connexion. La page affiche un champ pour saisir l'adresse.
      *
-     * Pronom (décision de Gaëlle du 19/12/2026, ADR-0044) : « vous » après une
+     * Pronom (décision de Gaëlle du 19/12/2026, ADR-0046) : « vous » après une
      * inscription « Structure » dans ce navigateur, « tu » après une inscription
      * « Artiste », formulation neutre sinon (état 2, ou lien expiré d'une autre
      * adresse). Il ne vient jamais du compte d'une adresse : voir
@@ -463,7 +463,7 @@ class AuthController extends AbstractController
      *   3. En cas de succès : isVerified=true persisted, connexion automatique via
      *      Security::login(), puis redirection choisie par
      *      resolveRedirectAfterVerification() (inscription « Structure » →
-     *      /structure/register, ADR-0044 ; intention matching → accueil, ADR-0033),
+     *      /structure/register, ADR-0046 ; intention matching → accueil, ADR-0033),
      *      sinon par PostLoginRedirectResolver (via LoginSuccessHandler)
      *   4. En cas d'échec  : message d'erreur clair avec possibilité de renvoyer
      *
@@ -487,7 +487,7 @@ class AuthController extends AbstractController
         //
         // Formulations NEUTRES (ni « tu » ni « vous ») jusqu'à la validation de la
         // signature : avant, rien ne prouve qui ouvre le lien, et le pronom ne doit
-        // rien dire du compte visé (décision de Gaëlle du 19/12/2026, ADR-0044).
+        // rien dire du compte visé (décision de Gaëlle du 19/12/2026, ADR-0046).
         $userId = $request->query->get('id');
 
         if ($userId === null) {
@@ -554,7 +554,7 @@ class AuthController extends AbstractController
                 //
                 // Même décision qu'au premier clic (plus bas), par la même méthode :
                 // resolveRedirectAfterVerification() commence par les deux gardes
-                // d'ADR-0044 (demande de compte structure à envoyer → /structure/register ;
+                // d'ADR-0046 (demande de compte structure à envoyer → /structure/register ;
                 // pas de droit au matching → aucune redirection vers le matching), puis
                 // vérifie l'intention portée par le LIEN (ADR-0033, valable sur n'importe
                 // quel appareil).
@@ -680,10 +680,10 @@ class AuthController extends AbstractController
         // ── Redirection post-vérification email ──────────────────────────────
         //
         // resolveRedirectAfterVerification() passe AVANT toute autre logique :
-        //   1. ADR-0044 (D1) : « Structure » choisi à l'inscription, demande pas encore
+        //   1. ADR-0046 (D1) : « Structure » choisi à l'inscription, demande pas encore
         //      envoyée → /structure/register. Le choix est en base : cela marche aussi
         //      quand le lien est ouvert dans un autre navigateur ;
-        //   2. ADR-0044 : un compte sans droit au matching (structure, demande de
+        //   2. ADR-0046 : un compte sans droit au matching (structure, demande de
         //      structure) n'est jamais envoyé vers le formulaire de matching ;
         //   3. ADR-0033 (RÉVISION) : intention portée par le LIEN cliqué
         //      (?intent=matching dans l'URL signée). C'est la correction du bug
@@ -699,7 +699,7 @@ class AuthController extends AbstractController
         // Sinon, on retombe sur le comportement CENTRALISÉ de LoginSuccessHandler
         // (déclaré dans security.yaml → firewalls.main.form_login.success_handler), qui
         // délègue à PostLoginRedirectResolver, seule source de l'ordre des redirections
-        // après connexion (ADR-0044) :
+        // après connexion (ADR-0046) :
         //   0. demande de compte structure à envoyer → /structure/register
         //   1. données matching en session (compte qui a droit au matching) → accueil
         //   2. page demandée avant la connexion, si elle est sur ce site
@@ -724,12 +724,12 @@ class AuthController extends AbstractController
      * répond pour ce compte.
      *
      * ORDRE DE PRIORITÉ :
-     *   0. ADR-0044 (D1) : « Structure » choisi à l'inscription et demande pas encore
+     *   0. ADR-0046 (D1) : « Structure » choisi à l'inscription et demande pas encore
      *      envoyée → /structure/register. Le choix est en base
      *      (User::$structureRequestedAt) : cela marche aussi quand le lien est ouvert
      *      dans un autre navigateur. Le voter écarte un compte qui aurait aussi
      *      ROLE_ARTIST ou ROLE_STRUCTURE (un admin, par exemple).
-     *   0 bis. ADR-0044 : un compte sans droit au matching (structure validée,
+     *   0 bis. ADR-0046 : un compte sans droit au matching (structure validée,
      *      demande de compte structure envoyée ou refusée) n'est jamais envoyé vers
      *      le formulaire de matching, qui lui donnerait ROLE_ARTIST : on rend null,
      *      et l'appelant suit la réponse de connexion ($loginResponse).
@@ -758,7 +758,7 @@ class AuthController extends AbstractController
     {
         $session = $request->getSession();
 
-        // 0. ADR-0044 (D1) : « Structure » choisi à l'inscription → formulaire structure.
+        // 0. ADR-0046 (D1) : « Structure » choisi à l'inscription → formulaire structure.
         if ($user->isAwaitingStructureApplication() && $this->isGranted(StructureVoter::STRUCTURE_PENDING)) {
             $session->remove(self::SESSION_INTENT_KEY);
 
@@ -822,7 +822,7 @@ class AuthController extends AbstractController
      * confirmation : la personne peut corriger son adresse et réessayer. Avant,
      * les erreurs renvoyaient vers /register, où l'adresse était « déjà utilisée ».
      *
-     * ── Pronom des messages (décision de Gaëlle du 19/12/2026, ADR-0044) ───────
+     * ── Pronom des messages (décision de Gaëlle du 19/12/2026, ADR-0046) ───────
      * « Vous » ou « tu » seulement pour l'adresse de l'inscription faite dans ce
      * navigateur (PendingVerificationSessionService::voice()), formulation neutre
      * pour toute autre adresse. Le pronom ne dépend jamais du compte de l'adresse
@@ -949,7 +949,7 @@ class AuthController extends AbstractController
      * pour ce navigateur (PendingVerificationSessionService::voice()) : « vous »
      * après une inscription « Structure », « tu » après une inscription « Artiste »,
      * neutre quand rien ne dit qui lit la page (décision de Gaëlle du 19/12/2026,
-     * ADR-0044).
+     * ADR-0046).
      */
     private static function byVoice(?string $voice, string $vous, string $tu, string $neutral): string
     {

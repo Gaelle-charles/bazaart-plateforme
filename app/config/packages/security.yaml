@@ -20,8 +20,8 @@ security:
     #
     # Convention du projet (CDC V3 §7) :
     #   ROLE_USER      → tout compte authentifié
-    #   ROLE_ARTIST    → compte artiste (jamais stocké avec ROLE_STRUCTURE, sauf admin : ADR-0044)
-    #   ROLE_STRUCTURE → structure validée par l'équipe Bazaart (règle « Structure seulement », ADR-0044)
+    #   ROLE_ARTIST    → compte artiste (jamais stocké avec ROLE_STRUCTURE, sauf admin : ADR-0046)
+    #   ROLE_STRUCTURE → structure validée par l'équipe Bazaart (règle « Structure seulement », ADR-0046)
     #   ROLE_MODERATOR → modérateur de la communauté (forum, signalements)
     #   ROLE_ADMIN     → équipe Bazaart (accès complet)
     role_hierarchy:
@@ -47,7 +47,7 @@ security:
                 check_path: app_login
                 # success_handler : notre handler personnalisé prend le relais APRÈS une
                 # authentification réussie. Il délègue à App\Security\PostLoginRedirectResolver,
-                # seule source de l'ordre des redirections (ADR-0044), aussi utilisé par Google :
+                # seule source de l'ordre des redirections (ADR-0046), aussi utilisé par Google :
                 #   0. demande de compte structure à envoyer → /structure/register
                 #   0 bis. Google « Structure » sur un compte existant → message, /structure/register
                 #   1. données matching en session → home #swipe-section
@@ -88,7 +88,7 @@ security:
             # Avec plusieurs authenticators, Symfony doit savoir lequel gère
             # la redirection des utilisateurs non connectés vers la page de login
             entry_point: App\Security\GoogleAuthenticator
-            # ── Réponse à un refus d'accès (ADR-0044, D6) ────────────────────
+            # ── Réponse à un refus d'accès (ADR-0046, D6) ────────────────────
             #
             # Ce n'est PAS une règle d'accès : il ne change que la réponse à un refus
             # déjà décidé, pour un compte pleinement connecté. Une structure (validée

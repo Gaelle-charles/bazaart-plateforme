@@ -22,7 +22,7 @@ use Twig\Environment;
 use Twig\Loader\FilesystemLoader;
 
 /**
- * StructureNotifier (ADR-0044, D4 et D5) : emails de validation et de refus.
+ * StructureNotifier (ADR-0046, D4 et D5) : emails de validation et de refus.
  *
  * Le mailer est simulé : on vérifie l'email construit (destinataire, expéditeur,
  * objet, gabarits, variables). Les derniers tests rendent aussi les quatre gabarits

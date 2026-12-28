@@ -18,7 +18,7 @@ use Symfony\Component\Security\Http\Authentication\AuthenticationSuccessHandlerI
  * confirmation d'email (AuthController::verifyEmail()).
  *
  * Il ne décide plus rien lui-même : l'ordre des redirections est écrit une seule fois,
- * dans PostLoginRedirectResolver (ADR-0044), qui sert aussi à la connexion Google.
+ * dans PostLoginRedirectResolver (ADR-0046), qui sert aussi à la connexion Google.
  * Rappel de cet ordre (le détail et les raisons sont dans le résolveur) :
  *
  *   0. demande de compte structure à envoyer → /structure/register ;
@@ -39,7 +39,7 @@ use Symfony\Component\Security\Http\Authentication\AuthenticationSuccessHandlerI
 class LoginSuccessHandler implements AuthenticationSuccessHandlerInterface
 {
     public function __construct(
-        // Seule source de l'ordre des redirections après connexion (ADR-0044).
+        // Seule source de l'ordre des redirections après connexion (ADR-0046).
         private readonly PostLoginRedirectResolver $redirectResolver,
     ) {}
 

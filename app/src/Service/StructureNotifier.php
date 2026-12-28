@@ -12,7 +12,7 @@ use Symfony\Component\Mime\Address;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 
 /**
- * Emails de décision sur une demande de compte structure (ADR-0044, D4 et D5).
+ * Emails de décision sur une demande de compte structure (ADR-0046, D4 et D5).
  *
  * Envoyés à l'adresse de CONNEXION du compte (User::getEmail()), et pas à l'email de
  * contact de la structure : c'est la personne qui a fait la demande qui doit être

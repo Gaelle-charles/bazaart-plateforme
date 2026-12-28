@@ -45,7 +45,7 @@ use Symfony\Component\Security\Http\Attribute\IsGranted;
  * IMPORTANT : ces routes sont dans la whitelist de OnboardingGatingListener.
  * Le préfixe "app_onboarding_" est exempté pour éviter une boucle de redirection.
  *
- * ADR-0044 (D6) : l'onboarding crée le profil artiste et donne ROLE_ARTIST. Chaque
+ * ADR-0046 (D6) : l'onboarding crée le profil artiste et donne ROLE_ARTIST. Chaque
  * étape commence donc par denyStructureAccounts(), qui renvoie vers le tableau de
  * bord une structure validée ou une demande de compte structure
  * (MatchingVoter::MATCHING_FORM refusé).
@@ -81,7 +81,7 @@ class OnboardingController extends AbstractController
     #[Route('/etape-1', name: 'step1', methods: ['GET', 'POST'])]
     public function step1(Request $request): Response
     {
-        // ADR-0044 : fermé aux structures et aux demandes de compte structure.
+        // ADR-0046 : fermé aux structures et aux demandes de compte structure.
         $denied = $this->denyStructureAccounts();
         if ($denied !== null) {
             return $denied;
@@ -140,7 +140,7 @@ class OnboardingController extends AbstractController
     #[Route('/etape-2', name: 'step2', methods: ['GET', 'POST'])]
     public function step2(Request $request): Response
     {
-        // ADR-0044 : fermé aux structures et aux demandes de compte structure.
+        // ADR-0046 : fermé aux structures et aux demandes de compte structure.
         $denied = $this->denyStructureAccounts();
         if ($denied !== null) {
             return $denied;
@@ -224,7 +224,7 @@ class OnboardingController extends AbstractController
     #[Route('/etape-3', name: 'step3', methods: ['GET', 'POST'])]
     public function step3(Request $request): Response
     {
-        // ADR-0044 : fermé aux structures et aux demandes de compte structure.
+        // ADR-0046 : fermé aux structures et aux demandes de compte structure.
         $denied = $this->denyStructureAccounts();
         if ($denied !== null) {
             return $denied;
@@ -307,7 +307,7 @@ class OnboardingController extends AbstractController
     #[Route('/etape-4', name: 'step4', methods: ['GET', 'POST'])]
     public function step4(Request $request): Response
     {
-        // ADR-0044 : fermé aux structures et aux demandes de compte structure.
+        // ADR-0046 : fermé aux structures et aux demandes de compte structure.
         $denied = $this->denyStructureAccounts();
         if ($denied !== null) {
             return $denied;
@@ -383,11 +383,11 @@ class OnboardingController extends AbstractController
     }
 
     // ─────────────────────────────────────────────────────────────────────────
-    // GARDE COMMUNE — comptes structure (ADR-0044)
+    // GARDE COMMUNE — comptes structure (ADR-0046)
     // ─────────────────────────────────────────────────────────────────────────
 
     /**
-     * ADR-0044 : l'onboarding crée le profil artiste. Il est fermé aux structures
+     * ADR-0046 : l'onboarding crée le profil artiste. Il est fermé aux structures
      * validées et aux demandes de compte structure (MatchingVoter::MATCHING_FORM).
      *
      * Renvoie vers le tableau de bord, qui affiche les messages flash (l'accueil n'en
@@ -402,7 +402,7 @@ class OnboardingController extends AbstractController
         }
         // « Ce compte » : formulation neutre, valable pour une structure validée comme
         // pour une demande de compte structure. « Opportunités recommandées » plutôt que
-        // le jargon « matching » (ADR-0044, D9).
+        // le jargon « matching » (ADR-0046, D9).
         $this->addFlash('info', 'Ce compte est un compte structure : le profil artiste et les opportunités recommandées sont réservés aux comptes artistes.');
 
         return $this->redirectToRoute('app_dashboard');

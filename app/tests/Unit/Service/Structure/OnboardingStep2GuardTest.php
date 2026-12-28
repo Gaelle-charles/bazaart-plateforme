@@ -18,7 +18,7 @@ use Symfony\Component\Mailer\MailerInterface;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 
 /**
- * Garde de OnboardingService::saveStep2() (ADR-0044, D6) : cette méthode donne
+ * Garde de OnboardingService::saveStep2() (ADR-0046, D6) : cette méthode donne
  * ROLE_ARTIST (onboarding étape 2 et matching de l'accueil, « Flux B »). Elle ne doit
  * jamais le donner à un compte structure, même par un POST direct qui contournerait
  * les voters.
@@ -114,7 +114,7 @@ class OnboardingStep2GuardTest extends TestCase
         // Règle unique des admins : un admin structure garde ROLE_ARTIST tant qu'il est admin.
         yield 'admin structure'                    => [['ROLE_ADMIN', 'ROLE_STRUCTURE'], false, 'approved', ['ROLE_ADMIN', 'ROLE_STRUCTURE', 'ROLE_ARTIST']];
         yield 'admin avec une demande à envoyer'   => [['ROLE_ADMIN'], true, null, ['ROLE_ADMIN', 'ROLE_ARTIST']];
-        // Calcul sur les rôles stockés (ADR-0044) : ROLE_USER stocké (anonymisation,
+        // Calcul sur les rôles stockés (ADR-0046) : ROLE_USER stocké (anonymisation,
         // ancienne commande app:promote-admin) n'est jamais recopié.
         yield 'admin avec ROLE_USER stocké'        => [['ROLE_USER', 'ROLE_ADMIN'], false, null, ['ROLE_ADMIN', 'ROLE_ARTIST']];
         // Cas résiduels de la règle actuelle (ADR-0026/0029) : ils deviennent artistes.

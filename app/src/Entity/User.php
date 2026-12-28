@@ -257,7 +257,7 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
 
     /**
      * Date à laquelle la personne a choisi « Structure » à l'inscription (valeur
-     * technique 'organisation', SignupProfileType::Organisation ; ADR-0044, D1).
+     * technique 'organisation', SignupProfileType::Organisation ; ADR-0046, D1).
      *
      * Tant que ce champ est renseigné et qu'aucune demande n'a été envoyée, la personne
      * est renvoyée vers /structure/register après la confirmation de son email et à
@@ -334,7 +334,7 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
 
         // array_values() : array_unique() garde les clés d'origine. On renvoie une
         // liste propre (0, 1, 2…), même si la base contient encore un ancien objet JSON
-        // ({"0":"ROLE_ARTIST","2":"ROLE_ADMIN"}) que la migration ADR-0044 n'a pas vu.
+        // ({"0":"ROLE_ARTIST","2":"ROLE_ADMIN"}) que la migration ADR-0046 n'a pas vu.
         return array_values(array_unique($roles));
     }
 
@@ -466,7 +466,7 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
      * Relation inverse vers OrganizationProfile.
      * Un même utilisateur peut avoir un profil artiste ET un profil organisation en base :
      * un artiste devenu structure garde son ancien profil artiste, mais perd ROLE_ARTIST
-     * (règle « Structure seulement », ADR-0044).
+     * (règle « Structure seulement », ADR-0046).
      */
     #[ORM\OneToOne(mappedBy: 'user', cascade: ['persist', 'remove'], orphanRemoval: true)]
     private ?OrganizationProfile $organizationProfile = null;
@@ -490,10 +490,10 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
         return $this;
     }
 
-    // ─── Demande de compte structure (ADR-0044) ─────────────────────────────
+    // ─── Demande de compte structure (ADR-0046) ─────────────────────────────
 
     /**
-     * État de la demande de compte structure (ADR-0044) :
+     * État de la demande de compte structure (ADR-0046) :
      *   - null       : aucune demande en cours (jamais demandé, structure déjà validée,
      *                  ou compte anonymisé) ;
      *   - 'to_send'  : « Structure » choisi à l'inscription, formulaire pas encore envoyé ;
@@ -536,7 +536,7 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
     /**
      * Vrai si un email envoyé à ce compte doit le vouvoyer comme une structure.
      *
-     * Décision de Gaëlle du 19/12/2026 (ADR-0044, question 6) : « vous » pour les
+     * Décision de Gaëlle du 19/12/2026 (ADR-0046, question 6) : « vous » pour les
      * structures, « tu » pour les artistes, y compris dans l'email de confirmation
      * d'adresse. Cet email part sans compte connecté (inscription, page de
      * confirmation, page de connexion) : aucun voter ne peut répondre, d'où ce
@@ -824,7 +824,7 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
         return $this;
     }
 
-    // ─── Inscription « Structure » (ADR-0044) ───────────────────────────────
+    // ─── Inscription « Structure » (ADR-0046) ───────────────────────────────
 
     /**
      * Date du choix « Structure » à l'inscription, ou null. Pour savoir où en est la

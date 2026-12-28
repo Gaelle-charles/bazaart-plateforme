@@ -3,7 +3,7 @@
  #
  # Partial réutilisable inclus via {% include '_partials/sidebar_artiste.html.twig' %}
  # dans TOUS les templates étendant base_dashboard.html.twig, pour tout compte connecté
- # (artiste, structure validée, demande de structure, membre). Depuis ADR-0044, c'est
+ # (artiste, structure validée, demande de structure, membre). Depuis ADR-0046, c'est
  # la SEULE barre latérale des comptes connectés : structure/dashboard.html.twig l'inclut
  # aussi, à la place de sa barre à lui (qui n'avait ni notifications, ni « Mes données »,
  # ni forum, ni opportunités, ni articles, ni lien vers le tableau de bord).
@@ -15,7 +15,7 @@
  #   Plutôt que de dupliquer 180 lignes dans chaque template, on centralise ici
  #   et on inclut. Une seule modification = impacte partout.
  #
- # Liens selon le compte (ADR-0044, décisions par voters, jamais par getRoles()) :
+ # Liens selon le compte (ADR-0046, décisions par voters, jamais par getRoles()) :
  #   - « Profil public » et « Paramètres » du profil artiste : MatchingVoter::MATCHING_FORM,
  #     la même règle que les pages du profil artiste (artistes, membres sans rôle,
  #     ROLE_PROJECT seul) ;
@@ -53,7 +53,7 @@
  #}
 
 {#
-    Décisions d'accès lues une seule fois pour tout le partial (voters, ADR-0044).
+    Décisions d'accès lues une seule fois pour tout le partial (voters, ADR-0046).
     Les variables posées ici restent locales au partial (un include travaille sur une
     copie du contexte) : préfixe sd pour ne masquer aucune variable de la page.
       sdStructureOnly    : structure validée sans droit artiste (StructureVoter::STRUCTURE_ONLY) ;
@@ -78,7 +78,7 @@
         <span class="sd-wordmark">BazaArt</span>
     </a>
     {#
-        Étiquette de rôle (ADR-0044), mêmes états que les pastilles de /dashboard :
+        Étiquette de rôle (ADR-0046), mêmes états que les pastilles de /dashboard :
           - « STRUCT. » pour une structure validée (variante à contour
             .sd-role-pill--struct ; « STRUCTURE » serait trop long pour la pilule) ;
           - « ARTISTE » : petite pilule Moutarde (l'accent de Mon espace),
@@ -117,7 +117,7 @@
     {#
         Profil public artiste.
         Route : app_artist_profile_show (affiche le profil de l'utilisateur connecté).
-        ADR-0044 : même règle que la page (MatchingVoter::MATCHING_FORM). Une structure
+        ADR-0046 : même règle que la page (MatchingVoter::MATCHING_FORM). Une structure
         validée et une demande de compte structure ne l'ont pas ; un compte ROLE_PROJECT
         seul le garde.
     #}
@@ -139,7 +139,7 @@
     {% endif %}
 
     {#
-        Liens des comptes structure (ADR-0044), même forme sd-link, icônes au trait.
+        Liens des comptes structure (ADR-0046), même forme sd-link, icônes au trait.
         Structure validée (STRUCTURE_ONLY) : les liens de l'ancienne barre de l'espace
         structure, avec les mêmes icônes. « Profil de la structure » remplace l'ancien
         libellé « Page publique » (D9) : cette page n'est visible que par la structure
@@ -220,7 +220,7 @@
         Les artistes ne soumettent plus de ressources : ils consultent, mettent en
         favori et candidatent via le lien externe fourni par la structure.
         La route app_resource_my est réservée à ROLE_STRUCTURE : une structure validée
-        y accède par « Mes publications », plus haut (STRUCTURE_ONLY, ADR-0044). Cette
+        y accède par « Mes publications », plus haut (STRUCTURE_ONLY, ADR-0046). Cette
         barre est aussi celle de l'espace structure : il n'y a plus de barre à part.
     #}
 
@@ -370,7 +370,7 @@
     </a>
 
     {#
-        Paramètres (ADR-0044) : même règle que les pages visées.
+        Paramètres (ADR-0046) : même règle que les pages visées.
           - profil artiste (app_artist_profile_edit) pour qui a droit au matching
             (MatchingVoter::MATCHING_FORM) ;
           - profil de la structure (app_org_profile_edit) pour une structure validée
@@ -406,7 +406,7 @@
 <div class="sd-user">
     {% if app.user %}
         {#
-            Nom et image affichés (ADR-0044) :
+            Nom et image affichés (ADR-0046) :
               - structure validée (STRUCTURE_ONLY) : nom de la structure et son logo s'il
                 existe, comme l'ancienne barre de l'espace structure. Le voter garantit
                 que organizationProfile existe (profil partenaire validé) ;
@@ -443,7 +443,7 @@
             {# Nom de la structure ou nom public, jamais l'e-mail #}
             <span class="sd-user__name">{{ sidebarDisplayName|e }}</span>
             {#
-                Rôle affiché (ADR-0044), mêmes mots que les pastilles de /dashboard :
+                Rôle affiché (ADR-0046), mêmes mots que les pastilles de /dashboard :
                 « Structure » pour une structure validée, « Artiste » si ROLE_ARTIST est
                 accordé, « Structure en attente » ou « Demande structure refusée » pour une
                 demande de compte structure (état lu sur le compte, simple affichage),

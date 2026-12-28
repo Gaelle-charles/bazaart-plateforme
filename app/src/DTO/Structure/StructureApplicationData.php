@@ -9,7 +9,7 @@ use App\Enum\StructureType;
 use Symfony\Component\HttpFoundation\Request;
 
 /**
- * Données du formulaire de demande de compte structure (/structure/register, ADR-0044).
+ * Données du formulaire de demande de compte structure (/structure/register, ADR-0046).
  *
  * fromRequest() lit et nettoie la saisie, validate() renvoie la liste des erreurs
  * (vide si tout va bien). En cas d'erreur, le contrôleur réaffiche le formulaire
@@ -50,7 +50,7 @@ final class StructureApplicationData
 
     /** Nom de la structure (obligatoire). */
     public string $name = '';
-    /** Type de structure (obligatoire, liste déroulante, ADR-0044 D8). */
+    /** Type de structure (obligatoire, liste déroulante, ADR-0046 D8). */
     public ?StructureType $structureType = null;
     /** Email de contact pour l'équipe Bazaart (obligatoire, différent de l'email de connexion). */
     public string $contactEmail = '';
@@ -179,7 +179,7 @@ final class StructureApplicationData
             $errors[] = 'L\'adresse email de contact n\'est pas valide.';
         }
 
-        // Même règle qu'avant ADR-0044 (ancienne validation de StructureService) :
+        // Même règle qu'avant ADR-0046 (ancienne validation de StructureService) :
         // 14 chiffres une fois les espaces et les tirets retirés.
         // OrganizationProfile::setSiret() nettoie déjà à l'enregistrement.
         if ($this->siret !== null && strlen((string) preg_replace('/\D/', '', $this->siret)) !== 14) {

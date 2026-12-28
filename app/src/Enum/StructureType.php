@@ -6,7 +6,7 @@ namespace App\Enum;
 
 /**
  * StructureType : type de structure déclaré dans la demande de compte structure
- * (ADR-0044, D8). Sert à l'équipe Bazaart pour examiner la demande.
+ * (ADR-0046, D8). Sert à l'équipe Bazaart pour examiner la demande.
  *
  * Backed enum 'string' : la valeur (ex. 'association') est stockée telle quelle en BDD
  * (organization_profiles.structure_type, VARCHAR(30)), lisible en SQL brut. Doctrine

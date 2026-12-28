@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Enum;
 
 /**
- * SignupProfileType : choix fait sur la page d'inscription (ADR-0044, D1 et D2).
+ * SignupProfileType : choix fait sur la page d'inscription (ADR-0046, D1 et D2).
  *
  * Deux choix sont proposés : « Artiste » (par défaut) et « Structure ». Le libellé
  * affiché dit « Structure » (Gaëlle parle d'« artiste ou structure »), mais la valeur

@@ -236,7 +236,7 @@
                 {# Initiales, par ordre de priorité : Prénom + Nom, sinon nom de la structure
                    pour une structure validée, sinon nom d'artiste, sinon nom public
                    (structure, prénom… jamais l'e-mail).
-                   ADR-0044 : une structure validée qui était artiste garde son ancien profil
+                   ADR-0046 : une structure validée qui était artiste garde son ancien profil
                    artiste en base, mais ce nom ne la représente plus (même règle que la barre
                    latérale). Le voter garantit que son profil d'organisation existe. #}
                 {% if app.user.firstName is not empty and app.user.lastName is not empty %}

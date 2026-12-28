@@ -1,9 +1,12 @@
-# ADR-0044 : inscription des structures et règle « Structure seulement »
+# ADR-0046 : inscription des structures et règle « Structure seulement »
 
 - **Date** : 2026-12-18
 - **Statut** : arbitré
 - **Décidé par** : Gaëlle (choix par défaut du lead dev signalés « à confirmer »)
 - **Révise** : ADR-0029 (double rôle artiste et structure) et ADR-0040 (question 7)
+- **Numéro** : écrit d'abord sous le numéro 0044, renuméroté 0046 le 28/12/2026 en
+  intégrant main, où 0044 est déjà l'ADR des versements (n°30) et 0045 celui des
+  adresses email insensibles aux majuscules (n°31 et n°32).
 
 ## Contexte
 

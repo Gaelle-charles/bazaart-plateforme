@@ -10,7 +10,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /**
- * État d'une demande de compte structure et stockage des rôles (ADR-0044, §2).
+ * État d'une demande de compte structure et stockage des rôles (ADR-0046, §2).
  *
  * Calculs purs sur les entités (aucune base de données) :
  *   - User::getStructureRequestStatus() : null, 'to_send', 'pending' ou 'rejected' ;
@@ -141,7 +141,7 @@ class StructureRequestStatusTest extends TestCase
         // État C : un artiste qui demande à devenir structure garde son espace en « tu ».
         yield 'artiste qui demande un compte structure'       => [['ROLE_ARTIST'], 'pending', false];
         yield 'admin'                                         => [['ROLE_ADMIN'], 'none', false];
-        // Un admin structure garde l'espace artiste tant qu'il est admin (ADR-0044, §1).
+        // Un admin structure garde l'espace artiste tant qu'il est admin (ADR-0046, §1).
         yield 'admin structure'                               => [['ROLE_STRUCTURE', 'ROLE_ADMIN'], 'approved', false];
         // Compte sans rôle ni demande (compte supprimé, par exemple) : rien ne dit « structure ».
         yield 'aucun rôle, aucune demande'                    => [[], 'none', false];
@@ -191,7 +191,7 @@ class StructureRequestStatusTest extends TestCase
         $applied  = new \DateTime('-3 days');
         $rejected = new \DateTimeImmutable('-1 day');
 
-        // Aussi l'état d'un ancien refus (avant ADR-0044), qui effaçait la date de demande.
+        // Aussi l'état d'un ancien refus (avant ADR-0046), qui effaçait la date de demande.
         yield 'aucune demande envoyée'                            => [null, null, false, null];
         yield 'demande en attente'                                => [$applied, null, false, 'pending'];
         yield 'demande refusée, pas encore renvoyée'              => [$applied, $rejected, false, 'rejected'];

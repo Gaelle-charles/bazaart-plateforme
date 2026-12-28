@@ -73,11 +73,11 @@ use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
  *   6. exportUserData() → prénom, nom et profil organisation présents
  *   7. exportUserData() → commentaires et abonnements repris de la base
  *   8. exportUserData() sans activité → toutes les rubriques présentes, vides
- *   9. anonymizeUser() avec profil d'organisation (ADR-0044) → le profil reste relié
+ *   9. anonymizeUser() avec profil d'organisation (ADR-0046) → le profil reste relié
  *      au compte (jamais remove()) ; son effacement est confié à AccountErasureService,
  *      le logo est supprimé du disque après la transaction
  *  10. exportUserData() → bloc organization_profile complet (type, dates de la
- *      demande) et structureRequestedAt (ADR-0044) ; null sans profil
+ *      demande) et structureRequestedAt (ADR-0046) ; null sans profil
  *
  * L'effacement lui-même (candidatures de « Mon atelier », choix « Structure » fait à
  * l'inscription, profil de structure effacé en place) est fait par
@@ -422,7 +422,7 @@ class RgpdServiceTest extends TestCase
     }
 
     // ═══════════════════════════════════════════════════════════════════════════
-    // TESTS : profil d'organisation et demande de compte structure (ADR-0044)
+    // TESTS : profil d'organisation et demande de compte structure (ADR-0046)
     // ═══════════════════════════════════════════════════════════════════════════
 
     /**

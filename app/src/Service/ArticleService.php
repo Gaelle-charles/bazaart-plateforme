@@ -166,7 +166,7 @@ class ArticleService
      * Listes proposées dans le formulaire d'article (rubrique, discipline, artiste).
      *
      * Les artistes viennent de findAllOrderedByName(), et non de l'annuaire
-     * (findAllForDirectory()) : depuis ADR-0044, l'annuaire écarte les comptes qui
+     * (findAllForDirectory()) : depuis ADR-0046, l'annuaire écarte les comptes qui
      * n'ont plus ROLE_ARTIST (structures validées) et les comptes anonymisés. Un
      * article déjà publié doit garder son artiste dans la liste, même si ce compte
      * est devenu une structure. Les comptes supprimés restent écartés (RGPD) : on ne

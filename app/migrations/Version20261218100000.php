@@ -8,7 +8,7 @@ use Doctrine\DBAL\Schema\Schema;
 use Doctrine\Migrations\AbstractMigration;
 
 /**
- * Inscription des structures et règle « Structure seulement » (ADR-0044).
+ * Inscription des structures et règle « Structure seulement » (ADR-0046).
  *
  *   1. Schéma : users.structure_requested_at, organization_profiles.structure_type et
  *      organization_profiles.structure_rejected_at (toutes nullables).
@@ -31,7 +31,7 @@ use Doctrine\Migrations\AbstractMigration;
  * Les requêtes de données sont des constantes PUBLIQUES : StructureRolesMigrationTest les
  * rejoue une à une dans une transaction annulée (la base de test est déjà migrée).
  *
- * ⚠️ Avant de migrer en production : lancer les requêtes de contrôle d'ADR-0044
+ * ⚠️ Avant de migrer en production : lancer les requêtes de contrôle d'ADR-0046
  * (section « Mise en service »). La requête 4 (ROLE_STRUCTURE stocké sans profil
  * partenaire) doit renvoyer 0 ligne : l'étape d retirerait ROLE_ARTIST à ces comptes,
  * qui n'ont pas accès à l'espace structure (StructureVoter exige le profil partenaire)
@@ -158,7 +158,7 @@ final class Version20261218100000 extends AbstractMigration
 
     public function getDescription(): string
     {
-        return 'Structures : type, refus, demande à l\'inscription ; règle « Structure seulement » sur les rôles (ADR-0044)';
+        return 'Structures : type, refus, demande à l\'inscription ; règle « Structure seulement » sur les rôles (ADR-0046)';
     }
 
     /**

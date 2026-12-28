@@ -44,7 +44,7 @@ class OrganizationProfileRepository extends ServiceEntityRepository
      * Retourne les demandes de compte structure qui attendent la décision de l'équipe
      * (liste admin /admin/structures/pending).
      *
-     * Critères (ADR-0044), voir wherePendingApplication() :
+     * Critères (ADR-0046), voir wherePendingApplication() :
      *   - demande envoyée (structureApplicationAt renseignée) ;
      *   - ni validée (isStructurePartner = false) ;
      *   - ni refusée (structureRejectedAt null) : une demande refusée sort de la liste
@@ -101,7 +101,7 @@ class OrganizationProfileRepository extends ServiceEntityRepository
 
     /**
      * Critères d'une demande « en attente », écrits une seule fois pour que la liste
-     * admin et le badge du menu ne puissent pas diverger (ADR-0044).
+     * admin et le badge du menu ne puissent pas diverger (ADR-0046).
      *
      * L'appelant doit avoir joint le compte sous l'alias 'u' (filtre RGPD).
      * Aucun paramètre construit à partir des données : uniquement des conditions fixes.
@@ -113,7 +113,7 @@ class OrganizationProfileRepository extends ServiceEntityRepository
             ->andWhere('op.structureApplicationAt IS NOT NULL')
             // … pas encore validée…
             ->andWhere('op.isStructurePartner = false')
-            // … pas refusée (un refus garde la date de demande, ADR-0044 D5)…
+            // … pas refusée (un refus garde la date de demande, ADR-0046 D5)…
             ->andWhere('op.structureRejectedAt IS NULL')
             // … et dont le compte n'a pas été anonymisé (RGPD).
             ->andWhere('u.anonymizedAt IS NULL');
@@ -124,7 +124,7 @@ class OrganizationProfileRepository extends ServiceEntityRepository
      * par nom, avec leur compte (jointure, pas de N+1).
      *
      * Aucun appelant aujourd'hui : il n'existe ni annuaire des structures ni liste
-     * admin des structures validées (ADR-0044 n'en crée pas).
+     * admin des structures validées (ADR-0046 n'en crée pas).
      *
      * @return OrganizationProfile[]
      */

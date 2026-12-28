@@ -62,7 +62,7 @@ Les options 1 et 2 ensemble, plus l'option 3 avec une durée de 24 heures.
   (3 renvois / 10 min / adresse).
 - **À garder synchronisé** : `lifetime` dans `config/packages/symfonycasts_verify_email.yaml`
   et la durée affichée, `EmailVerificationService::LINK_VALIDITY_LABEL`.
-- **Complément du 28/12/2026 (décision de Gaëlle du 19/12/2026, ADR-0044, question 6)** :
+- **Complément du 28/12/2026 (décision de Gaëlle du 19/12/2026, ADR-0046, question 6)** :
   la confirmation de l'adresse vouvoie les structures. L'email, sujet compris, suit le
   compte : « vous » pour une structure, « tu » pour un artiste. La page de confirmation
   suit l'inscription faite dans ce navigateur (`PendingVerificationSessionService`) :

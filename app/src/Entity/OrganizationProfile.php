@@ -65,7 +65,7 @@ class OrganizationProfile
      * connexion). Il n'est affiché qu'au propriétaire et en admin.
      *
      * Les emails de décision (validation, refus) partent à l'email de CONNEXION
-     * (User::getEmail()), pas à celui-ci (ADR-0044, D4 et D5).
+     * (User::getEmail()), pas à celui-ci (ADR-0046, D4 et D5).
      */
     #[ORM\Column(type: 'string', length: 180, nullable: true)]
     private ?string $contactEmail = null;
@@ -118,7 +118,7 @@ class OrganizationProfile
     // C'est un statut spécial qui autorise l'organisation à publier des
     // opportunités sans validation admin (auto-publication).
     //
-    // Workflow (ADR-0044) :
+    // Workflow (ADR-0046) :
     //   1. Demande : choix « Structure » sur /register (valeur technique
     //      profile_type=organisation, marqueur User::$structureRequestedAt) puis
     //      formulaire /structure/register, ou demande envoyée depuis un compte artiste.
@@ -129,7 +129,7 @@ class OrganizationProfile
     //      → structureActivatedAt = NOW()
     //      → structureActivationValidatedBy = l'admin
     //      → ROLE_STRUCTURE ajouté et ROLE_ARTIST retiré (règle « Structure seulement »,
-    //        ADR-0044 ; un admin garde ROLE_ARTIST tant qu'il est admin)
+    //        ADR-0046 ; un admin garde ROLE_ARTIST tant qu'il est admin)
     //      → la structure peut désormais publier en auto-publication
     //   3. Refus par un admin
     //      → structureRejectedAt = NOW() ; structureApplicationAt est CONSERVÉE
@@ -178,8 +178,8 @@ class OrganizationProfile
      * Ce champ est renseigné par StructureService::applyAsStructure() lors de
      * la soumission du formulaire /structure/register (et remis à maintenant lors
      * d'un renvoi après refus).
-     * Il n'est PLUS remis à null au refus (ADR-0044, D5) : c'est structureRejectedAt
-     * qui marque le refus. Les demandes refusées par l'ancien code (avant ADR-0044)
+     * Il n'est PLUS remis à null au refus (ADR-0046, D5) : c'est structureRejectedAt
+     * qui marque le refus. Les demandes refusées par l'ancien code (avant ADR-0046)
      * ont gardé une date nulle : elles se lisent comme « aucune demande ».
      *
      * C'est un simple timestamp (pas de FK), donc pas de comportement onDelete.
@@ -188,7 +188,7 @@ class OrganizationProfile
     private ?\DateTimeInterface $structureApplicationAt = null;
 
     /**
-     * Type de structure déclaré dans la demande (ADR-0044, D8). Obligatoire dans le
+     * Type de structure déclaré dans la demande (ADR-0046, D8). Obligatoire dans le
      * formulaire /structure/register ; nullable en base pour les profils plus anciens.
      * Visible par l'équipe Bazaart (liste des demandes, page Utilisateurs).
      *
@@ -199,7 +199,7 @@ class OrganizationProfile
     private ?StructureType $structureType = null;
 
     /**
-     * Date du refus de la demande par l'équipe (ADR-0044, D5). La date de demande
+     * Date du refus de la demande par l'équipe (ADR-0046, D5). La date de demande
      * (structureApplicationAt) est CONSERVÉE : c'est ce couple qui permet d'afficher
      * l'écran « Demande refusée ». Remise à null quand la structure renvoie sa demande.
      *
@@ -401,7 +401,7 @@ class OrganizationProfile
     /**
      * Retourne la date de soumission (ou du dernier renvoi) de la demande Structure.
      * Null = aucune demande envoyée (ou demande refusée par l'ancien code, qui
-     * effaçait cette date ; depuis ADR-0044, un refus la conserve).
+     * effaçait cette date ; depuis ADR-0046, un refus la conserve).
      */
     public function getStructureApplicationAt(): ?\DateTimeInterface
     {
@@ -421,11 +421,11 @@ class OrganizationProfile
         return $this;
     }
 
-    // ─── Type de structure et refus (ADR-0044) ────────────────────────────────
+    // ─── Type de structure et refus (ADR-0046) ────────────────────────────────
 
     /**
      * Type de structure déclaré dans la demande, ou null pour un profil plus ancien
-     * que ADR-0044 (le formulaire le rend obligatoire pour toute nouvelle demande).
+     * que ADR-0046 (le formulaire le rend obligatoire pour toute nouvelle demande).
      */
     public function getStructureType(): ?StructureType
     {
@@ -487,7 +487,7 @@ class OrganizationProfile
 
     /**
      * Retourne true si la demande attend la décision de l'équipe : envoyée, ni validée
-     * ni refusée. Une demande refusée n'est plus « en attente » (ADR-0044, D5) : elle
+     * ni refusée. Une demande refusée n'est plus « en attente » (ADR-0046, D5) : elle
      * sort de la liste admin et du badge du menu.
      *
      * Utilisé dans les vues Twig et les tests pour éviter de dupliquer la logique.

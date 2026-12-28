@@ -66,7 +66,7 @@ use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
  *   supprime PAS la ligne utilisateur — elle la modifie (UPDATE). La cascade est donc
  *   inopérante dans ce cas, et la suppression doit être faite explicitement ici.
  *
- * Cas particulier — OrganizationProfile (profil de structure, ADR-0044) :
+ * Cas particulier — OrganizationProfile (profil de structure, ADR-0046) :
  *   L'inscription « Structure » est ouverte au public : nom, SIRET, contacts et logo
  *   d'une structure sont des données à effacer. Le profil est effacé EN PLACE
  *   (AccountErasureService::erasePersonalData(), qui s'appuie sur
@@ -96,7 +96,7 @@ class RgpdService
      * Ajouté pour « Mon atelier » (ADR-0040) :
      *   - OpportunityApplicationRepository : exporter les candidatures de l'artiste.
      *     Leur effacement, comme celui du profil de structure et de la demande de
-     *     compte structure (ADR-0044), est fait par AccountErasureService.
+     *     compte structure (ADR-0046), est fait par AccountErasureService.
      */
     public function __construct(
         private readonly EntityManagerInterface $entityManager,
@@ -181,7 +181,7 @@ class RgpdService
         // sa structure, un e-mail de contact, un SIRET, un logo...
         // On n'exporte pas l'administrateur qui a validé le compte Structure :
         // c'est une donnée sur un membre de l'équipe, pas sur la personne.
-        // ADR-0044 : le type de structure est exporté par son libellé
+        // ADR-0046 : le type de structure est exporté par son libellé
         // (« Association »…), lisible par la personne, et l'état de la demande par
         // ses dates (envoi, refus, validation). null si le compte n'a pas de profil.
         $organizationData = null;
@@ -541,12 +541,12 @@ class RgpdService
                 // date de l'e-mail qui annonce sa suppression (ADR-0042).
                 'lastLoginAt'             => $user->getLastLoginAt()?->format(\DateTimeInterface::ATOM),
                 'inactivityWarningSentAt' => $user->getInactivityWarningSentAt()?->format(\DateTimeInterface::ATOM),
-                // Choix « Structure » fait à l'inscription (ADR-0044), null sinon
+                // Choix « Structure » fait à l'inscription (ADR-0046), null sinon
                 // ou une fois la structure validée.
                 'structureRequestedAt'    => $user->getStructureRequestedAt()?->format(\DateTimeInterface::ATOM),
             ],
             'artist_profile'       => $artistProfileData,
-            // Profil de structure et état de la demande (ADR-0044), null sans profil
+            // Profil de structure et état de la demande (ADR-0046), null sans profil
             'organization_profile' => $organizationData,
             'resources_submitted'  => $resourcesData,
             'resource_favorites'   => $favoritesData,
@@ -594,7 +594,7 @@ class RgpdService
      *      décision de Gaëlle du 21/12/2026, ADR-0041), ainsi que les candidatures
      *      de « Mon atelier », notes comprises (ADR-0040), le choix « Structure »
      *      fait à l'inscription et les dates d'une demande de compte structure pas
-     *      encore validée (ADR-0044)
+     *      encore validée (ADR-0046)
      *   8. Persiste le tout en une seule transaction, puis supprime les fichiers
      *      (photo, logo) une fois la transaction validée
      *

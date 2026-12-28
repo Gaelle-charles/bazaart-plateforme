@@ -15,7 +15,7 @@ use Symfony\Component\HttpFoundation\Session\SessionInterface;
  *   - le choix fait à l'inscription DANS CE NAVIGATEUR (« Artiste » ou
  *     « Structure »), pour écrire la page et ses messages en « tu » ou en « vous ».
  *
- * Décision de Gaëlle du 19/12/2026 (ADR-0044, question 6) : « vous » pour les
+ * Décision de Gaëlle du 19/12/2026 (ADR-0046, question 6) : « vous » pour les
  * structures, « tu » pour les artistes, y compris sur cette page.
  *
  * ── Ce qui ne révèle rien sur les comptes (anti-énumération, ADR-0043) ──────

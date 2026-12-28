@@ -135,7 +135,7 @@ class EmailVerificationService
         // ── Étape 2 : Envoyer l'email ─────────────────────────────────────────
         //
         // « Vous » pour une structure, « tu » pour un artiste (décision de Gaëlle du
-        // 19/12/2026, ADR-0044) : l'objet et les deux gabarits suivent le COMPTE, quel
+        // 19/12/2026, ADR-0046) : l'objet et les deux gabarits suivent le COMPTE, quel
         // que soit l'endroit d'où part l'email (inscription, page de confirmation,
         // page de connexion). Personne n'est connecté ici : le choix se fait sur les
         // données stockées du compte (User::isAddressedAsStructure()).

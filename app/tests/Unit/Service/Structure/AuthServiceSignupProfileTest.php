@@ -16,7 +16,7 @@ use PHPUnit\Framework\TestCase;
 use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
 
 /**
- * AuthService::applySignupProfile() et register() (ADR-0044, D1) : les rôles d'un
+ * AuthService::applySignupProfile() et register() (ADR-0046, D1) : les rôles d'un
  * nouveau compte selon le choix fait à l'inscription.
  *
  *   - « Artiste » (par défaut) : ROLE_ARTIST, comme avant (ADR-0029) ;

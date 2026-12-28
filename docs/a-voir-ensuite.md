@@ -43,7 +43,7 @@ de page, la tuile du forum et les lives dans l'agenda.
   ouvertes à trancher avant les lots concernés.
 - Meilleur sourcing des opportunités par l'IA (davantage de sources).
 
-## Comptes structures (ADR-0044, 18/12/2026)
+## Comptes structures (ADR-0046, 18/12/2026)
 
 Hors périmètre de la règle « Structure seulement », à discuter plus tard :
 
@@ -64,7 +64,7 @@ Hors périmètre de la règle « Structure seulement », à discuter plus tard :
   contrôle : un profil qui pointerait vers l'un d'eux le ferait disparaître.
 - **Soumission d'opportunités par les artistes** : le cahier des charges la prévoit (avec
   validation par l'équipe), mais `/resources/submit` est réservé à `ROLE_STRUCTURE`
-  (règle antérieure à ADR-0044). `ResourceSubmissionTest` attend encore des soumissions
+  (règle antérieure à ADR-0046). `ResourceSubmissionTest` attend encore des soumissions
   d'artistes (3 échecs connus). La page est maintenant écrite en « vous », et son
   introduction dit qu'une structure validée publie directement. À trancher.
 - **Lien de désinscription des alertes** : il mène à une page payante pour un compte
@@ -78,7 +78,7 @@ Hors périmètre de la règle « Structure seulement », à discuter plus tard :
 - **Abonnement des structures** : la tuile « Abonnement » de `/dashboard` parle aux
   structures en « vous », mais la page `/tarifs` est écrite pour les artistes. Savoir si
   l'abonnement vise aussi les structures est à décider avec l'étude du prix (question 1
-  d'ADR-0044).
+  d'ADR-0046).
 - **« Bonjour » de l'email de confirmation de l'adresse** : pour un artiste comme pour
   une structure, il est suivi de la partie de l'adresse avant le « @ »
   (`emails/verify_email.html.twig` et `verify_email.txt.twig` : comportement d'origine
@@ -92,7 +92,7 @@ Hors périmètre de la règle « Structure seulement », à discuter plus tard :
   demandé), sur le modèle de l'email d'un compte inactif venu de main
   (`InactiveAccountService::greetingName()` : prénom, sinon nom d'affichage ou de
   structure, jamais l'adresse). Autre choix possible : « Bonjour, » pour tout le monde.
-- Questions ouvertes d'ADR-0044 : abonnement et alerte d'un artiste qui devient
+- Questions ouvertes d'ADR-0046 : abonnement et alerte d'un artiste qui devient
   structure (avec la coupure de l'alerte à la rétrogradation d'un admin, à confirmer),
   profil public d'une ancienne artiste devenue structure, « Je suis finalement artiste »
   avant l'envoi de la demande, motif de refus, compteur « N artistes intéressés »,
@@ -106,7 +106,7 @@ Hors périmètre de la règle « Structure seulement », à discuter plus tard :
 
 ## Dette technique repérée
 
-- **PHPStan et tests**, lancés sur tout le code pendant le lot ADR-0044 (décembre 2026).
+- **PHPStan et tests**, lancés sur tout le code pendant le lot ADR-0046 (décembre 2026).
   Restent, antérieurs à ce lot :
   - PHPStan : plus d'erreur depuis l'intégration de main (28/12/2026), qui a corrigé
     `NotificationService` et retiré l'entrée de baseline de `DiscoverSourcesCommand`.
@@ -121,18 +121,18 @@ Hors périmètre de la règle « Structure seulement », à discuter plus tard :
   (`auth/_flash_messages.html.twig`).
 - **`app:promote-admin`** (`PromoteAdminCommand`) part encore de `getRoles()` et
   enregistre `ROLE_USER` en base. Sans effet sur les droits, mais contraire à la règle
-  d'ADR-0044 : modifier les rôles à partir de `getStoredRoles()`.
+  d'ADR-0046 : modifier les rôles à partir de `getStoredRoles()`.
 - **Page admin Utilisateurs** : les profils artiste et organisation sont chargés compte
-  par compte (requêtes N+1), déjà avant ADR-0044.
+  par compte (requêtes N+1), déjà avant ADR-0046.
 - **Saisies mal encodées** : `StructureApplicationData` refuse l'UTF-8 invalide et
-  l'octet nul (ADR-0044, §9). Le même défaut existe probablement dans `RegisterDTO`
+  l'octet nul (ADR-0046, §9). Le même défaut existe probablement dans `RegisterDTO`
   (main) et dans d'autres formulaires : une telle saisie y donnerait une erreur 500 à
   l'enregistrement.
-- **Lien de confirmation modifié à la main** (antérieur à ADR-0044) : `/verifier-email`
+- **Lien de confirmation modifié à la main** (antérieur à ADR-0046) : `/verifier-email`
   avec l'identifiant d'un compte pas encore confirmé et une signature fausse met
   l'adresse de ce compte en session, et la page de confirmation l'affiche. En changeant
   l'identifiant, on peut donc lire l'adresse des comptes pas encore confirmés. Piste :
   ne garder l'adresse en session que si elle y était déjà, ou ne pas l'afficher. Le
-  pronom de la page, lui, ne révèle rien (ADR-0044, §11).
+  pronom de la page, lui, ne révèle rien (ADR-0046, §11).
 - Références de la page Accompagnement et sujets du formulaire de contact
   écrits en dur (gabarit et enum) : à rendre modifiables dans l'admin si besoin.

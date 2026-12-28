@@ -10,7 +10,7 @@ use Symfony\Component\HttpFoundation\Session\SessionInterface;
 /**
  * Garde en session le choix « Artiste » ou « Structure » (valeur technique
  * 'organisation', SignupProfileType::Organisation) fait sur le bouton Google de la
- * page d'inscription, le temps de l'aller-retour chez Google (ADR-0044, D2).
+ * page d'inscription, le temps de l'aller-retour chez Google (ADR-0046, D2).
  *
  * Le choix ne sert QUE si Google crée un nouveau compte (GoogleAuthenticator). Un
  * compte existant garde ses rôles : GoogleAuthenticator le signale alors avec

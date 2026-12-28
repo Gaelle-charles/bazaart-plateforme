@@ -13,7 +13,7 @@ use Symfony\Component\HttpFoundation\Session\Storage\MockArraySessionStorage;
 /**
  * PendingVerificationSessionService : adresse en attente de confirmation et choix
  * d'inscription fait dans ce navigateur, qui donnent le pronom de la page
- * « Vérifiez votre boîte mail » (décision de Gaëlle du 19/12/2026, ADR-0044).
+ * « Vérifiez votre boîte mail » (décision de Gaëlle du 19/12/2026, ADR-0046).
  *
  * Vraie session Symfony sur un stockage en mémoire (MockArraySessionStorage) : aucun
  * cookie, aucune base de données.

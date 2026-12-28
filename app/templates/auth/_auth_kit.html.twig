@@ -119,7 +119,7 @@
     }
     .auth-divider::before, .auth-divider::after { content: ""; flex: 1; height: 1px; background: var(--cafe); }
 
-    /* Choix « Artiste » ou « Structure » (inscription, ADR-0044) : deux pilules côte
+    /* Choix « Artiste » ou « Structure » (inscription, ADR-0046) : deux pilules côte
        à côte. Ce sont des liens (?profil=…), pour que le choix marche sans JavaScript :
        ils sont habillés comme des boutons. Le choix actif porte
        .auth-type-option--active (rendu serveur, puis le JS de register.html.twig). */
@@ -143,7 +143,7 @@
 
     /* L'attribut hidden doit gagner sur les display: block du kit (.auth-input-hint,
        par exemple) : sinon le texte d'aide de l'autre choix et le champ « Nom affiché »
-       resteraient visibles pour une structure. Règle indispensable (ADR-0044). */
+       resteraient visibles pour une structure. Règle indispensable (ADR-0046). */
     .auth-layout [hidden] { display: none !important; }
 
     /* Liens de bas de tuile. */

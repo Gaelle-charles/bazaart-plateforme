@@ -18,7 +18,7 @@ use Psr\Log\NullLogger;
 require_once dirname(__DIR__, 2) . '/migrations/Version20261218100000.php';
 
 /**
- * Requêtes de données de la migration ADR-0044 (D10) : normalisation des rôles,
+ * Requêtes de données de la migration ADR-0046 (D10) : normalisation des rôles,
  * ROLE_ARTIST pour les comptes sans étiquette, coupure des alertes, règle
  * « Structure seulement », et retour arrière de down().
  *
@@ -195,7 +195,7 @@ class StructureRolesMigrationTest extends AbstractE2ETestCase
         $moderator = $this->createTestUser('migration-retrait-moderateur@test.fr', 'TestPass12!', ['ROLE_STRUCTURE', 'ROLE_ARTIST', 'ROLE_MODERATOR']);
         $adminStructure = $this->createTestUser('migration-retrait-admin@test.fr', 'TestPass12!', ['ROLE_STRUCTURE', 'ROLE_ARTIST', 'ROLE_ADMIN']);
         $artist = $this->createArtistUser('migration-retrait-artiste@test.fr');
-        // ROLE_STRUCTURE stocké sans profil partenaire (requête 4 de la section « Mise en service » d'ADR-0044).
+        // ROLE_STRUCTURE stocké sans profil partenaire (requête 4 de la section « Mise en service » d'ADR-0046).
         $withoutPartner = $this->createTestUser('migration-retrait-sans-profil@test.fr', 'TestPass12!', ['ROLE_STRUCTURE', 'ROLE_ARTIST']);
         // Ligne restée en objet JSON (ancienne promotion admin, puis rétrogradation).
         $objectRow = $this->createTestUser('migration-retrait-objet@test.fr', 'TestPass12!', []);

@@ -261,7 +261,7 @@ class AppFixtures extends Fixture
             ->setWebsiteUrl('https://www.afrikart.fr')
             ->setLocation('Paris, France')
             ->setIsVerified(true)
-            // Type de structure déclaré dans la demande de compte structure (ADR-0044, D8) :
+            // Type de structure déclaré dans la demande de compte structure (ADR-0046, D8) :
             // depuis ce lot, toute demande envoyée porte un type. Malgré son nom de
             // collectif, la description en fait une association loi 1901 : le type
             // déclaré est donc « Association ».

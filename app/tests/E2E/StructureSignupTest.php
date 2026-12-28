@@ -13,7 +13,7 @@ use Symfony\Component\RateLimiter\LimiterInterface;
 use Symfony\Component\RateLimiter\RateLimiterFactory;
 
 /**
- * Inscription « Structure » (ADR-0044, D1 et D2) : choix sur la page d'inscription,
+ * Inscription « Structure » (ADR-0046, D1 et D2) : choix sur la page d'inscription,
  * rôles du compte créé, lien de confirmation, redirections après la confirmation et
  * après la connexion, et choix mémorisé par le bouton Google.
  *

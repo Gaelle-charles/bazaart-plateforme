@@ -46,7 +46,7 @@ use Symfony\Component\Routing\Attribute\Route;
  *   - CSRF sur tous les POST (token "matching_form")
  *   - Validation serveur sur chaque étape (identique à l'onboarding)
  *   - Pas de dépendance à l'état connecté pour saveStep() (session uniquement)
- *   - ADR-0044 (D6) : un compte CONNECTÉ sans droit au matching (structure validée,
+ *   - ADR-0046 (D6) : un compte CONNECTÉ sans droit au matching (structure validée,
  *     demande de compte structure) est refusé en tête des deux endpoints, AVANT le
  *     contrôle CSRF (MatchingVoter::MATCHING_FORM, voir denyStructureAccounts()) :
  *     ces comptes n'ont pas de jeton "matching_form", l'accueil ne le génère plus
@@ -91,7 +91,7 @@ final class MatchingFormController extends AbstractController
     #[Route('/step', name: 'form_step', methods: ['POST'])]
     public function saveStep(Request $request): Response
     {
-        // ADR-0044 : compte connecté sans droit au matching → refusé avant le CSRF.
+        // ADR-0046 : compte connecté sans droit au matching → refusé avant le CSRF.
         $denied = $this->denyStructureAccounts($request);
         if ($denied !== null) {
             return $denied;
@@ -167,7 +167,7 @@ final class MatchingFormController extends AbstractController
     #[Route('/form', name: 'form_submit', methods: ['POST'])]
     public function submit(Request $request): Response
     {
-        // ADR-0044 : compte connecté sans droit au matching → refusé avant le CSRF.
+        // ADR-0046 : compte connecté sans droit au matching → refusé avant le CSRF.
         $denied = $this->denyStructureAccounts($request);
         if ($denied !== null) {
             return $denied;
@@ -310,11 +310,11 @@ final class MatchingFormController extends AbstractController
     }
 
     // ─────────────────────────────────────────────────────────────────────────
-    // GARDE COMMUNE — comptes structure (ADR-0044)
+    // GARDE COMMUNE — comptes structure (ADR-0046)
     // ─────────────────────────────────────────────────────────────────────────
 
     /**
-     * ADR-0044 (D6) : un compte connecté sans droit au matching (structure validée,
+     * ADR-0046 (D6) : un compte connecté sans droit au matching (structure validée,
      * demande de compte structure) ne peut pas remplir ce formulaire, qui crée un
      * profil artiste et donne ROLE_ARTIST (Flux B, OnboardingService::saveStep2()).
      *
@@ -336,7 +336,7 @@ final class MatchingFormController extends AbstractController
         }
 
         // « Opportunités recommandées » : le mot que les pages des structures emploient
-        // pour le matching (ADR-0044, D9), jamais le jargon « matching ».
+        // pour le matching (ADR-0046, D9), jamais le jargon « matching ».
         $message = 'Ce compte est un compte structure : les opportunités recommandées sont réservées aux comptes artistes.';
         if ($request->isXmlHttpRequest()) {
             return $this->json(['error' => $message], Response::HTTP_FORBIDDEN);

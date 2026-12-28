@@ -32,7 +32,7 @@ use Symfony\Component\Security\Http\Attribute\IsGranted;
  *   - Tuile « Mon atelier » (ADR-0040 lot 1) : candidatures en cours et
  *     prochaines échéances, pour les artistes uniquement
  *
- * Comptes structure (ADR-0044) : PAS de redirection d'une structure validée vers
+ * Comptes structure (ADR-0046) : PAS de redirection d'une structure validée vers
  * /structure/dashboard. Cette page est la seule qui affiche le lien visio, l'adresse
  * exacte et le bouton d'annulation des inscriptions aux événements et formations,
  * ainsi que la tuile d'abonnement ; les paiements et les annulations y renvoient.
@@ -154,7 +154,7 @@ class DashboardController extends AbstractController
             // {openTotal, next: list<OpportunityApplication>, today} ou null
             'atelier_tile'       => $atelierTile,
 
-            // ── Comptes structure (ADR-0044) : le gabarit adapte la page ─────────
+            // ── Comptes structure (ADR-0046) : le gabarit adapte la page ─────────
             // État de la demande de compte structure : 'to_send' (choix « Structure »
             // à l'inscription, formulaire pas encore envoyé), 'pending', 'rejected',
             // ou null (pas de demande, ou structure déjà validée).

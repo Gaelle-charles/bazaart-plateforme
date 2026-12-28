@@ -1,7 +1,7 @@
 {% extends 'base_app.html.twig' %}
 
 {#
- # structure/register.html.twig — Demande de compte structure (ADR-0044)
+ # structure/register.html.twig — Demande de compte structure (ADR-0046)
  #
  # Habillage : kit du site (tuile Brun « Mon espace », sections à filets, pilules)
  #
@@ -229,7 +229,7 @@
         <div class="status-screen__icon status-screen__icon--pending" aria-hidden="true">⏳</div>
         <h2 class="status-screen__title">Demande envoyée</h2>
 
-        {# La SEULE mention du délai d'examen sur la plateforme (ADR-0044, §11) :
+        {# La SEULE mention du délai d'examen sur la plateforme (ADR-0046, §11) :
            ailleurs, on écrit seulement « dès qu'une décision sera prise ».
            Les décisions partent à l'adresse de connexion du compte (StructureNotifier). #}
         <p class="status-screen__text">
@@ -365,7 +365,7 @@
                aux opportunités recommandées, et votre éventuelle alerte email sur les nouvelles
                opportunités sera coupée. Vos candidatures enregistrées sont conservées, mais ne
                seront plus visibles depuis ce compte.</p>
-            {# Choix par défaut (question ouverte d'ADR-0044) : la validation ne résilie pas
+            {# Choix par défaut (question ouverte d'ADR-0046) : la validation ne résilie pas
                un abonnement Stripe en cours. /subscription/manage reste ouvert à tout compte
                connecté, donc aussi après la validation. #}
             {% if hasActiveSubscription %}
@@ -435,7 +435,7 @@
                 </div>
 
                 {#
-                   Champ "structureType" — obligatoire (ADR-0044, D8). Les options viennent
+                   Champ "structureType" — obligatoire (ADR-0046, D8). Les options viennent
                    de StructureType::cases() (liste blanche, dans l'ordre d'affichage) :
                    valeur technique (type.value) et libellé (type.label). Une valeur hors
                    liste est refusée par le serveur (« Ce type de structure n'existe pas. »).

@@ -23,7 +23,7 @@
     MÊMES icônes. Objectif : une seule et unique navigation (plus de "deux navbars
     différentes"). La barre défile horizontalement si les onglets dépassent.
 
-    Mêmes règles d'affichage que _partials/sidebar_artiste.html.twig (ADR-0044),
+    Mêmes règles d'affichage que _partials/sidebar_artiste.html.twig (ADR-0046),
     décidées par les voters, jamais par getRoles() :
       - « Profil » et « Réglages » du profil artiste : MatchingVoter::MATCHING_FORM ;
       - structure validée (StructureVoter::STRUCTURE_ONLY) : onglet « Structure » vers
@@ -50,7 +50,7 @@
     </a>
 
     {#
-        2. Profil public artiste, ou l'onglet du compte structure à sa place (ADR-0044).
+        2. Profil public artiste, ou l'onglet du compte structure à sa place (ADR-0046).
         Le libellé de l'onglet structure est « Structure » et non « Espace » : le
         premier onglet (tableau de bord) s'appelle déjà « Espace ».
     #}
@@ -167,7 +167,7 @@
     </a>
 
     {#
-        9. Paramètres (ADR-0044) : même calcul que la barre latérale.
+        9. Paramètres (ADR-0046) : même calcul que la barre latérale.
           - profil artiste (app_artist_profile_edit) pour qui a droit au matching ;
           - profil de la structure (app_org_profile_edit) pour une structure validée ;
           - onglet masqué sinon (une demande de compte structure a « Ma demande »).

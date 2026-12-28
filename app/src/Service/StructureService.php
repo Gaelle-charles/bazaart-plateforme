@@ -12,7 +12,7 @@ use App\Repository\ResourceAlertRepository;
 use Doctrine\ORM\EntityManagerInterface;
 
 /**
- * StructureService : logique métier des demandes de compte structure (ADR-0044).
+ * StructureService : logique métier des demandes de compte structure (ADR-0046).
  *
  * Quatre transitions, une méthode chacune :
  *   1. applyAsStructure()           → la structure envoie (ou renvoie après refus) sa demande ;
@@ -25,7 +25,7 @@ use Doctrine\ORM\EntityManagerInterface;
  *   5. promoteAdmin() et demoteAdmin() → un admin est exempté de la règle « Structure
  *                                        seulement » ; elle s'applique quand il perd ROLE_ADMIN.
  *
- * Règles communes (ADR-0044) :
+ * Règles communes (ADR-0046) :
  *   - chaque transition fait UN SEUL flush(), donc une seule transaction SQL ;
  *   - les emails de décision partent APRÈS le flush() (StructureNotifier). Un échec
  *     d'envoi n'annule pas la décision : il est journalisé, et l'admin le voit dans son
@@ -60,7 +60,7 @@ class StructureService
      * Enregistre la demande de compte structure (première demande ou renvoi après refus).
      *
      * Ne touche PAS aux rôles : un artiste qui candidate reste artiste jusqu'à la
-     * validation (ADR-0044, D3). La date de demande est remise à maintenant à chaque
+     * validation (ADR-0046, D3). La date de demande est remise à maintenant à chaque
      * envoi : une demande renvoyée après refus repasse en fin de file d'attente.
      *
      * À appeler avec des données déjà validées (StructureApplicationData::validate()
@@ -124,7 +124,7 @@ class StructureService
     // ─────────────────────────────────────────────────────────────────────────
 
     /**
-     * Valide la demande (ADR-0044, D4, règle « Structure seulement ») :
+     * Valide la demande (ADR-0046, D4, règle « Structure seulement ») :
      *   - ajoute ROLE_STRUCTURE et RETIRE ROLE_ARTIST (rôles stockés), sauf pour un
      *     admin (règle unique, comme la migration D10(b)) : un compte qui a ROLE_ADMIN
      *     stocké garde ROLE_ARTIST tant qu'il est admin. demoteAdmin() retire
@@ -181,7 +181,7 @@ class StructureService
         // MATCHING_VIEW), et sa page de réglage est réservée aux abonnés après l'essai
         // gratuit (FreemiumVoter::FEATURE_ALERTS). Une structure sans abonnement ne
         // pourrait plus l'arrêter : on la coupe. Rien n'est supprimé, les filtres restent
-        // en base. Choix par défaut, question ouverte d'ADR-0044.
+        // en base. Choix par défaut, question ouverte d'ADR-0046.
         // Un admin garde ROLE_ARTIST : son alerte n'est pas touchée (findByUser() n'est
         // même pas appelé).
         $alertDisabled = false;
@@ -215,7 +215,7 @@ class StructureService
     // ─────────────────────────────────────────────────────────────────────────
 
     /**
-     * Refuse la demande (ADR-0044, D5). La date de demande est CONSERVÉE et la date de
+     * Refuse la demande (ADR-0046, D5). La date de demande est CONSERVÉE et la date de
      * refus enregistrée : la structure voit l'écran « Demande refusée » et peut corriger
      * puis renvoyer. Les rôles ne changent pas. Email de refus après le flush.
      *
@@ -259,7 +259,7 @@ class StructureService
     // ─────────────────────────────────────────────────────────────────────────
 
     /**
-     * « Je suis finalement artiste » (ADR-0044, D5) : pour un compte « Structure »
+     * « Je suis finalement artiste » (ADR-0046, D5) : pour un compte « Structure »
      * (valeur technique 'organisation') qui n'a pas encore envoyé sa demande, ou dont
      * la demande a été refusée. Donne ROLE_ARTIST, efface le choix d'inscription et
      * abandonne la demande. Le profil organisation non validé est gardé (rien n'est supprimé).
@@ -314,7 +314,7 @@ class StructureService
      * Donne ROLE_ADMIN au compte (bouton « Admin » de la page Utilisateurs).
      *
      * Les autres rôles stockés sont gardés (ROLE_ARTIST, ROLE_STRUCTURE…) : un admin est
-     * exempté de la règle « Structure seulement » tant qu'il est admin (ADR-0044, §1).
+     * exempté de la règle « Structure seulement » tant qu'il est admin (ADR-0046, §1).
      * L'alerte email n'est pas touchée : un admin a le matching par la hiérarchie
      * (ROLE_ADMIN hérite de ROLE_ARTIST dans security.yaml). Un seul flush.
      */
@@ -333,7 +333,7 @@ class StructureService
      * Retire ROLE_ADMIN au compte (bouton « Admin » de la page Utilisateurs).
      *
      * C'est à ce moment que la règle « Structure seulement » s'applique à un ancien
-     * admin (ADR-0044, §1). Calcul sur les rôles STOCKÉS :
+     * admin (ADR-0046, §1). Calcul sur les rôles STOCKÉS :
      *   - structure validée (ROLE_STRUCTURE stocké) : ROLE_ARTIST est retiré, comme à
      *     la validation ; un admin le gardait tant qu'il était admin ;
      *   - sinon, un ancien admin redevient artiste (ADR-0029 : jamais « membre seul »),
@@ -345,7 +345,7 @@ class StructureService
      * Alerte email des nouvelles opportunités : coupée quand le compte n'a plus
      * ROLE_ARTIST stocké après la rétrogradation. Jusque-là il avait le matching par la
      * hiérarchie de ROLE_ADMIN, et il le perd. Même règle et même raison qu'à la
-     * validation (activateStructure(), ADR-0044 D4) : l'alerte sert le matching
+     * validation (activateStructure(), ADR-0046 D4) : l'alerte sert le matching
      * artiste, et sa page de réglage est réservée aux abonnés après l'essai gratuit ;
      * sans abonnement, le compte ne pourrait plus l'arrêter. Rien n'est supprimé, les
      * filtres restent en base. Pour un admin qui a une demande de compte structure,
@@ -379,7 +379,7 @@ class StructureService
             && !$user->isAnonymized()
         ) {
             // ADR-0029 : un ancien admin redevient artiste, sauf demande de compte
-            // structure ou compte supprimé (ADR-0044).
+            // structure ou compte supprimé (ADR-0046).
             $roles[] = 'ROLE_ARTIST';
         }
         // setRoles() remet une liste JSON : array_filter() laisse des trous dans les clés.

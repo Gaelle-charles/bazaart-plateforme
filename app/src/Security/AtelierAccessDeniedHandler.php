@@ -16,7 +16,7 @@ use Symfony\Component\Security\Core\Exception\AccessDeniedException;
 use Symfony\Component\Security\Http\Authorization\AccessDeniedHandlerInterface;
 
 /**
- * Refus d'accès à « Mon atelier » pour un compte structure (ADR-0044, D6).
+ * Refus d'accès à « Mon atelier » pour un compte structure (ADR-0046, D6).
  *
  * Une structure validée (ou une demande de compte structure) n'a pas « Mon atelier » :
  * AtelierVoter exige ROLE_ARTIST, et la règle « Structure seulement » le retire à la

@@ -16,7 +16,7 @@ use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpFoundation\File\UploadedFile;
 
 /**
- * OrganizationProfileService (ADR-0044) : modification du profil d'une structure
+ * OrganizationProfileService (ADR-0046) : modification du profil d'une structure
  * validée, contrôle du logo et effacement RGPD.
  *
  * Le logo est testé sur un VRAI dossier temporaire (sys_get_temp_dir()), qui joue le

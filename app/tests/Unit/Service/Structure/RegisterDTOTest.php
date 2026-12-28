@@ -11,7 +11,7 @@ use PHPUnit\Framework\TestCase;
 
 /**
  * RegisterDTO : choix « Artiste » ou « Structure » sur la page d'inscription
- * (champ caché profile_type, ADR-0044, D1).
+ * (champ caché profile_type, ADR-0046, D1).
  *
  * Le libellé affiché dit « Structure », la valeur envoyée reste 'organisation'.
  * Liste blanche : seule la valeur exacte 'organisation' donne le choix structure.

@@ -34,7 +34,7 @@ use Symfony\Component\Security\Core\Authorization\AuthorizationCheckerInterface;
 use Symfony\Component\Security\Core\Exception\AuthenticationException;
 
 /**
- * GoogleAuthenticator (ADR-0044, D2) : le choix « Artiste » ou « Structure » (valeur
+ * GoogleAuthenticator (ADR-0046, D2) : le choix « Artiste » ou « Structure » (valeur
  * technique 'organisation') fait sur le bouton Google de la page d'inscription.
  *
  *   - un NOUVEAU compte reçoit les rôles du choix (AuthService::applySignupProfile()) :
@@ -111,7 +111,7 @@ class GoogleAuthenticatorSignupTest extends TestCase
         $user = $this->authenticator(existingUser: null, em: $em)->authenticate($this->request)->getUser();
 
         self::assertInstanceOf(User::class, $user);
-        // Comportement d'avant ADR-0044 (ADR-0029, Option A).
+        // Comportement d'avant ADR-0046 (ADR-0029, Option A).
         self::assertSame(['ROLE_ARTIST'], $user->getStoredRoles());
         self::assertNull($user->getStructureRequestedAt());
         self::assertNull($user->getStructureRequestStatus());
@@ -255,7 +255,7 @@ class GoogleAuthenticatorSignupTest extends TestCase
 
     public function testSuccesSuitDesormaisLaPageDemandee(): void
     {
-        // Changement assumé avec ADR-0044 : Google suit la page demandée avant la
+        // Changement assumé avec ADR-0046 : Google suit la page demandée avant la
         // connexion, comme le formulaire (l'ancienne copie de l'ordre l'ignorait).
         $this->session->set('_security.main.target_path', '/formations');
         $user = self::existingUser(['ROLE_ARTIST']);

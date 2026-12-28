@@ -31,7 +31,7 @@
 {#
  # ── BARRE LATÉRALE ─────────────────────────────────────────────────────────
  #
- # ADR-0044 (D9) : l'espace structure utilise la barre latérale commune à tous les
+ # ADR-0046 (D9) : l'espace structure utilise la barre latérale commune à tous les
  # comptes connectés (_partials/sidebar_artiste.html.twig), comme les autres pages
  # de « Mon espace ». L'ancienne barre propre à la structure n'avait ni notifications
  # (#notif-link, #notif-count, lus par le script de base_dashboard.html.twig), ni
@@ -124,7 +124,7 @@
 .str-chip svg { display: inline-block; vertical-align: middle; margin-right: 4px; }
 .str-chip--accent { background: var(--moutarde); border-color: var(--moutarde); color: var(--cafe); font-weight: 700; }
 
-/* Colonne de droite : le bouton principal (ADR-0044, D9 : plus de boîte « adresse publique »). */
+/* Colonne de droite : le bouton principal (ADR-0046, D9 : plus de boîte « adresse publique »). */
 .str-banner__cta { display: flex; flex-direction: column; align-items: flex-end; gap: 10px; max-width: 280px; }
 /* Sur Brun, la pilule pleine prend l'encre Papier (comme .space-head du kit). */
 .str-banner .pill--solid,
@@ -361,7 +361,7 @@
 
     {#
         Zone droite : le bouton principal, seul (passe sous le texte sur tablette et mobile).
-        ADR-0044 (D9) : l'ancienne boîte « URL publique » est supprimée, avec la variable
+        ADR-0046 (D9) : l'ancienne boîte « URL publique » est supprimée, avec la variable
         qui fabriquait l'adresse : cette adresse publique n'a jamais existé.
     #}
     <div class="str-banner__cta">

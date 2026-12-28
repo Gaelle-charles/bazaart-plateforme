@@ -22,7 +22,7 @@ use Symfony\Bridge\Twig\Mime\TemplatedEmail;
  *   2. Saisir l'adresse d'un compte non confirmé envoie un nouveau lien à cette adresse.
  *   3. La réponse est la même pour un compte non confirmé, un compte déjà confirmé et une
  *      adresse inconnue (anti-énumération), que le compte soit artiste ou structure
- *      (« vous » pour les structures, ADR-0044) ; seul un compte non confirmé reçoit un
+ *      (« vous » pour les structures, ADR-0046) ; seul un compte non confirmé reçoit un
  *      email.
  *   4. Un token CSRF invalide ramène sur la page de confirmation, plus sur /register.
  *   5. Sur /login, le refus d'un compte non confirmé propose un bouton de renvoi,
@@ -100,7 +100,7 @@ class EmailVerificationResendTest extends AbstractE2ETestCase
      * Le formulaire est public : n'importe qui peut y taper n'importe quelle adresse.
      * La réponse ne doit pas permettre de savoir si l'adresse a un compte, ni si ce
      * compte est confirmé, ni s'il s'agit d'un artiste ou d'une structure : seul
-     * l'email envoyé parle en « vous » à une structure (ADR-0044), et seule la
+     * l'email envoyé parle en « vous » à une structure (ADR-0046), et seule la
      * personne qui le reçoit le voit.
      */
     public function testResendAnswersTheSameWhateverTheAccount(): void

@@ -35,14 +35,14 @@ class ArtistProfileRepository extends ServiceEntityRepository
     /**
      * Profils de l'annuaire des artistes (/profile/artist/directory) : seulement les
      * comptes qui ont ROLE_ARTIST en base (pas par héritage admin) et qui ne sont pas
-     * anonymisés (ADR-0044, D6). Une structure validée qui avait un profil artiste
+     * anonymisés (ADR-0046, D6). Une structure validée qui avait un profil artiste
      * n'y apparaît donc plus. Triés alphabétiquement par nom d'affichage.
      *
      * Comptes anonymisés (RGPD) : leurs profils sont ÉCARTÉS (cf. onlyPubliclyVisible()).
      * Le formulaire d'article ne lit pas cette liste mais findAllOrderedByName(), qui
      * écarte aussi les comptes supprimés.
      *
-     * Optimisation N+1 via FETCH JOIN, comme avant ADR-0044 :
+     * Optimisation N+1 via FETCH JOIN, comme avant ADR-0046 :
      *   - JOIN 'ap.user'        → évite 1 requête par profil pour charger l'utilisateur
      *                             (et sert aux deux filtres ci-dessous)
      *   - JOIN 'ap.disciplines' → évite 1 requête par profil pour charger les disciplines
@@ -99,7 +99,7 @@ class ArtistProfileRepository extends ServiceEntityRepository
      * « Artiste présenté·e dans l'article » du formulaire d'article admin
      * (ArticleService::getFormChoices()).
      *
-     * SANS le filtre sur les rôles de l'annuaire (ADR-0044) : un article déjà publié
+     * SANS le filtre sur les rôles de l'annuaire (ADR-0046) : un article déjà publié
      * doit garder son artiste dans la liste, même si ce compte est devenu une
      * structure. Sinon, le formulaire de modification ne pourrait plus présélectionner
      * l'artiste enregistré, et un simple enregistrement le retirerait de l'article.

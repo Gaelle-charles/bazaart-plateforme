@@ -13,7 +13,7 @@
  #     demande envoyée, pas encore validée, pas refusée, compte non supprimé.
  #     Triées FIFO par date ASC (les plus anciennes d'abord)
  #
- # Actions disponibles (ADR-0044 : chaque décision envoie un email à l'adresse de
+ # Actions disponibles (ADR-0046 : chaque décision envoie un email à l'adresse de
  # connexion du compte, voir StructureNotifier) :
  #   - Valider : POST /admin/structures/{id}/activate (CSRF : 'structure_activate_{id}')
  #   - Refuser : POST /admin/structures/{id}/reject   (CSRF : 'structure_reject_{id}')
@@ -61,7 +61,7 @@
     .adm-struct-card__date { text-transform: uppercase; }
     .adm-struct-card__date strong { color: var(--cafe); }
 
-    /* Puce « Compte artiste » (ADR-0044) : même Moutarde que la puce « Artiste » de la
+    /* Puce « Compte artiste » (ADR-0046) : même Moutarde que la puce « Artiste » de la
        page Utilisateurs. La validation retirera Mon atelier et le matching à ce compte. */
     .adm-role-chip--artist { background: var(--moutarde); border-color: var(--moutarde); color: var(--cafe); }
 
@@ -146,7 +146,7 @@
                     <div class="adm-struct-card__user">
                         <span>{{ orgProfile.user.email }}</span>
                         {#
-                          Puce « Compte artiste » (ADR-0044, règle « Structure seulement ») :
+                          Puce « Compte artiste » (ADR-0046, règle « Structure seulement ») :
                           la validation retirera ROLE_ARTIST, donc Mon atelier et le matching.
                           user.roles (User::getRoles()) : rôles stockés plus ROLE_USER, sans la
                           hiérarchie. Un admin candidat a souvent ROLE_ARTIST stocké, mais il le
@@ -169,7 +169,7 @@
                 {# Grille d'informations : 5 champs clés de l'organisation #}
                 <div class="adm-info-grid">
 
-                    {# Type de structure (ADR-0044, D8) : obligatoire pour toute nouvelle
+                    {# Type de structure (ADR-0046, D8) : obligatoire pour toute nouvelle
                        demande, absent des demandes enregistrées avant. #}
                     <div>
                         <div class="adm-info-item__label">Type de structure</div>
@@ -216,7 +216,7 @@
 
                     {# Site web officiel.
                        Un vrai lien seulement pour une adresse http:// ou https:// : les
-                       demandes enregistrées avant la validation serveur (ADR-0044) n'ont pas
+                       demandes enregistrées avant la validation serveur (ADR-0046) n'ont pas
                        été contrôlées, et un « javascript: » ne doit jamais devenir cliquable
                        chez l'admin. Sinon, l'adresse s'affiche en texte simple. #}
                     <div>
@@ -251,7 +251,7 @@
                     - 'structure_activate_{id}' pour la validation
                     - 'structure_reject_{id}' pour le refus
                   Ces noms sont vérifiés côté PHP dans AdminController.
-                  Les deux décisions envoient un email au compte (ADR-0044) : les
+                  Les deux décisions envoient un email au compte (ADR-0046) : les
                   confirmations JavaScript le rappellent.
                 #}
                 <div class="adm-struct-card__actions">

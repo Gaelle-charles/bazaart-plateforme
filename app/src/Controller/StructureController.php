@@ -20,7 +20,7 @@ use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
 
 /**
- * StructureController — gère les pages du parcours « Compte Structure » (ADR-0044).
+ * StructureController — gère les pages du parcours « Compte Structure » (ADR-0046).
  *
  * Les routes de ce controller sont protégées par security.yaml, puis par StructureVoter :
  *   - /structure/register           → ROLE_USER (tout compte connecté) + STRUCTURE_REGISTER
@@ -52,7 +52,7 @@ class StructureController extends AbstractController
     // ─────────────────────────────────────────────────────────────────────────
 
     /**
-     * Demande de compte structure (ADR-0044) : premier envoi, renvoi après refus,
+     * Demande de compte structure (ADR-0046) : premier envoi, renvoi après refus,
      * et écran d'état de la demande.
      *
      * GET  → selon l'état de la demande (OrganizationProfile::getStructureApplicationStatus()) :
@@ -107,7 +107,7 @@ class StructureController extends AbstractController
         // admin : il garde ses rôles stockés à la validation (StructureService::activateStructure()).
         $requiresConsent = $this->isGranted(AtelierVoter::ACCESS) && !$this->isGranted('ROLE_ADMIN');
 
-        // Choix par défaut (question ouverte d'ADR-0044) : la validation ne résilie pas
+        // Choix par défaut (question ouverte d'ADR-0046) : la validation ne résilie pas
         // un abonnement Stripe en cours, l'avertissement le dit. SubscriptionChecker::isSubscribed()
         // ne convient pas : il compte aussi l'essai gratuit et l'admin, qui ne sont pas facturés.
         $hasActiveSubscription = $requiresConsent
@@ -135,7 +135,7 @@ class StructureController extends AbstractController
                 return $this->redirectToRoute('app_structure_register');
             }
 
-            // Lecture et validation de la saisie (ADR-0044) : le service ne valide plus
+            // Lecture et validation de la saisie (ADR-0046) : le service ne valide plus
             // les champs, il reçoit un StructureApplicationData déjà vérifié.
             $form = StructureApplicationData::fromRequest($request);
             $errors = $form->validate($requiresConsent);
@@ -176,7 +176,7 @@ class StructureController extends AbstractController
     // ─────────────────────────────────────────────────────────────────────────
 
     /**
-     * « Je suis finalement artiste » (ADR-0044, D5) : le compte devient un compte artiste.
+     * « Je suis finalement artiste » (ADR-0046, D5) : le compte devient un compte artiste.
      *
      * Proposé à un compte « Structure » (valeur technique 'organisation') qui n'a pas
      * encore envoyé sa demande, ou dont la demande a été refusée. Refusé (403) pendant

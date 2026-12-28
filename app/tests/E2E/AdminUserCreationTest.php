@@ -34,7 +34,7 @@ use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
  *   8. Jeton CSRF invalide : refus
  *   9. Un compte non admin ne peut pas créer de compte (403)
  *  10. Un champ profile_type ajouté à la requête est ignoré : le compte reste
- *      artiste (ADR-0044 : un compte structure passe par sa demande)
+ *      artiste (ADR-0046 : un compte structure passe par sa demande)
  */
 class AdminUserCreationTest extends AbstractE2ETestCase
 {
@@ -246,7 +246,7 @@ class AdminUserCreationTest extends AbstractE2ETestCase
         $this->assertNull($this->findUser('intrus@test.fr'));
     }
 
-    // ─── Test 10 : pas de compte structure depuis ce formulaire (ADR-0044) ───
+    // ─── Test 10 : pas de compte structure depuis ce formulaire (ADR-0046) ───
 
     /**
      * Le formulaire admin ne propose pas le choix « Structure » de l'inscription :

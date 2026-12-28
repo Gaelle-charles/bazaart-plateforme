@@ -16,7 +16,7 @@ use Symfony\Component\Security\Core\Authorization\Voter\Voter;
  *   - MATCHING_VIEW : consulter ses matchs. Seuls les artistes connectés (ROLE_ARTIST)
  *     y ont accès. Les admins aussi (par hiérarchie).
  *   - MATCHING_FORM : REMPLIR le formulaire de matching et l'onboarding, c'est-à-dire
- *     créer ou compléter un profil artiste (ADR-0044, D6). Ces écrans donnent
+ *     créer ou compléter un profil artiste (ADR-0046, D6). Ces écrans donnent
  *     ROLE_ARTIST : ils sont donc refusés aux structures validées et aux demandes de
  *     compte structure, qui ne doivent jamais devenir artistes par ce chemin.
  *
@@ -54,7 +54,7 @@ final class MatchingVoter extends Voter
 
     /**
      * Peut remplir le formulaire de matching et l'onboarding (créer son profil artiste).
-     * Refusé aux structures validées et aux demandes de compte structure (ADR-0044, D6),
+     * Refusé aux structures validées et aux demandes de compte structure (ADR-0046, D6),
      * pour que ces écrans n'ajoutent jamais ROLE_ARTIST à ces comptes.
      * Sujet = null, comme MATCHING_VIEW.
      */
@@ -85,7 +85,7 @@ final class MatchingVoter extends Voter
      * inchangé). Les admins héritent de tous les rôles via la hiérarchie → ont aussi accès.
      *
      * MATCHING_FORM : accordé à un artiste (ou un admin), et à un compte connecté qui
-     * n'est ni structure ni en cours de demande de compte structure (ADR-0044, D6).
+     * n'est ni structure ni en cours de demande de compte structure (ADR-0046, D6).
      *
      * @param string         $attribute MATCHING_VIEW ou MATCHING_FORM
      * @param null           $subject   Non utilisé
@@ -101,7 +101,7 @@ final class MatchingVoter extends Voter
         }
 
         // Artiste (même avec une demande de compte structure en cours : il reste artiste
-        // jusqu'à la validation, ADR-0044 D3) ou admin (hiérarchie) : les deux attributs.
+        // jusqu'à la validation, ADR-0046 D3) ou admin (hiérarchie) : les deux attributs.
         if ($this->security->isGranted('ROLE_ARTIST')) {
             return true;
         }

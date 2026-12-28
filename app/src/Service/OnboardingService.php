@@ -73,13 +73,13 @@ final class OnboardingService
      * Refusé, sans rien enregistrer, pour un compte structure (structure validée ou
      * demande de compte structure, sans ROLE_ARTIST ni ROLE_ADMIN stockés) : cette
      * méthode donne ROLE_ARTIST, ce que la règle « Structure seulement » interdit
-     * (ADR-0044).
+     * (ADR-0046).
      *
      * @return string|null Null si succès, message d'erreur si échec validation
      */
     public function saveStep2(User $user, OnboardingStep2DTO $dto): ?string
     {
-        // ── ADR-0044 : jamais de profil artiste pour un compte structure ─────
+        // ── ADR-0046 : jamais de profil artiste pour un compte structure ─────
         // Défense en profondeur : les voters (MatchingVoter::MATCHING_FORM) bloquent
         // déjà les écrans. Cette garde empêche un POST direct d'ajouter ROLE_ARTIST à
         // une structure validée ou à une demande de compte structure. Un admin en est
@@ -165,7 +165,7 @@ final class OnboardingService
         // L'artiste qui complète l'étape 2 reçoit automatiquement ROLE_ARTIST.
         // On vérifie d'abord qu'il ne l'a pas déjà (pas de doublon dans le tableau).
         //
-        // Calcul sur les rôles STOCKÉS (ADR-0044, même règle que la garde en tête de
+        // Calcul sur les rôles STOCKÉS (ADR-0046, même règle que la garde en tête de
         // méthode) : getStoredRoles() ne renvoie jamais ROLE_USER, que getRoles()
         // ajoute à la volée. ROLE_USER n'a pas à être stocké : getRoles() l'ajoute.
         // setRoles() retire les doublons et enregistre toujours une liste JSON.

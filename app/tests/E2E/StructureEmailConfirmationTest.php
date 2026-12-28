@@ -9,7 +9,7 @@ use Symfony\Bridge\Twig\Mime\TemplatedEmail;
 
 /**
  * Confirmation d'adresse en « vous » pour les structures (décision de Gaëlle du
- * 19/12/2026, ADR-0044, question 6), sur le parcours de renvoi d'ADR-0043.
+ * 19/12/2026, ADR-0046, question 6), sur le parcours de renvoi d'ADR-0043.
  *
  * Règles vérifiées :
  *   - l'email de confirmation suit le COMPTE : « vous » pour une inscription

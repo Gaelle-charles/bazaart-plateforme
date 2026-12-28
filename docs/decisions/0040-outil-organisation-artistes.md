@@ -503,14 +503,14 @@ connaître pour les lots suivants :
    comptes, mais l'atelier est réservé aux artistes. Un compte structure ne voit donc plus
    ses anciens favoris, et ils comptent toujours dans « N artistes intéressés ». Faut-il
    ouvrir une liste simple aux structures, retirer ces lignes du compteur, ou laisser
-   ainsi ?~~ Tranché le 18/12/2026 (ADR-0044) :
+   ainsi ?~~ Tranché le 18/12/2026 (ADR-0046) :
    - une structure validée n'a pas d'atelier. Ses anciens favoris et candidatures restent
      en base, cachés. Aucune liste n'est ouverte aux structures ;
    - une personne inscrite avec le choix « Structure » n'a pas d'atelier non plus, même
      avant la validation ;
    - un artiste qui demande à devenir structure garde son atelier jusqu'à la validation ;
    - le compteur « N artistes intéressés » compte encore ces lignes pour l'instant (à
-     confirmer par Gaëlle, question 5 d'ADR-0044) ;
+     confirmer par Gaëlle, question 5 d'ADR-0046) ;
    - correction de la première version de cette question : un artiste qui n'a pas fini
      son inscription (profil incomplet) a `ROLE_ARTIST` depuis ADR-0029, et voit donc son
      atelier.

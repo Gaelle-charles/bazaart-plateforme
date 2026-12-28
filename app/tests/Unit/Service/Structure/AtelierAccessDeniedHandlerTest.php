@@ -19,7 +19,7 @@ use Symfony\Component\Security\Core\Authorization\AuthorizationCheckerInterface;
 use Symfony\Component\Security\Core\Exception\AccessDeniedException;
 
 /**
- * AtelierAccessDeniedHandler (ADR-0044, D6, §5) : une structure (validée ou en
+ * AtelierAccessDeniedHandler (ADR-0046, D6, §5) : une structure (validée ou en
  * attente) qui ouvre une page de « Mon atelier » est renvoyée vers son espace avec un
  * message, au lieu de la page 403 brute. Tout autre refus garde la page 403 (null).
  *

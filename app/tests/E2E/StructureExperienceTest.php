@@ -18,7 +18,7 @@ use Symfony\Component\DomCrawler\Crawler;
 use Symfony\Component\HttpFoundation\File\UploadedFile;
 
 /**
- * Ce que voient et peuvent faire les comptes structure, une fois connectés (ADR-0044) :
+ * Ce que voient et peuvent faire les comptes structure, une fois connectés (ADR-0046) :
  *   - D6 : une structure validée et une demande de compte structure n'ont ni matching,
  *     ni onboarding artiste, ni profil artiste, ni « Mon atelier » ; l'accueil, le
  *     tableau de bord et la barre de navigation leur montrent leur espace ou l'état de
@@ -333,7 +333,7 @@ class StructureExperienceTest extends AbstractE2ETestCase
         self::assertStringNotContainsString('Mon profil artiste →', $content);
         self::assertStringNotContainsString('Ce que tu recherches', $content);
 
-        // Tuile « Abonnement » en « vous » (ADR-0044, D9).
+        // Tuile « Abonnement » en « vous » (ADR-0046, D9).
         $subscription = $crawler->filter('section[aria-label="Abonnement"]')->text();
         self::assertStringContainsString('Vous n\'avez pas encore d\'abonnement', $subscription);
         self::assertStringContainsString('Profitez de tous les avantages', $subscription);
@@ -818,7 +818,7 @@ class StructureExperienceTest extends AbstractE2ETestCase
     /**
      * Effacement du compte d'une demande de compte structure pas encore validée : le
      * choix « Structure » fait à l'inscription et les dates de la demande sont effacés
-     * (AccountErasureService, ADR-0044) ; la demande sort donc de la liste de l'équipe.
+     * (AccountErasureService, ADR-0046) ; la demande sort donc de la liste de l'équipe.
      * Même chose pour une inscription « Structure » dont la demande n'a pas été envoyée
      * (aucun profil) : seul le marqueur existe, il est effacé.
      */
@@ -1030,7 +1030,7 @@ class StructureExperienceTest extends AbstractE2ETestCase
     /**
      * Lien du droit de rectification (art. 16) sur « Mes données » (/profil/rgpd) et
      * sur la politique de confidentialité (/confidentialite) : il mène aux paramètres
-     * du compte, avec la règle de la barre latérale (ADR-0044, §5 et §13) :
+     * du compte, avec la règle de la barre latérale (ADR-0046, §5 et §13) :
      *   - artiste : profil artiste (/profile/artist/edit) ;
      *   - structure validée : profil de la structure (/profile/organization/edit),
      *     et non le profil artiste, qui lui est refusé ;

@@ -19,7 +19,7 @@ use Symfony\Component\Security\Http\Attribute\IsGranted;
 /**
  * Profil de la structure : consultation et modification.
  *
- * ADR-0044 : ces pages sont celles d'une structure VALIDÉE
+ * ADR-0046 : ces pages sont celles d'une structure VALIDÉE
  * (StructureVoter::STRUCTURE_VIEW_DASHBOARD : ROLE_STRUCTURE accordé et profil
  * partenaire). Avant la validation, le profil se complète et se corrige dans la
  * demande (/structure/register), qui gère l'état de la demande : sinon, une demande
@@ -43,7 +43,7 @@ class OrganizationProfileController extends AbstractController
     #[Route('', name: 'show')]
     public function show(): Response
     {
-        // ADR-0044 : réservé aux structures validées (voir le docblock de la classe).
+        // ADR-0046 : réservé aux structures validées (voir le docblock de la classe).
         $denied = $this->denyUnvalidatedStructures();
         if ($denied !== null) {
             return $denied;
@@ -62,7 +62,7 @@ class OrganizationProfileController extends AbstractController
     /**
      * Formulaire de modification du profil de la structure validée.
      *
-     * Depuis ADR-0044, cette page ne crée plus de profil : il naît avec la demande de
+     * Depuis ADR-0046, cette page ne crée plus de profil : il naît avec la demande de
      * compte structure (/structure/register, StructureService::applyAsStructure()).
      * OrganizationProfileService::saveProfile() exige donc un profil existant.
      *
@@ -81,7 +81,7 @@ class OrganizationProfileController extends AbstractController
     #[Route('/edit', name: 'edit', methods: ['GET', 'POST'])]
     public function edit(Request $request): Response
     {
-        // ADR-0044 : réservé aux structures validées, AVANT le CSRF : une demande en
+        // ADR-0046 : réservé aux structures validées, AVANT le CSRF : une demande en
         // cours d'examen ne se modifie pas ici.
         $denied = $this->denyUnvalidatedStructures();
         if ($denied !== null) {
@@ -105,7 +105,7 @@ class OrganizationProfileController extends AbstractController
                 return $this->redirectToRoute('app_org_profile_edit');
             }
 
-            // ── Lecture et validation de la saisie (ADR-0044) ────────────────
+            // ── Lecture et validation de la saisie (ADR-0046) ────────────────
             // Même DTO et même validation que la demande de compte structure.
             // validate(false) : pas de case de conversion, le profil appartient
             // déjà à une structure.
@@ -151,7 +151,7 @@ class OrganizationProfileController extends AbstractController
     }
 
     /**
-     * ADR-0044 : avant la validation, le profil se corrige dans la demande
+     * ADR-0046 : avant la validation, le profil se corrige dans la demande
      * (/structure/register), qui gère l'état de la demande. Ces pages sont celles
      * d'une structure validée (StructureVoter::STRUCTURE_VIEW_DASHBOARD, la règle de
      * /structure/dashboard : ROLE_STRUCTURE accordé et profil partenaire).

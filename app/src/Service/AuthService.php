@@ -65,7 +65,7 @@ class AuthService
      *      pour qu'un admin rétrogradé plus tard redevienne artiste et jamais
      *      « user seul » (même règle que StructureService::demoteAdmin(), appelée
      *      par AdminController::toggleAdmin()).
-     *      Toujours « Artiste » (ADR-0044) : le formulaire admin ne propose pas le
+     *      Toujours « Artiste » (ADR-0046) : le formulaire admin ne propose pas le
      *      choix « Structure », et un champ profile_type ajouté à la requête est
      *      ignoré. Un compte structure passe par sa demande et la décision de
      *      l'équipe (ROLE_STRUCTURE posé par StructureService à la validation).
@@ -136,7 +136,7 @@ class AuthService
         $user = new User();
         $user->setEmail($dto->email);
         // Rôles selon le choix « Artiste » (ROLE_ARTIST, ADR-0029) ou « Structure »
-        // (aucun rôle et marqueur de demande, ADR-0044). Même règle pour un compte
+        // (aucun rôle et marqueur de demande, ADR-0046). Même règle pour un compte
         // créé par Google (GoogleAuthenticator), d'où une méthode publique.
         $this->applySignupProfile($user, $profileType);
         $user->setPassword(
@@ -153,7 +153,7 @@ class AuthService
     }
 
     /**
-     * Applique le choix fait à l'inscription (ADR-0044, D1 et D2) :
+     * Applique le choix fait à l'inscription (ADR-0046, D1 et D2) :
      *   - « Artiste »   → ROLE_ARTIST (ADR-0029, inchangé) ;
      *   - « Structure » (valeur technique 'organisation', SignupProfileType::Organisation)
      *                   → aucun rôle supplémentaire, et la date du choix est
@@ -173,7 +173,7 @@ class AuthService
     {
         if ($profileType === SignupProfileType::Organisation) {
             // Pas de ROLE_ARTIST : une demande de compte structure n'a pas les outils
-            // artiste (Mon atelier, matching), ADR-0044 D3.
+            // artiste (Mon atelier, matching), ADR-0046 D3.
             $user->setRoles([]);
             $user->setStructureRequestedAt(new \DateTimeImmutable());
 

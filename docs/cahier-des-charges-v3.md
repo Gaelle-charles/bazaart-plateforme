@@ -32,7 +32,7 @@ Communauté et entre-pairs. La plateforme intègre forum, messagerie, et planifi
 
 3. Publics cibles
 Cible primaire — Artistes individuels. Plasticien·nes, musicien·nes, auteur·es, photographes, performers, designers de la diaspora afro-atlantique. Profils émergents à confirmés cherchant structuration, opportunités, formation et visibilité.
-Cible secondaire — Structures culturelles. Associations, collectifs, festivals, galeries, lieux de diffusion, institutions de formation, centres de résidence. Elles créent leur compte en choisissant « Structure » à l'inscription, puis présentent leur structure à l'équipe Bazaart, qui la valide avant toute publication. Un compte est soit artiste, soit structure (ADR-0044).
+Cible secondaire — Structures culturelles. Associations, collectifs, festivals, galeries, lieux de diffusion, institutions de formation, centres de résidence. Elles créent leur compte en choisissant « Structure » à l'inscription, puis présentent leur structure à l'équipe Bazaart, qui la valide avant toute publication. Un compte est soit artiste, soit structure (ADR-0046).
 Cible tertiaire — Communauté élargie. Passionnés, mécènes, étudiants, professionnels du secteur culturel.
 Cible institutionnelle — Décideurs et bailleurs. Mansa, AFD, DAC, IFCIC, Conseils Régional et Départemental, CNM, Institut Français.
 
@@ -396,7 +396,7 @@ OAuth Google existant via KnpUOAuth2ClientBundle (à conserver).
 Rate limiting sur /login et /register via RateLimiterFactory Symfony : max 5 tentatives / 15 min / IP.
 CSRF tokens sur tous les formulaires.
 Session cookies : httponly, secure, samesite=lax, durée de vie 7 jours.
-Rôles : ROLE_USER, ROLE_ARTIST, ROLE_STRUCTURE (nouveau V1), ROLE_MODERATOR (nouveau V1), ROLE_ADMIN. Une structure validée n'a jamais ROLE_ARTIST, sauf si elle est aussi admin (ADR-0044).
+Rôles : ROLE_USER, ROLE_ARTIST, ROLE_STRUCTURE (nouveau V1), ROLE_MODERATOR (nouveau V1), ROLE_ADMIN. Une structure validée n'a jamais ROLE_ARTIST, sauf si elle est aussi admin (ADR-0046).
 
 4.2 Conformité RGPD
 À finaliser avant le 15 juin :
@@ -671,16 +671,16 @@ L'entité OrganizationProfile existe déjà. Ajouter :
 is_structure_partner (bool) : true si compte structure activé.
 structure_activated_at : timestamp.
 structure_activation_validated_by_id : FK User (admin qui a validé).
-structure_application_at : timestamp de l'envoi de la demande (gardé après un refus, remis à maintenant à chaque renvoi, effacé par « Je suis finalement artiste » ou à la suppression du compte si la demande n'est pas validée, ADR-0044).
-structure_type : type de structure déclaré dans la demande (10 valeurs, ADR-0044), nullable pour les profils existants.
-structure_rejected_at : timestamp du refus (remis à null quand la structure renvoie sa demande, choisit « Je suis finalement artiste », ou à la suppression du compte si la demande n'est pas validée, ADR-0044).
-Sur users : structure_requested_at : timestamp du choix « Structure » à l'inscription (remis à null à la validation, par « Je suis finalement artiste » ou à la suppression du compte, ADR-0044).
+structure_application_at : timestamp de l'envoi de la demande (gardé après un refus, remis à maintenant à chaque renvoi, effacé par « Je suis finalement artiste » ou à la suppression du compte si la demande n'est pas validée, ADR-0046).
+structure_type : type de structure déclaré dans la demande (10 valeurs, ADR-0046), nullable pour les profils existants.
+structure_rejected_at : timestamp du refus (remis à null quand la structure renvoie sa demande, choisit « Je suis finalement artiste », ou à la suppression du compte si la demande n'est pas validée, ADR-0046).
+Sur users : structure_requested_at : timestamp du choix « Structure » à l'inscription (remis à null à la validation, par « Je suis finalement artiste » ou à la suppression du compte, ADR-0046).
 
 Workflow d'activation :
 
 Une organisation choisit « Structure » à l'inscription, confirme son email, puis remplit /structure/register (un artiste peut aussi y faire une demande, après avoir accepté la conversion de son compte).
 Profil créé avec is_structure_partner = false par défaut.
-L'admin examine la demande depuis /admin/structures/pending (badge du menu admin ; pas encore d'email à l'équipe, ADR-0044).
+L'admin examine la demande depuis /admin/structures/pending (badge du menu admin ; pas encore d'email à l'équipe, ADR-0046).
 Validation admin : is_structure_partner = true, ajout de ROLE_STRUCTURE, retrait de ROLE_ARTIST, email à la structure. Refus : structure_rejected_at renseigné, email, la structure peut corriger et renvoyer.
 La structure peut alors créer des opportunités auto-publiées.
 
@@ -771,7 +771,7 @@ Test de la procédure de sauvegarde / restauration sur staging.
 
 Semaine 1 — du 12 au 18 mai (Ressourcerie)
 
-Création du rôle ROLE_STRUCTURE + workflow d'activation admin. Mis à jour le 18/12/2026 : ADR-0044.
+Création du rôle ROLE_STRUCTURE + workflow d'activation admin. Mis à jour le 18/12/2026 : ADR-0046.
 Page /structure/register + dashboard /structure/dashboard.
 Adaptation entité Resource (champs submitter_role, auto_published).
 Workflow de soumission artiste avec validation admin.

@@ -13,7 +13,7 @@ use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpFoundation\Request;
 
 /**
- * StructureApplicationData (ADR-0044, §9, D8) : lecture et validation du
+ * StructureApplicationData (ADR-0046, §9, D8) : lecture et validation du
  * formulaire de demande de compte structure, et de la modification du profil
  * d'une structure validée.
  *

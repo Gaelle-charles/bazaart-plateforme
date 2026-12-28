@@ -445,7 +445,7 @@ class AdminController extends AbstractController
      * Le calcul des rôles est dans StructureService (contrôleur mince, CLAUDE.md) :
      *   - promoteAdmin() ajoute ROLE_ADMIN et garde les autres rôles stockés ;
      *   - demoteAdmin() retire ROLE_ADMIN et applique la règle « Structure seulement »
-     *     (ADR-0044, §1 : un admin en est exempté tant qu'il est admin) : ROLE_ARTIST
+     *     (ADR-0046, §1 : un admin en est exempté tant qu'il est admin) : ROLE_ARTIST
      *     retiré à une structure validée, rendu aux autres anciens admins (ADR-0029)
      *     sauf demande de compte structure ou compte supprimé. Un compte qui finit
      *     sans ROLE_ARTIST perd le matching : son alerte email est coupée, et le
@@ -724,7 +724,7 @@ class AdminController extends AbstractController
      * Liste les demandes de compte structure en attente de décision.
      *
      * Critères (OrganizationProfileRepository::findPendingStructureApplications(),
-     * ADR-0044) : demande envoyée, ni validée, ni refusée, compte non supprimé.
+     * ADR-0046) : demande envoyée, ni validée, ni refusée, compte non supprimé.
      * Triées par date de demande croissante (FIFO — les plus anciennes d'abord).
      */
     #[Route('/structures/pending', name: 'structures_pending')]
@@ -739,7 +739,7 @@ class AdminController extends AbstractController
     }
 
     /**
-     * Valide une demande de compte structure (ADR-0044, D4).
+     * Valide une demande de compte structure (ADR-0046, D4).
      *
      * Ce que fait cette route :
      *   1. Vérifie le droit de valider (StructureVoter::STRUCTURE_ACTIVATE), en plus
@@ -807,7 +807,7 @@ class AdminController extends AbstractController
     }
 
     /**
-     * Refuse une demande de compte structure (ADR-0044, D5).
+     * Refuse une demande de compte structure (ADR-0046, D5).
      *
      * Ce que fait cette route :
      *   1. Vérifie le droit de décider (StructureVoter::STRUCTURE_ACTIVATE), en plus

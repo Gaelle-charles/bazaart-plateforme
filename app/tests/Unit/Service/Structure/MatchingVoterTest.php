@@ -17,7 +17,7 @@ use Symfony\Component\Security\Core\Role\RoleHierarchy;
 use Symfony\Component\Yaml\Yaml;
 
 /**
- * MatchingVoter (ADR-0044, §2 et §5) : la matrice des droits, ligne par ligne.
+ * MatchingVoter (ADR-0046, §2 et §5) : la matrice des droits, ligne par ligne.
  *
  *   - MATCHING_VIEW : consulter ses matchs (artistes et admins, comportement inchangé) ;
  *   - MATCHING_FORM : remplir le formulaire de matching et l'onboarding, qui donnent

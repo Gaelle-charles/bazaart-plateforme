@@ -99,7 +99,7 @@ class AdminBadgeExtension extends AbstractExtension
 
     /**
      * Nombre de demandes de compte structure en attente de décision (mêmes critères
-     * que la liste /admin/structures/pending, ADR-0044).
+     * que la liste /admin/structures/pending, ADR-0046).
      * Badge affiché sur l'onglet "Structures" de la sidebar.
      */
     public function getStructuresPending(): int

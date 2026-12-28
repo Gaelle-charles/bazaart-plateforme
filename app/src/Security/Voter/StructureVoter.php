@@ -25,7 +25,7 @@ use Symfony\Component\Security\Core\Authorization\Voter\Voter;
  *   $this->denyAccessUnlessGranted(StructureVoter::STRUCTURE_VIEW_DASHBOARD);
  *   $this->denyAccessUnlessGranted(StructureVoter::STRUCTURE_ACTIVATE, $orgProfile);
  *
- * Règle « Structure seulement » (ADR-0044) : trois attributs disent dans quel état
+ * Règle « Structure seulement » (ADR-0046) : trois attributs disent dans quel état
  * se trouve le compte connecté, pour choisir son espace, sa navigation et ses boutons.
  *   - STRUCTURE_ONLY          : structure validée sans profil artiste (état D) ;
  *   - STRUCTURE_PENDING       : demande de compte structure sans profil artiste,
@@ -62,13 +62,13 @@ class StructureVoter extends Voter
     /**
      * S'inscrire comme structure partenaire.
      * Requiert : ROLE_USER (tout utilisateur connecté).
-     * La page reste ouverte aux artistes (ADR-0044, D7) : ils y voient un avertissement
+     * La page reste ouverte aux artistes (ADR-0046, D7) : ils y voient un avertissement
      * et une case à cocher, puisque la validation leur retirera ROLE_ARTIST.
      */
     public const string STRUCTURE_REGISTER = 'STRUCTURE_REGISTER';
 
     /**
-     * Structure validée SANS profil artiste : « Structure seulement » (ADR-0044).
+     * Structure validée SANS profil artiste : « Structure seulement » (ADR-0046).
      * Sert à choisir l'espace d'arrivée et la navigation. Faux pour un admin
      * (il hérite de ROLE_ARTIST).
      */
@@ -76,12 +76,12 @@ class StructureVoter extends Voter
 
     /**
      * Demande de compte structure sans profil artiste : « Structure » choisi à
-     * l'inscription (demande à envoyer), demande envoyée ou demande refusée (ADR-0044, D3).
+     * l'inscription (demande à envoyer), demande envoyée ou demande refusée (ADR-0046, D3).
      * Un artiste qui candidate n'est PAS concerné : il garde ses outils jusqu'à la validation.
      */
     public const string STRUCTURE_PENDING = 'STRUCTURE_PENDING';
 
-    /** Peut utiliser « Je suis finalement artiste » (ADR-0044, D5). */
+    /** Peut utiliser « Je suis finalement artiste » (ADR-0046, D5). */
     public const string STRUCTURE_BECOME_ARTIST = 'STRUCTURE_BECOME_ARTIST';
 
     /**
@@ -235,7 +235,7 @@ class StructureVoter extends Voter
      * jamais un admin), avec une demande à envoyer, envoyée ou refusée.
      *
      * Un artiste qui candidate (état C) a ROLE_ARTIST : il n'est pas concerné et garde
-     * « Mon atelier » et le matching jusqu'à la validation (ADR-0044, D3).
+     * « Mon atelier » et le matching jusqu'à la validation (ADR-0046, D3).
      * getStructureRequestStatus() vaut déjà null pour un compte anonymisé et pour une
      * structure validée.
      */

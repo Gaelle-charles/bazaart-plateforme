@@ -44,7 +44,7 @@
    2. .lp-*  : petits composants historiques encore utilisés par le matching
    3. .swipe-* / .mf-* / .mlw-* : section matching (fonctionnel inchangé)
    4. Habillage kit du matching (coins ronds, pilules, pas d'ombre)
-   5. .hm-structure : bloc structure à la place du matching (ADR-0044)
+   5. .hm-structure : bloc structure à la place du matching (ADR-0046)
 ===================================================================== */
 
 /* ── 1. MISE EN PAGE DE L'ACCUEIL ──────────────────────────────────────── */
@@ -1881,7 +1881,7 @@
     .hm-events li { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .hm-events li:last-child { padding-right: 64px; }
 
-/* ── 5. BLOC STRUCTURE (ADR-0044, D6) ──────────────────────────────────────
+/* ── 5. BLOC STRUCTURE (ADR-0046, D6) ──────────────────────────────────────
    Remplace le formulaire de matching dans #swipe-section pour une structure
    validée et pour une demande de compte structure (vitrine/_structure_home.html.twig).
    Une tuile en contour, sans hauteur minimale : un texte et une ou deux pilules. */
@@ -1914,7 +1914,7 @@
                     </p>
                     <div class="pill-row">
                         {#
-                            Bouton principal, selon le compte (ADR-0044, D6) :
+                            Bouton principal, selon le compte (ADR-0046, D6) :
                               - structure validée : son espace structure ;
                               - demande de compte structure : le formulaire de demande ;
                               - autre compte connecté : « Rejoindre » n'a plus de sens, on
@@ -1945,7 +1945,7 @@
                 </div>
 
                 {# Opportunités / matching (Moutarde, classeur).
-                   ADR-0044 (D6) : une structure validée ou une demande de compte structure
+                   ADR-0046 (D6) : une structure validée ou une demande de compte structure
                    n'a pas de matching. Au même emplacement (span-6, même espace), elle voit
                    une tuile « Les opportunités » qui mène au catalogue. #}
                 {% if structureHome is not null %}
@@ -2038,7 +2038,7 @@
                 → Ecran paywall incitant a l'abonnement
              3. app.user existant (artiste ou non) + profil incomplet
                 → Formulaire multi-etapes pour completer le profil
-                ADR-0044 : seulement avec MatchingVoter::MATCHING_FORM. Une structure
+                ADR-0046 : seulement avec MatchingVoter::MATCHING_FORM. Une structure
                 validée ou une demande de compte structure (structureHome non nul) voit
                 à la place le bloc vitrine/_structure_home.html.twig.
              4. Visiteur non connecte (ADR-0033 : mur de connexion)
@@ -2519,7 +2519,7 @@
                     </div>
                 {% endif %}
 
-            {# ─── ÉTAT STRUCTURE (ADR-0044, D6) : bloc structure à la place du matching ───
+            {# ─── ÉTAT STRUCTURE (ADR-0046, D6) : bloc structure à la place du matching ───
                 Une structure validée (structureHome = 'validated') et une demande de
                 compte structure ('to_send', 'pending' ou 'rejected') n'ont pas droit au
                 formulaire de matching, qui donnerait ROLE_ARTIST : HomeController ne le
@@ -2539,7 +2539,7 @@
                 peut remplir directement (sans passer par l'onboarding).
                 Les états 1 et 2 (artiste profil complet / limite atteinte) ont déjà été
                 captés au-dessus → ici "app.user" implique forcément profil non complet.
-                ADR-0044 : le jeton matchingForm_csrfToken n'est généré par HomeController
+                ADR-0046 : le jeton matchingForm_csrfToken n'est généré par HomeController
                 que si le formulaire est préparé (MatchingVoter::MATCHING_FORM) ; il sert
                 donc de garde. #}
             {% elseif app.user and matchingForm_csrfToken is not null %}
@@ -2566,7 +2566,7 @@
                 {% include 'matching/_matching_form.html.twig' %}
 
             {# ─── Compte connecté sans droit au matching et sans demande de structure ──
-                Cas anormal (ADR-0044) : ROLE_STRUCTURE sans structure validée. On garde
+                Cas anormal (ADR-0046) : ROLE_STRUCTURE sans structure validée. On garde
                 un titre pour l'aria-labelledby de la section, et un lien vers le
                 catalogue. #}
             {% elseif app.user %}
@@ -2850,7 +2850,7 @@
     Le script reste défensivement sûr si le formulaire est absent : init() sort
     immédiatement si #matching-form-wrap est introuvable dans le DOM.
 
-    ADR-0044 : la garde est le jeton matchingForm_csrfToken. HomeController ne le
+    ADR-0046 : la garde est le jeton matchingForm_csrfToken. HomeController ne le
     génère que si le formulaire est préparé (compte connecté, profil incomplet et
     MatchingVoter::MATCHING_FORM) : jamais pour un visiteur, un artiste au profil
     complet, une structure validée ou une demande de compte structure. Ce gabarit

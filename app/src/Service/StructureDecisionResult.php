@@ -6,7 +6,7 @@ namespace App\Service;
 
 /**
  * Résultat d'une décision de l'équipe sur une demande de compte structure
- * (validation ou refus, ADR-0044, D4 et D5). Le contrôleur admin en tire son message flash.
+ * (validation ou refus, ADR-0046, D4 et D5). Le contrôleur admin en tire son message flash.
  *
  * Objet valeur sur le modèle de PromotionResult : classe final readonly, propriétés
  * publiques en lecture seule. On le fabrique uniquement par les deux méthodes statiques,
