@@ -26,6 +26,15 @@ use App\Repository\UserRepository;
  *   - Les erreurs de validation sont affichées dans le formulaire
  *   - L'inscription redirige vers /verifier-email/confirmation (ADR-0015 Lot 1)
  *   - Les comptes non vérifiés sont bloqués par UserChecker::checkPreAuth()
+ *
+ * Champs obligatoires du POST /register (RegisterDTO::fromArray()) : first_name,
+ * last_name, email, password et confirm_password. Sans le prénom ou le nom, toute
+ * inscription reçoit « Le prénom, le nom… sont obligatoires. », avant même les autres
+ * contrôles : chaque POST de ce fichier envoie donc les deux champs (validPayload()).
+ *
+ * Le choix « Artiste » ou « Structure » (profile_type, ADR-0044) est testé dans
+ * StructureSignupTest. Ici, aucun profile_type n'est envoyé : c'est le défaut,
+ * « Artiste ».
  */
 class RegistrationTest extends AbstractE2ETestCase
 {
@@ -95,13 +104,12 @@ class RegistrationTest extends AbstractE2ETestCase
         $csrfToken = $this->getCsrfTokenFromHtml('input[name="_csrf_token"]');
 
         // ── Étape 2 : envoyer le formulaire ──────────────────────────────────
-        $this->client->request('POST', '/register', [
-            'email'            => 'nouvel.utilisateur@test.fr',
-            // Respecte la politique CDC §9 : 10+ chars, 1 majuscule, 1 chiffre
-            'password'         => 'MotDePasse123!',
-            'confirm_password' => 'MotDePasse123!',
-            '_csrf_token'      => $csrfToken,
-        ]);
+        // Prénom et nom obligatoires (RegisterDTO::fromArray()), mot de passe conforme
+        // à la politique CDC §9 : 10+ chars, 1 majuscule, 1 chiffre.
+        $this->client->request('POST', '/register', $this->validPayload(
+            email:     'nouvel.utilisateur@test.fr',
+            csrfToken: $csrfToken,
+        ));
 
         // ── Étape 3 : vérifier la redirection ────────────────────────────────
         // Depuis ADR-0015 Lot 1, l'inscription redirige vers /verifier-email/confirmation
@@ -123,6 +131,12 @@ class RegistrationTest extends AbstractE2ETestCase
         // ADR-0015 Lot 1 : le compte est créé avec isVerified=false.
         // L'activation ne se fait qu'après clic sur le lien de confirmation.
         $this->assertFalse($user->isVerified(), 'Un compte fraîchement inscrit doit avoir isVerified=false');
+
+        // ADR-0029 et ADR-0044 : sans choix (profile_type absent), l'inscription crée un
+        // compte artiste. Rôles STOCKÉS (getStoredRoles(), sans le ROLE_USER que getRoles()
+        // ajoute) et aucun marqueur de demande de compte structure.
+        $this->assertSame(['ROLE_ARTIST'], $user->getStoredRoles(), 'Une inscription sans choix crée un compte artiste.');
+        $this->assertNull($user->getStructureRequestedAt(), 'Une inscription artiste ne pose pas le marqueur « Structure ».');
     }
 
     // ─── Test 1.3 : Mot de passe trop court ──────────────────────────────────
@@ -149,20 +163,20 @@ class RegistrationTest extends AbstractE2ETestCase
 
         // POST avec un mot de passe non conforme à la politique CDC §9 :
         //   "abcdefghi" = 9 caractères, pas de majuscule, pas de chiffre → rejeté
-        $this->client->request('POST', '/register', [
-            'email'            => 'test.motdepasse@test.fr',
-            'password'         => 'abcdefghi',
-            'confirm_password' => 'abcdefghi',
-            '_csrf_token'      => $csrfToken,
-        ]);
+        $this->client->request('POST', '/register', $this->validPayload(
+            email:     'test.motdepasse@test.fr',
+            csrfToken: $csrfToken,
+            password:  'abcdefghi',
+        ));
 
         // Le formulaire est ré-affiché : pas de redirection, code 200
         // AuthController retourne $this->render() avec l'erreur → 200 OK
         $this->assertResponseIsSuccessful();
 
-        // Vérifie que le message d'erreur est présent dans la réponse HTML
-        // AuthController passe la variable $error au template register.html.twig
-        $this->assertSelectorExists('body'); // Page bien rendue
+        // Le message de la politique de mot de passe est affiché dans le bloc d'erreur
+        // du gabarit (div.auth-flash-error), et pas celui des champs obligatoires :
+        // c'est bien la force du mot de passe qui a bloqué l'inscription.
+        $this->assertSelectorTextContains('.auth-flash-error', 'au moins 10 caractères');
 
         // L'utilisateur NE doit PAS exister en BDD (la validation a bloqué)
         /** @var \App\Repository\UserRepository $userRepository */
@@ -191,12 +205,12 @@ class RegistrationTest extends AbstractE2ETestCase
 
         // POST avec un mot de passe fort mais une confirmation différente
         // Les deux valeurs sont délibérément distinctes pour déclencher l'erreur
-        $this->client->request('POST', '/register', [
-            'email'            => 'test.confirm@test.fr',
-            'password'         => 'MotDePasse123!',      // Conforme à CDC §9
-            'confirm_password' => 'MotDePasse999!',      // Différent → doit être rejeté
-            '_csrf_token'      => $csrfToken,
-        ]);
+        $this->client->request('POST', '/register', $this->validPayload(
+            email:           'test.confirm@test.fr',
+            csrfToken:       $csrfToken,
+            password:        'MotDePasse123!',      // Conforme à CDC §9
+            confirmPassword: 'MotDePasse999!',      // Différent → doit être rejeté
+        ));
 
         // Le formulaire est ré-affiché : pas de redirection, code 200
         $this->assertResponseIsSuccessful();
@@ -341,12 +355,8 @@ class RegistrationTest extends AbstractE2ETestCase
      * Vérifie qu'on ne peut pas s'inscrire avec un email déjà utilisé.
      *
      * AuthService::register() retourne null si l'email existe déjà.
-     * AuthController appelle addFlash('error', 'Cet email est déjà utilisé.')
-     * puis redirige vers /register.
-     *
-     * Note : contrairement aux erreurs de validation (render direct),
-     * l'erreur "email doublon" passe par un flash + redirect. On doit donc
-     * suivre la redirection pour voir le message flash dans le HTML.
+     * AuthController réaffiche alors directement le formulaire (render(), code 200)
+     * avec l'erreur « Cet email est déjà utilisé. » : pas de flash ni de redirection.
      */
     public function testRegisterWithDuplicateEmailShowsError(): void
     {
@@ -371,12 +381,11 @@ class RegistrationTest extends AbstractE2ETestCase
         // Le mot de passe est conforme (12+ chars, majuscule, chiffre) pour que
         // la validation ne s'arrête pas sur la force du mot de passe avant de
         // tester la contrainte de doublon email.
-        $this->client->request('POST', '/register', [
-            'email'            => 'doublon@test.fr',
-            'password'         => 'AutreMotDePasse123!',
-            'confirm_password' => 'AutreMotDePasse123!',
-            '_csrf_token'      => $csrfToken,
-        ]);
+        $this->client->request('POST', '/register', $this->validPayload(
+            email:     'doublon@test.fr',
+            csrfToken: $csrfToken,
+            password:  'AutreMotDePasse123!',
+        ));
 
         // AuthController fait render() direct avec $error quand l'email est en doublon
         // (pas de addFlash + redirect) → réponse 200 avec le message dans le template
@@ -385,5 +394,36 @@ class RegistrationTest extends AbstractE2ETestCase
         // Vérifie que le message d'erreur est présent dans le HTML retourné
         // Le template register.html.twig affiche $error dans un div.auth-flash-error
         $this->assertSelectorTextContains('body', 'déjà utilisé');
+    }
+
+    // ─── Helper ───────────────────────────────────────────────────────────────
+
+    /**
+     * Champs d'un POST /register valide : prénom, nom, email, mot de passe, sa
+     * confirmation et jeton CSRF. Chaque test ne change que ce qu'il vérifie
+     * (mot de passe trop faible, confirmation différente…).
+     *
+     * Le prénom et le nom sont obligatoires depuis leur ajout au formulaire
+     * (RegisterDTO::fromArray() renvoie null sans eux) : les oublier donne toujours
+     * l'erreur « Le prénom, le nom… sont obligatoires. », quel que soit le cas testé.
+     *
+     * @param string|null $confirmPassword confirmation ; null = même valeur que $password
+     *
+     * @return array<string, string>
+     */
+    private function validPayload(
+        string $email,
+        string $csrfToken,
+        string $password = 'MotDePasse123!',
+        ?string $confirmPassword = null,
+    ): array {
+        return [
+            'first_name'       => 'Awa',
+            'last_name'        => 'Test',
+            'email'            => $email,
+            'password'         => $password,
+            'confirm_password' => $confirmPassword ?? $password,
+            '_csrf_token'      => $csrfToken,
+        ];
     }
 }

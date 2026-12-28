@@ -1,12 +1,13 @@
 {#
  # _partials/bottom_nav.html.twig — Barre de navigation basse (mobile) pour utilisateur connecté
  #
- # Affichée sur TOUTES les pages de la plateforme (sauf dashboard et admin, qui
- # ont déjà leur propre barre) dès que l'utilisateur est connecté.
+ # Affichée sur TOUTES les pages de la plateforme (sauf l'administration) dès que
+ # l'utilisateur est connecté, y compris les pages de « Mon espace » : en mobile, la
+ # barre latérale .sd-side y est masquée et c'est cette barre qui prend le relais.
  #
  # Inclus via {% block bottom_nav %} dans base.html.twig.
- #   - base_dashboard.html.twig neutralise ce block (il a déjà sa .sd-side).
- #   - base_admin.html.twig le neutralise aussi (back-office).
+ #   - base_dashboard.html.twig garde ce block (une seule barre du bas partout).
+ #   - base_admin.html.twig le neutralise (back-office).
  #
  # Pattern "bottom tab bar" (iOS/Android) : visible UNIQUEMENT en mobile (< 768px).
  # Sur desktop, la navigation principale (top nav) suffit → la barre est masquée.
@@ -21,7 +22,22 @@
     Barre du bas IDENTIQUE à la sidebar du dashboard : MÊMES onglets, MÊME ordre,
     MÊMES icônes. Objectif : une seule et unique navigation (plus de "deux navbars
     différentes"). La barre défile horizontalement si les onglets dépassent.
+
+    Mêmes règles d'affichage que _partials/sidebar_artiste.html.twig (ADR-0044),
+    décidées par les voters, jamais par getRoles() :
+      - « Profil » et « Réglages » du profil artiste : MatchingVoter::MATCHING_FORM ;
+      - structure validée (StructureVoter::STRUCTURE_ONLY) : onglet « Structure » vers
+        l'espace structure (qui liste aussi ses publications) à la place de « Profil »,
+        et « Réglages » vers le profil de la structure ;
+      - demande de compte structure (StructureVoter::STRUCTURE_PENDING) : onglet
+        « Ma demande » à la place de « Profil », et pas de « Réglages ».
+    Sur mobile, ces onglets sont le seul chemin direct vers l'espace structure.
+    Les décisions sont lues une seule fois ci-dessous (variables locales au partial,
+    préfixe ubn pour ne masquer aucune variable de la page).
 #}
+{% set ubnStructureOnly = is_granted('STRUCTURE_ONLY') %}
+{% set ubnStructurePending = is_granted('STRUCTURE_PENDING') %}
+{% set ubnMatchingForm = is_granted('MATCHING_FORM') %}
 <nav class="ubn" aria-label="Navigation rapide">
 
     {# 1. Tableau de bord — app_dashboard (redirige les admins vers leur dashboard) #}
@@ -33,15 +49,44 @@
         Espace
     </a>
 
-    {# 2. Profil public artiste #}
-    <a href="{{ path('app_artist_profile_show') }}"
-       class="ubn__link {{ route == 'app_artist_profile_show' ? 'ubn__link--active' : '' }}">
-        <svg class="ubn__icon" viewBox="0 0 24 24" aria-hidden="true">
-            <circle cx="12" cy="8" r="4"/>
-            <path d="M4 21a8 8 0 0 1 16 0"/>
-        </svg>
-        Profil
-    </a>
+    {#
+        2. Profil public artiste, ou l'onglet du compte structure à sa place (ADR-0044).
+        Le libellé de l'onglet structure est « Structure » et non « Espace » : le
+        premier onglet (tableau de bord) s'appelle déjà « Espace ».
+    #}
+    {% if ubnMatchingForm %}
+        <a href="{{ path('app_artist_profile_show') }}"
+           class="ubn__link {{ route == 'app_artist_profile_show' ? 'ubn__link--active' : '' }}">
+            <svg class="ubn__icon" viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="12" cy="8" r="4"/>
+                <path d="M4 21a8 8 0 0 1 16 0"/>
+            </svg>
+            Profil
+        </a>
+    {% elseif ubnStructureOnly %}
+        {# Espace structure : même icône 4 rectangles que dans la barre latérale #}
+        <a href="{{ path('app_structure_dashboard') }}"
+           class="ubn__link {{ route == 'app_structure_dashboard' ? 'ubn__link--active' : '' }}">
+            <svg class="ubn__icon" viewBox="0 0 24 24" aria-hidden="true">
+                <rect x="3"  y="3"  width="7" height="9"/>
+                <rect x="14" y="3"  width="7" height="5"/>
+                <rect x="14" y="12" width="7" height="9"/>
+                <rect x="3"  y="16" width="7" height="5"/>
+            </svg>
+            Structure
+        </a>
+    {% elseif ubnStructurePending %}
+        {# Demande de compte structure : même icône sablier que dans la barre latérale #}
+        <a href="{{ path('app_structure_register') }}"
+           class="ubn__link {{ route == 'app_structure_register' ? 'ubn__link--active' : '' }}">
+            <svg class="ubn__icon" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M5 2h14M5 22h14"/>
+                <path d="M7 2v4.2a2 2 0 0 0 .6 1.4L12 12l4.4-4.4a2 2 0 0 0 .6-1.4V2"/>
+                <path d="M17 22v-4.2a2 2 0 0 0-.6-1.4L12 12l-4.4 4.4a2 2 0 0 0-.6 1.4V22"/>
+            </svg>
+            Ma demande
+        </a>
+    {% endif %}
 
     {# 2 bis. Mon atelier (ADR-0040) — réservé aux artistes, comme dans la sidebar #}
     {% if is_granted('ATELIER_ACCESS') %}
@@ -121,21 +166,30 @@
         Donn&eacute;es
     </a>
 
-    {# 9. Paramètres — édition du profil artiste #}
-    <a href="{{ path('app_artist_profile_edit') }}"
-       class="ubn__link {{ route == 'app_artist_profile_edit' ? 'ubn__link--active' : '' }}">
-        <svg class="ubn__icon" viewBox="0 0 24 24" aria-hidden="true">
-            <circle cx="12" cy="12" r="3"/>
-            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
-        </svg>
-        R&eacute;glages
-    </a>
+    {#
+        9. Paramètres (ADR-0044) : même calcul que la barre latérale.
+          - profil artiste (app_artist_profile_edit) pour qui a droit au matching ;
+          - profil de la structure (app_org_profile_edit) pour une structure validée ;
+          - onglet masqué sinon (une demande de compte structure a « Ma demande »).
+    #}
+    {% set ubnSettingsRoute = ubnMatchingForm ? 'app_artist_profile_edit'
+        : (ubnStructureOnly ? 'app_org_profile_edit' : null) %}
+    {% if ubnSettingsRoute is not null %}
+        <a href="{{ path(ubnSettingsRoute) }}"
+           class="ubn__link {{ route == ubnSettingsRoute ? 'ubn__link--active' : '' }}">
+            <svg class="ubn__icon" viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="12" cy="12" r="3"/>
+                <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+            </svg>
+            R&eacute;glages
+        </a>
+    {% endif %}
 
 </nav>
 
 {#
     CSS scoppé (.ubn-*). Placé dans le partial pour n'être chargé QUE lorsque la
-    barre est rendue (utilisateur connecté, hors dashboard/admin). Cohérent avec
+    barre est rendue (utilisateur connecté, hors administration). Cohérent avec
     le reste du code (styles inline déjà utilisés partout, CSP les autorise).
 #}
 <style>

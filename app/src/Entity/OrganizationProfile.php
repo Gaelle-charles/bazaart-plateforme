@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Entity;
 
+use App\Enum\StructureType;
 use App\Repository\OrganizationProfileRepository;
 use Doctrine\ORM\Mapping as ORM;
 
@@ -60,7 +61,11 @@ class OrganizationProfile
     private ?string $websiteUrl = null;
 
     /**
-     * Email de contact public (différent de l'email de connexion).
+     * Email de contact de la structure, pour l'équipe Bazaart (différent de l'email de
+     * connexion). Il n'est affiché qu'au propriétaire et en admin.
+     *
+     * Les emails de décision (validation, refus) partent à l'email de CONNEXION
+     * (User::getEmail()), pas à celui-ci (ADR-0044, D4 et D5).
      */
     #[ORM\Column(type: 'string', length: 180, nullable: true)]
     private ?string $contactEmail = null;
@@ -113,15 +118,26 @@ class OrganizationProfile
     // C'est un statut spécial qui autorise l'organisation à publier des
     // opportunités sans validation admin (auto-publication).
     //
-    // Workflow :
-    //   1. L'org s'inscrit via /structure/register
+    // Workflow (ADR-0044) :
+    //   1. Demande : choix « Structure » sur /register (valeur technique
+    //      profile_type=organisation, marqueur User::$structureRequestedAt) puis
+    //      formulaire /structure/register, ou demande envoyée depuis un compte artiste.
     //      → OrganizationProfile créée avec isStructurePartner = false
-    //   2. Un admin valide depuis /admin/structures/pending
+    //      → structureApplicationAt = NOW(), structureType renseigné
+    //   2. Validation par un admin depuis /admin/structures/pending
     //      → isStructurePartner = true
     //      → structureActivatedAt = NOW()
     //      → structureActivationValidatedBy = l'admin
-    //      → l'User reçoit en plus le rôle ROLE_STRUCTURE
-    //   3. La structure peut désormais publier en auto-published
+    //      → ROLE_STRUCTURE ajouté et ROLE_ARTIST retiré (règle « Structure seulement »,
+    //        ADR-0044 ; un admin garde ROLE_ARTIST tant qu'il est admin)
+    //      → la structure peut désormais publier en auto-publication
+    //   3. Refus par un admin
+    //      → structureRejectedAt = NOW() ; structureApplicationAt est CONSERVÉE
+    //      → un renvoi de la demande efface structureRejectedAt et remet
+    //        structureApplicationAt à NOW() (la demande repasse « en attente »)
+    //
+    // L'état se lit avec getStructureApplicationStatus() : 'approved', 'pending',
+    // 'rejected' ou null.
 
     /**
      * true = compte Structure activé (peut publier en auto-publication).
@@ -148,22 +164,49 @@ class OrganizationProfile
     private ?User $structureActivationValidatedBy = null;
 
     /**
-     * Date à laquelle l'organisation a soumis sa candidature au statut Structure.
+     * Date à laquelle l'organisation a soumis (ou renvoyé) sa demande de compte structure.
      *
-     * Trois états possibles :
-     *   - null                          → n'a jamais candidaté
-     *   - non-null + isStructurePartner = false → candidature en attente de traitement
-     *   - non-null + isStructurePartner = true  → candidature acceptée
+     * États possibles (voir getStructureApplicationStatus()) :
+     *   - isStructurePartner = true                  → demande acceptée (quelles que
+     *                                                  soient les dates, gardées pour
+     *                                                  l'historique)
+     *   - sinon, null                                → aucune demande envoyée
+     *   - sinon, non-null + structureRejectedAt null → demande en attente de traitement
+     *   - sinon, non-null + structureRejectedAt
+     *            non null                            → demande refusée, pas encore renvoyée
      *
      * Ce champ est renseigné par StructureService::applyAsStructure() lors de
-     * la soumission du formulaire /structure/register.
-     * Il est remis à null par StructureService::rejectStructureApplication()
-     * pour permettre à l'organisation de re-candidater.
+     * la soumission du formulaire /structure/register (et remis à maintenant lors
+     * d'un renvoi après refus).
+     * Il n'est PLUS remis à null au refus (ADR-0044, D5) : c'est structureRejectedAt
+     * qui marque le refus. Les demandes refusées par l'ancien code (avant ADR-0044)
+     * ont gardé une date nulle : elles se lisent comme « aucune demande ».
      *
      * C'est un simple timestamp (pas de FK), donc pas de comportement onDelete.
      */
     #[ORM\Column(type: 'datetime', nullable: true)]
     private ?\DateTimeInterface $structureApplicationAt = null;
+
+    /**
+     * Type de structure déclaré dans la demande (ADR-0044, D8). Obligatoire dans le
+     * formulaire /structure/register ; nullable en base pour les profils plus anciens.
+     * Visible par l'équipe Bazaart (liste des demandes, page Utilisateurs).
+     *
+     * Colonne organization_profiles.structure_type (VARCHAR(30)), créée par
+     * Version20261218100000. Doctrine convertit la valeur grâce à enumType.
+     */
+    #[ORM\Column(type: 'string', length: 30, nullable: true, enumType: StructureType::class)]
+    private ?StructureType $structureType = null;
+
+    /**
+     * Date du refus de la demande par l'équipe (ADR-0044, D5). La date de demande
+     * (structureApplicationAt) est CONSERVÉE : c'est ce couple qui permet d'afficher
+     * l'écran « Demande refusée ». Remise à null quand la structure renvoie sa demande.
+     *
+     * Colonne organization_profiles.structure_rejected_at, créée par Version20261218100000.
+     */
+    #[ORM\Column(type: 'datetime_immutable', nullable: true)]
+    private ?\DateTimeImmutable $structureRejectedAt = null;
 
     // ─────────────────────────────────────────────────────────────────────────
 
@@ -356,8 +399,9 @@ class OrganizationProfile
     // ─── Getter / Setter candidature Structure ────────────────────────────────
 
     /**
-     * Retourne la date de soumission de la candidature Structure.
-     * Null = jamais candidaté ou candidature rejetée et annulée.
+     * Retourne la date de soumission (ou du dernier renvoi) de la demande Structure.
+     * Null = aucune demande envoyée (ou demande refusée par l'ancien code, qui
+     * effaçait cette date ; depuis ADR-0044, un refus la conserve).
      */
     public function getStructureApplicationAt(): ?\DateTimeInterface
     {
@@ -365,9 +409,11 @@ class OrganizationProfile
     }
 
     /**
-     * Renseigne la date de candidature.
-     * Appelé par StructureService::applyAsStructure() (mise à now())
-     * et par StructureService::rejectStructureApplication() (mise à null).
+     * Renseigne la date de demande.
+     * Appelé par StructureService::applyAsStructure() (mise à now(), y compris lors
+     * d'un renvoi après refus). Remise à null seulement quand la demande est
+     * abandonnée (« Je suis finalement artiste », anonymisation RGPD d'un profil
+     * non validé).
      */
     public function setStructureApplicationAt(?\DateTimeInterface $structureApplicationAt): static
     {
@@ -375,16 +421,88 @@ class OrganizationProfile
         return $this;
     }
 
+    // ─── Type de structure et refus (ADR-0044) ────────────────────────────────
+
+    /**
+     * Type de structure déclaré dans la demande, ou null pour un profil plus ancien
+     * que ADR-0044 (le formulaire le rend obligatoire pour toute nouvelle demande).
+     */
+    public function getStructureType(): ?StructureType
+    {
+        return $this->structureType;
+    }
+
+    public function setStructureType(?StructureType $structureType): static
+    {
+        $this->structureType = $structureType;
+        return $this;
+    }
+
+    /**
+     * Date du refus de la demande, ou null (jamais refusée, ou renvoyée depuis).
+     */
+    public function getStructureRejectedAt(): ?\DateTimeImmutable
+    {
+        return $this->structureRejectedAt;
+    }
+
+    /**
+     * Pose la date du refus (StructureService::rejectStructureApplication) ou l'efface
+     * (renvoi de la demande, « Je suis finalement artiste », validation).
+     */
+    public function setStructureRejectedAt(?\DateTimeImmutable $structureRejectedAt): static
+    {
+        $this->structureRejectedAt = $structureRejectedAt;
+        return $this;
+    }
+
     // ─── Méthodes utilitaires (helpers) ──────────────────────────────────────
 
     /**
-     * Retourne true si l'organisation a une candidature en attente de traitement.
-     * Critère : structureApplicationAt IS NOT NULL ET isStructurePartner = false.
+     * État de la demande de compte structure, calculé sur les colonnes :
+     *   - 'approved' : structure validée (isStructurePartner) ;
+     *   - 'pending'  : demande envoyée, ni validée ni refusée ;
+     *   - 'rejected' : demande refusée, pas encore renvoyée ;
+     *   - null       : aucune demande envoyée.
+     *
+     * La validation passe en premier : une structure validée reste 'approved' quelles
+     * que soient les dates de demande et de refus (elles sont gardées pour l'historique).
+     *
+     * Côté compte, User::getStructureRequestStatus() ajoute l'état 'to_send'
+     * (« Structure » choisi à l'inscription, demande pas encore envoyée).
+     *
+     * @return 'approved'|'pending'|'rejected'|null
+     */
+    public function getStructureApplicationStatus(): ?string
+    {
+        if ($this->isStructurePartner) {
+            return 'approved';
+        }
+        if ($this->structureApplicationAt === null) {
+            return null;
+        }
+
+        return $this->structureRejectedAt !== null ? 'rejected' : 'pending';
+    }
+
+    /**
+     * Retourne true si la demande attend la décision de l'équipe : envoyée, ni validée
+     * ni refusée. Une demande refusée n'est plus « en attente » (ADR-0044, D5) : elle
+     * sort de la liste admin et du badge du menu.
      *
      * Utilisé dans les vues Twig et les tests pour éviter de dupliquer la logique.
      */
     public function hasPendingStructureApplication(): bool
     {
-        return $this->structureApplicationAt !== null && !$this->isStructurePartner;
+        return $this->getStructureApplicationStatus() === 'pending';
+    }
+
+    /**
+     * Retourne true si la demande a été refusée et pas encore renvoyée
+     * (écran « Demande refusée » de /structure/register).
+     */
+    public function isStructureApplicationRejected(): bool
+    {
+        return $this->getStructureApplicationStatus() === 'rejected';
     }
 }

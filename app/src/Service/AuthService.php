@@ -6,6 +6,7 @@ namespace App\Service;
 
 use App\DTO\RegisterDTO;
 use App\Entity\User;
+use App\Enum\SignupProfileType;
 use App\Repository\UserRepository;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
@@ -26,6 +27,9 @@ class AuthService
      * L'utilisateur devra cliquer sur le lien de confirmation envoyé par email
      * avant de pouvoir se connecter.
      *
+     * Les rôles dépendent du choix fait sur la page d'inscription ($dto->profileType,
+     * « Artiste » par défaut ou « Structure ») : voir applySignupProfile().
+     *
      * Note : l'envoi de l'email de confirmation est volontairement fait dans le
      * contrôleur (AuthController::register) et non ici. Raison : le service email
      * a besoin de l'URL signée, qui dépend du routeur Symfony — injecter le routeur
@@ -40,14 +44,10 @@ class AuthService
 
         $user = new User();
         $user->setEmail($dto->email);
-        // ADR-0029 (Option A) : tout nouvel inscrit reçoit ROLE_ARTIST dès la création
-        // du compte, et plus seulement après complétion du profil. Objectif : ne plus
-        // avoir de comptes "ROLE_USER seul" (statut intermédiaire ambigu côté admin) ;
-        // chaque compte est artiste par défaut. Les structures reçoivent ROLE_STRUCTURE
-        // en plus, via la validation admin (StructureService).
-        // NB : on ne stocke QUE le rôle supplémentaire ; User::getRoles() ajoute
-        // automatiquement ROLE_USER, et la hiérarchie (ROLE_ARTIST: [ROLE_USER]) l'implique.
-        $user->setRoles(['ROLE_ARTIST']);
+        // Rôles selon le choix « Artiste » (ROLE_ARTIST, ADR-0029) ou « Structure »
+        // (aucun rôle et marqueur de demande, ADR-0044). Même règle pour un compte
+        // créé par Google (GoogleAuthenticator), d'où une méthode publique.
+        $this->applySignupProfile($user, $dto->profileType);
         $user->setPassword(
             $this->passwordHasher->hashPassword($user, $dto->password)
         );
@@ -65,6 +65,40 @@ class AuthService
         $this->em->flush();
 
         return $user;
+    }
+
+    /**
+     * Applique le choix fait à l'inscription (ADR-0044, D1 et D2) :
+     *   - « Artiste »   → ROLE_ARTIST (ADR-0029, inchangé) ;
+     *   - « Structure » (valeur technique 'organisation', SignupProfileType::Organisation)
+     *                   → aucun rôle supplémentaire, et la date du choix est
+     *                     enregistrée (User::$structureRequestedAt). La personne est
+     *                     ensuite guidée vers /structure/register. ROLE_STRUCTURE ne
+     *                     sera ajouté qu'à la validation par l'équipe (StructureService).
+     *
+     * Appelée par register() (formulaire /register) et par GoogleAuthenticator pour un
+     * compte créé par Google. Réservée à un compte NOUVEAU : elle remplace les rôles
+     * stockés, elle ne les complète pas.
+     *
+     * On ne stocke jamais ROLE_USER : User::getRoles() l'ajoute toujours, et la
+     * hiérarchie (ROLE_ARTIST: [ROLE_USER]) l'implique.
+     * Ne fait pas de flush : l'appelant persiste le compte qu'il vient de créer.
+     */
+    public function applySignupProfile(User $user, SignupProfileType $profileType): void
+    {
+        if ($profileType === SignupProfileType::Organisation) {
+            // Pas de ROLE_ARTIST : une demande de compte structure n'a pas les outils
+            // artiste (Mon atelier, matching), ADR-0044 D3.
+            $user->setRoles([]);
+            $user->setStructureRequestedAt(new \DateTimeImmutable());
+
+            return;
+        }
+
+        // ADR-0029 (Option A) : tout nouvel inscrit « Artiste » reçoit ROLE_ARTIST dès la
+        // création du compte, et plus seulement après complétion du profil. Objectif :
+        // ne plus avoir de comptes « ROLE_USER seul » (statut ambigu côté admin).
+        $user->setRoles(['ROLE_ARTIST']);
     }
 
     /**

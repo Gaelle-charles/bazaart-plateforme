@@ -1,32 +1,53 @@
 {% extends 'base_app.html.twig' %}
 
 {#
- # structure/register.html.twig — Formulaire de candidature Structure partenaire
+ # structure/register.html.twig — Demande de compte structure (ADR-0044)
  #
  # Habillage : kit du site (tuile Brun « Mon espace », sections à filets, pilules)
  #
- # Variables disponibles :
- #   - orgProfile        : OrganizationProfile|null — profil de l'organisation de l'utilisateur
- #   - alreadyApplied    : bool — true si une candidature a déjà été soumise
- #   - applicationStatus : string|null — 'approved', 'pending', ou null si jamais candidaté
+ # Trois affichages, selon l'état de la demande (applicationStatus) :
+ #   - 'pending'  : écran « Demande envoyée », sans formulaire (la demande ne se
+ #                  modifie pas pendant l'examen) ;
+ #   - 'rejected' : écran « Demande refusée », puis le formulaire prérempli pour
+ #                  corriger et renvoyer la demande ;
+ #   - null       : formulaire (premier envoi). Variante « Dernière étape » pour un
+ #                  compte inscrit comme « Structure » qui n'a pas encore envoyé sa
+ #                  demande (requestStatus 'to_send').
+ # Une structure déjà validée n'arrive jamais ici : le contrôleur la renvoie vers son espace.
+ #
+ # Variables (StructureController::register(), toutes TOUJOURS passées : Twig est en
+ # strict_variables en test) :
+ #   - orgProfile            : ?OrganizationProfile, la demande existante (ou null) ;
+ #   - applicationStatus     : 'pending', 'rejected' ou null (pas de demande envoyée) ;
+ #   - requestStatus         : User::getStructureRequestStatus() : 'to_send', 'pending',
+ #                             'rejected' ou null ;
+ #   - form                  : StructureApplicationData, valeurs des champs (demande
+ #                             existante en GET, saisie envoyée après une erreur) ;
+ #   - errors                : list<string>, messages de validation (vide en GET) ;
+ #   - structureTypes        : list<StructureType>, options de la liste « Type de structure » ;
+ #   - showConversionWarning : bool, compte artiste : avertissement et case de conversion (D7) ;
+ #   - hasActiveSubscription : bool, abonnement Stripe en cours (paragraphe de l'avertissement) ;
+ #   - canBecomeArtist       : bool, bloc « Je suis finalement artiste » (D5).
+ #
+ # Textes : « vous » partout (demande de compte structure). Une seule mention du délai
+ # d'examen sur la plateforme : « 48 h ouvrées », sur l'écran « Demande envoyée ».
  #
  # Note : ce template n'utilise PAS de FormView Symfony (pas de form_start/form_row).
  # Le formulaire est en HTML pur ; le token CSRF est géré manuellement via csrf_token().
- # Le contrôleur traite la requête POST via $request->request->all() dans StructureService.
  #}
 
 {% block title %}Rejoindre le réseau Bazaart en tant que structure — BazaArt{% endblock %}
-{% block page_title %}Candidature Structure partenaire{% endblock %}
+{% block page_title %}Demande de compte structure{% endblock %}
 
 {% block stylesheets %}
 {{ parent() }}
 <style>
 
 /* ================================================================
-   CANDIDATURE STRUCTURE — kit du site
+   DEMANDE DE COMPTE STRUCTURE — kit du site
    En tête, une tuile Brun (Mon espace) avec le titre et les avantages.
-   Dessous, sur Papier : soit l'écran de statut (tuile à contour),
-   soit le formulaire en sections numérotées séparées par un filet Café.
+   Dessous, sur Papier : l'écran de statut (tuile à contour) et/ou le
+   formulaire en sections numérotées séparées par un filet Café.
 ================================================================ */
 
 .reg-wrap { max-width: 860px; }
@@ -64,10 +85,10 @@
 /* La flèche Moutarde remplace la puce. */
 .reg-hero__benefit::before { content: '→'; color: var(--moutarde); flex-shrink: 0; }
 
-/* ── ÉCRAN DE STATUT (candidature déjà envoyée) : tuile à contour ── */
+/* ── ÉCRAN DE STATUT (demande envoyée ou refusée) : tuile à contour ── */
 .status-screen { min-height: 0; gap: 14px; align-items: flex-start; padding: 28px; }
-/* Le signe du statut dans un rond coloré : Sauge = accepté, Piment = refusé,
-   Moutarde = en attente. La couleur double le texte, elle ne le remplace pas. */
+/* Le signe du statut dans un rond coloré : Piment = refusée, Moutarde = en attente.
+   La couleur double le texte, elle ne le remplace pas. */
 .status-screen__icon {
     width: 64px;
     height: 64px;
@@ -80,7 +101,6 @@
     font-size: 26px;
     border: 1px solid var(--cafe);
 }
-.status-screen__icon--approved { background: var(--sauge);    border-color: var(--sauge);    color: var(--marine); }
 .status-screen__icon--rejected { background: var(--piment);   border-color: var(--piment);   color: var(--papier); }
 .status-screen__icon--pending  { background: var(--moutarde); border-color: var(--moutarde); color: var(--cafe); }
 .status-screen__title {
@@ -95,6 +115,25 @@
 .status-screen__text { margin: 0; max-width: 58ch; font-size: 18px; line-height: 1.5; }
 .status-screen__date { margin: 0; font-family: var(--mono); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-mute); }
 .status-screen__actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+/* Écran « Demande refusée » suivi du formulaire : un peu d'air avant la suite. */
+.status-screen--rejected { margin-bottom: 32px; }
+
+/* ── ERREURS DE VALIDATION (réponse 422) : liste au-dessus du formulaire ── */
+.reg-errors { margin: 0 0 24px; padding: 14px 18px; border: 1.5px solid var(--piment); border-radius: 12px; }
+.reg-errors__title { margin: 0 0 6px; font-weight: 700; }
+.reg-errors__item { margin: 4px 0 0; }
+
+/* ── AVERTISSEMENT DE CONVERSION (artistes, D7) et « JE SUIS FINALEMENT ARTISTE » (D5) ──
+   Tuiles à contour du kit, sans hauteur minimale. L'avertissement est cerné de
+   Moutarde (attention, sans être une erreur). */
+.reg-warning, .reg-become-artist { min-height: 0; gap: 10px; padding: 22px 24px; margin-bottom: 28px; }
+.reg-warning { border-color: var(--moutarde); }
+.reg-become-artist { margin-top: 32px; margin-bottom: 0; }
+.reg-warning__title, .reg-become-artist__title { margin: 0; font-family: var(--display); font-weight: 800; font-size: 20px; line-height: 1.1; }
+.reg-warning p, .reg-become-artist p { margin: 0; max-width: 62ch; line-height: 1.5; }
+.reg-warning a { color: var(--cafe); text-decoration: underline; text-underline-offset: 3px; }
+.reg-warning a:hover { color: var(--piment); }
+.reg-become-artist form { margin: 4px 0 0; }
 
 /* ── FORMULAIRE : sections numérotées ── */
 .form-section { border-top: 1.5px solid var(--cafe); padding: 14px 0 30px; }
@@ -104,9 +143,11 @@
 .form-section__body { display: flex; flex-direction: column; gap: 20px; }
 
 .reg-form label { display: block; margin-bottom: 6px; font-family: var(--mono); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; }
+/* La liste « Type de structure » a le même habillage que les champs texte. */
 .reg-form input[type="text"],
 .reg-form input[type="email"],
 .reg-form input[type="url"],
+.reg-form select,
 .reg-form textarea {
     width: 100%;
     padding: 11px 14px;
@@ -120,11 +161,20 @@
 }
 .reg-form textarea { min-height: 140px; resize: vertical; line-height: 1.5; }
 .reg-form input:focus,
+.reg-form select:focus,
 .reg-form textarea:focus { outline: 2px solid var(--piment); outline-offset: 1px; border-color: var(--piment); }
 .reg-form input::placeholder,
 .reg-form textarea::placeholder { color: var(--ink-faint); }
 /* Aide sous le champ. */
 .reg-form small { display: block; margin-top: 6px; font-size: 14px; line-height: 1.4; color: var(--ink-mute); }
+
+/* Case de conversion : la phrase est en texte courant (pas en étiquette mono),
+   la case à gauche de la première ligne. */
+.reg-form .reg-consent {
+    display: flex; gap: 10px; align-items: flex-start;
+    font-family: inherit; font-size: 16px; letter-spacing: normal; text-transform: none;
+}
+.reg-consent input { margin-top: 4px; flex-shrink: 0; }
 
 /* ── Actions ── */
 .form-actions { border-top: 1.5px solid var(--cafe); padding-top: 20px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
@@ -137,174 +187,226 @@
     .reg-hero:not(:has(.reg-hero__benefits)) .reg-hero__title { padding-right: 76px; }
     .reg-hero__benefits { padding-right: 0; padding-bottom: 64px; }   /* la pastille passe sous la liste */
     .status-screen { padding: 20px; }
-    .form-actions .pill, .status-screen__actions .pill { flex: 1 1 auto; justify-content: center; }
+    .reg-warning, .reg-become-artist { padding: 20px; }
+    .form-actions .pill, .status-screen__actions .pill, .reg-become-artist .pill { flex: 1 1 auto; justify-content: center; }
 }
 
 </style>
 {% endblock %}
 
 {% block content %}
+{# Compte inscrit comme « Structure » (valeur technique 'organisation') qui n'a pas
+   encore envoyé sa demande : la page est la « dernière étape » de son inscription. #}
+{% set isToSend = requestStatus == 'to_send' %}
+
 <div class="reg-wrap">
 
-{# ══════════════════════════════════════════════════════════════════════════════
-   CAS 1 : CANDIDATURE DÉJÀ SOUMISE
-   On remplace le formulaire par un écran de statut adapté selon applicationStatus.
-══════════════════════════════════════════════════════════════════════════════ #}
-{% if alreadyApplied %}
+{#
+   NOTE C3 — Les flashes 'info' (et tous les autres : 'success', 'error') sont
+   déjà rendus globalement dans base_app.html.twig.
+   On ne recrée PAS de boucle ici : cela viderait le tableau de session
+   avant que le layout puisse l'afficher, causant un double-affichage ou
+   une disparition silencieuse du message.
+#}
 
-    {# Hero compact : conservé même sur l'écran de statut pour la cohérence visuelle #}
+{% if applicationStatus == 'pending' %}
+
+{# ══════════════════════════════════════════════════════════════════════════════
+   CAS 1 : DEMANDE EN COURS D'EXAMEN
+   Écran « Demande envoyée », sans formulaire : la demande ne se modifie pas
+   pendant que l'équipe la lit (le contrôleur refuse aussi un envoi direct).
+══════════════════════════════════════════════════════════════════════════════ #}
+
+    {# Hero compact : conservé sur l'écran de statut pour la cohérence visuelle #}
     <div class="tile reg-hero" data-space="espace">
-        <span class="reg-hero__eyebrow">Candidature structure</span>
+        <span class="reg-hero__eyebrow">Demande de compte structure</span>
         <h1 class="reg-hero__title">Rejoindre le réseau <em>Bazaart</em></h1>
         {# La pastille : picto de l'espace (gobelet), posée en bas à droite par le kit. #}
         <span class="pastille" aria-hidden="true"></span>
     </div>
 
-    {#
-       Écran de statut — le contenu et la couleur changent selon applicationStatus.
-       Valeurs possibles transmises par le controller :
-         'pending'  → en cours d'examen
-         'approved' → acceptée (structure activée)
-         'rejected' → refusée
-         null       → statut inconnu (fallback)
-    #}
-    <div class="tile tile--outline status-screen" role="status" aria-live="polite">
+    <div class="tile tile--outline status-screen status-screen--pending" role="status" aria-live="polite">
+        <div class="status-screen__icon status-screen__icon--pending" aria-hidden="true">⏳</div>
+        <h2 class="status-screen__title">Demande envoyée</h2>
 
-        {# Icône-carré colorée selon le statut #}
-        {% if applicationStatus == 'approved' %}
-            <div class="status-screen__icon status-screen__icon--approved" aria-hidden="true">✓</div>
-        {% elseif applicationStatus == 'rejected' %}
-            <div class="status-screen__icon status-screen__icon--rejected" aria-hidden="true">✗</div>
-        {% elseif applicationStatus == 'pending' %}
-            <div class="status-screen__icon status-screen__icon--pending" aria-hidden="true">⏳</div>
-        {% else %}
-            <div class="status-screen__icon status-screen__icon--default" aria-hidden="true">?</div>
-        {% endif %}
+        {# La SEULE mention du délai d'examen sur la plateforme (ADR-0044, section 5.1) :
+           ailleurs, on écrit seulement « dès qu'une décision sera prise ».
+           Les décisions partent à l'adresse de connexion du compte (StructureNotifier). #}
+        <p class="status-screen__text">
+            Votre demande est en cours d'examen par l'équipe Bazaart. Vous recevrez un email à
+            <strong>{{ app.user.email }}</strong> dès qu'une décision sera prise. Délai habituel :
+            <strong>48 h ouvrées</strong>.
+        </p>
 
-        {# Titre principal #}
-        {% if applicationStatus == 'approved' %}
-            <h2 class="status-screen__title">Demande approuvée</h2>
-        {% elseif applicationStatus == 'rejected' %}
-            <h2 class="status-screen__title">Demande refusée</h2>
-        {% else %}
-            <h2 class="status-screen__title">Demande envoyée</h2>
-        {% endif %}
-
-        {# Texte explicatif selon le statut #}
-        {% if applicationStatus == 'approved' %}
+        {# Artiste qui demande à devenir structure (état C) : il garde ROLE_ARTIST
+           jusqu'à la validation, donc Mon atelier et le matching. #}
+        {% if showConversionWarning %}
             <p class="status-screen__text">
-                Votre structure a été validée par l'équipe BazaArt.
-                Vous avez maintenant accès à votre espace structure et pouvez
-                publier des opportunités directement.
-            </p>
-        {% elseif applicationStatus == 'rejected' %}
-            <p class="status-screen__text">
-                Votre demande n'a pas été retenue pour le moment.
-                Contactez l'équipe BazaArt à <strong>bonjourbazaart@gmail.com</strong>
-                si vous souhaitez plus d'informations sur les critères de sélection.
-            </p>
-        {% else %}
-            {# Statut 'pending' ou inconnu — message générique d'attente #}
-            <p class="status-screen__text">
-                Votre candidature est en cours d'examen par l'équipe BazaArt.
-                Vous recevrez un email de confirmation dès qu'une décision sera prise.
-                Délai habituel : <strong>48h ouvrées</strong>.
+                En attendant, votre compte reste un compte artiste : Mon atelier et vos
+                opportunités restent accessibles.
             </p>
         {% endif %}
 
-        {# Date de soumission si disponible (orgProfile non null) #}
-        {% if orgProfile is not null and orgProfile.structureApplicationAt is defined %}
-            <p class="status-screen__date">
-                Soumis le {{ orgProfile.structureApplicationAt|date('d/m/Y à H:i') }}
-            </p>
-        {% endif %}
+        {# orgProfile n'est jamais nul ici : l'état 'pending' vient de ce profil. #}
+        <p class="status-screen__date">
+            Envoyée le {{ orgProfile.structureApplicationAt|date('d/m/Y à H:i') }}
+        </p>
 
-        {# Boutons de navigation contextuelle #}
+        {# Pas de lien vers le profil d'organisation : ses pages sont réservées aux
+           structures validées et renverraient ici, en boucle (section 4.10). #}
         <div class="status-screen__actions">
-            {% if applicationStatus == 'approved' %}
-                {# Approuvée → accès direct au dashboard structure #}
-                <a href="{{ path('app_structure_dashboard') }}" class="pill pill--lg pill--solid pill--bold">
-                    Accéder à mon espace structure →
-                </a>
-            {% else %}
-                {# Toute autre situation → retour au tableau de bord général #}
-                <a href="{{ path('app_dashboard') }}" class="pill pill--lg pill--solid pill--bold">
-                    Retour au tableau de bord
-                </a>
-                <a href="{{ path('app_org_profile_show') }}" class="pill pill--lg">
-                    Voir mon profil organisation
-                </a>
-            {% endif %}
+            <a href="{{ path('app_dashboard') }}" class="pill pill--lg pill--solid pill--bold">
+                Retour au tableau de bord
+            </a>
         </div>
-
     </div>
 
 {% else %}
 
-{# ══════════════════════════════════════════════════════════════════════════════
-   CAS 2 : FORMULAIRE DE CANDIDATURE (pas encore soumis)
-══════════════════════════════════════════════════════════════════════════════ #}
+    {% if applicationStatus == 'rejected' %}
 
-    {# ── Hero : titre + chapeau explicatif ────────────────────────────────── #}
-    <div class="tile reg-hero" data-space="espace">
-        <span class="reg-hero__eyebrow">Espace Structure</span>
-        <h1 class="reg-hero__title">
-            Rejoindre le réseau<br>Bazaart <em>en tant que structure</em>
-        </h1>
-        <p class="reg-hero__lead">
-            Accédez à des outils dédiés pour diffuser vos opportunités auprès
-            d'artistes de la diaspora afro-atlantique. Votre dossier sera examiné
-            sous 48h ouvrées.
-        </p>
-        {# Liste des avantages du compte structure #}
-        <ul class="reg-hero__benefits" aria-label="Avantages du compte structure">
-            <li class="reg-hero__benefit">
-                Publication directe de vos opportunités sans validation manuelle
-            </li>
-            <li class="reg-hero__benefit">
-                Visibilité accrue dans l'annuaire des structures partenaires
-            </li>
-            <li class="reg-hero__benefit">
-                Dashboard dédié avec statistiques de vos publications
-            </li>
-        </ul>
-        {# La pastille : picto de l'espace (gobelet), posée en bas à droite par le kit. #}
-        <span class="pastille" aria-hidden="true"></span>
-    </div>
+    {# ══════════════════════════════════════════════════════════════════════════
+       CAS 2 : DEMANDE REFUSÉE (D5)
+       Écran « Demande refusée », puis le formulaire prérempli depuis le profil
+       (StructureApplicationData::fromProfile()) pour corriger et renvoyer.
+    ══════════════════════════════════════════════════════════════════════════ #}
 
-    {#
-       NOTE C3 — Les flashes 'info' (et tous les autres : 'success', 'error') sont
-       déjà rendus globalement dans base_app.html.twig.
-       On ne recrée PAS de boucle ici : cela viderait le tableau de session
-       avant que le layout puisse l'afficher, causant un double-affichage ou
-       une disparition silencieuse du message.
-    #}
+        <div class="tile reg-hero" data-space="espace">
+            <span class="reg-hero__eyebrow">Demande de compte structure</span>
+            <h1 class="reg-hero__title">Rejoindre le réseau <em>Bazaart</em></h1>
+            <span class="pastille" aria-hidden="true"></span>
+        </div>
+
+        <div class="tile tile--outline status-screen status-screen--rejected" role="status">
+            <div class="status-screen__icon status-screen__icon--rejected" aria-hidden="true">✗</div>
+            <h2 class="status-screen__title">Demande refusée</h2>
+            {# Adresse de contact : la globale Twig contact_email (config/packages/twig.yaml),
+               plus d'adresse écrite en dur. #}
+            <p class="status-screen__text">
+                Votre demande n'a pas été retenue pour le moment. Vous pouvez corriger les
+                informations de votre structure et renvoyer votre demande. Pour toute question,
+                écrivez à l'équipe Bazaart : <strong>{{ contact_email }}</strong>.
+            </p>
+            {# orgProfile et sa date de refus ne sont jamais nuls ici : l'état 'rejected'
+               vient de cette date (OrganizationProfile::getStructureApplicationStatus()). #}
+            <p class="status-screen__date">
+                Refusée le {{ orgProfile.structureRejectedAt|date('d/m/Y') }}
+            </p>
+            <div class="status-screen__actions">
+                <a href="#structure-form" class="pill pill--lg pill--solid pill--bold">Corriger et renvoyer ma demande</a>
+            </div>
+        </div>
+
+    {% else %}
+
+    {# ══════════════════════════════════════════════════════════════════════════
+       CAS 3 : PREMIER ENVOI
+       Hero complet. Variante « Dernière étape » pour un compte inscrit comme
+       « Structure » : son compte existe, il ne lui reste qu'à présenter sa structure.
+    ══════════════════════════════════════════════════════════════════════════ #}
+
+        <div class="tile reg-hero" data-space="espace">
+            <span class="reg-hero__eyebrow">{{ isToSend ? 'Dernière étape' : 'Espace Structure' }}</span>
+            {% if isToSend %}
+                <h1 class="reg-hero__title">Présentez votre <em>structure</em></h1>
+                <p class="reg-hero__lead">
+                    Votre compte est créé. Présentez maintenant votre structure : l'équipe
+                    Bazaart examine chaque demande et vous écrit dès qu'une décision est prise.
+                </p>
+            {% else %}
+                <h1 class="reg-hero__title">
+                    Rejoindre le réseau<br>Bazaart <em>en tant que structure</em>
+                </h1>
+                <p class="reg-hero__lead">
+                    Diffusez vos opportunités auprès des artistes de la diaspora afro-atlantique.
+                    L'équipe Bazaart examine chaque demande et vous écrit dès qu'une décision est prise.
+                </p>
+            {% endif %}
+            {# Avantages du compte structure (D9 : pas d'annuaire des structures ni de
+               statistiques promis, ils n'existent pas). #}
+            <ul class="reg-hero__benefits" aria-label="Avantages du compte structure">
+                <li class="reg-hero__benefit">
+                    Publication directe de vos opportunités, sans validation manuelle
+                </li>
+                <li class="reg-hero__benefit">
+                    Vos offres présentées aux artistes de la plateforme, dans le catalogue et leurs recommandations
+                </li>
+                <li class="reg-hero__benefit">
+                    Un espace structure pour suivre vos publications (publiées, en attente, refusées)
+                </li>
+            </ul>
+            {# La pastille : picto de l'espace (gobelet), posée en bas à droite par le kit. #}
+            <span class="pastille" aria-hidden="true"></span>
+        </div>
+
+    {% endif %}
+
+    {# ── Erreurs de validation (réponse 422) ─────────────────────────────────
+       Messages de StructureApplicationData::validate(), ou message d'état du
+       service (demande déjà en cours, structure déjà validée). #}
+    {% if errors is not empty %}
+        <div class="reg-errors" role="alert" aria-live="assertive">
+            <p class="reg-errors__title">Votre demande n'a pas pu être envoyée :</p>
+            {% for message in errors %}
+                <p class="reg-errors__item">{{ message }}</p>
+            {% endfor %}
+        </div>
+    {% endif %}
+
+    {# ── Avertissement de conversion (D7) ────────────────────────────────────
+       Compte qui a « Mon atelier » (artiste, pas admin) : la validation lui
+       retirera ROLE_ARTIST (règle « Structure seulement »). Il doit le savoir
+       AVANT d'envoyer, et cocher la case de la section 04. #}
+    {% if showConversionWarning %}
+        <section class="tile tile--outline reg-warning" aria-labelledby="reg-warning-title">
+            <h2 class="reg-warning__title" id="reg-warning-title">Votre compte artiste deviendra un compte structure</h2>
+            <p>Sur Bazaart, un compte est soit artiste, soit structure. Si l'équipe Bazaart valide votre
+               demande, ce compte deviendra un compte structure : vous n'aurez plus accès à Mon atelier ni
+               aux opportunités recommandées, et votre éventuelle alerte email sur les nouvelles
+               opportunités sera coupée. Vos candidatures enregistrées restent conservées, mais ne
+               seront plus visibles depuis ce compte.</p>
+            {# Choix par défaut (question ouverte d'ADR-0044) : la validation ne résilie pas
+               un abonnement Stripe en cours. /subscription/manage reste ouvert à tout compte
+               connecté, donc aussi après la validation. #}
+            {% if hasActiveSubscription %}
+                <p>Votre abonnement Bazaart en cours ne s'arrête pas automatiquement. Si vous ne
+                   souhaitez plus le payer, <a href="{{ path('app_subscription_manage') }}">gérez votre
+                   abonnement</a> avant d'envoyer la demande.</p>
+            {% endif %}
+            {# app_logout : simple lien GET (security.yaml), comme dans la barre latérale. #}
+            <p>Vous voulez garder ce compte artiste ? Ne remplissez pas ce formulaire ici :
+               <a href="{{ path('app_logout') }}">déconnectez-vous</a> et créez un compte « Structure »
+               avec une autre adresse email pour votre structure.</p>
+        </section>
+    {% endif %}
 
     {# ── Formulaire HTML manuel ───────────────────────────────────────────── #}
     {#
        POURQUOI un formulaire HTML pur ici (et non form_start/form_row Symfony) ?
+       Convention du projet : les entrées passent par un DTO, pas par un FormType.
+       La variable « form » n'est PAS un FormView : c'est un StructureApplicationData,
+       dont on lit les propriétés (form.name, form.structureType…).
 
-       Le contrôleur StructureController::register() traite la requête POST
-       manuellement via $request->request->all(). Il n'instancie aucun FormType
-       Symfony : utiliser form_start(form) provoquerait une erreur Twig car la
-       variable 'form' n'existe pas dans le contexte (le contrôleur ne la passe pas).
+       Le contrôleur StructureController::register() :
+         1. refuse un envoi pendant l'examen (la page n'affiche alors pas ce formulaire) ;
+         2. vérifie le jeton CSRF : champ « _token », identifiant 'structure_register' ;
+         3. lit la saisie (StructureApplicationData::fromRequest()) et la valide
+            (validate(), case de conversion exigée si showConversionWarning) ;
+         4. en cas d'erreur, réaffiche cette page en 422 avec errors et la saisie dans
+            form : rien de ce qui a été tapé n'est perdu.
 
-       Le token CSRF est validé manuellement par isCsrfTokenValid('structure_register', ...).
-       On doit donc :
-         1. Nommer le champ '_token' (convention Symfony)
-         2. Passer l'identifiant 'structure_register' à la fonction csrf_token()
-       Ces deux valeurs doivent correspondre exactement à ce que le contrôleur attend.
+       Chaque champ porte le nom lu par StructureApplicationData::fromRequest() :
+         name, structureType, contactEmail, siret, description, websiteUrl, location,
+         conversionConsent.
 
-       Chaque champ est nommé selon la clé lue dans $data par StructureService::applyAsStructure() :
-         name, contactEmail, siret, description, websiteUrl, location
-
-       Pré-remplissage : on utilise app.request.request.get() pour conserver les
-       valeurs saisies après une soumission invalide (évite de retaper tout le formulaire).
-       Si le profil org existe déjà (orgProfile non null), on pré-remplit aussi depuis
-       l'entité — priorité à la valeur POST (redirection POST > données BDD).
+       Les longueurs maximales (maxlength) sont celles du DTO
+       (StructureApplicationData::*_MAX_LENGTH) ; le serveur les vérifie aussi.
+       Pré-remplissage : form contient la demande existante (renvoi après refus) ou la
+       saisie envoyée (après une erreur).
     #}
     <form method="post"
           action="{{ path('app_structure_register') }}"
+          id="structure-form"
           novalidate
           class="reg-form">
 
@@ -319,11 +421,7 @@
             </div>
             <div class="form-section__body">
 
-                {#
-                   Champ "name" — obligatoire (StructureService rejette si vide).
-                   Pré-remplissage : valeur POST d'abord, puis profil BDD si disponible.
-                   app.request.request.get('name', '') retourne '' si la clé est absente.
-                #}
+                {# Champ "name" — obligatoire, 200 caractères au plus. #}
                 <div>
                     <label for="field_name">Nom de la structure *</label>
                     <input type="text"
@@ -331,25 +429,44 @@
                            name="name"
                            maxlength="200"
                            placeholder="Ex : Association Les Arts Vivants, Galerie Moderna..."
-                           value="{{ app.request.request.get('name', orgProfile ? orgProfile.name : '') }}"
+                           value="{{ form.name }}"
                            required>
                     <small>Utilisez le nom officiel tel qu'il apparaît dans vos statuts.</small>
                 </div>
 
                 {#
-                   Champ "contactEmail" — obligatoire, format email vérifié par le service.
-                   C'est l'email public de la structure, différent de l'email de compte.
+                   Champ "structureType" — obligatoire (ADR-0044, D8). Les options viennent
+                   de StructureType::cases() (liste blanche, dans l'ordre d'affichage) :
+                   valeur technique (type.value) et libellé (type.label). Une valeur hors
+                   liste est refusée par le serveur (« Ce type de structure n'existe pas. »).
+                   « is same as » : les cas d'une énumération sont des objets uniques.
                 #}
                 <div>
-                    <label for="field_contact_email">Email de contact public *</label>
+                    <label for="field_structure_type">Type de structure *</label>
+                    <select id="field_structure_type" name="structureType" required>
+                        <option value="" {% if form.structureType is null %}selected{% endif %}>Choisissez un type</option>
+                        {% for type in structureTypes %}
+                            <option value="{{ type.value }}" {% if form.structureType is same as(type) %}selected{% endif %}>{{ type.label }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                {#
+                   Champ "contactEmail" — obligatoire, format vérifié par le serveur.
+                   Adresse pour joindre la structure, distincte de l'email de connexion.
+                   Elle n'est pas publique (D9) : seuls le compte et l'équipe la voient.
+                   Les emails de décision partent à l'adresse de CONNEXION (StructureNotifier).
+                #}
+                <div>
+                    <label for="field_contact_email">Email de contact de la structure *</label>
                     <input type="email"
                            id="field_contact_email"
                            name="contactEmail"
                            maxlength="180"
                            placeholder="contact@mastructure.fr"
-                           value="{{ app.request.request.get('contactEmail', orgProfile ? orgProfile.contactEmail : '') }}"
+                           value="{{ form.contactEmail }}"
                            required>
-                    <small>Cet email sera visible publiquement sur vos publications. Différent de votre email de connexion.</small>
+                    <small>L'adresse que l'équipe Bazaart utilisera pour joindre votre structure. Elle n'est visible que par vous et par l'équipe Bazaart. Les décisions sur votre demande sont envoyées à l'adresse de connexion de votre compte ({{ app.user.email }}).</small>
                 </div>
 
             </div>
@@ -364,8 +481,8 @@
             <div class="form-section__body">
 
                 {#
-                   Champ "siret" — optionnel, mais si renseigné le service valide
-                   qu'il contient bien 14 chiffres (espaces et tirets tolérés à la saisie).
+                   Champ "siret" — optionnel, mais si renseigné le serveur vérifie qu'il
+                   contient exactement 14 chiffres (espaces et tirets tolérés à la saisie).
                    On utilise type="text" (pas type="number") : les SIRET peuvent commencer
                    par 0 et number supprimerait le zéro initial.
                 #}
@@ -376,7 +493,7 @@
                            name="siret"
                            maxlength="17"
                            placeholder="123 456 789 01234"
-                           value="{{ app.request.request.get('siret', orgProfile ? orgProfile.siret : '') }}"
+                           value="{{ form.siret }}"
                            inputmode="numeric"
                            pattern="[\d\s\-]{9,17}">
                     <small>14 chiffres (format SIREN + NIC). Facultatif pour les structures étrangères.</small>
@@ -394,34 +511,36 @@
             <div class="form-section__body">
 
                 {#
-                   Champ "description" — optionnel, texte long.
-                   Le textarea n'a pas d'attribut value : son contenu se place
-                   entre les balises ouvrante et fermante.
-                   On utilise |e('html') pour échapper les caractères spéciaux (< > & etc.)
-                   qui seraient interprétés comme du HTML sinon.
+                   Champ "description" — optionnel, texte long (5 000 caractères au plus).
+                   Le textarea n'a pas d'attribut value : son contenu se place entre les
+                   balises ouvrante et fermante. Twig échappe la valeur (autoescape HTML).
+                   Elle n'est pas publique (D9) : elle sert à examiner la demande.
                 #}
                 <div>
                     <label for="field_description">Description</label>
                     <textarea id="field_description"
                               name="description"
                               rows="5"
-                              placeholder="Décrivez la mission de votre structure, vos activités, votre lien avec les arts de la diaspora afro-atlantique...">{{ app.request.request.get('description', orgProfile ? orgProfile.description : '')|e('html') }}</textarea>
-                    <small>Cette description sera visible dans l'annuaire des structures partenaires.</small>
+                              maxlength="5000"
+                              placeholder="Décrivez la mission de votre structure, vos activités, votre lien avec les arts de la diaspora afro-atlantique...">{{ form.description }}</textarea>
+                    <small>Cette description aide l'équipe Bazaart à examiner votre demande. Elle n'est visible que par vous et par l'équipe Bazaart.</small>
                 </div>
 
                 {#
-                   Champ "websiteUrl" — optionnel, type url pour la validation navigateur.
-                   Le service stocke la valeur brute ; la validation d'URL est côté navigateur
-                   uniquement en V1 (le service ne valide pas le format d'URL).
+                   Champ "websiteUrl" — optionnel. type="text" (et non "url") avec
+                   inputmode="url" : « www.mastructure.fr » est accepté, puis le serveur
+                   ajoute « https:// ». Le serveur valide l'adresse (http ou https
+                   seulement : un « javascript: » est refusé) et sa longueur (255).
                 #}
                 <div>
                     <label for="field_website_url">Site web</label>
-                    <input type="url"
+                    <input type="text"
+                           inputmode="url"
                            id="field_website_url"
                            name="websiteUrl"
                            maxlength="255"
                            placeholder="https://www.mastructure.fr"
-                           value="{{ app.request.request.get('websiteUrl', orgProfile ? orgProfile.websiteUrl : '') }}">
+                           value="{{ form.websiteUrl }}">
                 </div>
 
                 {#
@@ -435,22 +554,41 @@
                            name="location"
                            maxlength="150"
                            placeholder="Ex : Paris, Martinique, Bruxelles..."
-                           value="{{ app.request.request.get('location', orgProfile ? orgProfile.location : '') }}">
+                           value="{{ form.location }}">
                 </div>
 
             </div>
         </div>
 
+        {# ── Section 4 — Confirmation (artistes seulement, D7) ─────────────────
+           Case obligatoire quand l'avertissement de conversion est affiché : le
+           serveur refuse l'envoi sans elle (StructureApplicationData::validate(true)).
+           Valeur "1", que Request::getBoolean() lit comme « cochée ». Jamais
+           pré-cochée par défaut : form.conversionConsent n'est vrai qu'après un envoi
+           refusé pour une autre raison, où la case avait été cochée. #}
+        {% if showConversionWarning %}
+            <div class="form-section">
+                <div class="form-section__head">
+                    <span class="form-section__num">04</span>
+                    <span class="form-section__title">Confirmation *</span>
+                </div>
+                <div class="form-section__body">
+                    <label class="reg-consent" for="field_conversion_consent">
+                        <input type="checkbox" id="field_conversion_consent" name="conversionConsent" value="1" required
+                               {% if form.conversionConsent %}checked{% endif %}>
+                        <span>J'ai compris : si ma demande est acceptée, ce compte ne sera plus un compte artiste (fin de Mon atelier et du matching).</span>
+                    </label>
+                </div>
+            </div>
+        {% endif %}
+
         {# ── Actions du formulaire ────────────────────────────────────────── #}
         <div class="form-actions">
 
-            {#
-               Bouton submit — actif uniquement si on est dans le cas 2 (pas de candidature
-               en cours). Le cas 1 (alreadyApplied = true) affiche l'écran de statut
-               à la place du formulaire, donc ce bouton n'est jamais rendu si alreadyApplied.
-            #}
+            {# Le formulaire n'est jamais rendu pendant l'examen (CAS 1) : le bouton
+               envoie un premier envoi, ou un renvoi après un refus. #}
             <button type="submit" class="pill pill--lg pill--solid pill--bold">
-                Envoyer ma demande →
+                {{ applicationStatus == 'rejected' ? 'Renvoyer ma demande →' : 'Envoyer ma demande →' }}
             </button>
 
             {# Lien retour vers le tableau de bord général #}
@@ -461,6 +599,28 @@
         </div>
 
     </form>
+
+    {# ── « Je suis finalement artiste » (D5) ─────────────────────────────────
+       Proposé à un compte inscrit comme « Structure » (valeur technique
+       'organisation') qui n'a pas encore envoyé sa demande, ou dont la demande a
+       été refusée (StructureVoter::STRUCTURE_BECOME_ARTIST). Jamais pendant
+       l'examen, ni à un artiste, une structure ou un admin.
+       POST protégé par le jeton 'structure_become_artist' (champ _token) ; le
+       contrôleur donne ROLE_ARTIST, abandonne la demande et garde la session
+       ouverte. Confirmation JavaScript avant l'envoi (action qui abandonne la demande). #}
+    {% if canBecomeArtist %}
+        <section class="tile tile--outline reg-become-artist" aria-labelledby="reg-become-artist-title">
+            <h2 class="reg-become-artist__title" id="reg-become-artist-title">
+                {{ applicationStatus == 'rejected' ? 'Vous êtes artiste et non une structure ?' : 'Vous avez choisi « Structure » par erreur ?' }}
+            </h2>
+            <p>Passez ce compte en compte artiste : vous aurez accès à Mon atelier et aux opportunités recommandées.</p>
+            <form method="post" action="{{ path('app_structure_become_artist') }}"
+                  onsubmit="return confirm('Passer ce compte en compte artiste ?\nVotre demande de compte structure sera abandonnée.')">
+                <input type="hidden" name="_token" value="{{ csrf_token('structure_become_artist') }}">
+                <button type="submit" class="pill pill--lg">Je suis finalement artiste</button>
+            </form>
+        </section>
+    {% endif %}
 
 {% endif %}
 

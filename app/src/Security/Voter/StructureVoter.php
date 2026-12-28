@@ -25,6 +25,15 @@ use Symfony\Component\Security\Core\Authorization\Voter\Voter;
  *   $this->denyAccessUnlessGranted(StructureVoter::STRUCTURE_VIEW_DASHBOARD);
  *   $this->denyAccessUnlessGranted(StructureVoter::STRUCTURE_ACTIVATE, $orgProfile);
  *
+ * Règle « Structure seulement » (ADR-0044) : trois attributs disent dans quel état
+ * se trouve le compte connecté, pour choisir son espace, sa navigation et ses boutons.
+ *   - STRUCTURE_ONLY          : structure validée sans profil artiste (état D) ;
+ *   - STRUCTURE_PENDING       : demande de compte structure sans profil artiste,
+ *                               à envoyer, envoyée ou refusée (état B) ;
+ *   - STRUCTURE_BECOME_ARTIST : peut cliquer sur « Je suis finalement artiste ».
+ * Ils combinent les rôles ACCORDÉS (isGranted, hiérarchie comprise) et l'état de la
+ * demande (User::getStructureRequestStatus()). Aucun ne modifie quoi que ce soit.
+ *
  * @extends Voter<string, object|null>
  */
 class StructureVoter extends Voter
@@ -53,8 +62,27 @@ class StructureVoter extends Voter
     /**
      * S'inscrire comme structure partenaire.
      * Requiert : ROLE_USER (tout utilisateur connecté).
+     * La page reste ouverte aux artistes (ADR-0044, D7) : ils y voient un avertissement
+     * et une case à cocher, puisque la validation leur retirera ROLE_ARTIST.
      */
     public const string STRUCTURE_REGISTER = 'STRUCTURE_REGISTER';
+
+    /**
+     * Structure validée SANS profil artiste : « Structure seulement » (ADR-0044).
+     * Sert à choisir l'espace d'arrivée et la navigation. Faux pour un admin
+     * (il hérite de ROLE_ARTIST).
+     */
+    public const string STRUCTURE_ONLY = 'STRUCTURE_ONLY';
+
+    /**
+     * Demande de compte structure sans profil artiste : « Structure » choisi à
+     * l'inscription (demande à envoyer), demande envoyée ou demande refusée (ADR-0044, D3).
+     * Un artiste qui candidate n'est PAS concerné : il garde ses outils jusqu'à la validation.
+     */
+    public const string STRUCTURE_PENDING = 'STRUCTURE_PENDING';
+
+    /** Peut utiliser « Je suis finalement artiste » (ADR-0044, D5). */
+    public const string STRUCTURE_BECOME_ARTIST = 'STRUCTURE_BECOME_ARTIST';
 
     /**
      * Le service Security de Symfony est injecté ici plutôt que d'utiliser
@@ -78,6 +106,9 @@ class StructureVoter extends Voter
         self::STRUCTURE_PUBLISH_RESOURCE,
         self::STRUCTURE_ACTIVATE,
         self::STRUCTURE_REGISTER,
+        self::STRUCTURE_ONLY,
+        self::STRUCTURE_PENDING,
+        self::STRUCTURE_BECOME_ARTIST,
     ];
 
     /**
@@ -110,6 +141,15 @@ class StructureVoter extends Voter
             self::STRUCTURE_PUBLISH_RESOURCE  => $this->canPublishResource($user),
             self::STRUCTURE_ACTIVATE          => $this->canActivate($user),
             self::STRUCTURE_REGISTER          => $this->canRegister($user),
+            // Structure validée (rôle + profil partenaire) qui n'a PAS ROLE_ARTIST accordé.
+            // Un admin hérite de ROLE_ARTIST par la hiérarchie : il n'est donc jamais
+            // « structure seulement », même s'il a un profil partenaire.
+            self::STRUCTURE_ONLY              => $this->canViewDashboard($user) && !$this->security->isGranted('ROLE_ARTIST'),
+            self::STRUCTURE_PENDING           => $this->isPendingStructure($user),
+            // « Je suis finalement artiste » : seulement tant que l'équipe n'examine pas
+            // la demande. Demande à envoyer ou refusée : oui. Demande envoyée : non.
+            self::STRUCTURE_BECOME_ARTIST     => $this->isPendingStructure($user)
+                && in_array($user->getStructureRequestStatus(), ['to_send', 'rejected'], true),
             default                           => false,
         };
     }
@@ -122,7 +162,8 @@ class StructureVoter extends Voter
      *   - ET son OrganizationProfile doit avoir isStructurePartner = true
      *
      * La double vérification (rôle + flag BDD) protège contre les incohérences.
-     * Dans le workflow normal, les deux sont mis à jour ensemble par StructureActivationService.
+     * Dans le workflow normal, les deux sont mis à jour ensemble par
+     * StructureService::activateStructure().
      *
      * Pourquoi isGranted() et pas in_array(getRoles()) ?
      * Un admin (["ROLE_ADMIN"] en BDD) hérite de ROLE_STRUCTURE via security.yaml.
@@ -187,5 +228,21 @@ class StructureVoter extends Voter
     {
         // Tout utilisateur authentifié peut demander à devenir structure
         return true;
+    }
+
+    /**
+     * Compte en attente de structure : ni artiste ni structure (hiérarchie comprise, donc
+     * jamais un admin), avec une demande à envoyer, envoyée ou refusée.
+     *
+     * Un artiste qui candidate (état C) a ROLE_ARTIST : il n'est pas concerné et garde
+     * « Mon atelier » et le matching jusqu'à la validation (ADR-0044, D3).
+     * getStructureRequestStatus() vaut déjà null pour un compte anonymisé et pour une
+     * structure validée.
+     */
+    private function isPendingStructure(User $user): bool
+    {
+        return !$this->security->isGranted('ROLE_ARTIST')
+            && !$this->security->isGranted('ROLE_STRUCTURE')
+            && $user->getStructureRequestStatus() !== null;
     }
 }

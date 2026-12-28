@@ -495,9 +495,18 @@ connaître pour les lots suivants :
    (libellés des gabarits et du menu).
 6. **Formats de documents** : PDF, JPG et PNG suffisent-ils, ou faut-il aussi accepter
    les fichiers Word ? (Avant le lot 5.)
-7. **Favoris des comptes non artistes** : la migration recopie les favoris de tous les
-   comptes, mais l'atelier est réservé aux artistes. Un compte structure, ou un compte
-   qui n'a pas fini son inscription, ne voit donc plus ses anciens favoris (rien n'est
-   perdu : ils réapparaissent s'il devient artiste), et ils comptent toujours dans
-   « N artistes intéressés ». Faut-il ouvrir une liste simple aux structures, retirer
-   ces lignes du compteur, ou laisser ainsi ? (Avant la mise en production du lot 1.)
+7. **Favoris des comptes non artistes** : ~~la migration recopie les favoris de tous les
+   comptes, mais l'atelier est réservé aux artistes. Un compte structure ne voit donc plus
+   ses anciens favoris, et ils comptent toujours dans « N artistes intéressés ». Faut-il
+   ouvrir une liste simple aux structures, retirer ces lignes du compteur, ou laisser
+   ainsi ?~~ Tranché le 18/12/2026 (ADR-0044) :
+   - une structure validée n'a pas d'atelier. Ses anciens favoris et candidatures restent
+     en base, cachés. Aucune liste n'est ouverte aux structures ;
+   - une personne inscrite avec le choix « Structure » n'a pas d'atelier non plus, même
+     avant la validation ;
+   - un artiste qui demande à devenir structure garde son atelier jusqu'à la validation ;
+   - le compteur « N artistes intéressés » compte encore ces lignes pour l'instant (à
+     confirmer par Gaëlle, question 5 d'ADR-0044) ;
+   - correction de la première version de cette question : un artiste qui n'a pas fini
+     son inscription (profil incomplet) a `ROLE_ARTIST` depuis ADR-0029, et voit donc son
+     atelier.

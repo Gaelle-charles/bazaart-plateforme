@@ -29,6 +29,15 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
     #[ORM\Column(type: 'string', nullable: false)]
     private string $password;
 
+    /**
+     * Rôles STOCKÉS en base (colonne JSON users.roles), sans la hiérarchie de
+     * security.yaml. ROLE_USER n'a pas besoin d'y figurer : getRoles() l'ajoute.
+     *
+     * Toujours une LISTE JSON (["ROLE_A","ROLE_B"]) grâce à setRoles() : les requêtes
+     * SQL sur les rôles (opérateur @> de PostgreSQL) ne savent pas lire un objet JSON.
+     *
+     * @var list<string> rôles stockés (ROLE_USER est ajouté par getRoles())
+     */
     #[ORM\Column(type: 'json', nullable: false)]
     private array $roles = [];
 
@@ -208,6 +217,23 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
     private ?\DateTimeImmutable $atelierChecklistHiddenAt = null;
 
     /**
+     * Date à laquelle la personne a choisi « Structure » à l'inscription (valeur
+     * technique 'organisation', SignupProfileType::Organisation ; ADR-0044, D1).
+     *
+     * Tant que ce champ est renseigné et qu'aucune demande n'a été envoyée, la personne
+     * est renvoyée vers /structure/register après la confirmation de son email et à
+     * chaque connexion. Il est stocké en base, et pas en session, pour qu'un lien de
+     * confirmation ouvert dans un autre navigateur mène quand même au bon formulaire.
+     *
+     * Remis à null à la validation de la structure (StructureService::activateStructure)
+     * et par « Je suis finalement artiste » (StructureService::revertToArtist).
+     *
+     * Colonne users.structure_requested_at, créée par Version20261218100000.
+     */
+    #[ORM\Column(type: 'datetime_immutable', nullable: true)]
+    private ?\DateTimeImmutable $structureRequestedAt = null;
+
+    /**
      * Relation inverse vers ArtistProfile.
      * mappedBy = 'user' fait référence à la propriété $user dans ArtistProfile.
      * Ici orphanRemoval = true : si on retire le profil de l'utilisateur, il est supprimé en BDD.
@@ -251,18 +277,40 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
         return $this->email;
     }
 
+    /**
+     * Rôles du compte pour Symfony : les rôles stockés, plus ROLE_USER.
+     *
+     * ⚠️ Ni la hiérarchie de security.yaml (ROLE_ADMIN hérite de ROLE_ARTIST,
+     * ROLE_STRUCTURE et ROLE_MODERATOR), ni une décision d'accès : pour savoir si un
+     * compte a droit à quelque chose, passer par isGranted() (voters). Pour MODIFIER
+     * des rôles, partir de getStoredRoles(), qui ne contient pas le ROLE_USER ajouté ici.
+     *
+     * @return list<string>
+     */
     public function getRoles(): array
     {
         $roles = $this->roles;
         // Garantit que chaque utilisateur a au moins ROLE_USER
         $roles[] = 'ROLE_USER';
 
-        return array_unique($roles);
+        // array_values() : array_unique() garde les clés d'origine. On renvoie une
+        // liste propre (0, 1, 2…), même si la base contient encore un ancien objet JSON
+        // ({"0":"ROLE_ARTIST","2":"ROLE_ADMIN"}) que la migration ADR-0044 n'a pas vu.
+        return array_values(array_unique($roles));
     }
 
+    /**
+     * @param array<int|string, string> $roles rôles à STOCKER (ROLE_USER est ajouté par getRoles())
+     */
     public function setRoles(array $roles): static
     {
-        $this->roles = $roles;
+        // array_values() : on stocke toujours une LISTE JSON (["ROLE_A","ROLE_B"]).
+        // Un tableau aux clés trouées (après array_filter ou array_unique) partirait
+        // en base comme un OBJET JSON ({"0":"ROLE_A","2":"ROLE_B"}), que les requêtes
+        // SQL sur les rôles (opérateur @> de PostgreSQL) ne savent pas lire.
+        // Cas réels corrigés ainsi sans toucher aux appelants :
+        // AdminController::toggleAdmin() (promotion) et PromoteAdminCommand.
+        $this->roles = array_values(array_unique($roles));
 
         return $this;
     }
@@ -352,7 +400,9 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
 
     /**
      * Relation inverse vers OrganizationProfile.
-     * Un même utilisateur peut avoir un profil artiste ET un profil organisation.
+     * Un même utilisateur peut avoir un profil artiste ET un profil organisation en base :
+     * un artiste devenu structure garde son ancien profil artiste, mais perd ROLE_ARTIST
+     * (règle « Structure seulement », ADR-0044).
      */
     #[ORM\OneToOne(mappedBy: 'user', cascade: ['persist', 'remove'], orphanRemoval: true)]
     private ?OrganizationProfile $organizationProfile = null;
@@ -362,6 +412,11 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
         return $this->organizationProfile;
     }
 
+    /**
+     * ⚠️ Sur un profil tout neuf, appeler $profile->setUser($user) AVANT cette méthode :
+     * elle lit $profile->getUser(), et la propriété typée OrganizationProfile::$user n'a
+     * pas de valeur par défaut (erreur « must not be accessed before initialization »).
+     */
     public function setOrganizationProfile(?OrganizationProfile $organizationProfile): static
     {
         if ($organizationProfile !== null && $organizationProfile->getUser() !== $this) {
@@ -369,6 +424,70 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
         }
         $this->organizationProfile = $organizationProfile;
         return $this;
+    }
+
+    // ─── Demande de compte structure (ADR-0044) ─────────────────────────────
+
+    /**
+     * État de la demande de compte structure (ADR-0044) :
+     *   - null       : aucune demande en cours (jamais demandé, structure déjà validée,
+     *                  ou compte anonymisé) ;
+     *   - 'to_send'  : « Structure » choisi à l'inscription, formulaire pas encore envoyé ;
+     *   - 'pending'  : demande envoyée, en attente de la décision de l'équipe ;
+     *   - 'rejected' : demande refusée, pas encore renvoyée.
+     *
+     * L'état de la demande envoyée (profil d'organisation) passe AVANT le marqueur
+     * d'inscription : une personne inscrite comme structure qui a envoyé sa demande
+     * est 'pending', même si structureRequestedAt est encore renseigné.
+     *
+     * Ce n'est PAS une décision d'accès : les voters (StructureVoter, MatchingVoter)
+     * combinent cet état avec les rôles accordés (isGranted).
+     *
+     * @return 'to_send'|'pending'|'rejected'|null
+     */
+    public function getStructureRequestStatus(): ?string
+    {
+        // Un compte anonymisé (RGPD) n'a plus de demande : personne ne recevrait la décision.
+        if ($this->isAnonymized()) {
+            return null;
+        }
+
+        $applicationStatus = $this->organizationProfile?->getStructureApplicationStatus();
+        if ($applicationStatus === 'approved') {
+            return null;
+        }
+        if ($applicationStatus !== null) {
+            return $applicationStatus; // 'pending' ou 'rejected'
+        }
+
+        return $this->structureRequestedAt !== null ? 'to_send' : null;
+    }
+
+    /** Vrai si la personne a choisi « Structure » et n'a pas encore envoyé sa demande. */
+    public function isAwaitingStructureApplication(): bool
+    {
+        return $this->getStructureRequestStatus() === 'to_send';
+    }
+
+    /**
+     * Rôles STOCKÉS en base, sans le ROLE_USER ajouté par getRoles() et sans la
+     * hiérarchie de security.yaml. À utiliser pour MODIFIER des rôles. Pour une
+     * décision d'accès, passer par isGranted() (voters).
+     *
+     * Exemple : un admin stocké ["ROLE_ADMIN"] donne ["ROLE_ADMIN"] ici, alors que
+     * isGranted('ROLE_ARTIST') est vrai pour lui (hiérarchie).
+     *
+     * @return list<string>
+     */
+    public function getStoredRoles(): array
+    {
+        // array_filter() garde les clés : array_values() remet une liste.
+        // ROLE_USER peut figurer en base (anonymisation RGPD, ancienne commande
+        // app:promote-admin) : on l'écarte pour que les calculs de rôles ne le recopient pas.
+        return array_values(array_filter(
+            $this->roles,
+            static fn (string $role): bool => $role !== 'ROLE_USER',
+        ));
     }
 
     // ─── Getters / Setters — Réinitialisation de mot de passe ───────────────
@@ -612,6 +731,28 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
     public function setAtelierChecklistHiddenAt(?\DateTimeImmutable $atelierChecklistHiddenAt): static
     {
         $this->atelierChecklistHiddenAt = $atelierChecklistHiddenAt;
+        return $this;
+    }
+
+    // ─── Inscription « Structure » (ADR-0044) ───────────────────────────────
+
+    /**
+     * Date du choix « Structure » à l'inscription, ou null. Pour savoir où en est la
+     * demande, préférer getStructureRequestStatus(), qui tient compte du profil.
+     */
+    public function getStructureRequestedAt(): ?\DateTimeImmutable
+    {
+        return $this->structureRequestedAt;
+    }
+
+    /**
+     * Pose (inscription « Structure », AuthService) ou efface (validation de la
+     * structure, « Je suis finalement artiste », anonymisation RGPD) le marqueur.
+     */
+    public function setStructureRequestedAt(?\DateTimeImmutable $structureRequestedAt): static
+    {
+        $this->structureRequestedAt = $structureRequestedAt;
+
         return $this;
     }
 }

@@ -6,7 +6,9 @@ namespace App\Tests\Unit\Service;
 
 use App\Entity\CreatorPayoutProfile;
 use App\Entity\OpportunityApplication;
+use App\Entity\OrganizationProfile;
 use App\Entity\User;
+use App\Enum\StructureType;
 use App\Repository\CourseEnrollmentRepository;
 use App\Repository\CreatorPayoutProfileRepository;
 use App\Repository\ForumReplyRepository;
@@ -19,8 +21,10 @@ use App\Repository\OpportunityApplicationRepository;
 use App\Repository\PostRepository;
 use App\Repository\ResourceRepository;
 use App\Service\CreatorDocumentStorage;
+use App\Service\OrganizationProfileService;
 use App\Service\RgpdService;
 use Doctrine\ORM\EntityManagerInterface;
+use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
@@ -45,6 +49,18 @@ use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
  *   2. anonymizeUser() avec profil + document → delete() appelé, remove() appelé
  *   3. anonymizeUser() avec profil SANS document → delete() NOT appelé, remove() appelé
  *   4. anonymizeUser() sans id → LogicException levée avant toute opération
+ *   5. anonymizeUser() supprime les candidatures de « Mon atelier » (ADR-0040)
+ *   6. anonymizeUser() avec profil d'organisation → effacé EN PLACE (jamais remove()),
+ *      logo effacé du disque après le flush, marqueur structureRequestedAt à null
+ *      (ADR-0044)
+ *   7. anonymizeUser() sans profil d'organisation → anonymizeProfile() jamais appelé
+ *   8. exportUserData() → bloc organization_profile et structureRequestedAt (ADR-0044)
+ *
+ * Les tests 6 à 8 utilisent un VRAI User (id posé par réflexion) pour lire l'état du
+ * compte après l'appel. Ils portent l'attribut #[AllowMockObjectsWithoutExpectations] :
+ * les doubles du setUp() qui ne les concernent pas (dépôts de l'export, hacheur…)
+ * restent sans attente, et PHPUnit 12 le signalerait sinon. Les doubles qu'ils
+ * vérifient (EntityManager, OrganizationProfileService) ont des attentes explicites.
  */
 #[CoversClass(RgpdService::class)]
 class RgpdServiceTest extends TestCase
@@ -93,6 +109,9 @@ class RgpdServiceTest extends TestCase
     /** @var OpportunityApplicationRepository&MockObject */
     private OpportunityApplicationRepository $applicationRepository;
 
+    /** @var OrganizationProfileService&MockObject */
+    private OrganizationProfileService $organizationProfileService;
+
     /** Service testé (recréé avant chaque test) */
     private RgpdService $service;
 
@@ -123,6 +142,11 @@ class RgpdServiceTest extends TestCase
         // (createMock() renvoie un tableau vide pour un type de retour array).
         $this->applicationRepository = $this->createMock(OpportunityApplicationRepository::class);
 
+        // Profil de structure (ADR-0044) : effacement en place et logo sur le disque.
+        // Classe non finale, donc doublable. Par défaut, anonymizeProfile() renvoie null
+        // (type de retour ?string) et deleteLogoFile() ne fait rien.
+        $this->organizationProfileService = $this->createMock(OrganizationProfileService::class);
+
         // Le PasswordHasher doit retourner un hash pour que setPassword() puisse être appelé.
         // On retourne une string fictive — on ne teste pas la logique bcrypt ici.
         $this->passwordHasher
@@ -150,6 +174,7 @@ class RgpdServiceTest extends TestCase
             $this->creatorPayoutProfileRepository,
             $this->creatorDocumentStorage,
             $this->applicationRepository,
+            $this->organizationProfileService,
         );
     }
 
@@ -345,6 +370,160 @@ class RgpdServiceTest extends TestCase
     }
 
     // ═══════════════════════════════════════════════════════════════════════════
+    // TESTS : profil d'organisation et demande de compte structure (ADR-0044)
+    // ═══════════════════════════════════════════════════════════════════════════
+
+    /**
+     * Le profil d'organisation est effacé EN PLACE : jamais supprimé, car la cascade
+     * remove de OrganizationProfile::$user supprimerait aussi la ligne users.
+     *
+     * Ordre vérifié dans un journal partagé par les willReturnCallback() :
+     * anonymizeProfile(), puis flush(), puis deleteLogoFile() avec le chemin renvoyé
+     * par anonymizeProfile() (le fichier n'est effacé qu'une fois la transaction faite).
+     */
+    #[AllowMockObjectsWithoutExpectations]
+    public function testAnonymizeUser_AvecProfilOrganisation_EffaceEnPlaceSansSupprimer(): void
+    {
+        $user = $this->makeRealUser();
+        $user->setStructureRequestedAt(new \DateTimeImmutable('-3 days'));
+        $orgProfile = $this->makeOrganizationProfile($user);
+        $logoPath   = 'uploads/logos/logo_abc123.png';
+
+        /** @var list<string> $calls */
+        $calls = [];
+        $this->organizationProfileService
+            ->expects($this->once())
+            ->method('anonymizeProfile')
+            ->with($this->identicalTo($orgProfile))
+            ->willReturnCallback(static function () use (&$calls, $logoPath): ?string {
+                $calls[] = 'anonymizeProfile';
+                return $logoPath;
+            });
+        $this->organizationProfileService
+            ->expects($this->once())
+            ->method('deleteLogoFile')
+            ->with($logoPath)
+            ->willReturnCallback(static function () use (&$calls): void {
+                $calls[] = 'deleteLogoFile';
+            });
+        $this->entityManager
+            ->expects($this->once())
+            ->method('flush')
+            ->willReturnCallback(static function () use (&$calls): void {
+                $calls[] = 'flush';
+            });
+        // remove() n'est appelé avec AUCUN OrganizationProfile (ici, rien à supprimer
+        // du tout : ni profil de versement, ni candidature).
+        $this->entityManager
+            ->expects($this->any())
+            ->method('remove')
+            ->willReturnCallback(static function (object $entity) use (&$calls): void {
+                $calls[] = 'remove ' . $entity::class;
+            });
+
+        $this->service->anonymizeUser($user);
+
+        $this->assertSame(['anonymizeProfile', 'flush', 'deleteLogoFile'], $calls);
+        // Le choix « Structure » fait à l'inscription est effacé.
+        $this->assertNull($user->getStructureRequestedAt());
+        // Le profil reste relié au compte (pas d'orphanRemoval déclenché).
+        $this->assertSame($orgProfile, $user->getOrganizationProfile());
+        $this->assertNotNull($user->getAnonymizedAt());
+    }
+
+    /**
+     * Sans profil d'organisation, anonymizeProfile() n'est jamais appelé et
+     * deleteLogoFile() reçoit null (aucun fichier à effacer). Le marqueur d'une
+     * inscription « Structure » dont la demande n'a pas été envoyée est effacé
+     * quand même.
+     */
+    #[AllowMockObjectsWithoutExpectations]
+    public function testAnonymizeUser_SansProfilOrganisation_NeTouchePasAuProfil(): void
+    {
+        $user = $this->makeRealUser();
+        $user->setRoles([])->setStructureRequestedAt(new \DateTimeImmutable('-1 day'));
+        $this->assertSame('to_send', $user->getStructureRequestStatus());
+
+        $this->organizationProfileService->expects($this->never())->method('anonymizeProfile');
+        $this->organizationProfileService
+            ->expects($this->once())
+            ->method('deleteLogoFile')
+            ->with(null);
+        $this->entityManager->expects($this->once())->method('flush');
+        $this->entityManager->expects($this->never())->method('remove');
+
+        $this->service->anonymizeUser($user);
+
+        $this->assertNull($user->getStructureRequestedAt());
+        $this->assertNull($user->getOrganizationProfile());
+    }
+
+    /**
+     * Export (droit d'accès, art. 15) : le bloc organization_profile reprend le profil
+     * et l'état de la demande, et le bloc user le choix « Structure » de l'inscription.
+     * L'admin qui a validé n'est pas exporté (donnée de l'équipe).
+     */
+    #[AllowMockObjectsWithoutExpectations]
+    public function testExportUserData_AvecProfilOrganisation_ExporteLeProfilEtLaDemande(): void
+    {
+        $user = $this->makeRealUser();
+        $requestedAt = new \DateTimeImmutable('2026-12-01T10:00:00+00:00');
+        $user->setStructureRequestedAt($requestedAt);
+
+        $appliedAt  = new \DateTime('2026-12-02T09:30:00+00:00');
+        $rejectedAt = new \DateTimeImmutable('2026-12-05T16:45:00+00:00');
+        $orgProfile = $this->makeOrganizationProfile($user)
+            ->setSiret('12345678901234')
+            ->setDescription('Théâtre et conte.')
+            ->setWebsiteUrl('https://www.lambi.fr')
+            ->setLocation('Pointe-à-Pitre')
+            ->setLogoPath('uploads/logos/logo_abc123.png')
+            ->setStructureApplicationAt($appliedAt)
+            ->setStructureRejectedAt($rejectedAt)
+            ->setStructureActivationValidatedBy((new User())->setEmail('admin@bazaart.fr'));
+        // Date de création posée comme au premier enregistrement (PrePersist).
+        $orgProfile->initTimestamps();
+        // L'export ne touche à rien : ni flush, ni remove.
+        $this->entityManager->expects($this->never())->method($this->anything());
+
+        $data = $this->service->exportUserData($user);
+
+        $this->assertSame($requestedAt->format(\DateTimeInterface::ATOM), $data['user']['structureRequestedAt']);
+        $this->assertSame([
+            'nom'                => 'Compagnie du Lambi',
+            'type'               => 'Collectif ou compagnie',
+            'siret'              => '12345678901234',
+            'description'        => 'Théâtre et conte.',
+            'site_web'           => 'https://www.lambi.fr',
+            'email_contact'      => 'contact@lambi.fr',
+            'localisation'       => 'Pointe-à-Pitre',
+            'logo'               => 'uploads/logos/logo_abc123.png',
+            'structure_validee'  => false,
+            'demande_envoyee_le' => $appliedAt->format(\DateTimeInterface::ATOM),
+            'demande_refusee_le' => $rejectedAt->format(\DateTimeInterface::ATOM),
+            'validee_le'         => null,
+            'cree_le'            => $orgProfile->getCreatedAt()->format(\DateTimeInterface::ATOM),
+        ], $data['organization_profile']);
+        // Le bloc suit artist_profile dans l'export.
+        $keys = array_keys($data);
+        $this->assertSame(array_search('artist_profile', $keys, true) + 1, array_search('organization_profile', $keys, true));
+    }
+
+    /** Export sans profil d'organisation ni choix « Structure » : deux valeurs null. */
+    #[AllowMockObjectsWithoutExpectations]
+    public function testExportUserData_SansProfilOrganisation_BlocNull(): void
+    {
+        $user = $this->makeRealUser();
+        $this->entityManager->expects($this->never())->method($this->anything());
+
+        $data = $this->service->exportUserData($user);
+
+        $this->assertArrayHasKey('organization_profile', $data);
+        $this->assertNull($data['organization_profile']);
+        $this->assertNull($data['user']['structureRequestedAt']);
+    }
+
+    // ═══════════════════════════════════════════════════════════════════════════
     // HELPERS
     // ═══════════════════════════════════════════════════════════════════════════
 
@@ -364,5 +543,39 @@ class RgpdServiceTest extends TestCase
         $user->method('getId')->willReturn(42);
         $user->method('getEmail')->willReturn('artiste@test.bazaart.fr');
         return $user;
+    }
+
+    /**
+     * Crée un VRAI User avec un id, pour lire l'état du compte après l'appel
+     * (marqueur structureRequestedAt, relation avec le profil d'organisation).
+     *
+     * L'id est posé par réflexion, comme le ferait Doctrine au chargement : il n'a pas
+     * de setter. L'email est renseigné tout de suite, car la propriété typée n'a pas de
+     * valeur par défaut (l'export la lit).
+     */
+    private function makeRealUser(): User
+    {
+        $user = (new User())
+            ->setEmail('structure@test.bazaart.fr')
+            ->setRoles(['ROLE_STRUCTURE']);
+        (new \ReflectionProperty(User::class, 'id'))->setValue($user, 42);
+
+        return $user;
+    }
+
+    /**
+     * Profil d'organisation relié au compte des deux côtés (setUser() d'abord :
+     * User::setOrganizationProfile() lit getUser()).
+     */
+    private function makeOrganizationProfile(User $user): OrganizationProfile
+    {
+        $orgProfile = (new OrganizationProfile())
+            ->setUser($user)
+            ->setName('Compagnie du Lambi')
+            ->setStructureType(StructureType::CollectiveOrCompany)
+            ->setContactEmail('contact@lambi.fr');
+        $user->setOrganizationProfile($orgProfile);
+
+        return $orgProfile;
     }
 }

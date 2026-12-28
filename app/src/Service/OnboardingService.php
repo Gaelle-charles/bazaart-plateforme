@@ -70,10 +70,33 @@ final class OnboardingService
      * Champs obligatoires pour le matching : displayName + au moins une discipline.
      * La localisation est collectée ici mais reste optionnelle.
      *
+     * Refusé, sans rien enregistrer, pour un compte structure (structure validée ou
+     * demande de compte structure, sans ROLE_ARTIST ni ROLE_ADMIN stockés) : cette
+     * méthode donne ROLE_ARTIST, ce que la règle « Structure seulement » interdit
+     * (ADR-0044).
+     *
      * @return string|null Null si succès, message d'erreur si échec validation
      */
     public function saveStep2(User $user, OnboardingStep2DTO $dto): ?string
     {
+        // ── ADR-0044 : jamais de profil artiste pour un compte structure ─────
+        // Défense en profondeur : les voters (MatchingVoter::MATCHING_FORM) bloquent
+        // déjà les écrans. Cette garde empêche un POST direct d'ajouter ROLE_ARTIST à
+        // une structure validée ou à une demande de compte structure. Un admin en est
+        // exempté (règle unique, StructureService::activateStructure) : s'il perd
+        // ROLE_ADMIN, AdminController::toggleAdmin() retire ROLE_ARTIST à une structure.
+        // Elle protège aussi le matching de l'accueil (MatchingFormController::submit,
+        // « Flux B »), qui passe par cette méthode.
+        // Calcul sur les rôles STOCKÉS : isGranted() dirait « artiste » pour un admin.
+        $storedRoles = $user->getStoredRoles();
+        if (
+            !in_array('ROLE_ARTIST', $storedRoles, true)
+            && !in_array('ROLE_ADMIN', $storedRoles, true)
+            && (in_array('ROLE_STRUCTURE', $storedRoles, true) || $user->getStructureRequestStatus() !== null)
+        ) {
+            return 'Ce compte est un compte structure : le profil artiste est réservé aux comptes artistes.';
+        }
+
         // ── Validation manuelle des champs obligatoires ───────────────────────
         // (Le Validator Symfony ne valide pas les DTOs automatiquement ici ;
         //  on le fait manuellement pour rester cohérent avec le reste du projet

@@ -5,7 +5,12 @@ declare(strict_types=1);
 namespace App\Controller;
 
 use App\DTO\RegisterDTO;
+use App\Entity\User;
+use App\Enum\SignupProfileType;
 use App\Repository\UserRepository;
+use App\Security\PostLoginRedirectResolver;
+use App\Security\Voter\MatchingVoter;
+use App\Security\Voter\StructureVoter;
 use App\Service\AuthService;
 use App\Service\EmailVerificationService;
 use App\Service\MatchingFormSessionService;
@@ -63,11 +68,13 @@ class AuthController extends AbstractController
      * Depuis ADR-0033, ce signal de SESSION n'est plus qu'un REPLI : l'intention
      * "source de vérité" voyage désormais dans le LIEN de confirmation lui-même
      * (cf. EmailVerificationService::sendVerificationEmail() et verifyEmail()).
+     * ADR-0044 : effacé à une inscription « Structure » et à la confirmation d'email
+     * d'un compte sans droit au matching (le matching donnerait ROLE_ARTIST).
      */
     private const SESSION_INTENT_KEY = 'bazaart_register_intent';
 
     // Nom du firewall (security.yaml → firewalls.main). Même valeur que dans
-    // LoginSuccessHandler — TargetPathTrait en a besoin pour lire/écrire la bonne
+    // PostLoginRedirectResolver : TargetPathTrait en a besoin pour lire/écrire la bonne
     // clé de session ('_security.main.target_path').
     private const FIREWALL_NAME = 'main';
 
@@ -115,8 +122,9 @@ class AuthController extends AbstractController
         // Ici, la home et le mur de connexion sont des pages PUBLIQUES : aucune exception
         // n'est levée, donc rien n'est mémorisé automatiquement. On reproduit donc
         // manuellement le même mécanisme standard (TargetPathTrait::saveTargetPath()),
-        // que LoginSuccessHandler lira ensuite via getTargetPath() (priorité 2, juste
-        // après les données de matching en session — cf. LoginSuccessHandler).
+        // que PostLoginRedirectResolver lira ensuite via getTargetPath() (priorité 2,
+        // après la demande de compte structure à envoyer et les données de matching en
+        // session : voir l'ordre complet dans PostLoginRedirectResolver).
         //
         // Sécurité (open redirect) : on n'accepte qu'un chemin RELATIF local.
         //
@@ -125,23 +133,26 @@ class AuthController extends AbstractController
         // mais laissait passer '/\evil.com'. Or les NAVIGATEURS normalisent le
         // backslash '\' en slash '/' dans une URL avant de la résoudre : pour
         // le navigateur, '/\evil.com' est ÉQUIVALENT à '//evil.com', donc une
-        // URL protocol-relative vers le domaine externe "evil.com" — exactement
-        // le même open-redirect, juste avec un caractère différent.
-        // LoginSuccessHandler fait ensuite `new RedirectResponse($targetPath)`
-        // SANS revalider : un lien "https://bazaart.fr/login?_target_path=/\evil.com"
-        // envoyé par email/SMS suffisait donc à rediriger un utilisateur qui clique
-        // "Se connecter" vers un site tiers juste après une authentification réussie
-        // sur le VRAI bazaart.fr — un vecteur de phishing crédible.
+        // URL protocol-relative vers le domaine externe "evil.com" : exactement
+        // le même open-redirect, juste avec un caractère différent. Un lien
+        // "https://bazaart.fr/login?_target_path=/\evil.com" envoyé par email/SMS
+        // suffisait à rediriger, juste après une connexion réussie sur le VRAI
+        // bazaart.fr, vers un site tiers : un vecteur d'hameçonnage crédible.
         //
-        // Correction : on n'accepte un chemin QUE s'il commence par '/' ET que le
-        // caractère suivant n'est NI '/' NI '\' (aucun des deux ne doit pouvoir
-        // amorcer une URL protocol-relative). preg_match retourne 1 si ça matche.
+        // ADR-0044 : même règle que le résolveur, écrite une seule fois
+        // (PostLoginRedirectResolver::SAFE_RELATIVE_PATH). Le chemin commence par '/',
+        // le caractère suivant n'est NI '/' NI '\', et AUCUN caractère de contrôle ni
+        // espace n'est accepté jusqu'à la fin : les navigateurs retirent tabulations et
+        // sauts de ligne d'une URL, donc '/' + tabulation + '/evil.example' deviendrait
+        // '//evil.example'. L'ancienne expression ('#^/(?![/\\\\])#') laissait passer
+        // ce cas. Le résolveur revérifie de toute façon la valeur lue en session avant
+        // de rediriger (défense en profondeur). preg_match retourne 1 si ça matche.
         if ($request->isMethod('GET')) {
             $targetPath = $request->query->get('_target_path');
             if (
                 is_string($targetPath)
                 && $targetPath !== ''
-                && preg_match('#^/(?![/\\\\])#', $targetPath) === 1
+                && preg_match(PostLoginRedirectResolver::SAFE_RELATIVE_PATH, $targetPath) === 1
             ) {
                 $this->saveTargetPath($request->getSession(), self::FIREWALL_NAME, $targetPath);
             }
@@ -171,6 +182,22 @@ class AuthController extends AbstractController
                 ? $this->redirectToRoute('app_admin_dashboard')
                 : $this->redirectToRoute('app_dashboard');
         }
+
+        // ── Choix « Artiste » ou « Structure » (ADR-0044, D1) ──────────────────
+        //
+        // Le choix visible s'appelle « Structure » ; la valeur technique reste
+        // 'organisation' (SignupProfileType::Organisation).
+        //   - en GET, il vient de l'adresse (?profil=organisation) : lien partagé,
+        //     choix sans JavaScript, retour après la limite de débit ci-dessous ;
+        //   - en POST, il vient du champ caché profile_type du formulaire.
+        // Liste blanche : toute autre valeur (ou aucune) donne « Artiste », le défaut.
+        // Calculé AVANT le bloc de limite de débit, pour que ce bloc garde le choix.
+        // Un paramètre envoyé en tableau (profil[]=…) répond 400 (getString()).
+        $profileType = SignupProfileType::fromRequestValue(
+            $request->isMethod('POST')
+                ? $request->request->getString('profile_type')
+                : $request->query->getString('profil')
+        );
 
         // ── Capture du paramètre ?intent=matching (ADR-0033) ───────────────────
         //
@@ -220,16 +247,21 @@ class AuthController extends AbstractController
                     $minutes > 1 ? 's' : ''
                 ));
 
-                return $this->redirectToRoute('app_register');
+                // ADR-0044 : le choix « Structure » survit au refus pour excès de
+                // tentatives (la page se rouvre avec ce choix présélectionné).
+                return $this->redirectToRoute('app_register', $profileType === SignupProfileType::Organisation
+                    ? ['profil' => SignupProfileType::Organisation->value]
+                    : []);
             }
 
             // Validation du token CSRF avant tout traitement du formulaire.
             // isCsrfTokenValid() compare le token soumis avec celui stocké en session,
             // en utilisant l'identifiant 'registration' défini dans le template Twig.
             if (!$this->isCsrfTokenValid('registration', $request->request->get('_csrf_token'))) {
-                return $this->render('auth/register.html.twig', [
-                    'error' => 'Token de sécurité invalide. Veuillez recharger la page et réessayer.',
-                ]);
+                return $this->renderRegister(
+                    'Token de sécurité invalide. Veuillez recharger la page et réessayer.',
+                    $profileType,
+                );
             }
 
             $dto = RegisterDTO::fromArray($request->request->all());
@@ -257,23 +289,43 @@ class AuthController extends AbstractController
                 if ($user === null) {
                     $error = 'Cet email est déjà utilisé.';
                 } else {
+                    // Choix fait à l'inscription, tel que le DTO l'a lu et que
+                    // AuthService::register() l'a appliqué aux rôles du compte.
+                    $isStructureSignup = $dto->profileType === SignupProfileType::Organisation;
+
+                    if ($isStructureSignup) {
+                        // ── Inscription « Structure » (ADR-0044, D1) ─────────────
+                        //
+                        // Le compte n'est pas artiste : le lien de confirmation part
+                        // SANS intention matching, et rien ne doit le ramener vers le
+                        // formulaire de matching (qui donnerait ROLE_ARTIST). On efface
+                        // donc l'intention capturée en GET (?intent=matching) et les
+                        // données du formulaire de matching de l'accueil. Après la
+                        // confirmation, la personne arrive sur /structure/register
+                        // (verifyEmail() et PostLoginRedirectResolver).
+                        $intentForLink = null;
+                        $request->getSession()->remove(self::SESSION_INTENT_KEY);
+                        $this->matchingFormSession->clearSession($request->getSession());
+                    } else {
+                        // ADR-0033 : si l'intention "matching" a été capturée en session
+                        // (GET /register?intent=matching ci-dessus, même appareil/session que
+                        // ce POST), on la transmet au service pour qu'elle soit incluse dans
+                        // le LIEN signé lui-même : elle fonctionne alors sur n'importe quel
+                        // appareil, contrairement à un simple signal de session
+                        // (cf. EmailVerificationService).
+                        $intentForLink = $request->getSession()->get(self::SESSION_INTENT_KEY) === 'matching'
+                            ? 'matching'
+                            : null;
+                    }
+
                     // ── Envoi de l'email de confirmation ────────────────────────
                     //
                     // On envoie l'email APRÈS que le user est persisté en BDD
                     // (l'id est nécessaire pour générer la signature HMAC du bundle).
                     //
                     // En cas d'échec SMTP, le service logge l'erreur mais ne la
-                    // propage pas — l'utilisateur peut demander un renvoi depuis
+                    // propage pas : l'utilisateur peut demander un renvoi depuis
                     // la page "vérifie ta boîte mail".
-                    //
-                    // ADR-0033 : si l'intention "matching" a été capturée en session
-                    // (GET /register?intent=matching ci-dessus, même appareil/session que
-                    // ce POST), on la transmet au service pour qu'elle soit incluse dans
-                    // le LIEN signé lui-même — device-independent, contrairement à un
-                    // simple signal de session (cf. EmailVerificationService).
-                    $intentForLink = $request->getSession()->get(self::SESSION_INTENT_KEY) === 'matching'
-                        ? 'matching'
-                        : null;
                     $this->emailVerificationService->sendVerificationEmail($user, $intentForLink);
 
                     // ── Carryover du nom affiché (display_name) ─────────────────
@@ -282,11 +334,15 @@ class AuthController extends AbstractController
                     // (champ facultatif), on le mémorise en session matching AVANT de rediriger.
                     // L'onboarding (étape 1) le pré-remplira automatiquement.
                     //
+                    // Artistes seulement : une inscription « Structure » n'a ni nom de
+                    // scène ni onboarding artiste (RegisterDTO force d'ailleurs
+                    // displayName à null pour ce choix).
+                    //
                     // La manipulation de session est ENTIÈREMENT déléguée au service dédié
                     // (prefillDisplayName) : le contrôleur ne connaît ni la clé de session
                     // ni la forme du tableau (cf. CLAUDE.md §12). Le service préserve les
                     // autres données matching déjà présentes (cas artiste venu de la home).
-                    if ($dto->displayName !== null) {
+                    if (!$isStructureSignup && $dto->displayName !== null) {
                         $this->matchingFormSession->prefillDisplayName(
                             $request->getSession(),
                             $dto->displayName
@@ -305,8 +361,26 @@ class AuthController extends AbstractController
             }
         }
 
+        return $this->renderRegister($error, $profileType);
+    }
+
+    /**
+     * Affiche la page d'inscription. Les deux affichages de register() (jeton CSRF
+     * invalide et affichage final) passent par ici, pour fournir TOUJOURS les deux
+     * variables du gabarit : Twig est en strict_variables en test, une variable
+     * oubliée ferait planter la page.
+     *
+     * @param string|null       $error       message d'erreur à afficher, ou null
+     * @param SignupProfileType $profileType choix présélectionné (« Artiste » ou « Structure »)
+     */
+    private function renderRegister(?string $error, SignupProfileType $profileType): Response
+    {
         return $this->render('auth/register.html.twig', [
-            'error' => $error,
+            'error'       => $error,
+            // Valeur technique du choix : 'artiste' ou 'organisation' (libellé « Structure »).
+            // Le gabarit s'en sert pour le champ caché profile_type, le lien Google
+            // (?profil=organisation) et le champ « Nom affiché » (artistes seulement).
+            'profileType' => $profileType->value,
         ]);
     }
 
@@ -348,7 +422,10 @@ class AuthController extends AbstractController
      *   1. On charge l'utilisateur par son id (passé dans l'URL signée)
      *   2. On délègue la validation de la signature au service
      *   3. En cas de succès : isVerified=true persisted, connexion automatique via
-     *      Security::login(), redirection vers app_dashboard
+     *      Security::login(), puis redirection choisie par
+     *      resolveRedirectAfterVerification() (inscription « Structure » →
+     *      /structure/register, ADR-0044 ; intention matching → accueil, ADR-0033),
+     *      sinon par PostLoginRedirectResolver (via LoginSuccessHandler)
      *   4. En cas d'échec  : message d'erreur clair avec possibilité de renvoyer
      *
      * L'URL signée contient les paramètres : ?id=X&expires=Y&token=Z
@@ -429,17 +506,21 @@ class AuthController extends AbstractController
 
                 // ── Redirection post-confirmation (second clic sur un lien déjà utilisé) ─
                 //
-                // ADR-0033 : on vérifie D'ABORD l'intention portée par le LIEN
-                // (device-independent) via resolveMatchingRedirectAfterVerification().
-                // ATTENTION : ce contrôle doit précéder l'usage de $loginResponse — celui-ci
-                // est produit par LoginSuccessHandler, qui ne connaît PAS le paramètre
-                // ?intent= de cette requête (il ne lit que la session). Si on retournait
-                // $loginResponse en premier (comme avant ADR-0033), le contrôle d'intention
-                // ci-dessous ne serait JAMAIS atteint : $loginResponse est quasi-systématiquement
-                // non-null (voir sa propre doc), ce qui rendait ce bloc mort en pratique.
-                $matchingRedirect = $this->resolveMatchingRedirectAfterVerification($request);
-                if ($matchingRedirect !== null) {
-                    return $matchingRedirect;
+                // Même décision qu'au premier clic (plus bas), par la même méthode :
+                // resolveRedirectAfterVerification() commence par les deux gardes
+                // d'ADR-0044 (demande de compte structure à envoyer → /structure/register ;
+                // pas de droit au matching → aucune redirection vers le matching), puis
+                // vérifie l'intention portée par le LIEN (ADR-0033, valable sur n'importe
+                // quel appareil).
+                // ATTENTION : ce contrôle doit précéder l'usage de $loginResponse. Celle-ci
+                // est produite par LoginSuccessHandler (PostLoginRedirectResolver), qui ne
+                // connaît PAS le paramètre ?intent= de cette requête (il ne lit que la
+                // session). Si on retournait $loginResponse en premier (comme avant
+                // ADR-0033), le contrôle d'intention ne serait JAMAIS atteint :
+                // $loginResponse est quasi systématiquement non nulle.
+                $verificationRedirect = $this->resolveRedirectAfterVerification($request, $user);
+                if ($verificationRedirect !== null) {
+                    return $verificationRedirect;
                 }
 
                 if ($loginResponse !== null) {
@@ -546,71 +627,111 @@ class AuthController extends AbstractController
 
         // ── Redirection post-vérification email ──────────────────────────────
         //
-        // ADR-0033 (RÉVISION) : PRIORITÉ à l'intention portée par le LIEN cliqué
-        // (?intent=matching dans l'URL signée), lue par resolveMatchingRedirectAfterVerification()
-        // AVANT toute autre logique. C'est la correction du bug cross-device :
-        // si l'utilisateur confirme son email depuis un AUTRE appareil que celui de
-        // l'inscription, LoginSuccessHandler (qui ne lit QUE la session de CET appareil,
-        // vierge de tout signal matching) redirige vers le dashboard par défaut.
-        // L'intention voyage désormais dans le LIEN lui-même — elle est donc disponible
-        // ICI, quel que soit l'appareil sur lequel le lien est ouvert.
-        $matchingRedirect = $this->resolveMatchingRedirectAfterVerification($request);
-        if ($matchingRedirect !== null) {
-            return $matchingRedirect;
+        // resolveRedirectAfterVerification() passe AVANT toute autre logique :
+        //   1. ADR-0044 (D1) : « Structure » choisi à l'inscription, demande pas encore
+        //      envoyée → /structure/register. Le choix est en base : cela marche aussi
+        //      quand le lien est ouvert dans un autre navigateur ;
+        //   2. ADR-0044 : un compte sans droit au matching (structure, demande de
+        //      structure) n'est jamais envoyé vers le formulaire de matching ;
+        //   3. ADR-0033 (RÉVISION) : intention portée par le LIEN cliqué
+        //      (?intent=matching dans l'URL signée). C'est la correction du bug
+        //      cross-device : si l'utilisateur confirme son email depuis un AUTRE
+        //      appareil que celui de l'inscription, la session de CET appareil ne
+        //      contient aucun signal matching. L'intention voyage dans le LIEN
+        //      lui-même : elle est donc disponible ICI, quel que soit l'appareil.
+        $verificationRedirect = $this->resolveRedirectAfterVerification($request, $user);
+        if ($verificationRedirect !== null) {
+            return $verificationRedirect;
         }
 
-        // Pas d'intention matching détectée : on retombe sur le comportement
-        // CENTRALISÉ de LoginSuccessHandler::onAuthenticationSuccess() (déclaré dans
-        // security.yaml → firewalls.main.form_login.success_handler), qui gère :
-        //   1. Données matching en session (résiduel — cf. resolveMatchingRedirectAfterVerification)
-        //   2. Target path standard Symfony  → page protégée initialement demandée
-        //   3. Rôle admin                    → tableau de bord admin
-        //   4. Défaut                        → dashboard utilisateur
+        // Sinon, on retombe sur le comportement CENTRALISÉ de LoginSuccessHandler
+        // (déclaré dans security.yaml → firewalls.main.form_login.success_handler), qui
+        // délègue à PostLoginRedirectResolver, seule source de l'ordre des redirections
+        // après connexion (ADR-0044) :
+        //   0. demande de compte structure à envoyer → /structure/register
+        //   1. données matching en session (compte qui a droit au matching) → accueil
+        //   2. page demandée avant la connexion, si elle est sur ce site
+        //   3. admin → tableau de bord admin ; 4. espace projets → vue des projets
+        //   5. structure validée → /structure/dashboard ; 6. défaut → /dashboard
         //
         // security->login() déclenche ce handler et renvoie SA réponse : $loginResponse
-        // est donc TOUJOURS non-null ici (fallback défensif conservé au cas où).
+        // est donc TOUJOURS non nulle ici (repli défensif conservé au cas où).
         return $loginResponse ?? $this->redirectToRoute('app_dashboard');
     }
 
     // ─────────────────────────────────────────────────────────────────────────
-    // MÉTHODE PRIVÉE : détermination de la redirection matching post-vérification
+    // MÉTHODE PRIVÉE : redirection juste après la confirmation d'email
     // ─────────────────────────────────────────────────────────────────────────
 
     /**
-     * Détermine si l'utilisateur doit être redirigé vers la section matching de la
-     * home après confirmation d'email, et construit cette redirection si oui.
+     * Décide où envoyer la personne juste après la confirmation de son email, avant
+     * la réponse générale de connexion ($loginResponse). Appelée aux DEUX endroits de
+     * verifyEmail() : premier clic et second clic sur un lien déjà utilisé.
      *
-     * ADR-0033 — ORDRE DE PRIORITÉ :
-     *   1. Intention portée par le LIEN cliqué (?intent=matching dans l'URL signée).
-     *      Device-independent : survit à un clic effectué depuis un autre appareil
-     *      que celui de l'inscription (c'est la correction apportée par l'ADR-0033).
+     * Appelée APRÈS Security::login() : le token est déjà posé, donc isGranted()
+     * répond pour ce compte.
+     *
+     * ORDRE DE PRIORITÉ :
+     *   0. ADR-0044 (D1) : « Structure » choisi à l'inscription et demande pas encore
+     *      envoyée → /structure/register. Le choix est en base
+     *      (User::$structureRequestedAt) : cela marche aussi quand le lien est ouvert
+     *      dans un autre navigateur. Le voter écarte un compte qui aurait aussi
+     *      ROLE_ARTIST ou ROLE_STRUCTURE (un admin, par exemple).
+     *   0 bis. ADR-0044 : un compte sans droit au matching (structure validée,
+     *      demande de compte structure envoyée ou refusée) n'est jamais envoyé vers
+     *      le formulaire de matching, qui lui donnerait ROLE_ARTIST : on rend null,
+     *      et l'appelant suit la réponse de connexion ($loginResponse).
+     *   1. ADR-0033 : intention portée par le LIEN cliqué (?intent=matching dans
+     *      l'URL signée). Valable sur n'importe quel appareil : survit à un clic
+     *      effectué depuis un autre appareil que celui de l'inscription.
      *   2. Repli sur les anciens signaux de SESSION (intent en session + données
      *      matching en session). Ne fonctionne QUE si la confirmation se fait sur
-     *      le MÊME appareil/navigateur que l'inscription — c'est justement la
+     *      le MÊME appareil/navigateur que l'inscription : c'est justement la
      *      limite que l'ADR-0033 corrige côté lien. Conservé uniquement pour la
      *      compatibilité avec des liens envoyés juste avant ce changement (fenêtre
-     *      de validité du lien : 1 heure — ce repli devient sans objet ensuite).
+     *      de validité du lien : 1 heure ; ce repli devient sans objet ensuite).
      *
-     * @return Response|null Réponse de redirection si une intention matching est
-     *                        détectée, sinon null (l'appelant applique alors son
-     *                        propre repli : $loginResponse ?? dashboard).
+     * Dans les cas 0 et 0 bis, l'intention d'inscription est effacée de la session :
+     * elle ne doit ressortir nulle part (renvoi d'email, clic suivant).
+     *
+     * @param User $user le compte qui vient de confirmer son email (et d'être connecté)
+     *
+     * @return Response|null Réponse de redirection si l'un des cas s'applique, sinon
+     *                        null (l'appelant applique alors son propre repli :
+     *                        $loginResponse ?? dashboard).
      */
-    private function resolveMatchingRedirectAfterVerification(Request $request): ?Response
+    private function resolveRedirectAfterVerification(Request $request, User $user): ?Response
     {
-        // Priorité 1 : LIEN (paramètre signé, inclus dans la signature HMAC —
-        // donc infalsifiable sans invalider le lien).
+        $session = $request->getSession();
+
+        // 0. ADR-0044 (D1) : « Structure » choisi à l'inscription → formulaire structure.
+        if ($user->isAwaitingStructureApplication() && $this->isGranted(StructureVoter::STRUCTURE_PENDING)) {
+            $session->remove(self::SESSION_INTENT_KEY);
+
+            return $this->redirectToRoute('app_structure_register');
+        }
+
+        // 0 bis. Le matching n'est proposé qu'aux comptes qui y ont droit (MatchingVoter).
+        if (!$this->isGranted(MatchingVoter::MATCHING_FORM)) {
+            $session->remove(self::SESSION_INTENT_KEY);
+
+            return null;
+        }
+
+        // 1. LIEN (paramètre signé, inclus dans la signature HMAC : infalsifiable
+        //    sans invalider le lien).
         if ($request->query->get('intent') === 'matching') {
             return $this->redirectToRoute('app_home', ['_fragment' => 'swipe-section']);
         }
 
-        // Priorité 2 (repli, compatibilité) : anciens signaux de SESSION.
-        $sessionIntent   = $request->getSession()->get(self::SESSION_INTENT_KEY);
-        $hasMatchingData = $this->matchingFormSession->hasSessionData($request->getSession());
+        // 2. Repli (compatibilité) : anciens signaux de SESSION.
+        $sessionIntent   = $session->get(self::SESSION_INTENT_KEY);
+        $hasMatchingData = $this->matchingFormSession->hasSessionData($session);
 
         if ($sessionIntent === 'matching' || $sessionIntent === 'artist' || $hasMatchingData) {
             // On nettoie l'intent (les données matching elles-mêmes sont lues par la
-            // home, pas ici — on ne les supprime donc pas à ce stade).
-            $request->getSession()->remove(self::SESSION_INTENT_KEY);
+            // home, pas ici : on ne les supprime donc pas à ce stade).
+            $session->remove(self::SESSION_INTENT_KEY);
 
             return $this->redirectToRoute('app_home', ['_fragment' => 'swipe-section']);
         }

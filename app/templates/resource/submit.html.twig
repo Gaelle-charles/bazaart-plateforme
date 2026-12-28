@@ -181,9 +181,15 @@
 
     {# ═════════════════════════════════════════════════════════════════════
        CAS 1 : L'utilisateur n'a pas de profil organisation
-       → On bloque le formulaire et on l'invite à créer un profil.
+       → On bloque le formulaire et on l'invite à compléter sa demande.
        La logique de vérification est dans le contrôleur — ici on affiche
        juste le message adapté.
+
+       ADR-0044 : le profil d'organisation naît avec la demande de compte
+       structure (/structure/register), plus jamais sur /profile/organization/edit
+       (réservé aux structures validées, qui renverrait vers la demande : on
+       mène donc directement à la demande, sans boucle). La page n'est ouverte
+       qu'à ROLE_STRUCTURE (et aux admins) : on écrit « vous ».
     ═════════════════════════════════════════════════════════════════════ #}
     {% if organization is null %}
 
@@ -191,11 +197,10 @@
             {# Numéro décoratif style éditorial #}
             <h2 class="kit-title kit-title--sm alert-block__title">Profil organisation <em>requis</em></h2>
             <p class="alert-block__text">
-                Pour soumettre une ressource, tu dois d'abord créer un profil organisation.<br>
-                Cela nous permet d'identifier la structure qui propose l'opportunité.
+                Pour publier une offre, votre structure doit d'abord être validée par l'équipe Bazaart.
             </p>
-            <a href="{{ path('app_org_profile_edit') }}" class="pill pill--lg pill--solid pill--bold btn-primary-ink">
-                Créer mon profil organisation →
+            <a href="{{ path('app_structure_register') }}" class="pill pill--lg pill--solid pill--bold btn-primary-ink">
+                Compléter ma demande de compte structure →
             </a>
         </div>
 

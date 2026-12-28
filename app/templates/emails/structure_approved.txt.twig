@@ -1,0 +1,40 @@
+{#
+    Email de validation d'une demande de compte structure (ADR-0044, D4).
+    Envoyé par StructureNotifier::sendApproved() à l'adresse de connexion du compte.
+    Variables : structureName, wasArtist, alertDisabled, dashboardUrl (URL absolue),
+    contact_email (globale).
+
+    Version texte de structure_approved.html.twig (même contenu) : Symfony envoie les
+    deux parties dans un message multipart/alternative.
+    Écriture : « vous », pas de liste à puces, aucun tiret long ni demi-cadratin.
+    Twig retire le saut de ligne qui suit une balise {% if %} ou {% endif %} : les
+    paragraphes conditionnels gardent donc une seule ligne vide entre eux.
+#}
+BAZAART : votre structure est validée
+=====================================
+
+Bonjour,
+
+Bonne nouvelle : la structure « {{ structureName }} » est validée sur Bazaart.
+
+Vos opportunités sont désormais publiées directement, sans validation manuelle.
+{% if wasArtist %}
+
+Ce compte n'est plus un compte artiste : Mon atelier et les opportunités recommandées ne sont plus accessibles.
+{% endif %}
+{% if alertDisabled %}
+
+Votre alerte email sur les nouvelles opportunités est coupée : vous ne recevrez plus ces emails.
+{% endif %}
+
+Connectez-vous pour accéder à votre espace structure. Si une session était ouverte, il vous faudra vous reconnecter une fois.
+
+Accéder à mon espace structure : {{ dashboardUrl }}
+
+Une question ? Écrivez-nous à {{ contact_email }}.
+
+L'équipe Bazaart
+
+--------------------------------------------------
+Vous recevez cet email parce qu'une demande de compte structure a été envoyée depuis votre compte sur bazaart.fr.
+Bazaart, Pôle Lab : plateforme dédiée aux artistes de la diaspora afro-atlantique.

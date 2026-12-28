@@ -53,6 +53,14 @@ use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
  *   déclenche que lors d'un DELETE SQL sur la ligne `users`. Or l'anonymisation ne
  *   supprime PAS la ligne utilisateur — elle la modifie (UPDATE). La cascade est donc
  *   inopérante dans ce cas, et la suppression doit être faite explicitement ici.
+ *
+ * Cas particulier — OrganizationProfile (profil de structure, ADR-0044) :
+ *   L'inscription « Structure » est ouverte au public : nom, SIRET, contacts et logo
+ *   d'une structure sont des données à effacer. Le profil est effacé EN PLACE
+ *   (OrganizationProfileService::anonymizeProfile()), jamais supprimé : la cascade
+ *   Doctrine `remove` de OrganizationProfile::$user (et l'orphanRemoval de
+ *   User::$organizationProfile) supprimerait aussi la ligne `users`. Le fichier du logo
+ *   est effacé du disque APRÈS le flush.
  */
 class RgpdService
 {
@@ -67,6 +75,9 @@ class RgpdService
      * Nouveaux services ajoutés (conformité RGPD — ADR-0027 Lot 1) :
      *   - CreatorPayoutProfileRepository : retrouver le profil de versement de l'utilisateur
      *   - CreatorDocumentStorage : supprimer le fichier de pièce d'identité sur le disque
+     *
+     * Ajouté pour ADR-0044 :
+     *   - OrganizationProfileService : effacer en place le profil de structure et son logo
      */
     public function __construct(
         private readonly EntityManagerInterface $entityManager,
@@ -89,6 +100,9 @@ class RgpdService
         private readonly CreatorDocumentStorage $creatorDocumentStorage,
         // « Mon atelier » (ADR-0040) : candidatures, notes et échéances de l'artiste.
         private readonly OpportunityApplicationRepository $applicationRepository,
+        // Profil de structure (ADR-0044) : effacement en place et logo sur le disque.
+        // Le profil lui-même se lit par la relation $user->getOrganizationProfile().
+        private readonly OrganizationProfileService $organizationProfileService,
     ) {}
 
     /**
@@ -304,6 +318,28 @@ class RgpdService
             ];
         }
 
+        // ── Profil d'organisation et demande de compte structure (ADR-0044) ────
+        // null si le compte n'a pas de profil. Le type est exporté par son libellé
+        // (« Association »…), lisible par la personne. L'admin qui a validé
+        // (structureActivationValidatedBy) n'est pas exporté : c'est une donnée de
+        // l'équipe, pas de la personne.
+        $orgProfile = $user->getOrganizationProfile();
+        $organizationProfileData = $orgProfile === null ? null : [
+            'nom'                => $orgProfile->getName(),
+            'type'               => $orgProfile->getStructureType()?->label(),
+            'siret'              => $orgProfile->getSiret(),
+            'description'        => $orgProfile->getDescription(),
+            'site_web'           => $orgProfile->getWebsiteUrl(),
+            'email_contact'      => $orgProfile->getContactEmail(),
+            'localisation'       => $orgProfile->getLocation(),
+            'logo'               => $orgProfile->getLogoPath(),
+            'structure_validee'  => $orgProfile->isStructurePartner(),
+            'demande_envoyee_le' => $orgProfile->getStructureApplicationAt()?->format(\DateTimeInterface::ATOM),
+            'demande_refusee_le' => $orgProfile->getStructureRejectedAt()?->format(\DateTimeInterface::ATOM),
+            'validee_le'         => $orgProfile->getStructureActivatedAt()?->format(\DateTimeInterface::ATOM),
+            'cree_le'            => $orgProfile->getCreatedAt()->format(\DateTimeInterface::ATOM),
+        ];
+
         // ── Assemblage final ───────────────────────────────────────────────────
         // Structure JSON conforme aux recommandations CNIL pour l'export de données.
         return [
@@ -315,8 +351,13 @@ class RgpdService
                 'roles'       => $user->getRoles(),
                 'isVerified'  => $user->isVerified(),
                 'createdAt'   => $user->getCreatedAt()?->format(\DateTimeInterface::ATOM),
+                // Choix « Structure » fait à l'inscription (ADR-0044), null sinon
+                // ou une fois la structure validée.
+                'structureRequestedAt' => $user->getStructureRequestedAt()?->format(\DateTimeInterface::ATOM),
             ],
             'artist_profile'      => $artistProfileData,
+            // Profil de structure et état de la demande (ADR-0044), null sans profil
+            'organization_profile' => $organizationProfileData,
             'resources_submitted' => $resourcesData,
             'posts'               => $postsData,
             'messages_sent'       => $messagesData,
@@ -340,17 +381,23 @@ class RgpdService
      * Opérations effectuées :
      *   1. Supprime le profil de versement créateur (IBAN, BIC, SIRET) + fichier d'identité
      *      → données bancaires et biométriques : pas de raison de les conserver (minimisation)
-     *   2. Remplace l'email par un pseudonyme non identifiant
-     *   3. Invalide le mot de passe (hash d'une chaîne aléatoire → compte inutilisable)
-     *   4. Réinitialise les rôles à ROLE_USER (retire les privilèges éventuels)
-     *   5. Marque le compte comme non vérifié
-     *   6. Enregistre la date d'anonymisation (traçabilité RGPD)
-     *   7. Persiste les changements en base de données
+     *   2. Supprime les candidatures de « Mon atelier » (ADR-0040), notes comprises
+     *   3. Efface en place le profil d'organisation (nom, SIRET, contacts, logo) et le
+     *      choix « Structure » fait à l'inscription (ADR-0044) ; le fichier du logo est
+     *      effacé du disque après le flush
+     *   4. Remplace l'email par un pseudonyme non identifiant
+     *   5. Invalide le mot de passe (hash d'une chaîne aléatoire → compte inutilisable)
+     *   6. Réinitialise les rôles à ROLE_USER (retire les privilèges éventuels)
+     *   7. Marque le compte comme non vérifié
+     *   8. Enregistre la date d'anonymisation (traçabilité RGPD)
+     *   9. Persiste les changements en base de données (un seul flush)
      *
      * Ce que cette méthode NE fait PAS :
      *   - Ne supprime pas les posts, ressources, messages (intégrité référentielle)
      *   - Ne supprime pas les notifications (elles se nettoieront naturellement)
      *   - Ne touche pas à ArtistProfile (données non-sensibles, décision scope V1)
+     *   - Ne supprime pas l'entité OrganizationProfile : elle est effacée en place, car
+     *     sa suppression supprimerait aussi la ligne users (cascade Doctrine)
      *
      * Sécurité du hash de remplacement :
      *   bin2hex(random_bytes(32)) génère 64 caractères hexadécimaux aléatoires
@@ -418,6 +465,19 @@ class RgpdService
             $this->entityManager->remove($application);
         }
 
+        // ── Profil d'organisation et demande de compte structure (ADR-0044) ────
+        // Effacé EN PLACE (voir OrganizationProfileService::anonymizeProfile()) : supprimer
+        // l'entité, ou la détacher du compte (orphanRemoval), supprimerait aussi la ligne
+        // users par cascade. Le marqueur du choix « Structure » à l'inscription est effacé
+        // lui aussi, même sans profil (demande pas encore envoyée).
+        $user->setStructureRequestedAt(null);
+        $logoToDelete = null;
+        $orgProfile = $user->getOrganizationProfile();
+        if ($orgProfile !== null) {
+            // Renvoie le chemin du logo, effacé du disque seulement après le flush.
+            $logoToDelete = $this->organizationProfileService->anonymizeProfile($orgProfile);
+        }
+
         // ── Remplacement de l'email ────────────────────────────────────────────
         // Format : "anonymise_{id}@bazaart-deleted.fr"
         // - Unique grâce à l'id (évite les conflits d'unicité en BDD)
@@ -452,9 +512,16 @@ class RgpdService
         // flush() envoie toutes les opérations en attente en une seule transaction :
         //   - DELETE sur creator_payout_profiles (si profil présent, see remove() ci-dessus)
         //   - DELETE sur opportunity_applications (candidatures de l'atelier)
-        //   - UPDATE sur users (email, password, rôles, isVerified, anonymizedAt)
+        //   - UPDATE sur organization_profiles (profil de structure effacé en place)
+        //   - UPDATE sur users (email, password, rôles, isVerified, anonymizedAt,
+        //     structure_requested_at)
         // L'atomicité garantit qu'on n'a pas de compte "à moitié anonymisé" si une
         // erreur survient en cours de traitement.
         $this->entityManager->flush();
+
+        // ── Fichier du logo ────────────────────────────────────────────────────
+        // Effacé après le flush : si la transaction échoue, rien n'est perdu (le
+        // profil en base pointe encore vers un fichier présent). Sans effet pour null.
+        $this->organizationProfileService->deleteLogoFile($logoToDelete);
     }
 }

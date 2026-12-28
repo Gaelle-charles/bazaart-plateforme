@@ -1,31 +1,70 @@
 {#
- # _partials/sidebar_artiste.html.twig — Sidebar de navigation artiste
+ # _partials/sidebar_artiste.html.twig — Barre latérale de navigation des comptes connectés
  #
  # Partial réutilisable inclus via {% include '_partials/sidebar_artiste.html.twig' %}
- # dans TOUS les templates étendant base_dashboard.html.twig pour un utilisateur artiste.
+ # dans TOUS les templates étendant base_dashboard.html.twig, pour tout compte connecté
+ # (artiste, structure validée, demande de structure, membre). Depuis ADR-0044, c'est
+ # la SEULE barre latérale des comptes connectés : structure/dashboard.html.twig l'inclut
+ # aussi, à la place de sa barre à lui (qui n'avait ni notifications, ni « Mes données »,
+ # ni forum, ni opportunités, ni articles, ni lien vers le tableau de bord).
+ # Le nom du fichier ne change pas : il est inclus par une vingtaine de gabarits.
  #
  # Pourquoi un partial ?
- #   La sidebar doit apparaître sur TOUTES les pages du dashboard artiste
+ #   La sidebar doit apparaître sur TOUTES les pages du dashboard
  #   (profil, candidatures, messages, notifications, paramètres...).
  #   Plutôt que de dupliquer 180 lignes dans chaque template, on centralise ici
  #   et on inclut. Une seule modification = impacte partout.
+ #
+ # Liens selon le compte (ADR-0044, décisions par voters, jamais par getRoles()) :
+ #   - « Profil public » et « Paramètres » du profil artiste : MatchingVoter::MATCHING_FORM,
+ #     la même règle que les pages du profil artiste (artistes, membres sans rôle,
+ #     ROLE_PROJECT seul) ;
+ #   - structure validée (StructureVoter::STRUCTURE_ONLY) : « Espace structure »,
+ #     « Publier une offre », « Mes publications », « Profil de la structure », et
+ #     « Paramètres » vers le profil de la structure ;
+ #   - demande de compte structure (StructureVoter::STRUCTURE_PENDING) : « Ma demande
+ #     structure », et pas de « Paramètres » ;
+ #   - « Mon atelier » : AtelierVoter (ATELIER_ACCESS), inchangé.
+ # Les variables lues sont app.user et app.request (aucune variable de contrôleur) :
+ # le partial s'inclut sur n'importe quelle page.
  #
  # Détection du lien actif :
  #   app.request.attributes.get('_route') retourne le nom de la route Symfony courante.
  #   On compare avec le nom exact ou un préfixe (starts with) selon le cas.
  #
  # Routes couvertes :
- #   app_dashboard           → DashboardController
+ #   app_dashboard           → DashboardController (tableau de bord commun)
  #   app_artist_profile_show → ArtistProfileController#show
- #   app_artist_profile_edit → ArtistProfileController#edit (= "Paramètres")
- #   app_resource_my         → ResourceController#my (= "Mes candidatures")
+ #   app_artist_profile_edit → ArtistProfileController#edit (= "Paramètres" artiste)
+ #   app_structure_dashboard → StructureController#dashboard (= "Espace structure")
+ #   app_resource_submit     → ResourceController#submit (= "Publier une offre")
+ #   app_resource_my         → ResourceController#my (= "Mes publications")
+ #   app_org_profile_show    → OrganizationProfileController#show (= "Profil de la structure")
+ #   app_org_profile_edit    → OrganizationProfileController#edit (= "Paramètres" structure)
+ #   app_structure_register  → StructureController#register (= "Ma demande structure")
+ #   app_atelier_*           → AtelierController (toutes sous-routes)
  #   app_messaging_*         → MessagingController (toutes sous-routes)
  #   app_resource_index      → ResourceController#index
  #   app_forum_*             → ForumController (toutes sous-routes)
  #   app_article_*           → ArticleController (toutes sous-routes)
  #   app_notification_index  → NotificationController#index
+ #   app_rgpd_*              → RgpdController (toutes sous-routes)
  #   app_logout              → AuthController#logout
  #}
+
+{#
+    Décisions d'accès lues une seule fois pour tout le partial (voters, ADR-0044).
+    Les variables posées ici restent locales au partial (un include travaille sur une
+    copie du contexte) : préfixe sd pour ne masquer aucune variable de la page.
+      sdStructureOnly    : structure validée sans droit artiste (StructureVoter::STRUCTURE_ONLY) ;
+      sdStructurePending : demande de compte structure sans rôle (StructureVoter::STRUCTURE_PENDING) ;
+      sdMatchingForm     : droit au profil artiste et au matching (MatchingVoter::MATCHING_FORM) ;
+      sdArtist           : ROLE_ARTIST accordé (hiérarchie comprise : un admin l'a).
+#}
+{% set sdStructureOnly = is_granted('STRUCTURE_ONLY') %}
+{% set sdStructurePending = is_granted('STRUCTURE_PENDING') %}
+{% set sdMatchingForm = is_granted('MATCHING_FORM') %}
+{% set sdArtist = is_granted('ROLE_ARTIST') %}
 
 {# ── Logo + pill de rôle ── #}
 <div class="sd-logo">
@@ -39,10 +78,21 @@
         <span class="sd-wordmark">BazaArt</span>
     </a>
     {#
-        Étiquette « ARTISTE » : petite pilule Moutarde (l'accent de Mon espace).
-        .sd-role-pill sans modificateur = variante artiste.
+        Étiquette de rôle (ADR-0044) :
+          - « STRUCT. » pour une structure validée (variante à contour
+            .sd-role-pill--struct ; « STRUCTURE » serait trop long pour la pilule) ;
+          - « ARTISTE » : petite pilule Moutarde (l'accent de Mon espace),
+            .sd-role-pill sans modificateur ;
+          - « MEMBRE » sinon (demande de compte structure, membre sans rôle,
+            ROLE_PROJECT seul), en contour.
     #}
-    <span class="sd-role-pill">ARTISTE</span>
+    {% if sdStructureOnly %}
+        <span class="sd-role-pill sd-role-pill--struct">STRUCT.</span>
+    {% elseif sdArtist %}
+        <span class="sd-role-pill">ARTISTE</span>
+    {% else %}
+        <span class="sd-role-pill sd-role-pill--struct">MEMBRE</span>
+    {% endif %}
 </div>
 
 {# ── Section : Mon espace ── #}
@@ -62,22 +112,85 @@
     {#
         Profil public artiste.
         Route : app_artist_profile_show (affiche le profil de l'utilisateur connecté).
-        Actif aussi sur app_artist_profile_public (profil vu par un tiers).
+        ADR-0044 : même règle que la page (MatchingVoter::MATCHING_FORM). Une structure
+        validée et une demande de compte structure ne l'ont pas ; un compte ROLE_PROJECT
+        seul le garde.
     #}
-    <a href="{{ path('app_artist_profile_show') }}"
-       class="sd-link {{ app.request.attributes.get('_route') == 'app_artist_profile_show' ? 'sd-link--active' : '' }}">
-        {#
-            Actif UNIQUEMENT sur app_artist_profile_show (profil de l'utilisateur connecté).
-            On exclut volontairement app_artist_profile_public (profil d'un tiers) pour ne pas
-            allumer "Profil public" quand on consulte le profil d'un autre artiste.
-        #}
-        {# Icône silhouette humaine #}
-        <svg class="sd-icon" viewBox="0 0 24 24" aria-hidden="true">
-            <circle cx="12" cy="8" r="4"/>
-            <path d="M4 21a8 8 0 0 1 16 0"/>
-        </svg>
-        Profil public
-    </a>
+    {% if sdMatchingForm %}
+        <a href="{{ path('app_artist_profile_show') }}"
+           class="sd-link {{ app.request.attributes.get('_route') == 'app_artist_profile_show' ? 'sd-link--active' : '' }}">
+            {#
+                Actif UNIQUEMENT sur app_artist_profile_show (profil de l'utilisateur connecté).
+                On exclut volontairement app_artist_profile_public (profil d'un tiers) pour ne pas
+                allumer "Profil public" quand on consulte le profil d'un autre artiste.
+            #}
+            {# Icône silhouette humaine #}
+            <svg class="sd-icon" viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="12" cy="8" r="4"/>
+                <path d="M4 21a8 8 0 0 1 16 0"/>
+            </svg>
+            Profil public
+        </a>
+    {% endif %}
+
+    {#
+        Liens des comptes structure (ADR-0044), même forme sd-link, icônes au trait.
+        Structure validée (STRUCTURE_ONLY) : les liens de l'ancienne barre de l'espace
+        structure, avec les mêmes icônes. « Profil de la structure » remplace l'ancien
+        libellé « Page publique » (D9) : cette page n'est visible que par la structure
+        et par l'équipe.
+        Demande de compte structure (STRUCTURE_PENDING) : le formulaire de demande, qui
+        montre aussi son état (à envoyer, en cours d'examen, refusée).
+    #}
+    {% if sdStructureOnly %}
+        <a href="{{ path('app_structure_dashboard') }}"
+           class="sd-link {{ app.request.attributes.get('_route') == 'app_structure_dashboard' ? 'sd-link--active' : '' }}">
+            {# Icône 4 rectangles (tableau de bord de la structure) #}
+            <svg class="sd-icon" viewBox="0 0 24 24" aria-hidden="true">
+                <rect x="3"  y="3"  width="7" height="9"/>
+                <rect x="14" y="3"  width="7" height="5"/>
+                <rect x="14" y="12" width="7" height="9"/>
+                <rect x="3"  y="16" width="7" height="5"/>
+            </svg>
+            Espace structure
+        </a>
+        <a href="{{ path('app_resource_submit') }}"
+           class="sd-link {{ app.request.attributes.get('_route') == 'app_resource_submit' ? 'sd-link--active' : '' }}">
+            {# Icône « + » (ajouter) #}
+            <svg class="sd-icon" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M12 5v14M5 12h14"/>
+            </svg>
+            Publier une offre
+        </a>
+        <a href="{{ path('app_resource_my') }}"
+           class="sd-link {{ app.request.attributes.get('_route') == 'app_resource_my' ? 'sd-link--active' : '' }}">
+            {# Icône livre ouvert : les ressources publiées par la structure #}
+            <svg class="sd-icon" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M4 4h7a3 3 0 0 1 3 3v13a3 3 0 0 0-3-3H4z"/>
+                <path d="M20 4h-7a3 3 0 0 0-3 3v13a3 3 0 0 1 3-3h7z"/>
+            </svg>
+            Mes publications
+        </a>
+        <a href="{{ path('app_org_profile_show') }}"
+           class="sd-link {{ app.request.attributes.get('_route') == 'app_org_profile_show' ? 'sd-link--active' : '' }}">
+            {# Icône bâtiment #}
+            <svg class="sd-icon" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M3 9 12 2l9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>
+            </svg>
+            Profil de la structure
+        </a>
+    {% elseif sdStructurePending %}
+        <a href="{{ path('app_structure_register') }}"
+           class="sd-link {{ app.request.attributes.get('_route') == 'app_structure_register' ? 'sd-link--active' : '' }}">
+            {# Icône sablier : une demande qui attend sa décision #}
+            <svg class="sd-icon" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M5 2h14M5 22h14"/>
+                <path d="M7 2v4.2a2 2 0 0 0 .6 1.4L12 12l4.4-4.4a2 2 0 0 0 .6-1.4V2"/>
+                <path d="M17 22v-4.2a2 2 0 0 0-.6-1.4L12 12l-4.4 4.4a2 2 0 0 0-.6 1.4V22"/>
+            </svg>
+            Ma demande structure
+        </a>
+    {% endif %}
 
     {#
         Mon atelier (ADR-0040) : l'outil d'organisation des candidatures.
@@ -101,9 +214,9 @@
         "Mes candidatures" supprimé — décision produit V1.
         Les artistes ne soumettent plus de ressources : ils consultent, mettent en
         favori et candidatent via le lien externe fourni par la structure.
-        La route app_resource_my est désormais réservée à ROLE_STRUCTURE.
-        Si une structure utilise cette sidebar (cas hybride), elle a sa propre sidebar
-        dans structure/dashboard.html.twig qui couvre ce besoin.
+        La route app_resource_my est réservée à ROLE_STRUCTURE : une structure validée
+        y accède par « Mes publications », plus haut (STRUCTURE_ONLY, ADR-0044). Cette
+        barre est aussi celle de l'espace structure : il n'y a plus de barre à part.
     #}
 
     {#
@@ -252,43 +365,67 @@
     </a>
 
     {#
-        Paramètres — édition du profil artiste.
-        Route : app_artist_profile_edit.
+        Paramètres (ADR-0044) : même règle que les pages visées.
+          - profil artiste (app_artist_profile_edit) pour qui a droit au matching
+            (MatchingVoter::MATCHING_FORM) ;
+          - profil de la structure (app_org_profile_edit) pour une structure validée
+            (STRUCTURE_ONLY) ;
+          - rien sinon : une demande de compte structure a « Ma demande structure ».
+        Le calcul est le même dans la barre du bas (_partials/bottom_nav.html.twig).
     #}
-    <a href="{{ path('app_artist_profile_edit') }}"
-       class="sd-link {{ app.request.attributes.get('_route') == 'app_artist_profile_edit' ? 'sd-link--active' : '' }}">
-        {# Icône engrenage (paramètres) #}
-        <svg class="sd-icon" viewBox="0 0 24 24" aria-hidden="true">
-            <circle cx="12" cy="12" r="3"/>
-            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
-        </svg>
-        Paramètres
-    </a>
+    {% set settingsRoute = sdMatchingForm ? 'app_artist_profile_edit'
+        : (sdStructureOnly ? 'app_org_profile_edit' : null) %}
+    {% if settingsRoute is not null %}
+        <a href="{{ path(settingsRoute) }}"
+           class="sd-link {{ app.request.attributes.get('_route') == settingsRoute ? 'sd-link--active' : '' }}">
+            {# Icône engrenage (paramètres) #}
+            <svg class="sd-icon" viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="12" cy="12" r="3"/>
+                <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+            </svg>
+            Paramètres
+        </a>
+    {% endif %}
 
 </nav>
 
 {# ── Utilisateur en bas du sidebar ── #}
 {#
     Bloc fixé en bas grâce au "margin-top: auto" de .sd-user.
-    Affiche avatar (initiales), nom (partie locale de l'email) et rôle.
+    Affiche avatar (photo, logo ou initiales), nom et rôle.
     Lien de déconnexion discret à droite.
 #}
 <div class="sd-user">
     {% if app.user %}
         {#
-            Nom d'affichage : pseudo artiste si défini, sinon partie locale de l'email.
-            Initiales : 2 premiers caractères du nom d'affichage.
+            Nom et image affichés (ADR-0044) :
+              - structure validée (STRUCTURE_ONLY) : nom de la structure et son logo s'il
+                existe, comme l'ancienne barre de l'espace structure. Le voter garantit
+                que organizationProfile existe (profil partenaire validé) ;
+              - sinon, la règle d'avant : pseudo artiste s'il est défini, sinon la partie
+                locale de l'email. La photo du profil artiste ne s'affiche que si
+                ROLE_ARTIST est accordé : une structure validée qui était artiste garde
+                son ancien profil en base, mais ce n'est plus son visage sur la plateforme.
+            Initiales : 2 premiers caractères du nom affiché, quand il n'y a pas d'image.
         #}
-        {% set sidebarDisplayName = (app.user.artistProfile is not null and app.user.artistProfile.displayName is not empty)
-            ? app.user.artistProfile.displayName
-            : app.user.email|split('@')|first %}
+        {% if sdStructureOnly %}
+            {% set sidebarDisplayName = app.user.organizationProfile.name %}
+            {% set sidebarImage = app.user.organizationProfile.logoPath %}
+        {% else %}
+            {% set sidebarDisplayName = (app.user.artistProfile is not null and app.user.artistProfile.displayName is not empty)
+                ? app.user.artistProfile.displayName
+                : app.user.email|split('@')|first %}
+            {% set sidebarImage = (sdArtist and app.user.artistProfile is not null)
+                ? app.user.artistProfile.avatarPath
+                : null %}
+        {% endif %}
         {% set initials = sidebarDisplayName|slice(0, 2)|upper %}
 
-        {# Avatar : photo de profil si disponible, sinon initiales #}
+        {# Avatar : photo ou logo si disponible, sinon initiales #}
         <div class="sd-avatar" aria-hidden="true"
-             style="{% if app.user.artistProfile is not null and app.user.artistProfile.avatarPath is not empty %}padding:0; overflow:hidden;{% endif %}">
-            {% if app.user.artistProfile is not null and app.user.artistProfile.avatarPath is not empty %}
-                <img src="{{ asset(app.user.artistProfile.avatarPath) }}"
+             style="{% if sidebarImage is not empty %}padding:0; overflow:hidden;{% endif %}">
+            {% if sidebarImage is not empty %}
+                <img src="{{ asset(sidebarImage) }}"
                      alt=""
                      style="width:100%; height:100%; object-fit:cover; display:block;">
             {% else %}
@@ -296,9 +433,14 @@
             {% endif %}
         </div>
         <div style="min-width: 0; flex: 1; overflow: hidden;">
-            {# Affiche le pseudo artiste plutôt que l'email brut #}
+            {# Nom de la structure, pseudo artiste ou partie locale de l'email #}
             <span class="sd-user__name">{{ sidebarDisplayName|e }}</span>
-            <span class="sd-user__role">Artiste</span>
+            {#
+                Rôle affiché (ADR-0044) : « Structure » pour une structure validée,
+                « Artiste » si ROLE_ARTIST est accordé, « Membre » sinon (demande de
+                compte structure, membre sans rôle, ROLE_PROJECT seul).
+            #}
+            <span class="sd-user__role">{{ sdStructureOnly ? 'Structure' : (sdArtist ? 'Artiste' : 'Membre') }}</span>
         </div>
         {# Lien de déconnexion — icône "porte de sortie" SVG #}
         <a href="{{ path('app_logout') }}" class="sd-logout" title="Se déconnecter">

@@ -18,6 +18,7 @@ use App\Repository\ResourceTypeRepository;
 use App\Repository\ScrapedResourceRepository;
 use App\Repository\UserRepository;
 use App\Repository\DisciplineRepository;
+use App\Security\Voter\StructureVoter;
 use App\Service\AuthService;
 use App\Service\DeadlineParserService;
 use App\Service\DisciplineMapperService;
@@ -40,7 +41,7 @@ use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Security\Http\Attribute\IsGranted;
 
 /**
- * Interface d'administration de BazaArt.
+ * Interface d'administration de Bazaart.
  *
  * Protégée par ROLE_ADMIN (doublement : via IsGranted ici + access_control dans security.yaml).
  * Permet de modérer les ressources soumises et de gérer les utilisateurs.
@@ -432,6 +433,19 @@ class AdminController extends AbstractController
 
     /**
      * Bascule le rôle admin d'un utilisateur (ajoute ou retire ROLE_ADMIN).
+     *
+     * Le calcul part des rôles STOCKÉS (User::getStoredRoles()), jamais de getRoles()
+     * qui ajoute ROLE_USER. setRoles() normalise la liste (pas de doublon, liste JSON).
+     *
+     * Règle unique pour les admins (ADR-0044, la même que la migration D10(b) et
+     * StructureService::activateStructure()) : un admin est exempté de la règle
+     * « Structure seulement » tant qu'il est admin ; elle s'applique quand il perd
+     * ROLE_ADMIN. La rétrogradation :
+     *   - retire ROLE_ARTIST à une structure validée (ROLE_STRUCTURE stocké) ;
+     *   - sinon rend ROLE_ARTIST à un ancien admin (ADR-0029), SAUF s'il a une demande
+     *     de compte structure (choix « Structure » à l'inscription, demande envoyée ou
+     *     refusée) ou si son compte a été supprimé (anonymisé).
+     * Ce calcul modifie des rôles stockés et ne décide d'aucun accès : il reste ici.
      */
     #[Route('/users/{id}/toggle-admin', name: 'user_toggle_admin', methods: ['POST'])]
     public function toggleAdmin(int $id, Request $request): Response
@@ -452,22 +466,32 @@ class AdminController extends AbstractController
             return $this->redirectToRoute('app_admin_users');
         }
 
-        $roles = $user->getRoles();
+        // Rôles stockés en base, sans le ROLE_USER que getRoles() ajoute.
+        $roles = $user->getStoredRoles();
 
         if (in_array('ROLE_ADMIN', $roles, true)) {
-            // Retire ROLE_ADMIN
-            $roles = array_values(array_filter($roles, fn($r) => $r !== 'ROLE_ADMIN' && $r !== 'ROLE_USER'));
-            // ADR-0029 : on garantit qu'un compte rétrogradé reste au moins artiste
-            // (jamais "user seul"). Si ROLE_ARTIST manquait, on le rajoute.
-            if (!in_array('ROLE_ARTIST', $roles, true)) {
+            // ── Rétrogradation : retire ROLE_ADMIN ───────────────────────────────
+            $roles = array_filter($roles, static fn (string $role): bool => $role !== 'ROLE_ADMIN');
+            if (in_array('ROLE_STRUCTURE', $roles, true)) {
+                // ADR-0044 : un admin structure gardait ROLE_ARTIST ; sans ROLE_ADMIN, il
+                // devient « structure seulement », comme toute structure validée.
+                $roles = array_filter($roles, static fn (string $role): bool => $role !== 'ROLE_ARTIST');
+            } elseif (
+                !in_array('ROLE_ARTIST', $roles, true)
+                && $user->getStructureRequestStatus() === null
+                && !$user->isAnonymized()
+            ) {
+                // ADR-0029 : un ancien admin redevient artiste (jamais « user seul »),
+                // SAUF demande de compte structure ou compte supprimé (ADR-0044).
                 $roles[] = 'ROLE_ARTIST';
             }
             $user->setRoles($roles);
             $this->addFlash('success', sprintf('"%s" n\'est plus administrateur.', $user->getEmail()));
         } else {
-            // Ajoute ROLE_ADMIN
+            // ── Promotion : ajoute ROLE_ADMIN ────────────────────────────────────
+            // Les autres rôles stockés sont gardés (ROLE_ARTIST, ROLE_STRUCTURE…).
             $roles[] = 'ROLE_ADMIN';
-            $user->setRoles(array_unique(array_filter($roles, fn($r) => $r !== 'ROLE_USER')));
+            $user->setRoles($roles);
             $this->addFlash('success', sprintf('"%s" est maintenant administrateur.', $user->getEmail()));
         }
 
@@ -704,7 +728,8 @@ class AdminController extends AbstractController
     /**
      * Liste les candidatures Structure en attente de traitement.
      *
-     * Critère : structureApplicationAt IS NOT NULL AND isStructurePartner = false.
+     * Critères (OrganizationProfileRepository::findPendingStructureApplications(),
+     * ADR-0044) : demande envoyée, ni validée, ni refusée, compte non supprimé.
      * Triées par date de candidature croissante (FIFO — les plus anciens d'abord).
      */
     #[Route('/structures/pending', name: 'structures_pending')]
@@ -719,23 +744,28 @@ class AdminController extends AbstractController
     }
 
     /**
-     * Active un compte Structure — approuve la candidature d'une organisation.
+     * Valide une demande de compte structure (ADR-0044, D4).
      *
      * Ce que fait cette route :
-     *   1. Vérifie le token CSRF (protection formulaire)
-     *   2. Récupère l'OrganizationProfile par son $id
-     *   3. Appelle StructureService::activateStructure() qui :
-     *        - Passe isStructurePartner → true
-     *        - Enregistre la date et le validateur
-     *        - Ajoute ROLE_STRUCTURE au User
-     *   4. Flash success + redirect
+     *   1. Vérifie le droit de valider (StructureVoter::STRUCTURE_ACTIVATE), en plus
+     *      du #[IsGranted('ROLE_ADMIN')] de la classe
+     *   2. Vérifie le token CSRF 'structure_activate_{id}' (généré côté Twig)
+     *   3. Récupère l'OrganizationProfile par son $id
+     *   4. Appelle StructureService::activateStructure() qui :
+     *        - refuse une demande déjà traitée ou un compte supprimé (rien ne change) ;
+     *        - passe isStructurePartner à true, enregistre la date et le validateur ;
+     *        - ajoute ROLE_STRUCTURE et retire ROLE_ARTIST (sauf admin) ;
+     *        - envoie l'email de validation à l'adresse de connexion du compte
+     *   5. Message flash selon le résultat (StructureDecisionResult) + redirect
      *
-     * Méthode POST uniquement (une action destructive ne doit jamais être en GET).
-     * Le token CSRF 'structure_activate_{id}' est généré côté Twig.
+     * Méthode POST uniquement (une action qui modifie ne doit jamais être en GET).
      */
     #[Route('/structures/{id}/activate', name: 'structure_activate', methods: ['POST'])]
     public function activateStructure(int $id, Request $request): Response
     {
+        // Décision d'accès par le voter (règle de StructureVoter : ROLE_ADMIN).
+        $this->denyAccessUnlessGranted(StructureVoter::STRUCTURE_ACTIVATE);
+
         // Vérification CSRF — le token doit correspondre à celui du formulaire Twig
         if (!$this->isCsrfTokenValid('structure_activate_' . $id, $request->request->get('_token'))) {
             $this->addFlash('error', 'Token de sécurité invalide. Veuillez réessayer.');
@@ -752,36 +782,59 @@ class AdminController extends AbstractController
         /** @var User $admin */
         $admin = $this->getUser();
 
-        // Délègue l'activation au service (logique métier : roles, timestamps, flush)
-        $this->structureService->activateStructure($orgProfile, $admin);
+        // Délègue l'activation au service (logique métier : rôles, dates, flush, email).
+        // Le service refuse une demande qui n'est plus en attente (déjà traitée) ou
+        // dont le compte a été supprimé : rien n'a changé, on l'affiche tel quel.
+        $result = $this->structureService->activateStructure($orgProfile, $admin);
+        if ($result->error !== null) {
+            $this->addFlash('error', $result->error);
+            return $this->redirectToRoute('app_admin_structures_pending');
+        }
 
-        $this->addFlash(
-            'success',
-            sprintf(
-                'Le compte Structure "%s" a été activé. L\'organisation peut désormais publier ses opportunités.',
-                $orgProfile->getName()
-            )
-        );
+        // Message selon l'envoi de l'email : en cas d'échec, la validation est faite
+        // mais l'équipe doit prévenir la structure elle-même.
+        // %1$s = nom de la structure, %2$s = email de connexion du compte.
+        if ($result->emailSent) {
+            $this->addFlash('success', sprintf(
+                'La structure « %1$s » est validée. Un email a été envoyé à %2$s.',
+                $orgProfile->getName(),
+                $orgProfile->getUser()->getEmail()
+            ));
+        } else {
+            $this->addFlash('warning', sprintf(
+                'La structure « %1$s » est validée, mais l\'email à %2$s n\'a pas pu être envoyé : prévenez la structure directement.',
+                $orgProfile->getName(),
+                $orgProfile->getUser()->getEmail()
+            ));
+        }
 
         return $this->redirectToRoute('app_admin_structures_pending');
     }
 
     /**
-     * Rejette une candidature Structure — refuse la demande d'une organisation.
+     * Refuse une demande de compte structure (ADR-0044, D5).
      *
      * Ce que fait cette route :
-     *   1. Vérifie le token CSRF
-     *   2. Récupère l'OrganizationProfile par son $id
-     *   3. Appelle StructureService::rejectStructureApplication() qui :
-     *        - Remet structureApplicationAt → null (l'org peut re-candidater)
-     *        - isStructurePartner reste false
-     *   4. Flash info + redirect
+     *   1. Vérifie le droit de décider (StructureVoter::STRUCTURE_ACTIVATE), en plus
+     *      du #[IsGranted('ROLE_ADMIN')] de la classe
+     *   2. Vérifie le token CSRF 'structure_reject_{id}'
+     *   3. Récupère l'OrganizationProfile par son $id
+     *   4. Appelle StructureService::rejectStructureApplication() qui :
+     *        - refuse une demande déjà traitée ou un compte supprimé (rien ne change) ;
+     *        - garde la date de demande et enregistre la date de refus : la structure
+     *          voit l'écran « Demande refusée », peut corriger et renvoyer ;
+     *        - ne change pas les rôles ;
+     *        - envoie l'email de refus à l'adresse de connexion du compte
+     *   5. Message flash selon le résultat (StructureDecisionResult) + redirect
      *
      * Méthode POST uniquement (cohérence avec activate et sécurité CSRF).
      */
     #[Route('/structures/{id}/reject', name: 'structure_reject', methods: ['POST'])]
     public function rejectStructureApplication(int $id, Request $request): Response
     {
+        // Même droit que la validation (StructureVoter : ROLE_ADMIN).
+        $this->denyAccessUnlessGranted(StructureVoter::STRUCTURE_ACTIVATE);
+
         // Vérification CSRF — token distinct de activate pour plus de granularité
         if (!$this->isCsrfTokenValid('structure_reject_' . $id, $request->request->get('_token'))) {
             $this->addFlash('error', 'Token de sécurité invalide. Veuillez réessayer.');
@@ -793,16 +846,28 @@ class AdminController extends AbstractController
             throw $this->createNotFoundException('Profil organisation introuvable.');
         }
 
-        // Délègue le rejet au service
-        $this->structureService->rejectStructureApplication($orgProfile);
+        // Délègue le refus au service (date de refus, flush, email). Même garde que
+        // pour la validation : une demande déjà traitée n'est pas modifiée.
+        $result = $this->structureService->rejectStructureApplication($orgProfile);
+        if ($result->error !== null) {
+            $this->addFlash('error', $result->error);
+            return $this->redirectToRoute('app_admin_structures_pending');
+        }
 
-        $this->addFlash(
-            'info',
-            sprintf(
-                'La candidature de "%s" a été refusée. L\'organisation pourra re-candidater.',
-                $orgProfile->getName()
-            )
-        );
+        // Message selon l'envoi de l'email (%1$s = nom, %2$s = email de connexion).
+        if ($result->emailSent) {
+            $this->addFlash('info', sprintf(
+                'La demande de « %1$s » est refusée. Un email a été envoyé à %2$s ; la structure peut corriger et renvoyer sa demande.',
+                $orgProfile->getName(),
+                $orgProfile->getUser()->getEmail()
+            ));
+        } else {
+            $this->addFlash('warning', sprintf(
+                'La demande de « %1$s » est refusée, mais l\'email à %2$s n\'a pas pu être envoyé : prévenez la structure directement.',
+                $orgProfile->getName(),
+                $orgProfile->getUser()->getEmail()
+            ));
+        }
 
         return $this->redirectToRoute('app_admin_structures_pending');
     }

@@ -9,12 +9,14 @@
  #
  # Variables disponibles (AdminController::structuresPending()) :
  #   - pendingApplications : OrganizationProfile[]
- #     Critère : structureApplicationAt IS NOT NULL AND isStructurePartner = false
+ #     Critère (OrganizationProfileRepository::findPendingStructureApplications()) :
+ #     demande envoyée, pas encore validée, pas refusée, compte non supprimé.
  #     Triées FIFO par date ASC (les plus anciennes d'abord)
  #
- # Actions disponibles :
- #   - Activer : POST /admin/structures/{id}/activate (CSRF : 'structure_activate_{id}')
- #   - Rejeter  : POST /admin/structures/{id}/reject  (CSRF : 'structure_reject_{id}')
+ # Actions disponibles (ADR-0044 : chaque décision envoie un email à l'adresse de
+ # connexion du compte, voir StructureNotifier) :
+ #   - Valider : POST /admin/structures/{id}/activate (CSRF : 'structure_activate_{id}')
+ #   - Refuser : POST /admin/structures/{id}/reject   (CSRF : 'structure_reject_{id}')
  #}
 
 {% block title %}Candidatures Structure — Admin BazaArt{% endblock %}
@@ -55,12 +57,17 @@
     }
     .adm-struct-card__user,
     .adm-struct-card__date { font: 400 11px/1.4 var(--mono); letter-spacing: .06em; color: var(--ink-mute); overflow-wrap: anywhere; }
-    .adm-struct-card__user { margin-top: 4px; }
+    .adm-struct-card__user { margin-top: 4px; display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; }
     .adm-struct-card__date { text-transform: uppercase; }
     .adm-struct-card__date strong { color: var(--cafe); }
 
-    /* Fiche : 4 informations en colonnes, étiquette mono au-dessus de la valeur. */
-    .adm-info-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px 20px; margin-bottom: 16px; }
+    /* Puce « Compte artiste » (ADR-0044) : même Moutarde que la puce « Artiste » de la
+       page Utilisateurs. La validation retirera Mon atelier et le matching à ce compte. */
+    .adm-role-chip--artist { background: var(--moutarde); border-color: var(--moutarde); color: var(--cafe); }
+
+    /* Fiche : 5 informations en colonnes (type, email, SIRET, localisation, site),
+       étiquette mono au-dessus de la valeur. */
+    .adm-info-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px 20px; margin-bottom: 16px; }
     .adm-info-item__label { margin-bottom: 4px; font: 400 10px/1.3 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-mute); }
     .adm-info-item__value { font-size: 14px; font-weight: 500; overflow-wrap: anywhere; }
     .adm-info-item__value a { color: var(--cafe); text-underline-offset: 3px; }
@@ -86,6 +93,7 @@
     .adm-empty-state__msg { margin: 6px 0 0; }
     .adm-empty-state__sub { margin: 10px 0 0; text-transform: none; letter-spacing: .02em; }
 
+    @media (max-width: 1100px) { .adm-info-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
     @media (max-width: 900px) { .adm-info-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
     @media (max-width: 520px) { .adm-info-grid { grid-template-columns: 1fr; } .adm-note { margin-left: 0; } }
 
@@ -127,15 +135,28 @@
     {% for orgProfile in pendingApplications %}
         <article class="adm-struct-card">
 
-            {# En-tête : nom organisation + email du compte + date de candidature #}
+            {# En-tête : nom organisation + email du compte + date de la demande #}
             <div class="adm-struct-card__head">
                 <div>
                     <div class="adm-struct-card__name">{{ orgProfile.name }}</div>
-                    {# Email du compte utilisateur associé au profil organisation #}
-                    <div class="adm-struct-card__user">{{ orgProfile.user.email }}</div>
+                    {# Email du compte utilisateur associé au profil organisation :
+                       c'est l'adresse de connexion, à laquelle part l'email de décision. #}
+                    <div class="adm-struct-card__user">
+                        <span>{{ orgProfile.user.email }}</span>
+                        {#
+                          Puce « Compte artiste » (ADR-0044, règle « Structure seulement ») :
+                          la validation retirera ROLE_ARTIST, donc Mon atelier et le matching.
+                          user.roles (User::getRoles()) : rôles stockés plus ROLE_USER, sans la
+                          hiérarchie. Un admin candidat a souvent ROLE_ARTIST stocké, mais il le
+                          garde tant qu'il est admin : pas de puce pour lui.
+                        #}
+                        {% if 'ROLE_ARTIST' in orgProfile.user.roles and 'ROLE_ADMIN' not in orgProfile.user.roles %}
+                            <span class="ak-status adm-role-chip--artist" title="Ce compte est un compte artiste : la validation lui retirera Mon atelier et le matching.">Compte artiste</span>
+                        {% endif %}
+                    </div>
                 </div>
                 <div class="adm-struct-card__date">
-                    Candidature soumise le
+                    Demande envoyée le
                     <strong>{{ orgProfile.structureApplicationAt|date('d/m/Y') }}</strong>
                     à {{ orgProfile.structureApplicationAt|date('H:i') }}
                 </div>
@@ -143,8 +164,21 @@
 
             <div class="adm-struct-card__body">
 
-                {# Grille d'informations : 4 champs clés de l'organisation #}
+                {# Grille d'informations : 5 champs clés de l'organisation #}
                 <div class="adm-info-grid">
+
+                    {# Type de structure (ADR-0044, D8) : obligatoire pour toute nouvelle
+                       demande, absent des demandes enregistrées avant. #}
+                    <div>
+                        <div class="adm-info-item__label">Type de structure</div>
+                        <div class="adm-info-item__value">
+                            {% if orgProfile.structureType %}
+                                {{ orgProfile.structureType.label }}
+                            {% else %}
+                                <span class="adm-info-item__empty">Non renseigné</span>
+                            {% endif %}
+                        </div>
+                    </div>
 
                     {# Email de contact (peut différer de l'email du compte) #}
                     <div>
@@ -178,14 +212,20 @@
                         <div class="adm-info-item__value">{{ orgProfile.location ?? '—' }}</div>
                     </div>
 
-                    {# Site web officiel #}
+                    {# Site web officiel.
+                       Un vrai lien seulement pour une adresse http:// ou https:// : les
+                       demandes enregistrées avant la validation serveur (ADR-0044) n'ont pas
+                       été contrôlées, et un « javascript: » ne doit jamais devenir cliquable
+                       chez l'admin. Sinon, l'adresse s'affiche en texte simple. #}
                     <div>
                         <div class="adm-info-item__label">Site web</div>
                         <div class="adm-info-item__value">
-                            {% if orgProfile.websiteUrl %}
+                            {% if orgProfile.websiteUrl matches '{^https?://}i' %}
                                 <a href="{{ orgProfile.websiteUrl }}" target="_blank" rel="noopener noreferrer">
                                     {{ orgProfile.websiteUrl|slice(0, 40) }}{{ orgProfile.websiteUrl|length > 40 ? '…' : '' }}
                                 </a>
+                            {% elseif orgProfile.websiteUrl %}
+                                {{ orgProfile.websiteUrl|slice(0, 40) }}{{ orgProfile.websiteUrl|length > 40 ? '…' : '' }}
                             {% else %}
                                 <span class="adm-info-item__empty">Non renseigné</span>
                             {% endif %}
@@ -202,32 +242,35 @@
                     </div>
                 {% endif %}
 
-                {# ── Boutons d'action : Activer / Refuser ──────────────────────── #}
+                {# ── Boutons d'action : Valider / Refuser ──────────────────────── #}
                 {#
                   Chaque action est dans son propre formulaire POST indépendant.
                   Les tokens CSRF sont distincts pour chaque action et chaque organisation :
-                    - 'structure_activate_{id}' pour l'activation
-                    - 'structure_reject_{id}' pour le rejet
+                    - 'structure_activate_{id}' pour la validation
+                    - 'structure_reject_{id}' pour le refus
                   Ces noms sont vérifiés côté PHP dans AdminController.
+                  Les deux décisions envoient un email au compte (ADR-0044) : les
+                  confirmations JavaScript le rappellent.
                 #}
                 <div class="adm-struct-card__actions">
 
-                    {# Formulaire ACTIVATION — confirmation obligatoire côté JS #}
+                    {# Formulaire VALIDATION — confirmation obligatoire côté JS. Elle rappelle
+                       la règle « Structure seulement » : un compte artiste perd Mon atelier. #}
                     <form method="POST" action="{{ path('app_admin_structure_activate', {id: orgProfile.id}) }}"
-                          onsubmit="return confirm('Activer le compte Structure pour « {{ orgProfile.name|e('js') }} » ?\nCette organisation pourra publier ses opportunités directement.')">
+                          onsubmit="return confirm('Valider la structure « {{ orgProfile.name|e('js') }} » ?\nElle pourra publier ses opportunités directement. Si ce compte est un compte artiste, il perdra Mon atelier et le matching. Un email lui sera envoyé.')">
                         <input type="hidden" name="_token" value="{{ csrf_token('structure_activate_' ~ orgProfile.id) }}">
-                        <button type="submit" class="pill pill--lg pill--bold pill--sauge">✓ Activer</button>
+                        <button type="submit" class="pill pill--lg pill--bold pill--sauge">✓ Valider</button>
                     </form>
 
-                    {# Formulaire REJET — confirmation avec rappel que l'org peut re-candidater #}
+                    {# Formulaire REFUS — confirmation avec rappel que la structure peut renvoyer sa demande #}
                     <form method="POST" action="{{ path('app_admin_structure_reject', {id: orgProfile.id}) }}"
-                          onsubmit="return confirm('Refuser la candidature de « {{ orgProfile.name|e('js') }} » ?\nL\'organisation pourra re-candidater ultérieurement.')">
+                          onsubmit="return confirm('Refuser la demande de « {{ orgProfile.name|e('js') }} » ?\nUn email sera envoyé ; la structure pourra corriger et renvoyer sa demande.')">
                         <input type="hidden" name="_token" value="{{ csrf_token('structure_reject_' ~ orgProfile.id) }}">
                         <button type="submit" class="pill pill--lg pill--bold pill--piment">✗ Refuser</button>
                     </form>
 
                     {# Note discrète à droite de la barre #}
-                    <span class="adm-note">Le refus est réversible — l'org peut re-candidater</span>
+                    <span class="adm-note">Après un refus, la structure peut corriger et renvoyer sa demande.</span>
 
                 </div>
 

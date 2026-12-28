@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\DTO;
 
+use App\Enum\SignupProfileType;
+
 /**
  * RegisterDTO — Données d'inscription d'un nouvel utilisateur.
  *
@@ -11,7 +13,8 @@ namespace App\DTO;
  * (factorisation commune avec ResetPasswordDTO — évite la duplication de code).
  *
  * Champs obligatoires : firstName, lastName, email, password, confirmPassword.
- * Champ facultatif   : displayName (nom de scène / nom d'artiste affiché).
+ * Champs facultatifs : displayName (nom de scène / nom d'artiste affiché) et
+ *                      profileType (choix « Artiste » ou « Structure », ADR-0044).
  */
 class RegisterDTO
 {
@@ -27,6 +30,9 @@ class RegisterDTO
      * @param string      $confirmPassword Confirmation du mot de passe
      * @param string|null $displayName     Nom affiché / nom de scène (facultatif —
      *                                     peut être défini plus tard à l'onboarding)
+     * @param SignupProfileType $profileType Choix fait sur la page d'inscription :
+     *                                       « Artiste » par défaut, ou « Structure »
+     *                                       (valeur technique 'organisation', ADR-0044, D1)
      */
     public function __construct(
         public readonly string  $firstName,
@@ -35,6 +41,7 @@ class RegisterDTO
         public readonly string  $password,
         public readonly string  $confirmPassword,
         public readonly ?string $displayName = null,
+        public readonly SignupProfileType $profileType = SignupProfileType::Artist,
     ) {}
 
     /**
@@ -48,6 +55,9 @@ class RegisterDTO
      *   - password    → obligatoire
      *   - confirm_password → obligatoire (même s'il est vide, isset doit être true)
      *   - display_name → facultatif ; null si vide (l'utilisateur le définira à l'onboarding)
+     *   - profile_type → facultatif ; 'organisation' donne le choix « Structure », toute
+     *                    autre valeur (ou son absence) donne « Artiste ». Pour une
+     *                    structure, display_name est ignoré (forcé à null).
      *
      * Note : on retourne null (pas une exception) pour que le contrôleur puisse
      * afficher un message d'erreur propre côté utilisateur.
@@ -81,6 +91,21 @@ class RegisterDTO
         // Ainsi un champ laissé vide → displayName = null (pas une chaîne vide).
         $displayName = trim((string) ($data['display_name'] ?? '')) ?: null;
 
+        // ── Choix « Artiste » ou « Structure » (ADR-0044, D1) ────────────────
+        // Le libellé affiché dit « Structure », la valeur envoyée reste 'organisation'
+        // (champ caché profile_type, voir SignupProfileType).
+        // Liste blanche : toute valeur inconnue donne « Artiste » (défaut ADR-0029).
+        // Une valeur qui n'est pas une chaîne (tableau profile_type[], formulaire
+        // trafiqué) est traitée comme absente.
+        $rawProfileType = $data['profile_type'] ?? null;
+        $profileType = SignupProfileType::fromRequestValue(is_string($rawProfileType) ? $rawProfileType : null);
+
+        // Le nom d'artiste n'a pas de sens pour une structure : le champ est masqué,
+        // et on ignore une valeur qui arriverait quand même.
+        if ($profileType === SignupProfileType::Organisation) {
+            $displayName = null;
+        }
+
         return new self(
             firstName:       $firstName,
             lastName:        $lastName,
@@ -88,6 +113,7 @@ class RegisterDTO
             password:        $data['password'],
             confirmPassword: $data['confirm_password'],
             displayName:     $displayName,
+            profileType:     $profileType,
         );
     }
 

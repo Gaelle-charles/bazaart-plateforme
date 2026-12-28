@@ -1,0 +1,93 @@
+{#
+    Email de refus d'une demande de compte structure (ADR-0044, D5).
+    Envoyé par StructureNotifier::sendRejected() à l'adresse de connexion du compte.
+    Variables : structureName, canBecomeArtist, registerUrl (URL absolue), contact_email (globale).
+    Gabarit autonome (pas d'extends), même squelette que structure_approved.html.twig :
+    bandeau et badge « Compte structure », bouton et lien de secours, bloc
+    « Une question ? », pied identique.
+
+    Pas de motif de refus : la décision admin n'a pas de champ « motif » (D5). Pour
+    toute question, la structure écrit à contact_email.
+    Écriture : « vous », pas de liste à puces, aucun tiret long ni demi-cadratin.
+#}
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Votre demande de compte structure</title>
+</head>
+<body style="margin: 0; padding: 0; background-color: #F5F1E6; font-family: 'Bricolage Grotesque', Arial, sans-serif; font-size: 16px; color: #2D1D20;">
+{# Conteneur principal centré, 600 px au plus pour la lisibilité #}
+<table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="background-color: #F5F1E6; padding: 20px 0;">
+    <tr>
+        <td align="center">
+            <table role="presentation" cellpadding="0" cellspacing="0" width="600" style="max-width: 600px; width: 100%; background-color: #F5F1E6; border-radius: 16px; overflow: hidden; border: 1px solid #2D1D20;">
+                {# ── Bandeau : fond Piment #E8401F, logo texte et badge ────────── #}
+                <tr>
+                    <td style="background-color: #E8401F; padding: 28px 32px;">
+                        <table role="presentation" cellpadding="0" cellspacing="0" width="100%">
+                            <tr>
+                                <td><span style="font-size: 28px; font-weight: 800; color: #F5F1E6; letter-spacing: 2px;">BAZAART</span></td>
+                                <td align="right"><span style="background-color: #F5F1E6; color: #E8401F; font-size: 12px; padding: 4px 10px; border-radius: 999px;">Compte structure</span></td>
+                            </tr>
+                        </table>
+                    </td>
+                </tr>
+                {# ── Introduction : la décision et ce qu'il est possible de faire ─ #}
+                <tr>
+                    <td style="padding: 32px 32px 16px 32px;">
+                        <p style="margin: 0 0 12px 0; font-size: 18px; font-weight: bold;">Bonjour,</p>
+                        <p style="margin: 0 0 16px 0; color: #5A3A22; line-height: 1.6;">
+                            Votre demande de compte structure pour <strong>« {{ structureName }} »</strong> n'a pas été retenue pour le moment.
+                        </p>
+                        {# Le dernier paragraphe du bloc n'a pas de marge basse #}
+                        <p style="margin: 0{% if canBecomeArtist %} 0 16px 0{% endif %}; color: #5A3A22; line-height: 1.6;">
+                            Vous pouvez corriger les informations de votre structure et renvoyer votre demande.
+                        </p>
+                        {# « Je suis finalement artiste » : compte ni artiste, ni structure, ni admin #}
+                        {% if canBecomeArtist %}
+                            <p style="margin: 0; color: #5A3A22; line-height: 1.6;">
+                                Si vous êtes artiste et non une structure, vous pouvez aussi passer ce compte en compte artiste depuis la même page.
+                            </p>
+                        {% endif %}
+                    </td>
+                </tr>
+                {# ── Bouton vers le formulaire prérempli, puis lien de secours ── #}
+                <tr>
+                    <td style="padding: 16px 32px 32px 32px; text-align: center;">
+                        <a href="{{ registerUrl }}"
+                           style="display: inline-block; background-color: #2D1D20; color: #F5F1E6; text-decoration: none; padding: 16px 32px; border-radius: 999px; font-size: 16px; font-weight: bold; letter-spacing: 0.5px; font-family: 'Space Mono', 'Courier New', monospace; text-transform: uppercase;">
+                            Corriger et renvoyer ma demande
+                        </a>
+                        <p style="margin: 16px 0 0 0; color: #5A3A22; font-size: 12px; line-height: 1.5;">
+                            Si le bouton ne fonctionne pas, copiez ce lien dans votre navigateur&nbsp;:<br>
+                            <span style="color: #E8401F; word-break: break-all; font-size: 11px;">{{ registerUrl }}</span>
+                        </p>
+                    </td>
+                </tr>
+                {# ── Contact de l'équipe ─────────────────────────────────────── #}
+                <tr>
+                    <td style="padding: 0 32px 32px 32px; color: #5A3A22; line-height: 1.6;">
+                        <p style="margin: 0 0 8px 0;">Une question ? Écrivez-nous à <a href="mailto:{{ contact_email }}" style="color: #E8401F;">{{ contact_email }}</a>.</p>
+                        <p style="margin: 0;">L'équipe Bazaart</p>
+                    </td>
+                </tr>
+                {# ── Pied de page (sans les tirets longs de password_reset) ───── #}
+                <tr>
+                    <td style="background-color: #2D1D20; padding: 24px 32px; border-radius: 0 0 16px 16px;">
+                        <p style="margin: 0 0 8px 0; color: #F5F1E6; font-size: 12px; text-align: center; line-height: 1.6;">
+                            Vous recevez cet email parce qu'une demande de compte structure a été envoyée depuis votre compte sur
+                            <a href="https://bazaart.fr" style="color: #F5C545; text-decoration: none;">bazaart.fr</a>.
+                        </p>
+                        <p style="margin: 0; color: #F5F1E6; font-size: 11px; text-align: center;">
+                            Bazaart, Pôle Lab : plateforme dédiée aux artistes de la diaspora afro-atlantique.
+                        </p>
+                    </td>
+                </tr>
+            </table>
+        </td>
+    </tr>
+</table>
+</body>
+</html>

@@ -233,11 +233,18 @@
                {% if onPricing %}aria-current="page"{% endif %}>Tarifs</a>
 
             {% if app.user %}
-                {# Initiales, par ordre de priorité : Prénom + Nom, sinon nom d'artiste,
-                   sinon début de l'adresse e-mail. #}
+                {# Initiales, par ordre de priorité : Prénom + Nom, sinon nom de la structure
+                   pour une structure validée, sinon nom d'artiste, sinon début de l'adresse
+                   e-mail.
+                   ADR-0044 : une structure validée qui était artiste garde son ancien profil
+                   artiste en base, mais ce nom ne la représente plus (même règle que la barre
+                   latérale). Le voter garantit que son profil d'organisation existe. #}
                 {% if app.user.firstName is not empty and app.user.lastName is not empty %}
                     {% set initials = (app.user.firstName|first ~ app.user.lastName|first)|upper %}
                     {% set displayLabel = app.user.firstName ~ ' ' ~ app.user.lastName %}
+                {% elseif is_granted('STRUCTURE_ONLY') %}
+                    {% set initials = app.user.organizationProfile.name|slice(0, 2)|upper %}
+                    {% set displayLabel = app.user.organizationProfile.name %}
                 {% elseif app.user.artistProfile is not null and app.user.artistProfile.displayName is not empty %}
                     {% set initials = app.user.artistProfile.displayName|slice(0, 2)|upper %}
                     {% set displayLabel = app.user.artistProfile.displayName %}

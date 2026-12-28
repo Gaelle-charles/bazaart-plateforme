@@ -1,0 +1,31 @@
+{#
+    Email de refus d'une demande de compte structure (ADR-0044, D5).
+    Envoyé par StructureNotifier::sendRejected() à l'adresse de connexion du compte.
+    Variables : structureName, canBecomeArtist, registerUrl (URL absolue), contact_email (globale).
+
+    Version texte de structure_rejected.html.twig (même contenu). Pas de motif de
+    refus : la décision admin n'a pas de champ « motif » (D5).
+    Écriture : « vous », pas de liste à puces, aucun tiret long ni demi-cadratin.
+#}
+BAZAART : votre demande de compte structure
+===========================================
+
+Bonjour,
+
+Votre demande de compte structure pour « {{ structureName }} » n'a pas été retenue pour le moment.
+
+Vous pouvez corriger les informations de votre structure et renvoyer votre demande.
+{% if canBecomeArtist %}
+
+Si vous êtes artiste et non une structure, vous pouvez aussi passer ce compte en compte artiste depuis la même page.
+{% endif %}
+
+Corriger et renvoyer ma demande : {{ registerUrl }}
+
+Une question ? Écrivez-nous à {{ contact_email }}.
+
+L'équipe Bazaart
+
+--------------------------------------------------
+Vous recevez cet email parce qu'une demande de compte structure a été envoyée depuis votre compte sur bazaart.fr.
+Bazaart, Pôle Lab : plateforme dédiée aux artistes de la diaspora afro-atlantique.

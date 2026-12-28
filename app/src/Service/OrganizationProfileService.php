@@ -4,83 +4,179 @@ declare(strict_types=1);
 
 namespace App\Service;
 
+use App\DTO\Structure\StructureApplicationData;
 use App\Entity\OrganizationProfile;
 use App\Entity\User;
-use App\Repository\OrganizationProfileRepository;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\HttpFoundation\File\UploadedFile;
 
 /**
- * Logique métier pour le profil organisation.
- * Gère la validation du SIRET, l'upload de logo, et la persistance.
+ * Profil d'une structure validée : mise à jour, logo contrôlé, effacement RGPD (ADR-0044).
+ *
+ * Trois opérations :
+ *   - saveProfile()       : modification du profil depuis /profile/organization/edit ;
+ *   - anonymizeProfile()  : effacement en place des données, pour RgpdService ;
+ *   - deleteLogoFile()    : effacement d'un logo sur le disque, toujours APRÈS le flush.
+ *
+ * Le profil lui-même est créé par la demande de compte structure
+ * (StructureService::applyAsStructure()), jamais ici.
+ *
+ * Pourquoi contrôler le logo ? nginx sert public/uploads tel quel, sans en-tête
+ * « nosniff » : un fichier HTML enregistré comme logo serait servi comme une page
+ * du domaine de la plateforme (XSS stocké). Le type est donc lu dans le CONTENU du
+ * fichier, et l'extension écrite sur le disque est choisie par le serveur. Même
+ * méthode que ForumImageService (type lu par finfo, taille contrôlée côté serveur).
  */
 class OrganizationProfileService
 {
-    private const LOGO_DIR = 'uploads/logos';
+    /** Dossier des logos, relatif à public/ (adresse /uploads/logos/…). */
+    private const string LOGO_DIR = 'uploads/logos';
 
+    /** Taille maximale d'un logo : 5 Mo, comme les images du forum et l'avatar. */
+    private const int LOGO_MAX_SIZE_BYTES = 5 * 1024 * 1024;
+
+    /**
+     * Types acceptés pour un logo, et l'extension écrite sur le disque pour chacun.
+     * Le type est lu dans le CONTENU du fichier (finfo, via getMimeType()), jamais dans
+     * son nom ni dans l'en-tête envoyé par le navigateur. Pas de SVG : un SVG peut
+     * contenir du script, et nginx sert /uploads tel quel. Pas de GIF non plus : un
+     * logo n'a pas besoin d'animation.
+     *
+     * @var array<string, string> type MIME => extension
+     */
+    private const array LOGO_EXTENSIONS = [
+        'image/jpeg' => 'jpg',
+        'image/png'  => 'png',
+        'image/webp' => 'webp',
+    ];
+
+    /**
+     * $projectDir : racine du projet Symfony (services.yaml), pour écrire dans public/.
+     *
+     * OrganizationProfileRepository n'est plus injecté (ADR-0044) : il ne servait qu'à
+     * retrouver ou créer le profil dans saveProfile(), qui lit désormais le profil du
+     * compte et n'en crée plus.
+     */
     public function __construct(
         private readonly EntityManagerInterface $em,
-        private readonly OrganizationProfileRepository $repository,
         private readonly string $projectDir,
     ) {}
 
     /**
-     * Crée ou met à jour le profil organisation d'un utilisateur.
-     * Retourne le profil sauvegardé, ou une chaîne d'erreur si le SIRET est invalide.
+     * Met à jour le profil d'une structure validée (/profile/organization/edit, ADR-0044).
+     *
+     * Les champs sont déjà validés par StructureApplicationData::validate() (appelé par
+     * le contrôleur, sans case de conversion) ; le logo est contrôlé ici. Ne crée jamais
+     * de profil : c'est le rôle de la demande de compte structure
+     * (StructureService::applyAsStructure()).
+     *
+     * Ordre des opérations :
+     *   1. contrôle du logo AVANT toute modification : un logo refusé ne change rien
+     *      (ni champ, ni fichier sur le disque, ni flush) ;
+     *   2. recopie des champs saisis (StructureApplicationData::applyTo(), la même
+     *      méthode que pour la demande de compte structure) ;
+     *   3. enregistrement du nouveau logo sous un nom choisi par le serveur ;
+     *   4. un seul flush() ;
+     *   5. effacement de l'ancien logo, APRÈS le flush.
+     *
+     * @return list<string> messages d'erreur, vide si le profil est enregistré
+     *
+     * @throws \LogicException si le compte n'a pas de profil d'organisation
      */
-    public function saveProfile(User $user, array $data, ?UploadedFile $logoFile): OrganizationProfile|string
+    public function saveProfile(User $user, StructureApplicationData $data, ?UploadedFile $logoFile): array
     {
-        // Validation du SIRET si renseigné
-        if (!empty($data['siret']) && !$this->isValidSiret($data['siret'])) {
-            return 'Le numéro SIRET doit contenir exactement 14 chiffres.';
-        }
+        // Erreur de programmation, pas de saisie : le contrôleur n'ouvre cette page
+        // qu'aux comptes qui ont un profil.
+        $profile = $user->getOrganizationProfile()
+            ?? throw new \LogicException('saveProfile() exige un profil d\'organisation existant.');
 
-        $profile = $this->repository->findByUser($user) ?? new OrganizationProfile();
-
-        if ($profile->getId() === null) {
-            $profile->setUser($user);
-        }
-
-        $profile->setName(trim($data['name'] ?? ''));
-        $profile->setSiret(!empty($data['siret']) ? $data['siret'] : null);
-        $profile->setDescription(!empty($data['description']) ? trim($data['description']) : null);
-        $profile->setWebsiteUrl(!empty($data['websiteUrl']) ? trim($data['websiteUrl']) : null);
-        $profile->setContactEmail(!empty($data['contactEmail']) ? trim($data['contactEmail']) : null);
-        $profile->setLocation(!empty($data['location']) ? trim($data['location']) : null);
-
-        // Gestion du logo uploadé
+        // ── 1. Contrôle du logo, avant de toucher au profil ──────────────────
+        $extension = null;
         if ($logoFile !== null) {
-            $this->deleteLogo($profile->getLogoPath());
-            $filename = uniqid('logo_') . '.' . $logoFile->guessExtension();
+            $extension = $this->checkLogo($logoFile);
+            if ($extension === null) {
+                return ['Le logo doit être une image JPEG, PNG ou WebP de 5 Mo au plus.'];
+            }
+        }
+
+        // ── 2. Champs saisis (nom, type, email de contact, SIRET, description, ──
+        //       site web, localisation). setSiret() retire déjà espaces et tirets.
+        $data->applyTo($profile);
+
+        // ── 3. Nouveau logo (son extension a été fixée par checkLogo()) ──────
+        $oldLogo = null;
+        if ($logoFile !== null) {
+            $oldLogo = $profile->getLogoPath();
+            // Nom choisi par le serveur : ni le nom ni l'extension du fichier envoyé ne
+            // servent. uniqid() évite les collisions entre deux envois.
+            // move() crée le dossier s'il n'existe pas encore.
+            $filename = uniqid('logo_') . '.' . $extension;
             $logoFile->move($this->projectDir . '/public/' . self::LOGO_DIR, $filename);
             $profile->setLogoPath(self::LOGO_DIR . '/' . $filename);
         }
 
-        $this->em->persist($profile);
+        // ── 4. Un seul flush (le profil est déjà suivi par Doctrine) ─────────
         $this->em->flush();
 
-        return $profile;
+        // ── 5. L'ancien logo est effacé APRÈS le flush : si l'enregistrement ──
+        //       échoue, le profil en base pointe encore vers un fichier qui existe.
+        $this->deleteLogoFile($oldLogo);
+
+        return [];
     }
 
     /**
-     * Valide le format d'un numéro SIRET.
+     * Efface EN PLACE les données d'un profil d'organisation (RGPD, droit à l'effacement).
+     * Appelé par RgpdService::anonymizeUser(), qui fait le flush. Cette méthode ne fait
+     * ni persist, ni remove, ni flush.
      *
-     * Un SIRET est composé de 14 chiffres : SIREN (9) + NIC (5).
-     * On ne vérifie que le format ici — la vérification légale est faite manuellement par un admin.
+     * Ne JAMAIS supprimer l'entité ni appeler User::setOrganizationProfile(null) :
+     * OrganizationProfile::$user est en cascade remove et User::$organizationProfile en
+     * orphanRemoval. L'une ou l'autre supprimerait la ligne users, que l'anonymisation
+     * doit garder (intégrité des posts, ressources et messages).
+     *
+     * Les offres déjà publiées restent liées au profil et affichent « Structure supprimée ».
+     * Le type de structure, le statut partenaire et les dates de validation sont gardés :
+     * ils n'identifient personne et datent les offres.
+     *
+     * @return string|null chemin du logo à effacer du disque APRÈS le flush
+     *                     (deleteLogoFile()), ou null si le profil n'avait pas de logo
      */
-    public function isValidSiret(string $siret): bool
+    public function anonymizeProfile(OrganizationProfile $profile): ?string
     {
-        // Supprime les espaces et tirets éventuels (ex: "123 456 789 01234")
-        $siret = preg_replace('/\D/', '', $siret);
+        $logoPath = $profile->getLogoPath();
 
-        // Un SIRET valide contient exactement 14 chiffres
-        return strlen($siret) === 14;
+        $profile->setName('Structure supprimée');
+        $profile->setSiret(null);
+        $profile->setDescription(null);
+        $profile->setWebsiteUrl(null);
+        $profile->setContactEmail(null);
+        $profile->setLocation(null);
+        // Le fichier n'est pas effacé ici : la transaction n'est pas encore faite.
+        $profile->setLogoPath(null);
+
+        // Une demande non validée sort de la liste admin : plus personne ne recevrait la
+        // décision (les requêtes d'OrganizationProfileRepository écartent aussi les
+        // comptes anonymisés). Une structure validée garde ses dates : elles datent ses
+        // offres.
+        if (!$profile->isStructurePartner()) {
+            $profile->setStructureApplicationAt(null);
+            $profile->setStructureRejectedAt(null);
+        }
+
+        return $logoPath;
     }
 
     /**
-     * Supprime le fichier logo du disque si il existe.
+     * Supprime le fichier d'un logo du disque s'il existe. Sans effet pour null.
+     *
+     * Publique pour RgpdService, qui l'appelle après son propre flush avec le chemin
+     * renvoyé par anonymizeProfile(). Toujours appelée APRÈS le flush : si la
+     * transaction échoue, le profil en base pointe encore vers un fichier présent.
+     *
+     * @param string|null $logoPath chemin relatif à public/ (ex. « uploads/logos/logo_….png »)
      */
-    private function deleteLogo(?string $logoPath): void
+    public function deleteLogoFile(?string $logoPath): void
     {
         if ($logoPath === null) {
             return;
@@ -90,5 +186,32 @@ class OrganizationProfileService
         if (file_exists($fullPath)) {
             unlink($fullPath);
         }
+    }
+
+    /**
+     * Extension à écrire pour un logo acceptable, ou null s'il est refusé (envoi raté,
+     * trop lourd, type hors liste, ou contenu qui n'est pas une image lisible).
+     */
+    private function checkLogo(UploadedFile $logoFile): ?string
+    {
+        // isValid() : l'envoi s'est bien passé (pas de fichier tronqué ni de dépassement
+        // de la limite de PHP). getSize() est la taille réelle du fichier reçu, pas
+        // celle annoncée par le navigateur.
+        if (!$logoFile->isValid() || $logoFile->getSize() > self::LOGO_MAX_SIZE_BYTES) {
+            return null;
+        }
+
+        // Type lu dans le contenu (finfo) : un fichier HTML nommé « logo.png » est
+        // text/html, un SVG est image/svg+xml ; ni l'un ni l'autre n'est dans la liste.
+        $mimeType = $logoFile->getMimeType();
+        $extension = $mimeType !== null ? (self::LOGO_EXTENSIONS[$mimeType] ?? null) : null;
+        if ($extension === null) {
+            return null;
+        }
+
+        // Deuxième contrôle : le fichier doit se lire comme une image (dimensions).
+        // Le @ évite un avertissement PHP sur un fichier illisible : le résultat false
+        // suffit. Le type a déjà été vérifié, donc ce cas est rare.
+        return @getimagesize($logoFile->getPathname()) !== false ? $extension : null;
     }
 }

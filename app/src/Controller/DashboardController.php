@@ -11,6 +11,7 @@ use App\Repository\PostRepository;
 use App\Repository\ResourceRepository;
 use App\Repository\SubscriptionRepository;
 use App\Security\Voter\AtelierVoter;
+use App\Security\Voter\StructureVoter;
 use App\Service\Atelier\AtelierOverview;
 use App\Service\EventCancellationService;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
@@ -30,6 +31,15 @@ use Symfony\Component\Security\Http\Attribute\IsGranted;
  *   - Grille principale (ressources + communauté | accès rapides + profil)
  *   - Tuile « Mon atelier » (ADR-0040 lot 1) : candidatures en cours et
  *     prochaines échéances, pour les artistes uniquement
+ *
+ * Comptes structure (ADR-0044) : PAS de redirection d'une structure validée vers
+ * /structure/dashboard. Cette page est la seule qui affiche le lien visio, l'adresse
+ * exacte et le bouton d'annulation des inscriptions aux événements et formations,
+ * ainsi que la tuile d'abonnement ; les paiements et les annulations y renvoient.
+ * Une structure peut s'inscrire à une formation : la rediriger lui ferait perdre ces
+ * informations. Le gabarit s'adapte à l'état du compte (structure_request,
+ * structure_pending, structure_only). L'arrivée d'une structure validée sur son
+ * espace se fait après la connexion seulement (PostLoginRedirectResolver).
  */
 #[IsGranted('ROLE_USER')]
 class DashboardController extends AbstractController
@@ -143,6 +153,19 @@ class DashboardController extends AbstractController
             'enrollments_cancel_info' => $enrollmentsWithCancelInfo,
             // {openTotal, next: list<OpportunityApplication>, today} ou null
             'atelier_tile'       => $atelierTile,
+
+            // ── Comptes structure (ADR-0044) : le gabarit adapte la page ─────────
+            // État de la demande de compte structure : 'to_send' (choix « Structure »
+            // à l'inscription, formulaire pas encore envoyé), 'pending', 'rejected',
+            // ou null (pas de demande, ou structure déjà validée).
+            'structure_request'  => $user->getStructureRequestStatus(),
+            // Demande de compte structure sans droit artiste (état B) : pas de profil
+            // artiste ni de matching, le gabarit renvoie vers la demande à la place.
+            'structure_pending'  => $this->isGranted(StructureVoter::STRUCTURE_PENDING),
+            // Structure validée sans droit artiste (« Structure seulement », état D) :
+            // le gabarit affiche le nom et le logo de la structure, et le lien vers son
+            // espace à la place des outils artistes.
+            'structure_only'     => $this->isGranted(StructureVoter::STRUCTURE_ONLY),
         ]);
     }
 }

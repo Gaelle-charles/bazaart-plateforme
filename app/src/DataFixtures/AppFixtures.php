@@ -24,6 +24,7 @@ use App\Enum\CourseEventMode;
 use App\Enum\CourseLevel;
 use App\Enum\CourseType;
 use App\Enum\ResourceStatus;
+use App\Enum\StructureType;
 use App\Enum\SubmitterRole;
 use App\Service\ResourceTypeMapper;
 use Doctrine\Bundle\FixturesBundle\Fixture;
@@ -260,6 +261,10 @@ class AppFixtures extends Fixture
             ->setWebsiteUrl('https://www.afrikart.fr')
             ->setLocation('Paris, France')
             ->setIsVerified(true)
+            // Type de structure déclaré dans la demande de compte structure (ADR-0044, D8) :
+            // depuis ce lot, toute demande envoyée porte un type. Le nom est celui d'un
+            // collectif, d'où « Collectif ou compagnie ».
+            ->setStructureType(StructureType::CollectiveOrCompany)
             // Activation du compte Structure : validé par l'admin
             ->setIsStructurePartner(true)
             ->setStructureActivatedAt(new \DateTime('-15 days'))

@@ -9,6 +9,7 @@ use App\Enum\Country;
 use App\Repository\ArtistProfileRepository;
 use App\Repository\DisciplineRepository;
 use App\Security\Voter\FreemiumVoter;
+use App\Security\Voter\MatchingVoter;
 use App\Service\ArtistProfileService;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Request;
@@ -19,6 +20,12 @@ use Symfony\Component\Security\Http\Attribute\IsGranted;
 /**
  * Gère les pages liées au profil artiste.
  * #[IsGranted('ROLE_USER')] = toutes les routes de ce controller nécessitent d'être connecté.
+ *
+ * ADR-0044 (D6) : son propre profil artiste (show, edit) est réservé aux comptes qui
+ * ont droit au matching (MatchingVoter::MATCHING_FORM). Une structure validée ou une
+ * demande de compte structure est renvoyée vers le tableau de bord : sans cette garde,
+ * edit() créerait un profil artiste pour n'importe quel compte connecté. L'annuaire
+ * et les profils publics des autres (directory, publicShow) ne changent pas.
  */
 #[IsGranted('ROLE_USER')]
 #[Route('/profile/artist', name: 'app_artist_profile_')]
@@ -39,6 +46,12 @@ class ArtistProfileController extends AbstractController
     #[Route('', name: 'show')]
     public function show(): Response
     {
+        // ADR-0044 : pas de profil artiste pour un compte structure.
+        $denied = $this->denyStructureAccounts();
+        if ($denied !== null) {
+            return $denied;
+        }
+
         /** @var User $user */
         $user = $this->getUser();
         $profile = $user->getArtistProfile();
@@ -62,6 +75,13 @@ class ArtistProfileController extends AbstractController
     #[Route('/edit', name: 'edit', methods: ['GET', 'POST'])]
     public function edit(Request $request): Response
     {
+        // ADR-0044 : pas de profil artiste pour un compte structure (avant le CSRF :
+        // un POST ne doit rien créer).
+        $denied = $this->denyStructureAccounts();
+        if ($denied !== null) {
+            return $denied;
+        }
+
         /** @var User $user */
         $user = $this->getUser();
         $profile = $user->getArtistProfile();
@@ -153,5 +173,23 @@ class ArtistProfileController extends AbstractController
         return $this->render('artist_profile/show.html.twig', [
             'profile' => $profile,
         ]);
+    }
+
+    /**
+     * ADR-0044 (D6) : le profil artiste est réservé aux comptes qui ont droit au
+     * matching ; une structure ou une demande de structure n'en crée pas.
+     *
+     * Renvoie vers le tableau de bord, qui affiche les messages flash.
+     *
+     * @return Response|null la redirection à renvoyer, ou null si le compte peut continuer
+     */
+    private function denyStructureAccounts(): ?Response
+    {
+        if ($this->isGranted(MatchingVoter::MATCHING_FORM)) {
+            return null;
+        }
+        $this->addFlash('info', 'Ce compte est un compte structure : le profil artiste est réservé aux comptes artistes.');
+
+        return $this->redirectToRoute('app_dashboard');
     }
 }

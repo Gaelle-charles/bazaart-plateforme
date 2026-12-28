@@ -116,11 +116,16 @@
     }
     .auth-divider::before, .auth-divider::after { content: ""; flex: 1; height: 1px; background: var(--cafe); }
 
-    /* Choix Artiste / Organisation (inscription) : deux pilules côte à côte.
-       Le JS de register.html.twig ajoute/retire .auth-type-option--active. */
+    /* Choix « Artiste » ou « Structure » (inscription, ADR-0044) : deux pilules côte
+       à côte. Ce sont des liens (?profil=…), pour que le choix marche sans JavaScript :
+       ils sont habillés comme des boutons. Le choix actif porte
+       .auth-type-option--active (rendu serveur, puis le JS de register.html.twig). */
+    .auth-type-block { margin-bottom: var(--space-lg); }
     .auth-type-selector { display: flex; gap: 6px; }
     .auth-type-option {
         flex: 1; min-height: 40px; padding: 8px 12px;
+        display: inline-flex; align-items: center; justify-content: center;
+        box-sizing: border-box; text-decoration: none;
         border: 1px solid var(--cafe); border-radius: 999px;
         background: transparent; color: var(--cafe);
         font-family: var(--mono); font-size: 11px; letter-spacing: .06em; text-transform: uppercase;
@@ -128,7 +133,15 @@
         transition: background .12s ease, color .12s ease;
     }
     .auth-type-option:hover { background: var(--papier-2); }
+    .auth-type-option:focus-visible { outline: 2px solid var(--piment); outline-offset: 2px; }
     .auth-type-option--active, .auth-type-option--active:hover { background: var(--cafe); color: var(--papier); font-weight: 700; }
+    /* Texte d'aide du choix, sous les deux pilules. */
+    .auth-type-block .auth-input-hint { margin-top: 10px; }
+
+    /* L'attribut hidden doit gagner sur les display: block du kit (.auth-input-hint,
+       par exemple) : sinon le texte d'aide de l'autre choix et le champ « Nom affiché »
+       resteraient visibles pour une structure. Règle indispensable (ADR-0044). */
+    .auth-layout [hidden] { display: none !important; }
 
     /* Liens de bas de tuile. */
     .auth-back-link {

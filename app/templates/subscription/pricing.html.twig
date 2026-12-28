@@ -123,11 +123,13 @@
 {% block content %}
 
 {# ── EN-TÊTE PLEIN BRUN (même composant que les autres espaces) ────────────────
-   Porte le <h1> unique de la page. #}
+   Porte le <h1> unique de la page.
+   ADR-0044 (D9) : le sous-titre ne promet qu'un annuaire, celui des artistes
+   (il n'y a pas d'annuaire des structures). #}
 {% include '_page_hero.html.twig' with {
     title_html: 'TA<em>rifs</em>',
     eyebrow: 'Adhésion et abonnements',
-    subtitle: 'Choisis ton abonnement et accède à tout Bazaart en illimité : opportunités, alertes, annuaires et messagerie privée.'
+    subtitle: 'Choisis ton abonnement et accède à tout Bazaart en illimité : opportunités, alertes, annuaire des artistes et messagerie privée.'
 } %}
 
 {# ── BANDEAU "1 MOIS OFFERT" (nouveauté audit) ────────────────────────────────

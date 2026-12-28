@@ -20,8 +20,8 @@ security:
     #
     # Convention du projet (CDC V3 §7) :
     #   ROLE_USER      → tout compte authentifié
-    #   ROLE_ARTIST    → profil artiste activé
-    #   ROLE_STRUCTURE → compte structure partenaire validé par un admin
+    #   ROLE_ARTIST    → compte artiste (jamais stocké avec ROLE_STRUCTURE, sauf admin : ADR-0044)
+    #   ROLE_STRUCTURE → structure validée par l'équipe Bazaart (règle « Structure seulement », ADR-0044)
     #   ROLE_MODERATOR → modérateur de la communauté (forum, signalements)
     #   ROLE_ADMIN     → équipe Bazaart (accès complet)
     role_hierarchy:
@@ -46,11 +46,14 @@ security:
                 login_path: app_login
                 check_path: app_login
                 # success_handler : notre handler personnalisé prend le relais APRÈS une
-                # authentification réussie. Il implémente la logique de redirection :
-                #   1. Target path mémorisé avant /login (comportement standard Symfony)
-                #   2. Données matching en session → home #swipe-section
-                #   3. Admin → app_admin_dashboard
-                #   4. Défaut → app_dashboard
+                # authentification réussie. Il délègue à App\Security\PostLoginRedirectResolver,
+                # seule source de l'ordre des redirections (ADR-0044), aussi utilisé par Google :
+                #   0. demande de compte structure à envoyer → /structure/register
+                #   0 bis. Google « Structure » sur un compte existant → message, /structure/register
+                #   1. données matching en session → home #swipe-section
+                #   2. page demandée avant la connexion, si elle est sur ce site
+                #   3. admin → app_admin_dashboard ; 4. espace projets → app_admin_pm_overview
+                #   5. structure validée → app_structure_dashboard ; 6. défaut → app_dashboard
                 # NB : quand success_handler est défini, default_target_path est ignoré
                 # par Symfony. On le conserve en commentaire comme documentation de fallback.
                 success_handler: App\Security\LoginSuccessHandler
@@ -85,6 +88,14 @@ security:
             # Avec plusieurs authenticators, Symfony doit savoir lequel gère
             # la redirection des utilisateurs non connectés vers la page de login
             entry_point: App\Security\GoogleAuthenticator
+            # ── Réponse à un refus d'accès (ADR-0044, D6) ────────────────────
+            #
+            # Ce n'est PAS une règle d'accès : il ne change que la réponse à un refus
+            # déjà décidé, pour un compte pleinement connecté. Une structure (validée
+            # ou en attente) qui ouvre une page de « Mon atelier » est renvoyée vers son
+            # espace avec un message, au lieu de la page 403 brute. Pour tout autre
+            # refus, le handler renvoie null et Symfony garde la page 403 habituelle.
+            access_denied_handler: App\Security\AtelierAccessDeniedHandler
             # ── Throttling du login (RGPD / Sécurité CDC V3 §9) ──────────────
             #
             # login_throttling : Symfony Security gère le rate limiting nativement

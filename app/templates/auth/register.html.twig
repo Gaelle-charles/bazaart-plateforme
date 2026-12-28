@@ -1,23 +1,24 @@
 {% extends 'base.html.twig' %}
 
 {#
- # auth/register.html.twig — Page d'inscription 
+ # auth/register.html.twig — Page d'inscription
  #
  # Mise en page (kit du site) : page centrée sur Papier, sous le menu du site, une tuile de
  #   formulaire arrondie. Le CSS est partagé : auth/_auth_kit.html.twig.
  #
- # Ce formulaire est un formulaire HTML natif (pas Symfony Form Component).
- # Il est traité par RegistrationController (méthode POST sur app_register).
- # Les flash messages d'erreur sont envoyés par le contrôleur via addFlash().
+ # Ce formulaire est un formulaire HTML natif (pas Symfony Form Component), traité par
+ # AuthController::register() (POST sur app_register).
  #
- # Champs actuels (vérifiés dans le fichier précédent) :
- #   - profile_type (caché, géré par JS : 'artiste' | 'organisation')
- #   - display_name, email, password
- #   - CSRF token à ajouter (absent dans l'ancienne version !)
+ # Variables (AuthController::renderRegister(), toujours passées toutes les deux : Twig
+ # est en strict_variables en test) :
+ #   - error       : ?string, message d'erreur de validation (email invalide, mot de passe
+ #                   faible, jeton CSRF invalide…), ou null ;
+ #   - profileType : 'artiste' ou 'organisation', le choix présélectionné (ADR-0044, D1).
+ #                   Le choix visible s'appelle « Structure » ; la valeur technique reste
+ #                   'organisation' (SignupProfileType::Organisation).
  #
- # ⚠️ Note sécurité : le template précédent n'incluait pas de CSRF token.
- #    On l'ajoute ici avec l'intention 'registration'. Le contrôleur
- #    doit valider ce token. Signaler à symfony-backend si ce n'est pas encore fait.
+ # Champs envoyés : profile_type (caché), first_name, last_name, display_name (artistes
+ # seulement), email, password, confirm_password, _csrf_token (intention 'registration').
  #}
 
 {% block title %}Créer un compte — BazaArt{% endblock %}
@@ -29,6 +30,11 @@
 {% endblock %}
 
 {% block body %}
+{# Choix présélectionné par le serveur : ?profil=organisation en GET, champ caché
+   profile_type en POST (AuthController::register()). Sert au rendu sans JavaScript :
+   lien actif, texte d'aide, lien Google, champ caché et champ « Nom affiché ». #}
+{% set isOrganisation = profileType == 'organisation' %}
+
 <div class="auth-layout" role="main">
 
     {# ══════════════════════════════════════════════════════════════════════════
@@ -47,33 +53,83 @@
             </header>
 
             {# ── Messages d'erreur et de succès ────────────────────────────────
-             # AuthController injecte une variable $error directe (string ou null)
+             # AuthController injecte une variable error directe (string ou null)
              # pour les erreurs de validation (email invalide, mot de passe faible…).
-             # Les messages de succès transitent via addFlash() → app.flashes.
+             # Les autres messages transitent par addFlash() → app.flashes.
              # ──────────────────────────────────────────────────────────────────── #}
 
-            {# Erreur directe injectée par le contrôleur #}
-            {% if error is defined and error %}
+            {# Erreur directe injectée par le contrôleur (affichée en premier) #}
+            {% if error %}
                 <div class="auth-flash-error" role="alert" aria-live="assertive">
                     {{ error }}
                 </div>
             {% endif %}
 
-            {# Flash succès (ex. : inscription réussie — rarement affiché ici
-               car le contrôleur redirige vers app_login après succès) #}
+            {# Erreurs envoyées par une redirection vers cette page : limite de débit de
+               l'inscription, lien de confirmation invalide, renvoi de l'email refusé…
+               Sans cette boucle, ces messages restaient en session sans être affichés. #}
+            {% for message in app.flashes('error') %}
+                <div class="auth-flash-error" role="alert">
+                    {{ message }}
+                </div>
+            {% endfor %}
+
+            {# Flash succès (rarement affiché ici : après une inscription réussie, le
+               contrôleur redirige vers la page « vérifie ta boîte mail ») #}
             {% for message in app.flashes('success') %}
                 <div class="auth-flash-success" role="status">
                     {{ message }}
                 </div>
             {% endfor %}
 
+            {# ── Choix « Artiste » ou « Structure » (ADR-0044, D1 et D2) ─────────────
+             # Placé AU-DESSUS du bouton Google : ce bouton porte le choix
+             # (?profil=organisation), il doit donc être fait avant.
+             #
+             # Sans JavaScript : deux liens qui rechargent la page (?profil=…), et le
+             # serveur rend le bon état (champ caché, lien Google, champ « Nom affiché »,
+             # texte d'aide). Avec JavaScript : le script en bas de page fait la même
+             # chose sans recharger.
+             #
+             # Le texte d'aide de l'artiste est en « tu », celui de la structure en « vous ».
+             # ──────────────────────────────────────────────────────────────────── #}
+            <div class="auth-type-block">
+                <span class="auth-type-label" id="auth-type-label">Je suis…</span>
+                <div class="auth-type-selector" role="group" aria-labelledby="auth-type-label">
+                    <a href="{{ path('app_register', {profil: 'artiste'}) }}"
+                       class="auth-type-option{{ isOrganisation ? '' : ' auth-type-option--active' }}"
+                       data-profile-type="artiste"
+                       {% if not isOrganisation %}aria-current="true"{% endif %}>Artiste</a>
+                    {# Libellé « Structure » ; valeur technique 'organisation' (inchangée). #}
+                    <a href="{{ path('app_register', {profil: 'organisation'}) }}"
+                       class="auth-type-option{{ isOrganisation ? ' auth-type-option--active' : '' }}"
+                       data-profile-type="organisation"
+                       {% if isOrganisation %}aria-current="true"{% endif %}>Structure</a>
+                </div>
+                <span class="auth-input-hint" id="auth-type-hint-artiste" {% if isOrganisation %}hidden{% endif %}>
+                    Tu crées ton compte artiste : profil, opportunités recommandées et Mon atelier.
+                </span>
+                <span class="auth-input-hint" id="auth-type-hint-organisation" {% if not isOrganisation %}hidden{% endif %}>
+                    Vous créez le compte de votre structure. Après la confirmation de votre email, vous
+                    présenterez votre structure à l'équipe Bazaart, qui examine chaque demande. Vous
+                    recevrez un email dès qu'une décision sera prise.
+                </span>
+            </div>
+
             {# ── Inscription avec Google ──────────────────────────────────────
-             # Même bouton que login, avec label "S'inscrire avec Google".
-             # Le bundle KnpUOAuth2Client gère la création du compte si l'email
-             # n'existe pas encore — logique purement back-end.
+             # Le bundle KnpUOAuth2Client gère la connexion ; un nouveau compte est
+             # créé par GoogleAuthenticator. Le choix « Structure » voyage dans
+             # l'adresse (?profil=organisation) : GoogleController::connect() le
+             # mémorise en session avant de partir chez Google (D2).
+             # data-href-* : les deux adresses possibles, que le script ci-dessous
+             # recopie dans href quand le choix change.
+             # Sur /login, ce bouton n'a jamais de paramètre (le défaut reste artiste).
              # ──────────────────────────────────────────────────────────────── #}
-            <a href="{{ path('app_google_connect') }}"
+            <a href="{{ path('app_google_connect', isOrganisation ? {profil: 'organisation'} : {}) }}"
                class="auth-btn-google"
+               id="auth-google-btn"
+               data-href-artiste="{{ path('app_google_connect') }}"
+               data-href-organisation="{{ path('app_google_connect', {profil: 'organisation'}) }}"
                aria-label="S'inscrire avec Google">
                 <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true" focusable="false">
                     <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/>
@@ -92,51 +148,17 @@
             {# ══════════════════════════════════════════════════════════════════
              # FORMULAIRE D'INSCRIPTION
              #
-             # Formulaire HTML natif traité par RegistrationController.
-             # Le contrôleur doit :
-             #   1. Valider le token CSRF (intention 'registration')
-             #   2. Valider email unique, password complexity (10 car, 1 maj, 1 chiffre)
-             #   3. Hasher le password avec bcrypt (default Symfony 7.x)
-             #   4. Créer l'entité User + ArtistProfile ou OrganizationProfile
-             #      selon profile_type
-             #
-             # ⚠️ Signalement symfony-backend :
-             #    Le template précédent n'avait pas de CSRF token sur ce formulaire.
-             #    Ce template l'ajoute avec l'intention 'registration'.
-             #    S'assurer que RegistrationController valide bien ce token.
+             # AuthController::register() lit profile_type (ADR-0044) : « Artiste »
+             # donne ROLE_ARTIST, « Structure » un compte sans rôle avec une demande
+             # à envoyer. Le profil d'organisation est créé plus tard, par la demande
+             # de compte structure (/structure/register), après la confirmation de l'email.
              # ═══════════════════════════════════════════════════════════════ #}
             <form method="post" action="{{ path('app_register') }}" novalidate>
 
-                {# ── Sélecteur de type de profil ────────────────────────────── #}
-                {# Ce sélecteur détermine si l'utilisateur crée un profil
-                   Artiste (ArtistProfile) ou Organisation (OrganizationProfile).
-                   La valeur est transmise via le champ caché #profile_type.
-                   Le JS en bas de page gère le visuel et synchronise la valeur. #}
-                <div style="margin-bottom: var(--space-lg);">
-                    <span class="auth-type-label">Je suis…</span>
-                    <div class="auth-type-selector" role="group" aria-label="Type de profil">
-                        {# Bouton "Artiste" — actif par défaut #}
-                        <button
-                            type="button"
-                            class="auth-type-option auth-type-option--active"
-                            id="type-btn-artiste"
-                            aria-pressed="true"
-                            onclick="authSelectType('artiste', this)">
-                            Artiste
-                        </button>
-                        {# Bouton "Organisation" #}
-                        <button
-                            type="button"
-                            class="auth-type-option"
-                            id="type-btn-organisation"
-                            aria-pressed="false"
-                            onclick="authSelectType('organisation', this)">
-                            Organisation
-                        </button>
-                    </div>
-                    {# Champ caché transmis au contrôleur #}
-                    <input type="hidden" name="profile_type" id="profile_type" value="artiste">
-                </div>
+                {# Choix « Artiste » ou « Structure », transmis au contrôleur. La valeur
+                   vient du serveur (choix présélectionné) ; le script en bas de page la
+                   met à jour quand on change de choix sans recharger la page. #}
+                <input type="hidden" name="profile_type" id="profile_type" value="{{ profileType }}">
 
                 {# ── Prénom (obligatoire) ──────────────────────────────────────
                  # Champ ajouté pour identifier l'utilisateur dès l'inscription.
@@ -170,16 +192,19 @@
                         required>
                 </div>
 
-                {# ── Nom affiché / nom de scène (FACULTATIF) ───────────────────
-                 # Ce champ était "required" avant — il est maintenant facultatif.
-                 # Raison : le vrai nom de scène est saisi à l'onboarding (étape 2),
-                 # où l'artiste peut le définir avec plus de contexte.
+                {# ── Nom affiché / nom de scène (FACULTATIF, artistes seulement) ─────
+                 # Le vrai nom de scène est saisi à l'onboarding (étape 2), où l'artiste
+                 # peut le définir avec plus de contexte.
                  #
-                 # Si l'utilisateur le remplit ici, la valeur est stockée en session
+                 # Si l'artiste le remplit ici, la valeur est stockée en session
                  # (bazaart_matching_form['display_name']) pour pré-remplir l'onboarding.
-                 # Si laissé vide, l'onboarding le demandera à nouveau.
+                 #
+                 # ADR-0044 : caché pour une structure (attribut hidden, rendu serveur et
+                 # script). Une structure n'a pas de nom de scène : le script vide le champ
+                 # quand on choisit « Structure », et RegisterDTO ignore la valeur pour ce
+                 # choix. Le texte d'aide reste en « tu » : seuls les artistes le voient.
                  # ─────────────────────────────────────────────────────────────── #}
-                <div class="auth-field">
+                <div class="auth-field" id="auth-display-name-field" {% if isOrganisation %}hidden{% endif %}>
                     <label class="auth-label" for="auth-display-name">Nom affiché <span style="color: var(--ink-mute);">(facultatif)</span></label>
                     <input
                         class="auth-input"
@@ -263,15 +288,17 @@
              # création du compte. Cette mention simple suffit pour une V1,
              # mais sera complétée par une case à cocher en V2 (RGPD section 9).
              #
-             # ⚠️ Les routes app_cgu et app_privacy n'existent pas encore.
-             #    On utilise des URLs statiques en attendant que symfony-backend
-             #    crée les contrôleurs correspondants (pages /cgu et /confidentialite
-             #    prévues dans le CDC V3 section 9 — RGPD).
+             # Texte neutre (ni « tu » ni « vous ») : la page est lue par les artistes
+             # et par les structures (ADR-0044).
+             #
+             # Les routes app_cgu et app_privacy n'existent pas encore : on utilise
+             # des URLs statiques (pages /cgu et /confidentialite prévues dans le
+             # CDC V3 section 9, RGPD).
              # ────────────────────────────────────────────────────────────── #}
             <p class="auth-legal">
-                En créant un compte, tu acceptes nos
+                La création d'un compte vaut acceptation de nos
                 <a href="/cgu">Conditions Générales d'Utilisation</a>
-                et notre
+                et de notre
                 <a href="/confidentialite">politique de confidentialité</a>.
             </p>
 
@@ -281,36 +308,66 @@
 </div>{# fin .auth-layout #}
 {% endblock %}
 
-{# ── Script JS — sélecteur Artiste / Organisation ── #}
+{# ── Script JS — choix « Artiste » ou « Structure » ── #}
 {# Bloc javascripts séparé de body — convention Symfony UX / Turbo #}
 {% block javascripts %}
 {{ parent() }}
 <script>
 /**
- * Gère la sélection du type de profil à l'inscription.
+ * Choix « Artiste » ou « Structure » (ADR-0044). Les choix sont des liens : sans
+ * JavaScript, ils rechargent la page avec ?profil=… et le serveur rend le bon état.
+ * Ici, on évite le rechargement : champ caché, lien Google, champ « Nom affiché »,
+ * texte d'aide et adresse de la page sont mis à jour sur place.
  *
- * Pourquoi des boutons type="button" plutôt que des <label>/<input radio> ?
- * → Les boutons sont plus faciles à styliser en deux pilules (pleine = choisie).
- *    Les radio buttons natifs
- *    sont difficiles à complètement personnaliser cross-browser.
- *    Le champ caché #profile_type transmet la valeur au serveur.
- *
- * @param {string} type    - 'artiste' ou 'organisation'
- * @param {HTMLElement} el - Le bouton cliqué
+ * La valeur technique du choix « Structure » reste 'organisation' (attribut
+ * data-profile-type), comme le paramètre ?profil=organisation et le champ caché.
  */
-function authSelectType(type, el) {
-    // 1. Retire le style actif et met aria-pressed à false sur tous les boutons
-    document.querySelectorAll('.auth-type-option').forEach(function(btn) {
-        btn.classList.remove('auth-type-option--active');
-        btn.setAttribute('aria-pressed', 'false');
+(function () {
+    var options = document.querySelectorAll('.auth-type-option[data-profile-type]');
+    var hiddenInput = document.getElementById('profile_type');
+    var googleButton = document.getElementById('auth-google-btn');
+    var nameField = document.getElementById('auth-display-name-field');
+    var nameInput = document.getElementById('auth-display-name');
+    var hintArtist = document.getElementById('auth-type-hint-artiste');
+    var hintOrganisation = document.getElementById('auth-type-hint-organisation');
+
+    // Page incomplète (gabarit modifié) : on laisse les liens fonctionner seuls.
+    if (!hiddenInput || !googleButton || !nameField || !nameInput || !hintArtist || !hintOrganisation) {
+        return;
+    }
+
+    options.forEach(function (option) {
+        option.addEventListener('click', function (event) {
+            event.preventDefault();
+            var type = option.getAttribute('data-profile-type');
+            var isOrganisation = type === 'organisation';
+
+            // 1. Le choix cliqué devient le choix actif (style et aria-current).
+            options.forEach(function (other) {
+                var active = other === option;
+                other.classList.toggle('auth-type-option--active', active);
+                if (active) { other.setAttribute('aria-current', 'true'); } else { other.removeAttribute('aria-current'); }
+            });
+
+            // 2. Champ caché envoyé au contrôleur, et adresse du bouton Google
+            //    (avec ?profil=organisation pour une structure, sans paramètre sinon).
+            hiddenInput.value = type;
+            googleButton.setAttribute('href', googleButton.getAttribute('data-href-' + type));
+
+            // 3. Le nom de scène ne concerne que les artistes : caché et vidé pour une structure.
+            nameField.hidden = isOrganisation;
+            if (isOrganisation) { nameInput.value = ''; }
+
+            // 4. Texte d'aide du choix.
+            hintArtist.hidden = isOrganisation;
+            hintOrganisation.hidden = !isOrganisation;
+
+            // 5. Adresse de la page : un rechargement ou un lien copié garde le choix.
+            if (window.history && window.history.replaceState) {
+                window.history.replaceState(null, '', option.getAttribute('href'));
+            }
+        });
     });
-
-    // 2. Active le bouton cliqué
-    el.classList.add('auth-type-option--active');
-    el.setAttribute('aria-pressed', 'true');
-
-    // 3. Synchronise le champ caché transmis au contrôleur
-    document.getElementById('profile_type').value = type;
-}
+})();
 </script>
 {% endblock %}

@@ -1,0 +1,57 @@
+{#
+ # vitrine/_structure_home.html.twig : bloc « structure » de l'accueil (ADR-0044, D6).
+ #
+ # Remplace le formulaire de matching pour une structure validée et pour une demande de
+ # compte structure. Variable attendue : structureHome ('validated', 'to_send', 'pending'
+ # ou 'rejected'), calculée par HomeController avec StructureVoter :
+ #   - 'validated' : structure validée sans droit artiste (STRUCTURE_ONLY) ;
+ #   - 'to_send', 'pending', 'rejected' : demande de compte structure sans rôle
+ #     (STRUCTURE_PENDING), dans l'état donné par User::getStructureRequestStatus().
+ # Le titre garde l'id lp-swipe-title, auquel la section #swipe-section se réfère
+ # (aria-labelledby).
+ #
+ # Textes en « vous » (on écrit « vous » aux structures). Pas de délai d'examen ici :
+ # « 48 h ouvrées » n'apparaît que sur l'écran « Demande envoyée » de /structure/register.
+ # Style : .hm-structure, dans le bloc stylesheets de vitrine/index.html.twig.
+ #}
+<div class="lp-section-header">
+    <div class="lp-section-header__left">
+        <span class="lp-section-header__index" aria-hidden="true">00</span>
+        <h2 class="lp-section-header__title" id="lp-swipe-title">
+            {{ structureHome == 'validated' ? 'Votre espace structure' : 'Votre demande de compte structure' }}
+        </h2>
+        <span class="lp-section-header__sub">
+            {{ structureHome == 'validated' ? 'publier et suivre vos offres' : 'examen par l\'équipe Bazaart' }}
+        </span>
+    </div>
+</div>
+
+<div class="tile tile--outline hm-structure" data-space="espace">
+    {% if structureHome == 'validated' %}
+        {# Structure validée : ses offres sont publiées sans validation manuelle. #}
+        <p class="tile__text">Publiez vos opportunités : elles sont mises en ligne directement, sans validation manuelle, et proposées aux artistes de la plateforme.</p>
+        <div class="pill-row">
+            <a class="pill pill--solid" href="{{ path('app_resource_submit') }}">Publier une offre</a>
+            <a class="pill" href="{{ path('app_structure_dashboard') }}">Mon espace structure</a>
+        </div>
+    {% elseif structureHome == 'to_send' %}
+        {# Inscription « Structure » : le formulaire de demande n'est pas encore envoyé. #}
+        <p class="tile__text">Il vous reste une étape : présentez votre structure pour que l'équipe Bazaart examine votre demande.</p>
+        <div class="pill-row">
+            <a class="pill pill--solid" href="{{ path('app_structure_register') }}">Remplir ma demande</a>
+        </div>
+    {% elseif structureHome == 'pending' %}
+        {# Demande envoyée, en cours d'examen : le catalogue reste consultable. #}
+        <p class="tile__text">Votre demande est en cours d'examen par l'équipe Bazaart. Vous recevrez un email dès qu'une décision sera prise.</p>
+        <div class="pill-row">
+            <a class="pill pill--solid" href="{{ path('app_structure_register') }}">Voir ma demande</a>
+            <a class="pill" href="{{ path('app_resource_index') }}">Explorer les opportunités</a>
+        </div>
+    {% else %}
+        {# Demande refusée ('rejected') : elle peut être corrigée et renvoyée. #}
+        <p class="tile__text">Votre demande n'a pas été retenue pour le moment. Vous pouvez corriger les informations de votre structure et la renvoyer.</p>
+        <div class="pill-row">
+            <a class="pill pill--solid" href="{{ path('app_structure_register') }}">Corriger et renvoyer ma demande</a>
+        </div>
+    {% endif %}
+</div>

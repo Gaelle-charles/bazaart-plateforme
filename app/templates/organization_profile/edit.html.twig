@@ -1,24 +1,35 @@
 {% extends 'base_app.html.twig' %}
 
 {#
- # organization_profile/edit.html.twig — Édition du profil organisation (kit du site)
+ # organization_profile/edit.html.twig — Édition du profil de la structure (kit du site)
  #
- # Variables transmises par OrganizationProfileController::edit() :
- #   - profile  : OrganizationProfile|null — null si premier enregistrement, objet si modification
- #   - error    : string|null  — message d'erreur de validation (ex: SIRET invalide)
- #   - formData : array        — valeurs saisies renvoyées en cas d'erreur (pour repeupler les champs)
+ # ADR-0044 : page réservée aux structures VALIDÉES (StructureVoter::STRUCTURE_VIEW_DASHBOARD).
+ # Avant la validation, le profil se complète et se corrige dans la demande de compte
+ # structure (/structure/register). Cette page ne crée donc jamais de profil.
  #
- # Ce formulaire est en HTML natif (pas Symfony FormType).
- # Le contrôleur lit $request->request->all() et $request->files->get('logo').
+ # Variables transmises par OrganizationProfileController::edit() (toutes TOUJOURS
+ # passées : Twig est en strict_variables en test) :
+ #   - profile        : OrganizationProfile, jamais nul (la garde exige un profil partenaire) ;
+ #   - form           : StructureApplicationData, valeurs des champs : le profil enregistré
+ #                      en GET (fromProfile()), la saisie envoyée après une erreur
+ #                      (fromRequest()) ;
+ #   - errors         : list<string>, messages d'erreur (vide en GET) ;
+ #   - structureTypes : list<StructureType>, options de la liste « Type de structure ».
+ #
+ # Ce formulaire est en HTML natif (pas Symfony FormType). Le contrôleur lit la saisie
+ # avec StructureApplicationData::fromRequest(), la valide (validate(false) : même règles
+ # que la demande de compte structure, sans case de conversion), puis
+ # OrganizationProfileService::saveProfile() contrôle le logo ($request->files->get('logo'))
+ # et enregistre. En cas d'erreur, la page est réaffichée avec le code 422.
  #
  # Sécurité :
  #   - Protection CSRF active : token "org_profile_edit" validé dans OrganizationProfileController::edit().
  #   - XSS : toutes les valeurs affichées passent par l'autoescaping Twig.
- #   - L'action est réservée aux ROLE_USER via #[IsGranted] sur le contrôleur.
+ #   - Garde STRUCTURE_VIEW_DASHBOARD dans le contrôleur, avant le jeton CSRF.
  #}
 
 {% block title %}Mon organisation — BazaArt{% endblock %}
-{% block page_title %}{{ profile ? 'Modifier mon organisation' : 'Créer le profil de mon organisation' }}{% endblock %}
+{% block page_title %}Modifier mon organisation{% endblock %}
 
 {% block stylesheets %}
 {{ parent() }}
@@ -73,9 +84,11 @@
     /* Précision à côté d'un libellé (« optionnel… ») : en texte courant adouci. */
     .org-edit-label-note { font-family: var(--body); font-size: 13px; letter-spacing: 0; text-transform: none; color: var(--ink-mute); }
 
+    /* La liste « Type de structure » a le même habillage que les champs texte. */
     .org-edit-wrap input[type="text"],
     .org-edit-wrap input[type="email"],
     .org-edit-wrap input[type="url"],
+    .org-edit-wrap select,
     .org-edit-wrap textarea {
         width: 100%;
         padding: 11px 14px;
@@ -88,6 +101,7 @@
         box-sizing: border-box;
     }
     .org-edit-wrap input:focus,
+    .org-edit-wrap select:focus,
     .org-edit-wrap textarea:focus { outline: 2px solid var(--piment); outline-offset: 1px; border-color: var(--piment); }
     .org-edit-wrap input::placeholder,
     .org-edit-wrap textarea::placeholder { color: var(--ink-faint); }
@@ -115,7 +129,8 @@
     /* Logo actuel : dans un rond, comme sur la page du profil. */
     .org-edit-logo-preview { display: block; width: 84px; height: 84px; border-radius: 50%; object-fit: contain; border: 1px solid var(--cafe); padding: 8px; margin-bottom: 10px; }
 
-    /* Message d'erreur de validation : aplat Piment (même code que .flash--error). */
+    /* Messages d'erreur de validation : aplat Piment (même code que .flash--error),
+       un paragraphe par message. */
     .org-edit-error { margin-bottom: 24px; padding: 12px 18px; border-radius: var(--radius-md); background: var(--piment); color: var(--papier); font-size: 15px; }
 
     /* ── Actions ── */
@@ -134,14 +149,15 @@
     <div class="org-edit-header">
         <h1 class="org-edit-header__title">Mon <em>organisation</em></h1>
         <p class="org-edit-header__sub">
-            {{ profile ? 'Mise à jour du profil · ' ~ profile.name|slice(0, 40) : 'Nouveau profil organisation' }}
+            Mise à jour du profil · {{ profile.name|slice(0, 40) }}
         </p>
     </div>
 
-    {# Message d'erreur de validation (retourné par OrganizationProfileService) #}
-    {% if error %}
+    {# Messages d'erreur : validation de la saisie (StructureApplicationData::validate())
+       ou logo refusé (OrganizationProfileService::saveProfile()). Un paragraphe par message. #}
+    {% if errors is not empty %}
         <div class="org-edit-error" role="alert">
-            {{ error }}
+            {% for message in errors %}<p style="margin:0;">{{ message }}</p>{% endfor %}
         </div>
     {% endif %}
 
@@ -151,7 +167,12 @@
      #
      # Protection CSRF : le token "org_profile_edit" est généré par Twig
      # et validé côté contrôleur via $this->isCsrfTokenValid().
-     # Il expire à la fin de la session et change à chaque page-load.
+     #
+     # Noms des champs : ceux que lit StructureApplicationData::fromRequest()
+     # (name, structureType, siret, description, location, contactEmail, websiteUrl),
+     # plus le fichier « logo ». Longueurs maximales : celles du DTO
+     # (StructureApplicationData::*_MAX_LENGTH), comme le formulaire de demande
+     # (structure/register.html.twig) ; le serveur les vérifie aussi.
     #}
     <form method="post" enctype="multipart/form-data" novalidate>
 
@@ -167,38 +188,55 @@
                 <div class="org-edit-field">
                     <label for="org-name">Nom de l'organisation *</label>
                     {#
-                     # Priorité de remplissage :
-                     #   1. formData['name']   — valeurs soumises en cas d'erreur
-                     #   2. profile.name       — valeur en BDD (modification)
-                     #   3. ''                 — formulaire vide (création)
-                     # L'opérateur ?? (null coalescent) est natif en Twig.
+                     # Valeur : form.name, c'est-à-dire le nom enregistré en GET, ou la
+                     # saisie envoyée quand la page est réaffichée après une erreur (422).
+                     # Même règle pour tous les champs ci-dessous.
                     #}
                     <input type="text"
                            id="org-name"
                            name="name"
                            required
-                           maxlength="255"
+                           maxlength="200"
                            autocomplete="organization"
                            placeholder="Ex : Association Les Arts Vivants"
-                           value="{{ formData['name'] ?? profile.name ?? '' }}">
+                           value="{{ form.name }}">
                 </div>
 
-                {# Numéro SIRET #}
+                {#
+                 # Type de structure (ADR-0044, D8) — obligatoire. Même liste que la
+                 # demande de compte structure (StructureType::cases()). Les profils
+                 # validés avant ADR-0044 n'ont pas de type : la première modification
+                 # le demande (validate() l'exige).
+                 # « is same as » : les cas d'une énumération sont des objets uniques.
+                #}
+                <div class="org-edit-field">
+                    <label for="org-structure-type">Type de structure *</label>
+                    <select id="org-structure-type" name="structureType" required>
+                        <option value="" {% if form.structureType is null %}selected{% endif %}>Choisissez un type</option>
+                        {% for type in structureTypes %}
+                            <option value="{{ type.value }}" {% if form.structureType is same as(type) %}selected{% endif %}>{{ type.label }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                {# Numéro SIRET : 14 chiffres, espaces et tirets acceptés à la saisie
+                   (17 caractères au plus, comme le formulaire de demande). #}
                 <div class="org-edit-field">
                     <label for="org-siret">
                         Numéro SIRET
                         <span class="org-edit-label-note">
-                            — optionnel pour les structures étrangères
+                            (facultatif pour les structures étrangères)
                         </span>
                     </label>
                     <input type="text"
                            id="org-siret"
                            name="siret"
-                           maxlength="14"
-                           pattern="[0-9]{14}"
+                           maxlength="17"
+                           inputmode="numeric"
+                           pattern="[\d\s\-]{9,17}"
                            autocomplete="off"
-                           placeholder="12345678901234"
-                           value="{{ formData['siret'] ?? profile.siret ?? '' }}">
+                           placeholder="123 456 789 01234"
+                           value="{{ form.siret }}">
                     <span class="org-edit-hint">
                         14 chiffres. Permet de vérifier l'existence légale de votre organisation en France.
                         Votre profil sera marqué « Vérifié » après validation par notre équipe.
@@ -211,7 +249,8 @@
                     <textarea id="org-description"
                               name="description"
                               rows="5"
-                              placeholder="Mission, activités, historique de votre organisation…">{{ formData['description'] ?? profile.description ?? '' }}</textarea>
+                              maxlength="5000"
+                              placeholder="Mission, activités, historique de votre organisation…">{{ form.description }}</textarea>
                     <span class="org-edit-hint">
                         Les sauts de ligne seront respectés à l'affichage.
                     </span>
@@ -223,10 +262,10 @@
                     <input type="text"
                            id="org-location"
                            name="location"
-                           maxlength="120"
+                           maxlength="150"
                            autocomplete="address-level2"
                            placeholder="Ex : Lyon, France"
-                           value="{{ formData['location'] ?? profile.location ?? '' }}">
+                           value="{{ form.location }}">
                 </div>
 
             </div>
@@ -237,29 +276,35 @@
             <div class="org-edit-section__head">Contact & liens</div>
             <div class="org-edit-section__body">
 
-                {# Email de contact public #}
+                {# Email de contact — obligatoire (StructureApplicationData::validate()).
+                   Il n'est pas public (D9) : seuls le compte et l'équipe le voient. #}
                 <div class="org-edit-field">
-                    <label for="org-contact-email">Email de contact public</label>
+                    <label for="org-contact-email">Email de contact *</label>
                     <input type="email"
                            id="org-contact-email"
                            name="contactEmail"
+                           maxlength="180"
                            autocomplete="email"
                            placeholder="contact@monorganisation.fr"
-                           value="{{ formData['contactEmail'] ?? profile.contactEmail ?? '' }}">
+                           value="{{ form.contactEmail }}">
                     <span class="org-edit-hint">
-                        Affiché sur votre profil public. Utilise un email générique, pas le vôtre.
+                        Visible seulement par vous et par l'équipe Bazaart.
                     </span>
                 </div>
 
-                {# Site web #}
+                {# Site web : type="text" avec inputmode="url", comme le formulaire de
+                   demande. « monorganisation.fr » est accepté puis le serveur ajoute
+                   « https:// » ; seules les adresses http ou https sont acceptées. #}
                 <div class="org-edit-field">
                     <label for="org-website">Site web</label>
-                    <input type="url"
+                    <input type="text"
+                           inputmode="url"
                            id="org-website"
                            name="websiteUrl"
+                           maxlength="255"
                            autocomplete="url"
                            placeholder="https://monorganisation.fr"
-                           value="{{ formData['websiteUrl'] ?? profile.websiteUrl ?? '' }}">
+                           value="{{ form.websiteUrl }}">
                 </div>
 
             </div>
@@ -271,7 +316,7 @@
             <div class="org-edit-section__body">
 
                 {# Aperçu du logo actuel s'il existe #}
-                {% if profile and profile.logoPath %}
+                {% if profile.logoPath %}
                     <img src="{{ asset(profile.logoPath) }}"
                          alt="Logo actuel de {{ profile.name }}"
                          class="org-edit-logo-preview">
@@ -280,15 +325,18 @@
                     </p>
                 {% endif %}
 
+                {# Types acceptés : ceux que le serveur accepte (type lu dans le contenu
+                   du fichier, OrganizationProfileService) : JPEG, PNG ou WebP, 5 Mo au
+                   plus. Plus de SVG, qui peut contenir du script. #}
                 <div class="org-edit-field">
                     <label for="org-logo">
-                        {{ profile and profile.logoPath ? 'Changer le logo' : 'Ajouter un logo' }}
+                        {{ profile.logoPath ? 'Changer le logo' : 'Ajouter un logo' }}
                     </label>
                     <input type="file"
                            id="org-logo"
                            name="logo"
-                           accept="image/jpeg,image/png,image/webp,image/svg+xml">
-                    <span class="org-edit-hint">JPG, PNG, WebP, SVG, max 10 Mo</span>
+                           accept="image/jpeg,image/png,image/webp">
+                    <span class="org-edit-hint">JPEG, PNG ou WebP, 5 Mo au plus.</span>
                 </div>
 
             </div>
@@ -301,17 +349,12 @@
                 Enregistrer
             </button>
 
-            {#
-             # Bouton "Annuler" — affiché uniquement si un profil existe déjà.
-             # Si c'est la première création, il n'y a pas de page "show" vers laquelle revenir.
-             # (Dans ce cas le contrôleur redirige vers edit → boucle créative normale.)
-            #}
-            {% if profile %}
-                <a href="{{ path('app_org_profile_show') }}"
-                   class="pill pill--lg org-edit-btn-cancel">
-                    Annuler
-                </a>
-            {% endif %}
+            {# « Annuler » ramène à la page du profil, qui existe toujours ici
+               (la page n'est ouverte qu'à une structure validée, avec son profil). #}
+            <a href="{{ path('app_org_profile_show') }}"
+               class="pill pill--lg org-edit-btn-cancel">
+                Annuler
+            </a>
 
         </div>
 

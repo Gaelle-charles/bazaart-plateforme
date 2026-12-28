@@ -8,6 +8,7 @@ use App\DTO\Onboarding\OnboardingStep2DTO;
 use App\DTO\Onboarding\OnboardingStep3DTO;
 use App\DTO\Onboarding\OnboardingStep4MatchingDTO;
 use App\Entity\User;
+use App\Security\Voter\MatchingVoter;
 use App\Service\MatchingFormSessionService;
 use App\Service\OnboardingService;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
@@ -45,6 +46,11 @@ use Symfony\Component\Routing\Attribute\Route;
  *   - CSRF sur tous les POST (token "matching_form")
  *   - Validation serveur sur chaque étape (identique à l'onboarding)
  *   - Pas de dépendance à l'état connecté pour saveStep() (session uniquement)
+ *   - ADR-0044 (D6) : un compte CONNECTÉ sans droit au matching (structure validée,
+ *     demande de compte structure) est refusé en tête des deux endpoints, AVANT le
+ *     contrôle CSRF (MatchingVoter::MATCHING_FORM, voir denyStructureAccounts()) :
+ *     ces comptes n'ont pas de jeton "matching_form", l'accueil ne le génère plus
+ *     pour eux, et le Flux B leur donnerait ROLE_ARTIST.
  *
  * PHILOSOPHIE "THIN CONTROLLER" :
  *   Toute la logique de validation et de persistance est dans MatchingFormSessionService
@@ -85,6 +91,12 @@ final class MatchingFormController extends AbstractController
     #[Route('/step', name: 'form_step', methods: ['POST'])]
     public function saveStep(Request $request): Response
     {
+        // ADR-0044 : compte connecté sans droit au matching → refusé avant le CSRF.
+        $denied = $this->denyStructureAccounts($request);
+        if ($denied !== null) {
+            return $denied;
+        }
+
         // ── Validation CSRF ────────────────────────────────────────────────────
         if (!$this->isCsrfTokenValid('matching_form', $request->request->get('_csrf_token'))) {
             if ($request->isXmlHttpRequest()) {
@@ -155,6 +167,12 @@ final class MatchingFormController extends AbstractController
     #[Route('/form', name: 'form_submit', methods: ['POST'])]
     public function submit(Request $request): Response
     {
+        // ADR-0044 : compte connecté sans droit au matching → refusé avant le CSRF.
+        $denied = $this->denyStructureAccounts($request);
+        if ($denied !== null) {
+            return $denied;
+        }
+
         // ── Validation CSRF ────────────────────────────────────────────────────
         if (!$this->isCsrfTokenValid('matching_form', $request->request->get('_csrf_token'))) {
             $this->addFlash('error', 'Token de sécurité invalide. Merci de recharger la page.');
@@ -289,5 +307,40 @@ final class MatchingFormController extends AbstractController
         // '_fragment' est le paramètre réservé Symfony pour générer une ancre (#swipe-section).
         // (Utiliser '#' génère à tort une query string ?%23=swipe-section.)
         return $this->redirectToRoute('app_home', ['_fragment' => 'swipe-section']);
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // GARDE COMMUNE — comptes structure (ADR-0044)
+    // ─────────────────────────────────────────────────────────────────────────
+
+    /**
+     * ADR-0044 (D6) : un compte connecté sans droit au matching (structure validée,
+     * demande de compte structure) ne peut pas remplir ce formulaire, qui crée un
+     * profil artiste et donne ROLE_ARTIST (Flux B, OnboardingService::saveStep2()).
+     *
+     * Appelée en tête de saveStep() et submit(), AVANT le contrôle CSRF : ces comptes
+     * n'ont pas de jeton "matching_form" (l'accueil ne le génère plus pour eux), ils
+     * recevraient sinon un message « jeton invalide » trompeur.
+     *
+     * Les visiteurs non connectés (Flux A) ne sont pas concernés : null.
+     *
+     * Réponse : JSON 403 pour un appel AJAX (matching-form.js), sinon message flash et
+     * redirection vers le tableau de bord (l'accueil n'affiche aucun message flash).
+     *
+     * @return Response|null la réponse de refus, ou null si la requête peut continuer
+     */
+    private function denyStructureAccounts(Request $request): ?Response
+    {
+        if ($this->getUser() === null || $this->isGranted(MatchingVoter::MATCHING_FORM)) {
+            return null;
+        }
+
+        $message = 'Ce compte est un compte structure : le matching est réservé aux comptes artistes.';
+        if ($request->isXmlHttpRequest()) {
+            return $this->json(['error' => $message], Response::HTTP_FORBIDDEN);
+        }
+        $this->addFlash('info', $message);
+
+        return $this->redirectToRoute('app_dashboard');
     }
 }

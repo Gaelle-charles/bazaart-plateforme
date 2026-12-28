@@ -13,6 +13,25 @@
  #   - upcoming_events    : CourseEnrollment[] — inscriptions événements à venir (ADR-0014 Phase 2)
  #   - enrollments_cancel_info : [{enrollment, can_cancel, refund_eligible, is_paid}]
  #                          même liste, enrichie des droits d'annulation (Phase 3)
+ #   - atelier_tile       : {openTotal, next, today}|null : tuile « Mon atelier » (ADR-0040),
+ #                          null pour qui n'a pas accès à l'atelier
+ #   - structure_request  : 'to_send'|'pending'|'rejected'|null (ADR-0044) : état de la
+ #                          demande de compte structure (User::getStructureRequestStatus())
+ #   - structure_pending  : bool : demande de compte structure sans droit artiste (état B,
+ #                          StructureVoter::STRUCTURE_PENDING)
+ #   - structure_only     : bool : structure validée sans droit artiste (état D,
+ #                          StructureVoter::STRUCTURE_ONLY). Dans ce cas,
+ #                          user.organizationProfile n'est jamais nul (le voter exige le
+ #                          profil partenaire).
+ #
+ # Comptes structure (ADR-0044) : ce gabarit reste celui de TOUS les comptes non admin,
+ # structure validée comprise. C'est ici que s'affichent les inscriptions aux événements
+ # et formations (lien visio, adresse, annulation) et l'abonnement. La page s'adapte :
+ #   - structure validée : nom et logo de la structure, pastille « Structure », tuile
+ #     « Mon espace structure » à la place du profil artiste, pas de « Ce que tu recherches » ;
+ #   - demande de compte structure : pastille « Structure en attente » (ou « Demande
+ #     structure refusée ») et tuile « Compte structure » avec le lien vers la demande ;
+ #   - artiste : lien discret « Vous représentez une structure ? » (ou l'état de sa demande).
  #
  # Note (ADR-0012 révisé, juin 2026) : le widget « Mes formations » membres a été retiré.
  #
@@ -111,7 +130,6 @@
 .db-hello__title em { color: var(--moutarde); }
 /* La rangée du bas laisse la place de la pastille (96 px) à droite. */
 .db-hello__foot { margin-top: 0; justify-content: flex-start; align-items: center; flex-wrap: wrap; padding-right: 110px; }
-.db-hello__url { font-family: var(--mono); font-size: 11px; letter-spacing: .06em; text-transform: uppercase; opacity: .85; overflow-wrap: anywhere; }
 
 /* ── Tuile « complétude du profil » (contour) ─────────────────── */
 .db-complete__bar {
@@ -141,6 +159,17 @@
 .db-check--empty { background: transparent; }
 .db-checklist li.db-todo { color: var(--ink-mute); }
 .db-checklist li.db-todo strong { color: var(--cafe); font-weight: 700; }
+
+/* Pied de la tuile du profil : la pilule et le lien discret ci-dessous passent
+   à la ligne si la tuile est étroite (le libellé du lien peut être long).
+   Ces commentaires CSS partent dans la page : ils ne citent aucun libellé affiché,
+   pour qu'une recherche de texte dans la réponse ne les trouve pas. */
+.db-profile-foot { justify-content: flex-start; align-items: center; flex-wrap: wrap; }
+/* Lien discret vers la demande de compte structure (ADR-0044, D7), à côté du lien
+   vers le profil artiste. Pas de marge à gauche : le pied de tuile (.tile__foot)
+   espace déjà ses éléments (gap de 12 px du kit). */
+.db-structure-link { font: 400 12px var(--mono); letter-spacing: .04em; color: var(--ink-mute); text-decoration: underline; }
+.db-structure-link:hover { color: var(--cafe); }
 
 /* ── 2. LES QUATRE CHIFFRES ───────────────────────────────────── */
 .db-stat { min-height: 170px; }
@@ -237,7 +266,8 @@
 .db-notif .pill { border-color: var(--papier); color: var(--papier); }
 .db-notif a.pill:hover { background: var(--papier); color: var(--brun); }
 
-/* « Ce que tu recherches » : fiche en mono (.kit-sheet). */
+/* Fiche des attentes de l'artiste (lookingFor) : fiche en mono (.kit-sheet).
+   Pas de libellé affiché dans ce commentaire CSS, qui part dans la page. */
 .db-looking { padding-top: 4px; }
 
 /* ── 5. COMMUNAUTÉ (Lavande) ──────────────────────────────────── */
@@ -301,13 +331,27 @@
 {# Nombre de notifications non lues (via l'extension Twig NotificationExtension) #}
 {% set notifCount = unread_notifications_count() %}
 
-{# Nom d'affichage :
-   priorité 1 — displayName du profil artiste
-   priorité 2 — partie avant @ de l'email, en majuscules
-#}
-{% set displayName = (user.artistProfile is not null and user.artistProfile.displayName is not empty)
-    ? user.artistProfile.displayName
-    : (user.email|split('@')|first|upper) %}
+{# Identité affichée dans la tuile de bienvenue : nom, image ronde et étiquette de lieu.
+   ADR-0044 : une structure validée qui était artiste garde son ancien profil artiste en
+   base. Il ne doit plus servir de nom : pour structure_only, on prend le nom, le logo et
+   la localisation de la structure (user.organizationProfile n'est jamais nul dans ce
+   cas, le voter STRUCTURE_ONLY exige le profil partenaire).
+   Sinon, comme avant :
+     priorité 1 : displayName du profil artiste ;
+     priorité 2 : partie avant @ de l'email, en majuscules. #}
+{% if structure_only %}
+    {% set displayName = user.organizationProfile.name %}
+    {% set headerImage = user.organizationProfile.logoPath %}
+    {% set headerLocation = user.organizationProfile.location %}
+{% elseif user.artistProfile is not null %}
+    {% set displayName = user.artistProfile.displayName is not empty ? user.artistProfile.displayName : (user.email|split('@')|first|upper) %}
+    {% set headerImage = user.artistProfile.avatarPath %}
+    {% set headerLocation = user.artistProfile.location %}
+{% else %}
+    {% set displayName = user.email|split('@')|first|upper %}
+    {% set headerImage = null %}
+    {% set headerLocation = null %}
+{% endif %}
 
 {# Initiales pour l'avatar (2 premiers caractères du displayName) #}
 {% set initials = displayName|slice(0, 2)|upper %}
@@ -348,12 +392,13 @@
     <section class="tile span-8 db-hello" data-space="espace" aria-label="Bienvenue">
 
         <div class="db-hello__top">
-            {# Avatar rond — photo de profil si disponible, sinon initiales #}
+            {# Avatar rond : image de l'identité affichée (photo du profil artiste, ou logo
+               de la structure pour structure_only) si disponible, sinon initiales. #}
             <div class="db-hello__avatar" aria-hidden="true">
-                {% if user.artistProfile is not null and user.artistProfile.avatarPath is not empty %}
+                {% if headerImage is not empty %}
                     {# asset() construit l'URL publique depuis le chemin relatif stocké en BDD
                        (ex: "uploads/avatars/abc123.jpg" → "/uploads/avatars/abc123.jpg") #}
-                    <img src="{{ asset(user.artistProfile.avatarPath) }}" alt="">
+                    <img src="{{ asset(headerImage) }}" alt="">
                 {% else %}
                     {{ initials }}
                 {% endif %}
@@ -361,29 +406,40 @@
 
             <div>
                 {#
-                    Étiquette mono : date du jour · localisation (ou « BazaArt · Plateforme »).
+                    Étiquette mono : date du jour · localisation de l'identité affichée
+                    (ou « Bazaart · Plateforme »).
                     |date utilise le format PHP ; "d/m/Y" est sûr sans configuration de locale.
                 #}
                 <div class="tile__label" style="justify-content:flex-start; flex-wrap:wrap;">
                     <span>{{ "now"|date("d/m/Y") }}</span>
                     <span>
-                        {% if user.artistProfile is not null and user.artistProfile.location is not null %}
-                            {{ user.artistProfile.location|e }}
+                        {% if headerLocation is not empty %}
+                            {{ headerLocation|e }}
                         {% else %}
-                            BazaArt · Plateforme
+                            Bazaart · Plateforme
                         {% endif %}
                     </span>
                 </div>
 
-                {# Rôles — limités aux rôles V1 #}
+                {#
+                    Pastilles de rôle (ADR-0044). Une structure validée voit « Structure »
+                    seule ; une artiste qui demande un compte structure voit « ★ Artiste » et
+                    « Structure en attente » ; une demande de compte structure (sans rôle)
+                    voit « Structure en attente » ou « Demande structure refusée ».
+                    « Membre » reste pour un compte sans rôle ni demande (ou ROLE_PROJECT seul).
+                #}
                 <div class="pill-row" style="margin-top:8px;">
                     {% if is_granted('ROLE_ARTIST') %}
                         <span class="pill pill--moutarde pill--static" style="border-color:var(--moutarde);">★ Artiste</span>
                     {% endif %}
                     {% if is_granted('ROLE_STRUCTURE') %}
                         <span class="pill pill--static">Structure</span>
+                    {% elseif structure_request in ['to_send', 'pending'] %}
+                        <span class="pill pill--static" style="border-style:dashed;">Structure en attente</span>
+                    {% elseif structure_request == 'rejected' %}
+                        <span class="pill pill--static" style="border-style:dashed;">Demande structure refusée</span>
                     {% endif %}
-                    {% if not is_granted('ROLE_ARTIST') and not is_granted('ROLE_STRUCTURE') %}
+                    {% if not is_granted('ROLE_ARTIST') and not is_granted('ROLE_STRUCTURE') and structure_request is null %}
                         <span class="pill pill--static">Membre</span>
                     {% endif %}
                 </div>
@@ -399,24 +455,94 @@
             Bonjour,<br><em>{{ displayName|e }}.</em>
         </p>
 
-        {# Lien vers le profil public + son adresse en mono. #}
+        {#
+            Lien principal du compte (ADR-0044), même règle que les pages visées :
+              - profil artiste pour qui a droit au matching (MatchingVoter::MATCHING_FORM :
+                artistes, membres sans rôle, ROLE_PROJECT seul) ;
+              - espace structure pour une structure validée (structure_only) ;
+              - formulaire de demande pour une demande de compte structure (structure_pending).
+            L'ancien lien « Mon organisation ↗ » a disparu : les pages du profil de la
+            structure sont réservées aux structures validées, qui ont « Espace Structure ».
+            L'ancienne ligne « Profil public : bazaart.fr/… » est supprimée (D9) : cette
+            adresse n'existe pas.
+        #}
         <div class="tile__foot db-hello__foot">
-            {% if is_granted('ROLE_ARTIST') %}
+            {% if is_granted('MATCHING_FORM') %}
                 <a href="{{ path('app_artist_profile_show') }}" class="pill pill--lg pill--solid pill--bold">Voir mon profil ↗</a>
-            {% elseif is_granted('ROLE_STRUCTURE') %}
+            {% elseif structure_only %}
                 <a href="{{ path('app_structure_dashboard') }}" class="pill pill--lg pill--solid pill--bold">Espace Structure ↗</a>
-            {% else %}
-                <a href="{{ path('app_org_profile_show') }}" class="pill pill--lg pill--solid pill--bold">Mon organisation ↗</a>
+            {% elseif structure_pending %}
+                <a href="{{ path('app_structure_register') }}" class="pill pill--lg pill--solid pill--bold">Ma demande structure ↗</a>
             {% endif %}
-            <span class="db-hello__url">
-                Profil public : bazaart.fr/{{ displayName|lower|replace({' ': '-'})|e }}
-            </span>
         </div>
 
         {# La pastille : le picto de l'espace (gobelet), posée en bas à droite par le kit. #}
         <span class="pastille pastille--lg" aria-hidden="true"></span>
     </section>
 
+
+    {#
+     # ── Tuile de droite (ADR-0044) ──────────────────────────────────────────
+     # La liste de complétude ci-dessous ne parle que du profil artiste. Elle est
+     # remplacée :
+     #   - pour une structure validée (structure_only) par « Mon espace structure » (D6) ;
+     #   - pour une demande de compte structure (structure_pending) par « Compte
+     #     structure », qui donne l'état de la demande et le lien vers le formulaire (D3).
+     # Tous les autres comptes (artistes, membres, ROLE_PROJECT seul) gardent la tuile
+     # « Mon profil ».
+     #}
+    {% if structure_only %}
+
+        {# Structure validée : publier et suivre ses offres. Le nom vient du profil de
+           la structure, jamais de l'ancien profil artiste. #}
+        <section class="tile tile--outline span-4" aria-label="Mon espace structure">
+            <div class="tile__label">
+                <span>Compte structure</span>
+                <span>Validée</span>
+            </div>
+            <p class="tile__title">{{ user.organizationProfile.name }}</p>
+            <p class="tile__text">Publiez vos opportunités et suivez-les depuis votre espace structure.</p>
+            <div class="tile__foot" style="justify-content:flex-start; flex-wrap:wrap; gap:8px;">
+                <a href="{{ path('app_resource_submit') }}" class="pill pill--solid">Publier une offre →</a>
+                <a href="{{ path('app_structure_dashboard') }}" class="pill">Mon espace structure →</a>
+            </div>
+        </section>
+
+    {% elseif structure_pending %}
+
+        {# Demande de compte structure (état B) : à envoyer, en cours d'examen ou refusée.
+           structure_request n'est jamais nul ici (STRUCTURE_PENDING exige une demande) ;
+           le « ?? '' » protège tout de même l'affichage (strict_variables). #}
+        {% set structureRequestLabels = {'to_send': 'À envoyer', 'pending': 'En attente', 'rejected': 'Refusée'} %}
+        <section class="tile tile--outline span-4" aria-label="Demande de compte structure">
+            <div class="tile__label">
+                <span>Compte structure</span>
+                <span>{{ structureRequestLabels[structure_request] ?? '' }}</span>
+            </div>
+            {% if structure_request == 'to_send' %}
+                <p class="tile__title">Demande à envoyer</p>
+                <p class="tile__text">Présentez votre structure : l'équipe Bazaart examine chaque demande et vous écrit dès qu'une décision est prise.</p>
+                <div class="tile__foot" style="justify-content:flex-start;">
+                    <a href="{{ path('app_structure_register') }}" class="pill pill--solid">Remplir ma demande →</a>
+                </div>
+            {% elseif structure_request == 'pending' %}
+                {# État 'pending' : le profil d'organisation existe et porte la date d'envoi
+                   (OrganizationProfile::getStructureApplicationStatus()). #}
+                <p class="tile__title">Demande en cours d'examen</p>
+                <p class="tile__text">Envoyée le {{ user.organizationProfile.structureApplicationAt|date('d/m/Y') }}. Vous recevrez un email dès qu'une décision sera prise.</p>
+                <div class="tile__foot" style="justify-content:flex-start;">
+                    <a href="{{ path('app_structure_register') }}" class="pill">Voir ma demande →</a>
+                </div>
+            {% else %}
+                <p class="tile__title">Demande refusée</p>
+                <p class="tile__text">Votre demande n'a pas été retenue pour le moment. Vous pouvez la corriger et la renvoyer.</p>
+                <div class="tile__foot" style="justify-content:flex-start;">
+                    <a href="{{ path('app_structure_register') }}" class="pill pill--solid">Corriger et renvoyer ma demande →</a>
+                </div>
+            {% endif %}
+        </section>
+
+    {% else %}
 
     {# ── Complétude du profil : tuile en contour, le pourcentage en très grand ──
        Liste semi-statique : vérifie si les champs clés sont remplis.
@@ -488,17 +614,32 @@
 
         {# TODO V2 : ajouter vidéo de présentation, lien portfolio externe, disciplines #}
 
-        {# Lien vers le profil (selon le rôle), en pilule, en pied de tuile. #}
-        <div class="tile__foot" style="justify-content:flex-start;">
-            {% if is_granted('ROLE_ARTIST') %}
+        {#
+            Pied de tuile. « Mon profil artiste → » suit la règle des pages du profil
+            artiste (MatchingVoter::MATCHING_FORM, ADR-0044 section 4.10). Les anciennes
+            branches « Espace Structure → » et « Mon organisation → » ont disparu : les
+            structures validées et les demandes de compte structure ont leur propre
+            tuile ci-dessus.
+
+            Lien discret (D7) : un artiste peut demander un compte structure depuis son
+            compte (avertissement et case de conversion sur le formulaire). S'il a déjà
+            une demande, le lien donne son état à la place.
+        #}
+        <div class="tile__foot db-profile-foot">
+            {% if is_granted('MATCHING_FORM') %}
                 <a href="{{ path('app_artist_profile_show') }}" class="pill">Mon profil artiste →</a>
-            {% elseif is_granted('ROLE_STRUCTURE') %}
-                <a href="{{ path('app_structure_dashboard') }}" class="pill">Espace Structure →</a>
+            {% endif %}
+            {% if structure_request == 'pending' %}
+                <a href="{{ path('app_structure_register') }}" class="db-structure-link">Demande de compte structure en cours d'examen</a>
+            {% elseif structure_request == 'rejected' %}
+                <a href="{{ path('app_structure_register') }}" class="db-structure-link">Demande de compte structure refusée : la corriger</a>
             {% else %}
-                <a href="{{ path('app_org_profile_show') }}" class="pill">Mon organisation →</a>
+                <a href="{{ path('app_structure_register') }}" class="db-structure-link">Vous représentez une structure ?</a>
             {% endif %}
         </div>
     </section>
+
+    {% endif %}{# fin de la tuile de droite (structure validée, demande, ou « Mon profil ») #}
 
 </div>
 
@@ -764,8 +905,15 @@
     <section class="span-8" aria-labelledby="db-resources-title">
 
         <div class="kit-section-head">
+            {# ADR-0044 : on écrit « vous » aux structures et aux demandes de compte
+               structure, d'où le titre sans « pour toi » (un seul mot en italique, comme
+               tous les titres du kit). #}
             <h2 class="kit-title kit-title--sm" id="db-resources-title">
-                Ressources récentes <em>pour toi</em>
+                {% if structure_only or structure_pending %}
+                    Ressources <em>récentes</em>
+                {% else %}
+                    Ressources récentes <em>pour toi</em>
+                {% endif %}
             </h2>
             <a href="{{ path('app_resource_index') }}" class="pill">Tout voir →</a>
         </div>
@@ -922,8 +1070,10 @@
                 </a>
 
                 {# 2. Mon atelier (ADR-0040) — remplace l'ancien raccourci « Favoris ».
-                   Les comptes qui n'ont pas l'atelier (pas encore artistes) gardent
-                   un raccourci utile : leurs alertes de nouvelles ressources. #}
+                   Les comptes qui n'ont pas l'atelier gardent un raccourci utile
+                   (ADR-0044) : « Publier une offre » pour une structure validée,
+                   « Ma demande » pour une demande de compte structure, et sinon (pas
+                   encore artiste) leurs alertes de nouvelles ressources. #}
                 {% if atelier_tile is not null %}
                     <a href="{{ path('app_atelier_index') }}" class="tile tile--outline db-quicklink"
                        title="Suivre mes candidatures">
@@ -935,6 +1085,32 @@
                             <rect x="17" y="4" width="4" height="13" rx="1"/>
                         </svg>
                         Atelier
+                    </a>
+                {% elseif structure_only %}
+                    {# Structure validée : publier une opportunité (icône « + », comme dans
+                       la barre latérale). #}
+                    <a href="{{ path('app_resource_submit') }}" class="tile tile--outline db-quicklink"
+                       title="Publier une opportunité">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none"
+                             stroke="currentColor" stroke-width="1.7"
+                             stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M12 5v14M5 12h14"/>
+                        </svg>
+                        Publier une offre
+                    </a>
+                {% elseif structure_pending %}
+                    {# Demande de compte structure : retour au formulaire (icône sablier,
+                       comme « Ma demande structure » dans la barre latérale). #}
+                    <a href="{{ path('app_structure_register') }}" class="tile tile--outline db-quicklink"
+                       title="Ma demande de compte structure">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none"
+                             stroke="currentColor" stroke-width="1.7"
+                             stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M5 2h14M5 22h14"/>
+                            <path d="M7 2v4.2a2 2 0 0 0 .6 1.4L12 12l4.4-4.4a2 2 0 0 0 .6-1.4V2"/>
+                            <path d="M17 22v-4.2a2 2 0 0 0-.6-1.4L12 12l-4.4 4.4a2 2 0 0 0-.6 1.4V22"/>
+                        </svg>
+                        Ma demande
                     </a>
                 {% else %}
                     <a href="{{ path('app_resource_alerts') }}" class="tile tile--outline db-quicklink"
@@ -980,8 +1156,10 @@
          # Résumé des préférences choisies pendant l'onboarding (user.lookingFor).
          # On n'a pas accès à ResourceAlert ici sans le passer depuis le contrôleur :
          # on affiche donc ce champ, lisible directement sur l'utilisateur.
+         # ADR-0044 : masqué pour une structure validée (structure_only) : ce sont les
+         # choix d'onboarding de son ancien compte artiste.
         #}
-        {% if user.lookingFor is not null and user.lookingFor|length > 0 %}
+        {% if not structure_only and user.lookingFor is not null and user.lookingFor|length > 0 %}
             <div class="db-looking">
                 <h2 class="kit-label" style="margin:0 0 10px; font-weight:400;">Ce que tu recherches</h2>
                 {% set lookingForLabels = {

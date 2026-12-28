@@ -4,127 +4,111 @@ declare(strict_types=1);
 
 namespace App\Service;
 
+use App\DTO\Structure\StructureApplicationData;
 use App\Entity\OrganizationProfile;
 use App\Entity\User;
 use App\Repository\OrganizationProfileRepository;
+use App\Repository\ResourceAlertRepository;
 use Doctrine\ORM\EntityManagerInterface;
 
 /**
- * StructureService — logique métier du workflow Compte Structure.
+ * StructureService : logique métier des demandes de compte structure (ADR-0044).
  *
- * Ce service gère les trois transitions du cycle de vie d'une candidature :
- *   1. applyAsStructure()         → L'org soumet sa candidature
- *   2. activateStructure()        → L'admin accepte (active le compte)
- *   3. rejectStructureApplication() → L'admin refuse (annule la candidature)
+ * Quatre transitions, une méthode chacune :
+ *   1. applyAsStructure()           → la structure envoie (ou renvoie après refus) sa demande ;
+ *   2. activateStructure()          → l'équipe valide : règle « Structure seulement »
+ *                                     (ROLE_STRUCTURE ajouté, ROLE_ARTIST retiré) ;
+ *   3. rejectStructureApplication() → l'équipe refuse : la demande peut être corrigée et renvoyée ;
+ *   4. revertToArtist()             → « Je suis finalement artiste » : le compte devient artiste.
  *
- * PRINCIPE : aucune logique métier dans les controllers — tout ici.
- * Les controllers ne font qu'appeler les méthodes de ce service
- * et rediriger / afficher les messages flash.
+ * Règles communes (ADR-0044) :
+ *   - chaque transition fait UN SEUL flush(), donc une seule transaction SQL ;
+ *   - les emails de décision partent APRÈS le flush() (StructureNotifier). Un échec
+ *     d'envoi n'annule pas la décision : il est journalisé, et l'admin le voit dans son
+ *     message flash grâce à StructureDecisionResult ;
+ *   - tout calcul qui MODIFIE des rôles part des rôles stockés (User::getStoredRoles()),
+ *     jamais de getRoles() ni de isGranted() : un admin hérite de ROLE_ARTIST par la
+ *     hiérarchie, mais ne l'a pas forcément en base ;
+ *   - la validation de la saisie n'est pas ici : StructureApplicationData::validate(),
+ *     appelée par le contrôleur avant le service. Les gardes d'état (demande déjà
+ *     traitée, déjà en attente…) restent dans le service, parce qu'un POST direct peut
+ *     contourner l'écran.
+ *
+ * PRINCIPE : aucune logique métier dans les contrôleurs. Ils appellent ces méthodes,
+ * puis posent un message flash et redirigent.
  */
 class StructureService
 {
     public function __construct(
         private readonly EntityManagerInterface $em,
         private readonly OrganizationProfileRepository $orgRepository,
+        // Emails de validation et de refus, envoyés après le flush.
+        private readonly StructureNotifier $notifier,
+        // Coupure de l'alerte email de ressources quand ROLE_ARTIST est retiré (D4).
+        private readonly ResourceAlertRepository $alertRepository,
     ) {}
 
     // ─────────────────────────────────────────────────────────────────────────
-    // 1. SOUMISSION DE CANDIDATURE
+    // 1. DEMANDE (PREMIER ENVOI OU RENVOI APRÈS REFUS)
     // ─────────────────────────────────────────────────────────────────────────
 
     /**
-     * Enregistre la candidature d'un utilisateur au statut Structure.
+     * Enregistre la demande de compte structure (première demande ou renvoi après refus).
      *
-     * Ce que fait cette méthode :
-     *   - Récupère le profil organisation existant de l'utilisateur, ou en crée un nouveau.
-     *   - Valide les champs obligatoires : name, contactEmail (format), siret (si fourni).
-     *   - Renseigne structureApplicationAt = now() si l'org n'a pas déjà candidaté.
-     *   - Sauvegarde le profil en base.
+     * Ne touche PAS aux rôles : un artiste qui candidate reste artiste jusqu'à la
+     * validation (ADR-0044, D3). La date de demande est remise à maintenant à chaque
+     * envoi : une demande renvoyée après refus repasse en fin de file d'attente.
      *
-     * Ce qu'elle ne fait PAS :
-     *   - Ne modifie pas isStructurePartner (reste false jusqu'à validation admin).
-     *   - Ne modifie pas les rôles du User.
-     *   - N'envoie pas d'email (à ajouter via MailerInterface dans une prochaine itération).
+     * À appeler avec des données déjà validées (StructureApplicationData::validate()
+     * sans erreur) : le service n'en refait pas la validation.
      *
-     * @param User  $user L'utilisateur connecté qui soumet la candidature
-     * @param array<string, string> $data Données du formulaire (name, contactEmail, siret, description, websiteUrl, location)
-     * @return OrganizationProfile|string Le profil sauvegardé, ou un message d'erreur si validation échoue
+     * @return OrganizationProfile|string le profil enregistré, ou un message d'erreur
      */
-    public function applyAsStructure(User $user, array $data): OrganizationProfile|string
+    public function applyAsStructure(User $user, StructureApplicationData $data): OrganizationProfile|string
     {
-        // ── Guard : déjà une structure active ────────────────────────────────
-        // Sécurité défensive : même si le controller effectue déjà ce guard en GET,
-        // un utilisateur pourrait soumettre directement un POST à cette route.
-        // On rejette ici pour éviter de modifier le profil d'une structure déjà validée.
-        $existingProfile = $this->orgRepository->findByUser($user);
-        if ($existingProfile !== null && $existingProfile->isStructurePartner()) {
-            return 'Votre compte est déjà une structure partenaire active.';
+        // Le profil est normalement chargé avec le compte (relation inverse OneToOne,
+        // toujours hydratée par Doctrine). Le repository sert de filet si le compte a
+        // été chargé sans lui.
+        $profile = $user->getOrganizationProfile() ?? $this->orgRepository->findByUser($user);
+
+        // ── Gardes d'état ─────────────────────────────────────────────────────
+        // Le contrôleur ne montre pas le formulaire dans ces deux cas, mais un POST
+        // direct reste possible : on refuse ici, sans rien modifier.
+        $status = $profile?->getStructureApplicationStatus();
+        if ($status === 'approved') {
+            return 'Votre compte est déjà une structure validée.';
+        }
+        if ($status === 'pending') {
+            return 'Votre demande est déjà en cours d\'examen.';
         }
 
-        // ── Validation du nom (obligatoire) ───────────────────────────────────
-        $name = trim($data['name'] ?? '');
-        if ($name === '') {
-            // On retourne une string d'erreur que le controller affichera en flash
-            return 'Le nom de la structure est obligatoire.';
-        }
-
-        // ── Validation de l'email de contact (obligatoire) ───────────────────
-        $contactEmail = trim($data['contactEmail'] ?? '');
-        if ($contactEmail === '') {
-            return 'L\'adresse email de contact est obligatoire.';
-        }
-        // filter_var() est la méthode PHP native pour valider les emails (RFC 5321)
-        if (!filter_var($contactEmail, FILTER_VALIDATE_EMAIL)) {
-            return 'L\'adresse email de contact n\'est pas valide.';
-        }
-
-        // ── Validation du SIRET (optionnel mais si renseigné, 14 chiffres) ────
-        $siret = trim($data['siret'] ?? '');
-        if ($siret !== '') {
-            // On nettoie d'abord les espaces et tirets (saisie humaine type "123 456 789 01234")
-            $siretClean = preg_replace('/\D/', '', $siret);
-            // Même regex que OrganizationProfileService::isValidSiret()
-            if (strlen($siretClean) !== 14) {
-                return 'Le numéro SIRET doit contenir exactement 14 chiffres.';
-            }
-        }
-
-        // ── Récupère ou crée le profil organisation ───────────────────────────
-        // Un utilisateur peut avoir rempli son profil organisation avant de candidater.
-        // On réutilise le profil existant (déjà chargé via $existingProfile en tête de méthode).
-        $profile = $existingProfile ?? new OrganizationProfile();
-
-        // Si le profil est nouveau (pas encore en BDD), on lui associe l'utilisateur
-        if ($profile->getId() === null) {
+        if ($profile === null) {
+            $profile = new OrganizationProfile();
+            // Ordre imposé : setUser() AVANT User::setOrganizationProfile(), qui lit
+            // $profile->getUser() (propriété typée non initialisée sinon : Error PHP).
             $profile->setUser($user);
+            $user->setOrganizationProfile($profile);
+        } elseif ($user->getOrganizationProfile() === null) {
+            // Profil retrouvé par le repository : on pose aussi le côté compte de la
+            // relation, pour que User::getStructureRequestStatus() le voie dès cette requête.
+            $user->setOrganizationProfile($profile);
         }
 
-        // ── Mise à jour des champs du profil ──────────────────────────────────
-        $profile->setName($name);
-        $profile->setContactEmail($contactEmail);
+        // ── Champs saisis ─────────────────────────────────────────────────────
+        // applyTo() recopie les 7 champs du formulaire (nom, type, email de contact,
+        // SIRET, description, site, localisation), exactement comme la modification
+        // du profil par une structure validée (OrganizationProfileService::saveProfile()).
+        // setSiret() retire déjà les espaces et les tirets.
+        $data->applyTo($profile);
 
-        // SIRET : on le nettoie (sans espaces/tirets) ou on met null si vide
-        $profile->setSiret($siret !== '' ? $siret : null);
+        // ── Dates de la demande ───────────────────────────────────────────────
+        // Nouvelle date à chaque envoi, et plus de refus en cours : la demande est
+        // « en attente » (OrganizationProfile::getStructureApplicationStatus()).
+        $profile->setStructureApplicationAt(new \DateTime());
+        $profile->setStructureRejectedAt(null);
 
-        // Champs optionnels — on normalise les chaînes vides en null pour la BDD
-        $description = trim($data['description'] ?? '');
-        $profile->setDescription($description !== '' ? $description : null);
-
-        $websiteUrl = trim($data['websiteUrl'] ?? '');
-        $profile->setWebsiteUrl($websiteUrl !== '' ? $websiteUrl : null);
-
-        $location = trim($data['location'] ?? '');
-        $profile->setLocation($location !== '' ? $location : null);
-
-        // ── Enregistre la date de candidature (si pas déjà candidaté) ─────────
-        // On ne réinitialise pas la date si l'org avait déjà candidaté et candidaté
-        // à nouveau (mise à jour du profil en attente). Cela conserve la date
-        // initiale de la demande — important pour le tri FIFO côté admin.
-        if ($profile->getStructureApplicationAt() === null) {
-            $profile->setStructureApplicationAt(new \DateTime());
-        }
-
-        // Persist + flush — Doctrine gère automatiquement INSERT ou UPDATE
+        // persist() explicite pour un profil tout neuf (sans effet sur un profil déjà
+        // enregistré). Un seul flush : INSERT ou UPDATE dans une transaction.
         $this->em->persist($profile);
         $this->em->flush();
 
@@ -132,89 +116,189 @@ class StructureService
     }
 
     // ─────────────────────────────────────────────────────────────────────────
-    // 2. ACTIVATION PAR L'ADMIN
+    // 2. VALIDATION PAR L'ÉQUIPE (D4)
     // ─────────────────────────────────────────────────────────────────────────
 
     /**
-     * Active un compte Structure après validation par un admin.
+     * Valide la demande (ADR-0044, D4, règle « Structure seulement ») :
+     *   - ajoute ROLE_STRUCTURE et RETIRE ROLE_ARTIST (rôles stockés), sauf pour un
+     *     admin (règle unique, comme la migration D10(b)) : un compte qui a ROLE_ADMIN
+     *     stocké garde ROLE_ARTIST tant qu'il est admin. AdminController::toggleAdmin()
+     *     retire ROLE_ARTIST quand il perd ROLE_ADMIN ;
+     *   - garde ROLE_ADMIN, ROLE_MODERATOR et ROLE_PROJECT ;
+     *   - coupe l'alerte email de ressources si ROLE_ARTIST est retiré (les alertes
+     *     servent le matching artiste) ;
+     *   - efface le choix fait à l'inscription (User::$structureRequestedAt) ;
+     *   - envoie l'email de validation à l'adresse de connexion, après le flush.
      *
-     * Ce que fait cette méthode :
-     *   - isStructurePartner → true
-     *   - structureActivatedAt → maintenant
-     *   - structureActivationValidatedBy → l'admin qui valide
-     *   - Ajoute ROLE_STRUCTURE aux rôles du User (sans écraser les rôles existants)
-     *   - Persist + flush
+     * Les lignes de « Mon atelier » (opportunity_applications) restent en base,
+     * inaccessibles : AtelierVoter exige ROLE_ARTIST. Un abonnement en cours n'est pas
+     * résilié (l'avertissement du formulaire le dit, D7).
      *
-     * Pourquoi on persiste le User séparément ?
-     * La relation User → OrganizationProfile a cascade:['persist'] côté User,
-     * mais pas l'inverse. On doit donc persister les deux explicitement.
-     * Doctrine les regroupe dans une seule transaction (un seul flush).
+     * Effet de bord connu : si la personne est connectée, Symfony la déconnecte à sa
+     * prochaine requête (rôles modifiés). L'email le dit.
      *
-     * @param OrganizationProfile $orgProfile Le profil à activer
-     * @param User                $admin      L'admin connecté qui valide la demande
+     * @param User $admin l'admin connecté qui valide (enregistré comme validateur)
      */
-    public function activateStructure(OrganizationProfile $orgProfile, User $admin): void
+    public function activateStructure(OrganizationProfile $orgProfile, User $admin): StructureDecisionResult
     {
-        // ── Mise à jour du profil organisation ────────────────────────────────
+        $user = $orgProfile->getUser();
+
+        // ── Gardes : rien n'est modifié, aucun email ne part ─────────────────
+        if ($user->isAnonymized()) {
+            return StructureDecisionResult::refused('Ce compte a été supprimé : la demande ne peut plus être traitée.');
+        }
+        // Seule une demande en attente se valide : pas une demande refusée (elle doit
+        // d'abord être renvoyée), ni une structure déjà validée (double clic, deux admins).
+        if ($orgProfile->getStructureApplicationStatus() !== 'pending') {
+            return StructureDecisionResult::refused('Cette demande a déjà été traitée.');
+        }
+
+        // ── Rôles : calcul sur les rôles STOCKÉS ──────────────────────────────
+        $storedRoles = $user->getStoredRoles();
+        $isAdmin = in_array('ROLE_ADMIN', $storedRoles, true);
+        // Vrai si CETTE validation retire ROLE_ARTIST : jamais pour un admin.
+        $wasArtist = in_array('ROLE_ARTIST', $storedRoles, true) && !$isAdmin;
+
+        // ROLE_ADMIN, ROLE_MODERATOR et ROLE_PROJECT passent tels quels : seul
+        // ROLE_ARTIST est retiré, et seulement hors admin.
+        $roles = $wasArtist
+            ? array_filter($storedRoles, static fn (string $role): bool => $role !== 'ROLE_ARTIST')
+            : $storedRoles;
+        $roles[] = 'ROLE_STRUCTURE';
+        $user->setRoles($roles);            // setRoles() remet toujours une liste JSON, sans doublon
+
+        // Le choix « Structure » de l'inscription a abouti : plus de redirection forcée
+        // vers /structure/register.
+        $user->setStructureRequestedAt(null);
+
+        // ── Alerte email de ressources ────────────────────────────────────────
+        // Alerte : créée depuis le matching artiste (SwipeController::createAlert,
+        // MATCHING_VIEW), et sa page de réglage est réservée aux abonnés après l'essai
+        // gratuit (FreemiumVoter::FEATURE_ALERTS). Une structure sans abonnement ne
+        // pourrait plus l'arrêter : on la coupe. Rien n'est supprimé, les filtres restent
+        // en base. Choix par défaut, question ouverte d'ADR-0044.
+        // Un admin garde ROLE_ARTIST : son alerte n'est pas touchée (findByUser() n'est
+        // même pas appelé).
+        $alertDisabled = false;
+        if ($wasArtist) {
+            $alert = $this->alertRepository->findByUser($user);
+            if ($alert !== null && $alert->isNotifyOnNewResource()) {
+                $alert->setNotifyOnNewResource(false);
+                $alertDisabled = true;
+            }
+        }
+
+        // ── Profil : structure validée ────────────────────────────────────────
         $orgProfile->setIsStructurePartner(true);
         $orgProfile->setStructureActivatedAt(new \DateTime());
         $orgProfile->setStructureActivationValidatedBy($admin);
-        // Note : on ne remet pas structureApplicationAt à null — on conserve l'historique
+        $orgProfile->setStructureRejectedAt(null);
+        // structureApplicationAt est conservé : historique de la demande.
 
-        // ── Mise à jour des rôles de l'utilisateur ────────────────────────────
-        $user = $orgProfile->getUser();
-
-        // getRoles() retourne les rôles bruts + ROLE_USER (ajouté automatiquement)
-        $roles = $user->getRoles();
-
-        // On retire ROLE_USER car il est ajouté dynamiquement par getRoles() et ne
-        // doit pas être stocké en doublon dans le champ JSON "roles" en BDD.
-        // Autrement on aurait ["ROLE_USER", "ROLE_STRUCTURE", "ROLE_USER"] etc.
-        $roles = array_filter($roles, fn (string $r) => $r !== 'ROLE_USER');
-
-        // Ajout de ROLE_STRUCTURE avec déduplification
-        $roles[] = 'ROLE_STRUCTURE';
-        $user->setRoles(array_values(array_unique($roles)));
-
-        // ── Sauvegarde en base ────────────────────────────────────────────────
-        // Un seul flush = une seule transaction SQL : atomique et cohérent.
-        $this->em->persist($orgProfile);
-        $this->em->persist($user);
+        // Compte, profil et alerte sont des entités déjà gérées par Doctrine (chargées
+        // depuis la base) : pas de persist() à faire. Une seule transaction.
         $this->em->flush();
+
+        // Après le flush : un échec d'envoi ne défait pas la validation.
+        $emailSent = $this->notifier->sendApproved($orgProfile, $wasArtist, $alertDisabled);
+
+        return StructureDecisionResult::done($emailSent, $wasArtist);
     }
 
     // ─────────────────────────────────────────────────────────────────────────
-    // 3. REJET PAR L'ADMIN
+    // 3. REFUS PAR L'ÉQUIPE (D5)
     // ─────────────────────────────────────────────────────────────────────────
 
     /**
-     * Rejette une candidature Structure (appelé par un admin).
+     * Refuse la demande (ADR-0044, D5). La date de demande est CONSERVÉE et la date de
+     * refus enregistrée : la structure voit l'écran « Demande refusée » et peut corriger
+     * puis renvoyer. Les rôles ne changent pas. Email de refus après le flush.
      *
-     * Ce que fait cette méthode :
-     *   - structureApplicationAt → null (annule la candidature)
-     *   - isStructurePartner reste false (n'a jamais été true dans ce cas)
-     *   - Les rôles du User ne changent pas (il n'a pas ROLE_STRUCTURE)
-     *   - Persist + flush
-     *
-     * Pourquoi remettre structureApplicationAt à null ?
-     * C'est notre signal de "pas candidaté". En le remettant à null,
-     * on permet à l'organisation de re-candidater plus tard (après correction
-     * de son dossier par exemple). Si on laissait la date, l'org resterait
-     * bloquée dans la liste "en attente" pour l'admin même après le rejet.
-     *
-     * @param OrganizationProfile $orgProfile Le profil dont la candidature est rejetée
+     * Différence avec l'ancien code : il effaçait structureApplicationAt (la demande
+     * disparaissait sans trace) et remettait isStructurePartner à false, ce qui pouvait
+     * laisser ROLE_STRUCTURE sans structure validée. Ici, seule une demande en attente
+     * peut être refusée.
      */
-    public function rejectStructureApplication(OrganizationProfile $orgProfile): void
+    public function rejectStructureApplication(OrganizationProfile $orgProfile): StructureDecisionResult
     {
-        // Annulation de la candidature : l'org peut re-candidater
-        $orgProfile->setStructureApplicationAt(null);
+        $user = $orgProfile->getUser();
 
-        // isStructurePartner reste false — on s'assure juste de la cohérence
-        // (cas où un admin activerait et désactiverait rapidement : ce n'est
-        // pas prévu mais on reste défensif)
-        $orgProfile->setIsStructurePartner(false);
+        // ── Gardes : rien n'est modifié, aucun email ne part ─────────────────
+        if ($user->isAnonymized()) {
+            return StructureDecisionResult::refused('Ce compte a été supprimé : la demande ne peut plus être traitée.');
+        }
+        if ($orgProfile->getStructureApplicationStatus() !== 'pending') {
+            return StructureDecisionResult::refused('Cette demande a déjà été traitée.');
+        }
 
-        $this->em->persist($orgProfile);
+        $orgProfile->setStructureRejectedAt(new \DateTimeImmutable());
         $this->em->flush();
+
+        // ── Contenu de l'email ────────────────────────────────────────────────
+        $storedRoles = $user->getStoredRoles();
+        $wasArtist = in_array('ROLE_ARTIST', $storedRoles, true);
+        // « Je suis finalement artiste » n'est proposé qu'à un compte qui n'est ni
+        // artiste, ni structure, ni admin (même règle que StructureVoter::STRUCTURE_BECOME_ARTIST).
+        $canBecomeArtist = !$wasArtist
+            && !in_array('ROLE_STRUCTURE', $storedRoles, true)
+            && !in_array('ROLE_ADMIN', $storedRoles, true);
+
+        // Après le flush : un échec d'envoi ne défait pas le refus.
+        $emailSent = $this->notifier->sendRejected($orgProfile, $canBecomeArtist);
+
+        return StructureDecisionResult::done($emailSent, $wasArtist);
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // 4. RETOUR AU COMPTE ARTISTE (D5, « JE SUIS FINALEMENT ARTISTE »)
+    // ─────────────────────────────────────────────────────────────────────────
+
+    /**
+     * « Je suis finalement artiste » (ADR-0044, D5) : pour un compte « Structure »
+     * (valeur technique 'organisation') qui n'a pas encore envoyé sa demande, ou dont
+     * la demande a été refusée. Donne ROLE_ARTIST, efface le choix d'inscription et
+     * abandonne la demande. Le profil organisation non validé est gardé (rien n'est supprimé).
+     *
+     * Refusé pendant l'examen d'une demande ('pending'), et pour un compte déjà
+     * artiste, structure ou admin : même règle que StructureVoter::STRUCTURE_BECOME_ARTIST,
+     * qui protège déjà la route. Ce contrôle est une défense en profondeur.
+     *
+     * Le service ne reconnecte pas la personne : c'est le rôle du contrôleur, parce que
+     * Security::login() dépend de la requête. Sans cela, Symfony la déconnecterait à la
+     * requête suivante (rôles modifiés).
+     *
+     * @return string|null null si c'est fait, sinon un message d'erreur
+     */
+    public function revertToArtist(User $user): ?string
+    {
+        $storedRoles = $user->getStoredRoles();
+        if (
+            !in_array($user->getStructureRequestStatus(), ['to_send', 'rejected'], true)
+            || in_array('ROLE_ARTIST', $storedRoles, true)
+            || in_array('ROLE_STRUCTURE', $storedRoles, true)
+            || in_array('ROLE_ADMIN', $storedRoles, true)
+        ) {
+            return 'Ce compte ne peut pas être passé en compte artiste depuis cette page.';
+        }
+
+        // Calcul sur les rôles stockés : ROLE_MODERATOR ou ROLE_PROJECT éventuels sont gardés.
+        $storedRoles[] = 'ROLE_ARTIST';
+        $user->setRoles($storedRoles);
+        $user->setStructureRequestedAt(null);
+
+        // La demande est abandonnée : plus de date de demande ni de refus. Le profil
+        // lui-même (nom, description…) reste en base. Une structure validée ne passe
+        // jamais ici (garde ci-dessus), le test isStructurePartner() est un filet.
+        $profile = $user->getOrganizationProfile();
+        if ($profile !== null && !$profile->isStructurePartner()) {
+            $profile->setStructureApplicationAt(null);
+            $profile->setStructureRejectedAt(null);
+        }
+
+        // Compte et profil déjà gérés par Doctrine : un seul flush, une transaction.
+        $this->em->flush();
+
+        return null;
     }
 }

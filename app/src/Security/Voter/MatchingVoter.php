@@ -12,8 +12,13 @@ use Symfony\Component\Security\Core\Authorization\Voter\Voter;
 /**
  * MatchingVoter — Autorisations pour l'accès au moteur de matching (ADR-0021, Lot B).
  *
- * Ce voter centralise la règle d'accès : seuls les artistes connectés (ROLE_ARTIST)
- * peuvent accéder à leurs matchs. Les admins y ont également accès (par hiérarchie).
+ * Ce voter centralise deux règles d'accès :
+ *   - MATCHING_VIEW : consulter ses matchs. Seuls les artistes connectés (ROLE_ARTIST)
+ *     y ont accès. Les admins aussi (par hiérarchie).
+ *   - MATCHING_FORM : REMPLIR le formulaire de matching et l'onboarding, c'est-à-dire
+ *     créer ou compléter un profil artiste (ADR-0044, D6). Ces écrans donnent
+ *     ROLE_ARTIST : ils sont donc refusés aux structures validées et aux demandes de
+ *     compte structure, qui ne doivent jamais devenir artistes par ce chemin.
  *
  * POURQUOI UN VOTER plutôt qu'un attribut #[IsGranted] dans le controller ?
  *   1. Lisibilité : la règle est dans un fichier dédié, pas disséminée dans les controllers.
@@ -25,6 +30,17 @@ use Symfony\Component\Security\Core\Authorization\Voter\Voter;
  *
  * UTILISATION dans le controller :
  *   $this->denyAccessUnlessGranted(MatchingVoter::MATCHING_VIEW);
+ *   if (!$this->isGranted(MatchingVoter::MATCHING_FORM)) { ... redirection ... }
+ *
+ * Matrice (testée dans MatchingVoterTest) :
+ *
+ *   Compte                                                MATCHING_VIEW  MATCHING_FORM
+ *   Admin                                                 oui            oui
+ *   Artiste (avec ou sans demande de structure)           oui            oui
+ *   Structure validée                                     non            non
+ *   Demande de structure à envoyer, envoyée ou refusée    non            non
+ *   Membre sans rôle ni demande (ancien compte, projets)  non            oui
+ *   Visiteur                                              non            non
  *
  * @extends Voter<string, null>
  */
@@ -37,6 +53,14 @@ final class MatchingVoter extends Voter
     public const string MATCHING_VIEW = 'MATCHING_VIEW';
 
     /**
+     * Peut remplir le formulaire de matching et l'onboarding (créer son profil artiste).
+     * Refusé aux structures validées et aux demandes de compte structure (ADR-0044, D6),
+     * pour que ces écrans n'ajoutent jamais ROLE_ARTIST à ces comptes.
+     * Sujet = null, comme MATCHING_VIEW.
+     */
+    public const string MATCHING_FORM = 'MATCHING_FORM';
+
+    /**
      * Security est injecté pour utiliser isGranted() avec la role_hierarchy.
      * Rappel : isGranted('ROLE_ARTIST') respecte la hiérarchie définie dans security.yaml,
      * contrairement à in_array('ROLE_ARTIST', $user->getRoles()) qui ne la respecte pas.
@@ -44,22 +68,26 @@ final class MatchingVoter extends Voter
     public function __construct(private readonly Security $security) {}
 
     /**
-     * Ce voter gère uniquement l'attribut MATCHING_VIEW, sans sujet spécifique.
-     * Le sujet est null (pas d'entité à vérifier — on vérifie juste le rôle de l'utilisateur).
+     * Ce voter gère les attributs MATCHING_VIEW et MATCHING_FORM, sans sujet spécifique.
+     * Le sujet est null : pas d'entité à vérifier, on vérifie juste le compte connecté.
+     * Tout autre attribut : le voter s'abstient.
      *
      * @param string $attribute Attribut demandé
      * @param mixed  $subject   Toujours null pour ce voter
      */
     protected function supports(string $attribute, mixed $subject): bool
     {
-        return $attribute === self::MATCHING_VIEW;
+        return $attribute === self::MATCHING_VIEW || $attribute === self::MATCHING_FORM;
     }
 
     /**
-     * Accorde l'accès si l'utilisateur est un artiste connecté.
-     * Les admins héritent de tous les rôles via la hiérarchie → ont aussi accès.
+     * MATCHING_VIEW : accordé si l'utilisateur est un artiste connecté (comportement
+     * inchangé). Les admins héritent de tous les rôles via la hiérarchie → ont aussi accès.
      *
-     * @param string         $attribute MATCHING_VIEW
+     * MATCHING_FORM : accordé à un artiste (ou un admin), et à un compte connecté qui
+     * n'est ni structure ni en cours de demande de compte structure (ADR-0044, D6).
+     *
+     * @param string         $attribute MATCHING_VIEW ou MATCHING_FORM
      * @param null           $subject   Non utilisé
      * @param TokenInterface $token     Token de sécurité Symfony
      */
@@ -72,8 +100,22 @@ final class MatchingVoter extends Voter
             return false;
         }
 
+        // Artiste (même avec une demande de compte structure en cours : il reste artiste
+        // jusqu'à la validation, ADR-0044 D3) ou admin (hiérarchie) : les deux attributs.
+        if ($this->security->isGranted('ROLE_ARTIST')) {
+            return true;
+        }
+
         // Seuls les artistes (ROLE_ARTIST) peuvent consulter leurs matchs.
-        // isGranted() respecte la role_hierarchy → ROLE_ADMIN a aussi accès.
-        return $this->security->isGranted('ROLE_ARTIST');
+        if ($attribute === self::MATCHING_VIEW) {
+            return false;
+        }
+
+        // MATCHING_FORM pour un compte non artiste : oui, sauf structure (rôle accordé)
+        // ou demande de compte structure (à envoyer, envoyée ou refusée).
+        // Reste autorisé : un membre sans rôle et sans demande (compte ancien ou
+        // rétrogradé, ou compte de l'équipe projets) ; le formulaire lui donne
+        // ROLE_ARTIST, comme avant (ADR-0026 et ADR-0029).
+        return !$this->security->isGranted('ROLE_STRUCTURE') && $user->getStructureRequestStatus() === null;
     }
 }
