@@ -77,7 +77,7 @@ Plateforme bazaart.fr pour artistes de la diaspora afro-atlantique.
 **Scraping — Correctifs antérieurs (26 mai 2026 session précédente) :**
 - AppSetting entity + AppSettingRepository (table `app_settings`) — clé API Anthropic, activation scraping
 - SettingService (get/set/upsert) — lecture BDD des paramètres
-- LlmExtractorService — extracteur LLM via claude-haiku-4-5, lit la clé depuis SettingService
+- LlmExtractorService — extracteur LLM via Claude Haiku (4.5 à l'époque ; `claude-haiku-5-5` depuis le 28/12/2026, réglages dans AnthropicApi), lit la clé depuis SettingService
 - 3 scrapers européens : OnTheMoveScraper, ResartisScraper (verify_peer=false), CultureMovesEuropeScraper → EACEA
 - ScrapedResourceStatus : case Archived = 'archived', ScrapedResourceRepository : archiveExpired()
 - docs/scraping-cron.md — documentation cron DigitalOcean

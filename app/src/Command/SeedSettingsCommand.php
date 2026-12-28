@@ -91,7 +91,7 @@ class SeedSettingsCommand extends Command
                 'label'       => 'Clé API Anthropic (Claude Haiku)',
                 'description' => 'Utilisée pour l\'extraction LLM des sources HTML si llm_provider = "anthropic". '
                     . 'Récupérer sur console.anthropic.com → API Keys. '
-                    . 'Modèle utilisé : claude-haiku-4-5.',
+                    . 'Modèle utilisé : claude-haiku-5-5 (Claude Haiku 5.5, réflexion désactivée).',
             ],
             [
                 'key'         => 'scraping_enabled',

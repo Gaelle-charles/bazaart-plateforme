@@ -90,7 +90,8 @@ Stratégie de la semaine : **mix corrections rapides + démarrage V1 Ressourceri
   en V2 (cf. `docs/scraping.md` §12). Détail du module : `docs/scraping.md`.
 - **LLM du scraping : Mistral en principal, Claude en secours.** L'extraction de
   champs depuis le HTML et la découverte de sources utilisent `mistral-small-latest`
-  (provider par défaut) avec **fallback** `claude-haiku-4-5`. Les clés API ne sont
+  (provider par défaut) avec **fallback** `claude-haiku-5-5` (Claude Haiku 5.5, réflexion
+  désactivée ; modèle et réglages communs dans `App\Service\AnthropicApi`). Les clés API ne sont
   **pas** dans `.env` : elles vivent en base (table `app_settings`, éditables via
   `/admin/settings`). NB : la ligne « IA (V2) / claude-opus-4-7 » du tableau ci-dessus
   concerne le Studio IA de la V2, pas le scraping V1.

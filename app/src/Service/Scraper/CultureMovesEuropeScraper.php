@@ -91,7 +91,8 @@ class CultureMovesEuropeScraper extends AbstractScraper
                 return [];
             }
 
-            // Déléguer l'extraction au LLM (claude-haiku-4-5)
+            // Déléguer l'extraction au LLM (Mistral par défaut, Claude Haiku 5.5 en secours,
+            // selon le paramètre llm_provider : voir LlmExtractorService)
             // Le LLM comprend la structure de la page et extrait les champs structurés
             $opportunities = $this->llmExtractor->extractFromHtml(
                 $html,

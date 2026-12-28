@@ -19,7 +19,7 @@ use Symfony\Contracts\HttpClient\HttpClientInterface;
  * HISTORIQUE DES APPROCHES PRÉCÉDENTES
  * ────────────────────────────────────────────────────────────────────────────────
  * v1 : RSS /calls/rss.xml → retournait HTTP 404 depuis Docker (flux supprimé)
- * v2 : Fallback LLM (claude-haiku-4-5) sur /calls → 0 résultat (LLM API instable,
+ * v2 : Fallback LLM (Claude Haiku 4.5) sur /calls → 0 résultat (LLM API instable,
  *      trop coûteux en quota, et la page /calls était vide)
  *
  * v3 (actuelle) : Scraping CSS pur sur /news/deadlines

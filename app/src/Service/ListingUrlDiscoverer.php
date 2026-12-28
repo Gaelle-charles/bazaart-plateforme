@@ -1062,8 +1062,9 @@ PROMPT;
      * Appel Anthropic pour trouver l'URL-liste (fallback de Mistral).
      *
      * Même logique que callMistralForListingUrl() mais avec le format Anthropic :
-     *   - Header x-api-key + anthropic-version
-     *   - Réponse dans $data['content'][0]['text']
+     *   - Headers, modèle (Claude Haiku 5.5) et réflexion désactivée : AnthropicApi
+     *   - Texte lu dans les blocs "text" de $data['content'] (AnthropicApi::extractText())
+     *   - Refus de Claude (stop_reason = "refusal") journalisé, résultat null
      *   - Extraction JSON par recherche de '{' … '}' (Anthropic ne garantit pas json_object)
      *
      * @param string               $systemPrompt  Prompt système
@@ -1089,20 +1090,18 @@ PROMPT;
         }
 
         try {
-            $response = $this->httpClient->request('POST', 'https://api.anthropic.com/v1/messages', [
-                'headers' => [
-                    'x-api-key'         => $apiKey,
-                    'anthropic-version' => '2023-06-01',
-                    'content-type'      => 'application/json',
-                ],
-                'json' => [
-                    'model'      => 'claude-haiku-4-5',
-                    'max_tokens' => 200,
-                    'system'     => $systemPrompt,
-                    'messages'   => [
-                        ['role' => 'user', 'content' => $userMessage],
-                    ],
-                ],
+            // URL, headers et corps viennent d'AnthropicApi (partagés avec LlmExtractorService).
+            // 200 tokens suffisent pour la réponse attendue, {"listing_url": "https://..."},
+            // même avec les ~30 % de tokens en plus de Haiku 5.5 : une URL en fait moins de 100.
+            // C'est possible parce que buildPayload() désactive la réflexion, qui
+            // consommerait sinon ces 200 tokens avant la réponse.
+            $response = $this->httpClient->request('POST', AnthropicApi::API_URL, [
+                'headers' => AnthropicApi::headers($apiKey),
+                'json'    => AnthropicApi::buildPayload(
+                    200,
+                    [['role' => 'user', 'content' => $userMessage]],
+                    $systemPrompt,
+                ),
                 'timeout' => 30,
             ]);
 
@@ -1116,8 +1115,23 @@ PROMPT;
             }
 
             // Format Anthropic : {"content": [{"type": "text", "text": "{...}"}]}
-            $data    = $response->toArray();
-            $rawText = $data['content'][0]['text'] ?? '';
+            $data = $response->toArray();
+
+            // Refus de Claude : HTTP 200 mais stop_reason = "refusal".
+            // On le vérifie avant de lire le texte, on le trace et on abandonne proprement.
+            if (AnthropicApi::isRefusal($data)) {
+                $category = AnthropicApi::refusalCategory($data);
+                $this->logger->warning('[ListingDiscoverer] Claude a refusé la demande.', [
+                    'url'       => $baseUrl,
+                    'categorie' => $category,
+                ]);
+                $debugSteps[] = sprintf('Anthropic : demande refusée (catégorie : %s)', $category ?? 'non précisée');
+                return null;
+            }
+
+            // Lecture par type de bloc : Haiku 5.5 peut placer un bloc "thinking"
+            // avant le bloc "text" (voir AnthropicApi::extractText()).
+            $rawText = AnthropicApi::extractText($data);
 
             if (empty($rawText)) {
                 $debugSteps[] = 'Anthropic : réponse vide (content absent)';

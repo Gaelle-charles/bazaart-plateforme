@@ -20,26 +20,23 @@ use Symfony\Contracts\HttpClient\HttpClientInterface;
  * Flux de traitement :
  *   1. Récupère la clé API depuis les settings BDD (configurable depuis /admin/settings)
  *   2. Nettoie le HTML (supprime les balises, normalise les espaces)
- *   3. Envoie le texte à claude-haiku-4-5 via l'API Anthropic
+ *   3. Envoie le texte au LLM choisi : Mistral par défaut, ou Claude Haiku 5.5
+ *      (modèle et réglages communs dans AnthropicApi)
  *   4. Parse la réponse JSON et crée des ScrapedOpportunity
  *
  * IMPORTANT : cette classe ne lève JAMAIS d'exception.
- *   → En cas d'erreur (clé manquante, timeout API, JSON invalide), elle retourne []
+ *   → En cas d'erreur (clé manquante, timeout API, JSON invalide, refus de Claude),
+ *     elle retourne []
  *   → Le scraper appelant affichera un warning mais ne plantera pas
  *
  * Pourquoi Haiku plutôt qu'un modèle plus puissant ?
- *   → Haiku est 10× moins cher que Sonnet pour ce type de tâche structurée
+ *   → Haiku 5.5 coûte 0,10 $ / 0,50 $ par million de tokens lus / écrits,
+ *     soit environ 20× moins que Sonnet 5.5 pour ce type de tâche structurée
  *   → Extraction JSON → pas besoin d'un modèle de raisonnement complexe
  *   → Vitesse : Haiku répond en ~1 seconde, Sonnet en ~5 secondes
  */
 class LlmExtractorService
 {
-    /**
-     * URL de l'API Anthropic pour les messages (chat completion).
-     * Constante pour faciliter les tests mock.
-     */
-    private const API_URL = 'https://api.anthropic.com/v1/messages';
-
     /**
      * URL de l'API Mistral (compatible OpenAI — même format que chat completions).
      */
@@ -52,28 +49,40 @@ class LlmExtractorService
      */
     private const MISTRAL_MODEL = 'mistral-small-latest';
 
-    /**
-     * Version API à envoyer dans le header (obligatoire pour Anthropic).
-     */
-    private const API_VERSION = '2023-06-01';
+    // NB : l'URL, la version de l'API et le modèle Claude ne sont plus ici.
+    // Ils sont partagés avec ListingUrlDiscoverer dans App\Service\AnthropicApi,
+    // pour qu'un changement de modèle ne se fasse qu'à un seul endroit.
 
     /**
-     * Modèle utilisé — claude-haiku-4-5 est le moins cher et suffisamment précis
-     * pour l'extraction structurée de données.
-     */
-    private const MODEL = 'claude-haiku-4-5';
-
-    /**
-     * Nombre maximum de tokens en réponse.
+     * Nombre maximum de tokens en réponse (Mistral).
      * ADR-0018 : on monte à 3 500 tokens pour accueillir les 3 nouveaux champs
      * (howToApply peut être verbeux) sans tronquer les opportunités en bout de liste.
      */
     private const MAX_TOKENS = 3500;
 
     /**
+     * Nombre maximum de tokens en réponse pour l'extraction avec Claude.
+     *
+     * Pourquoi une constante séparée de MAX_TOKENS (Mistral) ?
+     *   Claude Haiku 5.5 découpe le même texte en environ 30 % de tokens de plus
+     *   que Haiku 4.5. Avec 3 500 tokens, une page riche en opportunités serait
+     *   coupée plus tôt qu'avant. On garde donc la même "place" pour la réponse :
+     *   3 500 × 1,3 ≈ 4 600. Mistral, lui, n'a pas changé : on ne touche pas à son plafond.
+     *   Surcoût négligeable : au pire 1 100 tokens écrits × 0,50 $ / million.
+     */
+    private const ANTHROPIC_MAX_TOKENS = 4600;
+
+    /**
+     * Même raisonnement pour la découverte de sources avec Claude :
+     * 4 000 tokens chez Haiku 4.5 → 4 000 × 1,3 ≈ 5 200 chez Haiku 5.5.
+     */
+    private const ANTHROPIC_DISCOVERY_MAX_TOKENS = 5200;
+
+    /**
      * Taille maximale du texte envoyé au LLM (en caractères).
-     * Limite : claude-haiku supporte ~190k tokens = ~800k chars.
-     * On reste à 12000 chars pour maîtriser les coûts.
+     * Limite : Claude Haiku 5.5 accepte jusqu'à 1 million de tokens.
+     * On reste à 12000 chars pour maîtriser les coûts (quelques milliers de tokens,
+     * très loin du seuil de 100 000 tokens au-delà duquel Haiku 5.5 coûte 5× plus cher).
      */
     private const MAX_TEXT_LENGTH = 12000;
 
@@ -342,20 +351,15 @@ PROMPT;
         string $userMessage,
         string $pageUrl,
     ): array {
-        $response = $this->httpClient->request('POST', self::API_URL, [
-            'headers' => [
-                'x-api-key'         => $apiKey,
-                'anthropic-version' => self::API_VERSION,
-                'content-type'      => 'application/json',
-            ],
-            'json' => [
-                'model'      => self::MODEL,
-                'max_tokens' => 4000,
-                'system'     => $systemPrompt,
-                'messages'   => [
-                    ['role' => 'user', 'content' => $userMessage],
-                ],
-            ],
+        // Le corps de la requête est construit par AnthropicApi::buildPayload() :
+        // modèle, réflexion désactivée et effort y sont fixés pour tous les appels Claude.
+        $response = $this->httpClient->request('POST', AnthropicApi::API_URL, [
+            'headers' => AnthropicApi::headers($apiKey),
+            'json'    => AnthropicApi::buildPayload(
+                self::ANTHROPIC_DISCOVERY_MAX_TOKENS,
+                [['role' => 'user', 'content' => $userMessage]],
+                $systemPrompt,
+            ),
             'timeout' => 60,
         ]);
 
@@ -367,7 +371,20 @@ PROMPT;
         }
 
         $responseData = $response->toArray();
-        $rawText      = $responseData['content'][0]['text'] ?? '';
+
+        // Refus de Claude (HTTP 200 mais stop_reason = "refusal") : on le vérifie
+        // AVANT de lire le texte, on le journalise et on renvoie une liste vide.
+        if (AnthropicApi::isRefusal($responseData)) {
+            $this->logger->warning('[LlmExtractor] discoverSources : Claude a refusé la demande.', [
+                'url'       => $pageUrl,
+                'categorie' => AnthropicApi::refusalCategory($responseData),
+            ]);
+            return [];
+        }
+
+        // Lecture du texte par type de bloc : Haiku 5.5 peut renvoyer un bloc
+        // "thinking" avant le bloc "text" (voir AnthropicApi::extractText()).
+        $rawText = AnthropicApi::extractText($responseData);
 
         if (empty($rawText)) {
             $this->logger->warning('[LlmExtractor] discoverSources : Réponse Anthropic vide.', ['url' => $pageUrl]);
@@ -476,20 +493,17 @@ PROMPT;
         }
 
         try {
-            // Requête minimaliste : "ping" avec 5 tokens max pour limiter le coût
-            $response = $this->httpClient->request('POST', self::API_URL, [
-                'headers' => [
-                    'x-api-key'         => $apiKey,
-                    'anthropic-version' => self::API_VERSION,
-                    'content-type'      => 'application/json',
-                ],
-                'json' => [
-                    'model'      => self::MODEL,
-                    'max_tokens' => 5,
-                    'messages'   => [
-                        ['role' => 'user', 'content' => 'ping'],
-                    ],
-                ],
+            // Requête minimaliste : "ping" avec 5 tokens max pour limiter le coût.
+            // 5 tokens suffisent parce que buildPayload() désactive la réflexion :
+            // sinon Haiku 5.5 pourrait les consommer à réfléchir.
+            // On ne vérifie pas un éventuel refus : une réponse HTTP 200 prouve
+            // déjà que la clé est valide, et c'est tout ce que ce test mesure.
+            $response = $this->httpClient->request('POST', AnthropicApi::API_URL, [
+                'headers' => AnthropicApi::headers($apiKey),
+                'json'    => AnthropicApi::buildPayload(
+                    5,
+                    [['role' => 'user', 'content' => 'ping']],
+                ),
                 // Timeout court : c'est juste un test de connectivité
                 'timeout' => 10,
             ]);
@@ -995,29 +1009,19 @@ PROMPT;
         );
 
         // ── Appel HTTP POST à l'API Anthropic ──────────────────────────────────
-        // Symfony HttpClient gère les timeouts, les redirections et les erreurs réseau
-        $response = $this->httpClient->request('POST', self::API_URL, [
-            'headers' => [
-                // Authentification par clé API (header x-api-key)
-                'x-api-key'         => $apiKey,
-                // Version API obligatoire pour Anthropic
-                'anthropic-version' => self::API_VERSION,
-                'content-type'      => 'application/json',
-            ],
+        // Symfony HttpClient gère les timeouts, les redirections et les erreurs réseau.
+        // Headers (clé API, version) et corps (modèle, réflexion désactivée, effort)
+        // viennent d'AnthropicApi, partagés avec les autres appels Claude.
+        $response = $this->httpClient->request('POST', AnthropicApi::API_URL, [
+            'headers' => AnthropicApi::headers($apiKey),
             // Corps de la requête au format JSON (Anthropic Messages API)
-            'json' => [
-                'model'      => self::MODEL,
-                'max_tokens' => self::MAX_TOKENS,
-                // Le system prompt explique au LLM son rôle et le format de sortie
-                'system'     => $systemPrompt,
+            'json'    => AnthropicApi::buildPayload(
+                self::ANTHROPIC_MAX_TOKENS,
                 // Le message utilisateur contient le contenu à analyser
-                'messages'   => [
-                    [
-                        'role'    => 'user',
-                        'content' => $userMessage,
-                    ],
-                ],
-            ],
+                [['role' => 'user', 'content' => $userMessage]],
+                // Le system prompt explique au LLM son rôle et le format de sortie
+                $systemPrompt,
+            ),
             // Timeout : 60 secondes (le LLM peut être lent en cas de charge)
             'timeout' => 60,
         ]);
@@ -1034,10 +1038,28 @@ PROMPT;
         // ── Décodage de la réponse JSON ────────────────────────────────────────
         // La réponse Anthropic a la structure :
         // { "content": [{ "type": "text", "text": "[{...}]" }], "stop_reason": "...", ... }
+        // Avec Haiku 5.5, "content" peut aussi contenir un bloc "thinking" AVANT le
+        // bloc "text" : on ne lit donc plus content[0] à l'aveugle.
         $responseData = $response->toArray();
 
-        // Extraire le texte de la réponse LLM
-        $rawText = $responseData['content'][0]['text'] ?? '';
+        // ── Refus de Claude ────────────────────────────────────────────────────
+        // Un refus arrive en HTTP 200 avec stop_reason = "refusal" (pas d'exception).
+        // On le vérifie AVANT de lire le texte : on journalise la catégorie donnée
+        // par l'API et on renvoie [] comme pour les autres échecs (le scraper continue).
+        if (AnthropicApi::isRefusal($responseData)) {
+            $this->logger->warning(
+                '[LlmExtractor] Claude a refusé d\'extraire les opportunités de cette page.',
+                [
+                    'source'    => $sourceSite,
+                    'url'       => $sourceUrl,
+                    'categorie' => AnthropicApi::refusalCategory($responseData),
+                ]
+            );
+            return [];
+        }
+
+        // Extraire le texte de la réponse LLM (blocs "text" uniquement)
+        $rawText = AnthropicApi::extractText($responseData);
 
         if (empty($rawText)) {
             $this->logger->warning(
@@ -1057,10 +1079,10 @@ PROMPT;
         if ($stopReason === 'max_tokens') {
             $this->logger->warning(
                 '[LlmExtractor] Réponse Anthropic tronquée par max_tokens (callAnthropicApi). '
-                . 'Le JSON peut être incomplet — envisager d\'augmenter MAX_TOKENS.',
+                . 'Le JSON peut être incomplet — envisager d\'augmenter ANTHROPIC_MAX_TOKENS.',
                 [
                     'source'     => $sourceSite,
-                    'max_tokens' => self::MAX_TOKENS,
+                    'max_tokens' => self::ANTHROPIC_MAX_TOKENS,
                 ]
             );
         }
