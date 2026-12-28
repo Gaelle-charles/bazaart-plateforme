@@ -18,7 +18,8 @@ use Symfony\Bridge\Twig\Mime\TemplatedEmail;
  *     ou sans session, page de connexion) ;
  *   - la page « Vérifiez votre boîte mail » et ses messages suivent le choix fait
  *     dans CE navigateur : « vous » après une inscription « Structure », « tu » après
- *     une inscription « Artiste », formulation neutre sinon ;
+ *     une inscription « Artiste », formulation neutre sinon ; l'adresse retapée avec
+ *     d'autres majuscules est la même adresse (ADR-0045) et garde ce pronom ;
  *   - rien de visible ne dépend du compte d'une adresse saisie (anti-énumération) :
  *     même refus de connexion pour un artiste et une structure non confirmés, page
  *     neutre pour un lien expiré ouvert dans un autre navigateur.
@@ -201,6 +202,44 @@ class StructureEmailConfirmationTest extends AbstractE2ETestCase
         self::assertSame(self::SUBJECT_VOUS, $email->getSubject());
         $this->assertEmailTextBodyContains($email, 'Vous n\'avez pas créé de compte sur Bazaart ?');
         $this->assertResponseRedirects('/verifier-email/confirmation');
+    }
+
+    /**
+     * Inscription « Structure » avec des majuscules, puis connexion et renvoi en
+     * minuscules dans le même navigateur. Depuis ADR-0045, c'est la même adresse :
+     * le compte est retrouvé, l'email part à l'adresse enregistrée, et la réponse
+     * garde le « vous » de l'inscription au lieu de passer au neutre.
+     */
+    public function testRenvoiAvecDAutresMajusculesGardeLeVous(): void
+    {
+        $this->register('Vous-Casse@Test.fr', 'organisation');
+        $this->client->followRedirect();
+
+        $this->client->request('GET', '/login');
+        $loginToken = $this->getCsrfTokenFromHtml('input[name="_csrf_token"]');
+        $this->client->request('POST', '/login', [
+            'email'       => 'vous-casse@test.fr',
+            'password'    => self::PASSWORD,
+            '_csrf_token' => $loginToken,
+        ]);
+        $this->client->followRedirect();
+        $this->assertSelectorTextContains('.auth-error', 'Cette adresse email n\'est pas encore confirmée.');
+
+        $resendForm  = 'form[action="/verifier-email/renvoyer"]';
+        $resendToken = $this->getCsrfTokenFromHtml($resendForm . ' input[name="_csrf_token"]');
+        $this->client->request('POST', '/verifier-email/renvoyer', [
+            'email'       => 'vous-casse@test.fr',
+            '_csrf_token' => $resendToken,
+        ]);
+
+        $email = $this->sentEmail();
+        self::assertSame(self::SUBJECT_VOUS, $email->getSubject());
+        $this->assertEmailAddressContains($email, 'to', 'Vous-Casse@Test.fr');
+
+        $this->assertResponseRedirects('/verifier-email/confirmation');
+        $this->client->followRedirect();
+        $this->assertSelectorTextContains('.auth-flash-success', 'Pensez à regarder dans vos spams.');
+        $this->assertSelectorTextSame('h1.auth-title', 'Vérifiez votre boîte mail');
     }
 
     // ═════════════════════════════════════════════════════════════════════

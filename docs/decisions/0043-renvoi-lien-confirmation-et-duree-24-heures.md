@@ -73,7 +73,8 @@ Les options 1 et 2 ensemble, plus l'option 3 avec une durée de 24 heures.
   refus de connexion d'un compte non confirmé (`UserChecker`), les messages d'un lien
   qui ne confirme rien (lien invalide ou expiré, adresse déjà confirmée, compte qui
   n'existe plus), les réponses au renvoi pour une adresse mal formée ou pour une autre
-  adresse que celle de l'inscription faite dans ce navigateur, et la page de
+  adresse que celle de l'inscription faite dans ce navigateur (à la casse près :
+  « Alice@… » et « alice@… » sont la même adresse, ADR-0045), et la page de
   confirmation quand le navigateur ne garde aucun souvenir de l'inscription (autre
   appareil, session expirée, adresse saisie à la main, lien expiré ouvert ailleurs).
   Avant ce complément, tous ces textes tutoyaient tout le monde (« Ton adresse email

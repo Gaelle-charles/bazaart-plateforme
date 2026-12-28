@@ -91,7 +91,8 @@
         </ul>
 
         {# Profil de versement (CreatorPayoutProfile), page « Mes coordonnées de
-           versement ». Supprimé à la suppression du compte (ADR-0041). #}
+           versement ». Supprimé à la suppression du compte (ADR-0041), 6 mois après
+           le dernier versement ou sur demande (ADR-0044). #}
         <h3 class="legal-h3">Si vous recevez des versements de Bazaart</h3>
         <p>Pour vous payer par virement, par exemple après un atelier que vous animez, nous demandons :</p>
         <ul class="legal-list">
@@ -198,10 +199,14 @@
                 forum, messages envoyés, ressources) restent en ligne sous le nom
                 « Compte supprimé ».
             </li>
+            {# Fait chaque nuit par CreatorPayoutRetentionService, à partir du jour de
+               versement noté par l'équipe ; sur demande, bouton « Effacer ce dossier »
+               de l'admin (ADR-0044). #}
             <li>
                 <strong>Coordonnées de versement et pièce d'identité :</strong> gardées pour
-                vous payer, puis supprimées sur votre demande et, au plus tard, à la
-                suppression de votre compte.
+                vous payer, puis supprimées 6 mois après votre dernier versement, ou plus
+                tôt si vous le demandez. Sans aucun versement, elles sont supprimées sur
+                votre demande et, au plus tard, à la suppression de votre compte.
             </li>
             {# Fait chaque nuit par PaymentHistoryRetentionService (ADR-0042). #}
             <li>

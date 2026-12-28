@@ -179,18 +179,16 @@ class ProjectMemberService
 
     // ─── Gestion des accès (commande app:projets:acces) ──────────────────────
 
-    /** Recherche insensible à la casse (« Mllebelamour@… » = « mllebelamour@… »). */
+    /**
+     * Recherche insensible à la casse (« Mllebelamour@… » = « mllebelamour@… »).
+     *
+     * Même recherche que la connexion et le reste du site (ADR-0045), y compris
+     * la règle en cas de doublon : l'adresse identique l'emporte, sinon le compte
+     * le plus ancien.
+     */
     public function findUserByEmail(string $email): ?User
     {
-        /** @var User|null $user */
-        $user = $this->userRepository->createQueryBuilder('u')
-            ->andWhere('LOWER(u.email) = :email')
-            ->setParameter('email', mb_strtolower(trim($email)))
-            ->setMaxResults(1)
-            ->getQuery()
-            ->getOneOrNullResult();
-
-        return $user;
+        return $this->userRepository->findOneByEmailIgnoringCase($email);
     }
 
     /**

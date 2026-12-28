@@ -6,14 +6,24 @@
 {#
     Template : revue admin des profils de versement (ADR-0027, Lot 1).
     Variables transmises par AdminCreatorPayoutController#index() :
-      - pending  : CreatorPayoutProfile[] — dossiers en attente de vérification (priorité FIFO)
-      - reviewed : CreatorPayoutProfile[] — dossiers déjà traités (récents d'abord)
+      - pending     : CreatorPayoutProfile[] — dossiers en attente de vérification (priorité FIFO)
+      - reviewed    : CreatorPayoutProfile[] — dossiers déjà traités (récents d'abord)
+      - erasureDays : array<int, \DateTimeImmutable> — par numéro de dossier, jour
+                      où il sera effacé sans nouveau versement (ADR-0044) ;
+                      seulement les dossiers qui ont un versement noté.
+
+    VERSEMENTS (ADR-0044) :
+      - « Noter le versement » (dossiers validés) : jour du virement, aujourd'hui
+        par défaut. Sans nouveau versement, le dossier est effacé 6 mois après.
+      - « Effacer ce dossier » (tous les dossiers) : quand le créateur demande
+        l'effacement de ses coordonnées. Confirmation demandée avant.
 
     SÉCURITÉ :
       - Le lien "Voir le document" appelle app_admin_creator_payout_document
         qui contrôle ROLE_ADMIN et streame le fichier via BinaryFileResponse.
       - JAMAIS de lien direct vers le fichier sur le disque.
-      - Les formulaires valider/refuser sont protégés par CSRF (token 'payout_review_{id}').
+      - Les formulaires valider/refuser sont protégés par CSRF (token 'payout_review_{id}'),
+        ceux des versements par 'payout_record_{id}' et 'payout_erase_{id}'.
 
     Design : kit du site — titre .kit-title, dossiers en tuiles contour (.ak-card),
     statuts .ak-status, boutons en pilules, historique en lignes d'index (.ak-rows).
@@ -50,10 +60,22 @@
     .cpd-reason { min-height: 64px; resize: vertical; margin-bottom: 12px; }
     /* Motif affiché dans l'historique : en italique serif, comme une citation. */
     .cpd-quote { font-family: var(--serif); font-style: italic; font-size: 15px; color: var(--cafe); }
+
+    /* Versements (ADR-0044) : une ligne pleine largeur sous le dossier, avec le
+       dernier versement, le bouton pour en noter un et, à droite, l'effacement. */
+    .cpd-payout { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+    .cpd-payout .ak-meta { color: var(--cafe); }
+    /* Champ date compact, à la hauteur des petites pilules. */
+    .cpd-date { width: auto; min-height: 0; padding: 4px 8px; font-family: var(--mono); font-size: 12px; }
+    .cpd-erase { display: inline-flex; margin: 0 0 0 auto; }
+    .ak-card__foot .cpd-erase { display: flex; justify-content: flex-end; margin-top: 12px; }
 </style>
 {% endblock %}
 
 {% block content %}
+{% import _self as cpd %}
+{# Jour du versement proposé par défaut, et le plus tard possible : aujourd'hui. #}
+{% set today = 'now'|date('Y-m-d') %}
 
 {# ── EN ATTENTE ────────────────────────────────────────────────────────────── #}
 {# En-tête de page : le <h1> est dans la barre du haut (base_admin) ; ici le
@@ -77,6 +99,11 @@
                     <div class="ak-meta">
                         {{ profile.user.email|e }}
                         &middot; soumis le {{ profile.submittedAt|date('d/m/Y à H:i') }}
+                        {# Dossier modifié après un versement : les 6 mois courent toujours. #}
+                        {% if profile.lastPayoutAt %}
+                            &middot; dernier versement le {{ profile.lastPayoutAt|date('d/m/Y') }},
+                            effacé le {{ erasureDays[profile.id]|date('d/m/Y') }} sans nouveau versement
+                        {% endif %}
                     </div>
                 </div>
                 <span class="ak-status ak-status--wait">En attente</span>
@@ -175,6 +202,8 @@
                         </button>
                     </div>
                 </form>
+                {# Formulaire à part : un formulaire ne peut pas en contenir un autre. #}
+                {{ cpd.erase_form(profile) }}
             </div>
 
         </div>
@@ -236,9 +265,54 @@
                     Doc
                 </a>
             {% endif %}
+
+            {# ── Versements (ADR-0044) ── #}
+            <div class="cpd-payout">
+                {% if profile.isVerified() %}
+                    <span class="ak-meta">
+                        {% if profile.lastPayoutAt %}
+                            Dernier versement le {{ profile.lastPayoutAt|date('d/m/Y') }}
+                            &middot; sans nouveau versement, effacé le {{ erasureDays[profile.id]|date('d/m/Y') }}
+                        {% else %}
+                            Aucun versement noté
+                        {% endif %}
+                    </span>
+                    <form method="post"
+                          action="{{ path('app_admin_creator_payout_record_payout', {id: profile.id}) }}"
+                          class="ak-actions">
+                        <input type="hidden" name="_token" value="{{ csrf_token('payout_record_' ~ profile.id) }}">
+                        <label class="ak-meta" for="paid-on-{{ profile.id }}">Versement du</label>
+                        <input type="date"
+                               id="paid-on-{{ profile.id }}"
+                               name="paidOn"
+                               class="ak-input cpd-date"
+                               value="{{ today }}"
+                               max="{{ today }}"
+                               required>
+                        <button type="submit" class="pill pill--sm pill--bold pill--sauge">Noter le versement</button>
+                    </form>
+                {% endif %}
+                {{ cpd.erase_form(profile) }}
+            </div>
         </li>
     {% endfor %}
     </ul>
 {% endif %}
 
 {% endblock %}
+
+{#
+    Bouton « Effacer ce dossier », sur chaque dossier : quand le créateur demande
+    l'effacement de ses coordonnées (la page « Mes coordonnées de versement » le
+    lui promet). Effacement définitif : on demande confirmation, avec le nom du
+    titulaire pour ne pas se tromper de dossier.
+#}
+{% macro erase_form(profile) %}
+    <form method="post"
+          action="{{ path('app_admin_creator_payout_erase', {id: profile.id}) }}"
+          class="cpd-erase"
+          onsubmit="return confirm('Effacer le dossier de {{ profile.accountHolderName|e('js') }} ? Sa pièce d\'identité, son IBAN, son BIC et son SIRET seront supprimés pour de bon. À faire quand le créateur le demande.')">
+        <input type="hidden" name="_token" value="{{ csrf_token('payout_erase_' ~ profile.id) }}">
+        <button type="submit" class="pill pill--sm ak-btn-reject">Effacer ce dossier</button>
+    </form>
+{% endmacro %}

@@ -21,6 +21,7 @@ use Symfony\Component\HttpFoundation\Session\Storage\MockArraySessionStorage;
  * Règles vérifiées :
  *   - « Structure » donne « vous », « Artiste » donne « tu » ;
  *   - sans inscription dans ce navigateur, ou pour une autre adresse : neutre (null) ;
+ *   - la même adresse avec d'autres majuscules garde le pronom (ADR-0045) ;
  *   - un lien expiré pour une autre adresse efface le choix (il ne prouve rien) ;
  *   - une fois l'adresse confirmée, plus rien n'est retenu.
  */
@@ -79,8 +80,30 @@ class PendingVerificationSessionServiceTest extends TestCase
         $this->service->rememberSignup($this->session, 'contact@structure.fr', SignupProfileType::Organisation);
 
         self::assertNull($this->service->voice($this->session, 'autre@test.fr'));
-        // Comparaison exacte, comme la recherche du compte au renvoi.
-        self::assertNull($this->service->voice($this->session, 'Contact@structure.fr'));
+    }
+
+    public function testMemeAdresseAvecDAutresMajusculesGardeLePronom(): void
+    {
+        // ADR-0045 : deux adresses qui ne diffèrent que par les majuscules sont la
+        // même adresse, comme pour la recherche du compte au renvoi et la limite de
+        // renvois. Retaper son adresse autrement garde le pronom de l'inscription.
+        $this->service->rememberSignup($this->session, 'Contact@Structure.fr', SignupProfileType::Organisation);
+
+        self::assertSame(
+            PendingVerificationSessionService::VOICE_VOUS,
+            $this->service->voice($this->session, 'contact@structure.fr'),
+        );
+        self::assertSame(
+            PendingVerificationSessionService::VOICE_VOUS,
+            $this->service->voice($this->session, 'CONTACT@STRUCTURE.FR'),
+        );
+
+        // Lien expiré du même compte, adresse écrite avec d'autres majuscules : le
+        // choix d'inscription reste.
+        $this->service->rememberAddressFromLink($this->session, 'contact@structure.fr');
+
+        self::assertSame('contact@structure.fr', $this->service->email($this->session));
+        self::assertSame(PendingVerificationSessionService::VOICE_VOUS, $this->service->voice($this->session));
     }
 
     public function testLienExpirePourLaMemeAdresseGardeLePronom(): void

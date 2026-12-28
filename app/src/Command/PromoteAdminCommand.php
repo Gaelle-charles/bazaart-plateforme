@@ -43,8 +43,10 @@ class PromoteAdminCommand extends Command
     {
         $io = new SymfonyStyle($input, $output);
 
-        $email = $input->getArgument('email');
-        $user  = $this->userRepository->findOneBy(['email' => $email]);
+        // Argument obligatoire (InputArgument::REQUIRED) : toujours une chaîne.
+        $email = (string) $input->getArgument('email');
+        // Insensible aux majuscules, comme partout ailleurs (ADR-0045)
+        $user  = $this->userRepository->findOneByEmailIgnoringCase($email);
 
         if ($user === null) {
             $io->error(sprintf('Aucun utilisateur trouvé avec l\'email "%s".', $email));

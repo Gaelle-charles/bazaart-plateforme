@@ -814,7 +814,8 @@ class AuthController extends AbstractController
      * se voyait.
      *
      * ── Rate limiting ─────────────────────────────────────────────────────────
-     * 3 renvois / 10 min / adresse (verify_email_limiter, framework.yaml).
+     * 3 renvois / 10 min / adresse, quelle que soit sa casse (verify_email_limiter,
+     * framework.yaml).
      * Le compteur est consommé AVANT de chercher le compte : la limite s'applique
      * à toutes les adresses de la même façon, ce qui garde la réponse neutre.
      *
@@ -824,10 +825,10 @@ class AuthController extends AbstractController
      *
      * ── Pronom des messages (décision de Gaëlle du 19/12/2026, ADR-0046) ───────
      * « Vous » ou « tu » seulement pour l'adresse de l'inscription faite dans ce
-     * navigateur (PendingVerificationSessionService::voice()), formulation neutre
-     * pour toute autre adresse. Le pronom ne dépend jamais du compte de l'adresse
-     * saisie : la réponse reste la même pour toutes les adresses. L'email, lui,
-     * suit le compte (EmailVerificationService).
+     * navigateur, à la casse près (PendingVerificationSessionService::voice(),
+     * ADR-0045), formulation neutre pour toute autre adresse. Le pronom ne dépend
+     * jamais du compte de l'adresse saisie : la réponse reste la même pour toutes
+     * les adresses. L'email, lui, suit le compte (EmailVerificationService).
      */
     #[Route('/verifier-email/renvoyer', name: 'app_resend_verify_email', methods: ['POST'])]
     public function resendVerificationEmail(Request $request): Response
@@ -852,9 +853,8 @@ class AuthController extends AbstractController
         // Priorité au formulaire (champ caché ou adresse saisie), repli sur la session.
         //
         // trim() : un espace copié-collé avec l'adresse ne doit pas la rendre invalide.
-        // Pas de mise en minuscules : l'inscription enregistre l'adresse telle quelle
-        // et la connexion la compare telle quelle ; on fait comme elles, sinon une
-        // adresse inscrite avec une majuscule ne serait plus retrouvée.
+        // Pas de mise en minuscules ici : la recherche du compte ignore déjà les
+        // majuscules (UserRepository::findOneByEmailIgnoringCase(), ADR-0045).
         $email = trim($request->request->getString('email'));
         if ($email === '') {
             $email = $this->pendingVerificationSession->email($session) ?? '';
@@ -875,7 +875,12 @@ class AuthController extends AbstractController
         // On limite par email (et non par IP) pour éviter qu'un attaquant
         // spamme la boîte d'un utilisateur en changeant d'IP.
         // 3 renvois / 10 min est suffisamment généreux pour une utilisation normale.
-        $limiter = $this->verifyEmailLimiter->create($email);
+        //
+        // Clé en minuscules (ADR-0045) : le compte est retrouvé quelle que soit la
+        // casse tapée. Sans ça, « alice@… », « Alice@… », « ALICE@… »… auraient
+        // chacune leur propre limite, soit autant de séries de 3 emails vers la
+        // même boîte.
+        $limiter = $this->verifyEmailLimiter->create(mb_strtolower($email));
         $limit   = $limiter->consume(1);
 
         if (!$limit->isAccepted()) {

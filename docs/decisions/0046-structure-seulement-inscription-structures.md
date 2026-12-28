@@ -133,7 +133,9 @@ ADR-0037). La migration donne `ROLE_ARTIST` aux membres sans étiquette, sauf
   (`/connect/google?profil=organisation`). Le choix est gardé en session pendant
   l'aller-retour chez Google (`SignupProfileSessionService`). Il ne sert qu'à la création
   d'un compte, qui arrive alors sur `/structure/register`.
-- Un compte Google existant garde ses rôles. S'il n'a ni demande, ni structure validée, ni
+- Un compte Google existant garde ses rôles. Il est retrouvé quelle que soit la casse de
+  l'adresse (ADR-0045) : « Alice@… » inscrite par le formulaire et « alice@… » donnée par
+  Google sont le même compte. S'il n'a ni demande, ni structure validée, ni
   `ROLE_ADMIN`, la personne est prévenue (« Un compte existe déjà avec cette adresse. Pour
   en faire un compte structure, envoyez la demande ci-dessous. ») et arrive sur
   `/structure/register`.
@@ -293,7 +295,9 @@ ADR-0037). La migration donne `ROLE_ARTIST` aux membres sans étiquette, sauf
     choisi d'après le compte de l'adresse saisie : il révélerait qu'une adresse
     appartient à une structure (même règle d'anti-énumération qu'ADR-0043). Le refus de
     connexion d'une adresse pas encore confirmée (`UserChecker`) et le lien invalide ou
-    expiré passent au neutre pour la même raison ;
+    expiré passent au neutre pour la même raison. Une adresse qui ne diffère de celle
+    de l'inscription que par les majuscules est la même adresse (ADR-0045) : elle garde
+    le pronom (`PendingVerificationSessionService::voice()`) ;
   - ces textes neutres valent pour tout le monde : les artistes y perdent aussi le « tu »
     qu'ils avaient avant ce lot (« Vérifie ta boîte mail », « Connecte-toi pour
     continuer »). C'est un écart voulu à « les artistes restent tutoyés », à faire

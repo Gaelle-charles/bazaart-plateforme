@@ -25,6 +25,8 @@ use Symfony\Component\HttpFoundation\Session\SessionInterface;
  * compte d'une adresse quelconque. Quand rien n'est connu (autre appareil,
  * session expirée, adresse saisie qui n'est pas celle de l'inscription, lien
  * expiré ouvert ailleurs), la page prend une formulation neutre (voice() null).
+ * Une adresse qui ne diffère de celle de l'inscription que par les majuscules
+ * est la même adresse (ADR-0045) : elle garde le pronom.
  *
  * Même style que SignupProfileSessionService : toute la connaissance de ces clés
  * reste dans ce service.
@@ -58,11 +60,13 @@ final class PendingVerificationSessionService
      *
      * Le lien ne prouve rien sur la personne qui l'ouvre (sa signature n'est pas
      * valable) : le choix d'inscription n'est gardé que s'il concerne déjà CETTE
-     * adresse dans ce navigateur. Sinon il est effacé, et la page reste neutre.
+     * adresse dans ce navigateur (à la casse près, voir isSameAddress()). Sinon il
+     * est effacé, et la page reste neutre.
      */
     public function rememberAddressFromLink(SessionInterface $session, string $email): void
     {
-        if ($this->email($session) !== $email) {
+        $known = $this->email($session);
+        if ($known === null || !self::isSameAddress($known, $email)) {
             $session->remove(self::PROFILE_KEY);
         }
         $session->set(self::EMAIL_KEY, $email);
@@ -91,12 +95,13 @@ final class PendingVerificationSessionService
      *
      * Il faut une adresse ET un choix d'inscription connus dans ce navigateur. Avec
      * $targetEmail (adresse visée par un renvoi), il faut en plus que ce soit
-     * l'adresse de l'inscription : pour toute autre adresse, rien n'est connu.
+     * l'adresse de l'inscription, à la casse près (isSameAddress()) : pour toute
+     * autre adresse, rien n'est connu.
      */
     public function voice(SessionInterface $session, ?string $targetEmail = null): ?string
     {
         $email = $this->email($session);
-        if ($email === null || ($targetEmail !== null && $targetEmail !== $email)) {
+        if ($email === null || ($targetEmail !== null && !self::isSameAddress($targetEmail, $email))) {
             return null;
         }
 
@@ -105,5 +110,21 @@ final class PendingVerificationSessionService
             SignupProfileType::Artist->value       => self::VOICE_TU,
             default                                => null,
         };
+    }
+
+    /**
+     * Deux adresses qui ne diffèrent que par les majuscules sont la même adresse
+     * (ADR-0045) : « Alice@Exemple.fr » retrouve le compte inscrit en
+     * « alice@exemple.fr », et le renvoi part vers la même boîte. Le pronom suit
+     * donc la même règle : retaper son adresse avec d'autres majuscules garde le
+     * « vous » ou le « tu » de l'inscription. Rien n'est révélé sur les comptes :
+     * la comparaison se fait avec l'adresse gardée en session par ce navigateur,
+     * jamais avec la base.
+     *
+     * mb_strtolower(), comme la clé de la limite de renvois (AuthController).
+     */
+    private static function isSameAddress(string $a, string $b): bool
+    {
+        return mb_strtolower($a) === mb_strtolower($b);
     }
 }

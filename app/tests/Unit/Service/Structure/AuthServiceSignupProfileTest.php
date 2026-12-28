@@ -109,7 +109,9 @@ class AuthServiceSignupProfileTest extends TestCase
 
     public function testEmailDejaPrisNeCreeRien(): void
     {
-        $this->userRepository->method('findOneBy')->willReturn((new User())->setEmail('structure@test.fr'));
+        // Adresse déjà prise, à la casse près : la recherche passe par
+        // findOneByEmailIgnoringCase() (ADR-0045), pour « Structure » comme pour « Artiste ».
+        $this->userRepository->method('findOneByEmailIgnoringCase')->willReturn((new User())->setEmail('Structure@Test.fr'));
         $this->em->expects(self::never())->method('persist');
         $this->em->expects(self::never())->method('flush');
 

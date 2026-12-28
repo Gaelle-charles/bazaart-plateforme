@@ -203,9 +203,9 @@ class EmailVerificationService
      */
     public function resendIfPending(string $email, ?string $intent = null): void
     {
-        // Recherche exacte, comme la connexion : l'adresse est enregistrée telle
-        // qu'elle a été saisie à l'inscription.
-        $user = $this->em->getRepository(User::class)->findOneBy(['email' => $email]);
+        // Recherche insensible aux majuscules, comme la connexion (ADR-0045) :
+        // « alice@… » retrouve le compte inscrit en « Alice@… ».
+        $user = $this->em->getRepository(User::class)->findOneByEmailIgnoringCase($email);
 
         // Aucun compte, ou compte déjà confirmé : on n'envoie rien, en silence.
         if ($user === null || $user->isVerified()) {

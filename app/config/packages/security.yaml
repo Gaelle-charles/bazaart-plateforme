@@ -9,7 +9,10 @@ security:
         app_user_provider:
             entity:
                 class: App\Entity\User
-                property: email
+                # Pas de « property: email » (ADR-0045) : avec elle, Symfony cherchait
+                # le compte à l'identique, majuscules comprises. Sans elle, il appelle
+                # UserRepository::loadUserByIdentifier(), qui ignore les majuscules :
+                # « Alice@Exemple.fr » se connecte aussi en tapant « alice@exemple.fr ».
 
     # ─── Hiérarchie des rôles ─────────────────────────────────────────────────
     #

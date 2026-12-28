@@ -7,18 +7,92 @@ namespace App\Repository;
 use App\Entity\User;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\Persistence\ManagerRegistry;
+use Symfony\Bridge\Doctrine\Security\User\UserLoaderInterface;
 use Symfony\Component\Security\Core\Exception\UnsupportedUserException;
 use Symfony\Component\Security\Core\User\PasswordAuthenticatedUserInterface;
 use Symfony\Component\Security\Core\User\PasswordUpgraderInterface;
 
 /**
  * @extends ServiceEntityRepository<User>
+ *
+ * UserLoaderInterface : c'est ce dépôt qui charge le compte à la connexion
+ * (formulaire, « se souvenir de moi »), via loadUserByIdentifier(). Le fournisseur
+ * d'utilisateurs de security.yaml n'a donc plus de `property: email` (ADR-0045).
  */
-class UserRepository extends ServiceEntityRepository implements PasswordUpgraderInterface
+class UserRepository extends ServiceEntityRepository implements PasswordUpgraderInterface, UserLoaderInterface
 {
     public function __construct(ManagerRegistry $registry)
     {
         parent::__construct($registry, User::class);
+    }
+
+    /**
+     * Retrouve un compte par son adresse email, sans tenir compte des majuscules
+     * (ADR-0045) : « Alice@Exemple.fr » et « alice@exemple.fr » désignent le même
+     * compte.
+     *
+     * POURQUOI ?
+     *   Les adresses sont enregistrées telles qu'elles ont été saisies à
+     *   l'inscription, majuscules comprises. Avec une recherche exacte
+     *   (findOneBy(['email' => …])), une personne inscrite en « Alice@… » qui tape
+     *   « alice@… » ne pouvait ni se connecter ni réinitialiser son mot de passe,
+     *   et la connexion Google lui créait un second compte. Toutes les recherches
+     *   de compte par adresse passent donc par cette méthode.
+     *
+     * Les adresses enregistrées ne changent pas (pas de migration) : la comparaison
+     * met les deux valeurs en minuscules, avec LOWER() de PostgreSQL des deux
+     * côtés. Mêmes règles pour les deux, donc pas d'écart entre un strtolower()
+     * côté PHP et LOWER() côté base, par exemple sur les lettres accentuées.
+     *
+     * DOUBLONS : avant cette méthode, l'inscription comparait les adresses à
+     * l'identique. Deux comptes peuvent donc ne différer que par les majuscules.
+     * Dans ce cas :
+     *   1. le compte dont l'adresse est EXACTEMENT celle tapée l'emporte ;
+     *   2. sinon, le plus ancien (plus petit id) : un choix stable, toujours le même.
+     *
+     * Pas d'index sur LOWER(email) : la table users reste petite, le parcours
+     * complet coûte quelques millisecondes. Si elle grossit beaucoup, une migration
+     * pourra ajouter l'index (CREATE INDEX … ON users (LOWER(email))).
+     *
+     * @param string $email Adresse saisie (les espaces autour sont ignorés)
+     */
+    public function findOneByEmailIgnoringCase(string $email): ?User
+    {
+        $email = trim($email);
+
+        if ($email === '') {
+            return null;
+        }
+
+        /** @var list<User> $candidates */
+        $candidates = $this->createQueryBuilder('u')
+            ->andWhere('LOWER(u.email) = LOWER(:email)')
+            ->setParameter('email', $email)
+            ->orderBy('u.id', 'ASC')
+            ->getQuery()
+            ->getResult();
+
+        // 1. Adresse identique, majuscules comprises
+        foreach ($candidates as $candidate) {
+            if ($candidate->getEmail() === $email) {
+                return $candidate;
+            }
+        }
+
+        // 2. Sinon le plus ancien (tri par id croissant), ou null si aucun compte
+        return $candidates[0] ?? null;
+    }
+
+    /**
+     * Chargement du compte à la connexion (UserLoaderInterface).
+     *
+     * Appelée par Symfony Security avec l'identifiant saisi dans le formulaire de
+     * connexion, ou celui enregistré dans le cookie « se souvenir de moi ».
+     * Même recherche que partout ailleurs : insensible aux majuscules.
+     */
+    public function loadUserByIdentifier(string $identifier): ?User
+    {
+        return $this->findOneByEmailIgnoringCase($identifier);
     }
 
     public function upgradePassword(PasswordAuthenticatedUserInterface $user, string $newHashedPassword): void

@@ -273,8 +273,10 @@ class GoogleAuthenticatorSignupTest extends TestCase
     /**
      * Construit l'authentificateur avec ses doubles.
      *
-     * @param User|null              $existingUser compte renvoyé par UserRepository::findOneBy()
-     *                                             (null : aucun compte avec cette adresse)
+     * @param User|null              $existingUser compte renvoyé par
+     *                                             UserRepository::findOneByEmailIgnoringCase()
+     *                                             (null : aucun compte avec cette adresse,
+     *                                             à la casse près, ADR-0045)
      * @param list<string>           $granted      attributs accordés par l'AuthorizationChecker
      *                                             du résolveur (onAuthenticationSuccess())
      */
@@ -295,7 +297,8 @@ class GoogleAuthenticatorSignupTest extends TestCase
         $clientRegistry->method('getClient')->willReturn($client);
 
         $userRepository = $this->createStub(UserRepository::class);
-        $userRepository->method('findOneBy')->willReturn($existingUser);
+        // Recherche insensible aux majuscules depuis ADR-0045, comme partout ailleurs.
+        $userRepository->method('findOneByEmailIgnoringCase')->willReturn($existingUser);
 
         $hasher = $this->createStub(UserPasswordHasherInterface::class);
         $hasher->method('hashPassword')->willReturn('mot-de-passe-hache');

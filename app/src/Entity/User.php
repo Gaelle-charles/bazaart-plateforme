@@ -881,4 +881,30 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
 
         return 'Membre';
     }
+
+    /**
+     * Nom pour le « Bonjour » des e-mails envoyés au membre lui-même : le prénom,
+     * sinon le nom d'affichage de son profil artiste ou le nom de sa structure.
+     * Jamais l'e-mail (règle de Gaëlle du 21/12/2026). null sans aucun nom :
+     * l'e-mail commence alors par « Bonjour, ».
+     *
+     * Utilisé par les e-mails des durées de conservation (InactiveAccountService,
+     * CreatorPayoutRetentionService).
+     */
+    public function getGreetingName(): ?string
+    {
+        $candidates = [
+            $this->firstName,
+            $this->artistProfile?->getDisplayName(),
+            $this->organizationProfile?->getName(),
+        ];
+
+        foreach ($candidates as $name) {
+            if ($name !== null && trim($name) !== '') {
+                return trim($name);
+            }
+        }
+
+        return null;
+    }
 }

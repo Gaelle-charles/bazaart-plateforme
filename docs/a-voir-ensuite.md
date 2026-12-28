@@ -89,9 +89,22 @@ Hors périmètre de la règle « Structure seulement », à discuter plus tard :
   quand l'email part. Pour une adresse comme `contact@…`, cela donne « Bonjour
   contact, ». À proposer à Gaëlle : « Bonjour » suivi du prénom (« Bonjour Awa, »), et
   « Bonjour, » seul pour un compte sans prénom (comptes créés avant que le prénom soit
-  demandé), sur le modèle de l'email d'un compte inactif venu de main
-  (`InactiveAccountService::greetingName()` : prénom, sinon nom d'affichage ou de
-  structure, jamais l'adresse). Autre choix possible : « Bonjour, » pour tout le monde.
+  demandé), sur le modèle des emails d'un compte inactif et des coordonnées de
+  versement effacées, venus de main (`User::getGreetingName()` : prénom, sinon nom
+  d'affichage ou de structure, jamais l'adresse). Autre choix possible : « Bonjour, »
+  pour tout le monde.
+- **Versements d'un compte structure** (vu en intégrant main le 28/12/2026, ADR-0044) :
+  le parcours des versements ne dépend d'aucun rôle (tout compte connecté), donc la
+  règle « Structure seulement » n'y change rien. Une structure garde son dossier, la
+  tâche de nuit l'efface 6 mois après le dernier versement comme pour un artiste, et
+  l'export « Mes données » et la suppression du compte le traitent de la même façon.
+  Mais tout le parcours tutoie, structures comprises : page « Mes coordonnées de
+  versement », messages du formulaire, emails de dossier validé, de dossier à corriger
+  et, depuis main, de coordonnées effacées (`payout_details_erased`). À décider avec
+  Gaëlle : les structures sont-elles payées par ce parcours (un atelier animé par une
+  association, par exemple) ? Si oui, vouvoyer tout le parcours pour elles, avec le
+  pronom choisi d'après le compte comme pour la confirmation de l'adresse
+  (`User::isAddressedAsStructure()`).
 - Questions ouvertes d'ADR-0046 : abonnement et alerte d'un artiste qui devient
   structure (avec la coupure de l'alerte à la rétrogradation d'un admin, à confirmer),
   profil public d'une ancienne artiste devenue structure, « Je suis finalement artiste »
