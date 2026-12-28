@@ -75,6 +75,16 @@ Hors périmètre de la règle « Structure seulement », à discuter plus tard :
   artiste, même si la requête porte un choix « Structure ») et les profils artistes des
   comptes supprimés (ADR-0041 : effacés en place par `AccountErasureService`, plus de
   purge à prévoir).
+- Réglé dans cette branche le 28/12/2026 : le **lien de confirmation modifié à la main**,
+  noté jusque-là dans la dette technique (défaut antérieur à ADR-0046, présent sur main).
+  `/verifier-email` avec l'identifiant d'un compte pas encore confirmé et une signature
+  fausse mettait l'adresse de ce compte en session, et la page de confirmation
+  l'affichait : en changeant l'identifiant, on lisait l'adresse des comptes pas encore
+  confirmés. Seul un vrai lien expiré (signé par la plateforme, pour l'adresse actuelle
+  du compte) garde maintenant l'adresse, pour le bouton « Renvoyer »
+  (`EmailVerificationService::isGenuineExpiredLink()`). Tout autre lien refusé ne met
+  rien du compte en session : la page montre le champ vide, en formulation neutre
+  (ADR-0043, complément du 28/12/2026).
 - **Abonnement des structures** : la tuile « Abonnement » de `/dashboard` parle aux
   structures en « vous », mais la page `/tarifs` est écrite pour les artistes. Savoir si
   l'abonnement vise aussi les structures est à décider avec l'étude du prix (question 1
@@ -141,11 +151,5 @@ Hors périmètre de la règle « Structure seulement », à discuter plus tard :
   l'octet nul (ADR-0046, §9). Le même défaut existe probablement dans `RegisterDTO`
   (main) et dans d'autres formulaires : une telle saisie y donnerait une erreur 500 à
   l'enregistrement.
-- **Lien de confirmation modifié à la main** (antérieur à ADR-0046) : `/verifier-email`
-  avec l'identifiant d'un compte pas encore confirmé et une signature fausse met
-  l'adresse de ce compte en session, et la page de confirmation l'affiche. En changeant
-  l'identifiant, on peut donc lire l'adresse des comptes pas encore confirmés. Piste :
-  ne garder l'adresse en session que si elle y était déjà, ou ne pas l'afficher. Le
-  pronom de la page, lui, ne révèle rien (ADR-0046, §11).
 - Références de la page Accompagnement et sujets du formulaire de contact
   écrits en dur (gabarit et enum) : à rendre modifiables dans l'admin si besoin.

@@ -90,5 +90,16 @@ Les options 1 et 2 ensemble, plus l'option 3 avec une durée de 24 heures.
   possibles, sans pronom choisi d'après le compte : « tu » pour tout le monde dans ces
   textes (les structures y seraient tutoyées), ou « vous » pour tout le monde (les
   artistes y seraient vouvoyés).
+- **28/12/2026, lien trafiqué** : un lien refusé ne garde l'adresse du compte en session
+  (pour la page de confirmation et son bouton « Renvoyer ») que s'il est un vrai lien
+  expiré, signé par la plateforme pour l'adresse actuelle du compte
+  (`EmailVerificationService::isGenuineExpiredLink()`, qui refait le contrôle du jeton
+  de l'adresse, que le bundle fait après celui de la date). Avant, tout lien refusé
+  l'y mettait : `/verifier-email?id=<numéro>` avec une fausse signature montrait
+  l'adresse de chaque compte pas encore confirmé. Lien trafiqué ou adresse changée
+  depuis l'envoi : rien du compte en session, champ vide et message neutre ; un
+  navigateur qui s'est inscrit garde son adresse et son pronom. Identifiant inconnu et
+  compte déjà confirmé : inchangés. Tests : `EmailVerificationLinkTest`,
+  `EmailVerificationServiceTest`.
 - Tests E2E : `AuthFlashMessagesTest`, `EmailVerificationResendTest`,
   `StructureEmailConfirmationTest`.

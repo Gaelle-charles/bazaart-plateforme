@@ -14,7 +14,12 @@ use App\Repository\UserRepository;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
+use Symfony\Component\HttpFoundation\UriSigner;
 use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
+use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
+use SymfonyCasts\Bundle\VerifyEmail\Generator\VerifyEmailTokenGenerator;
+use SymfonyCasts\Bundle\VerifyEmail\Util\VerifyEmailQueryUtility;
+use SymfonyCasts\Bundle\VerifyEmail\VerifyEmailHelper;
 
 /**
  * AbstractE2ETestCase — Classe de base pour tous les tests fonctionnels E2E.
@@ -568,6 +573,51 @@ abstract class AbstractE2ETestCase extends WebTestCase
             'password'    => $password,
             '_csrf_token' => $csrfToken,
         ]);
+    }
+
+    // ─── Helper : vrai lien de confirmation expiré (ADR-0043) ────────────────
+
+    /**
+     * Vrai lien de confirmation d'adresse, déjà expiré.
+     *
+     * Les tests de la confirmation lisent le lien dans l'email envoyé (lastVerifyUrl())
+     * et en font un lien trafiqué en lui ajoutant un caractère. Aucun ne fabriquait de
+     * lien expiré : le lien de l'email est valable 24 heures, et changer son paramètre
+     * « expires » casserait sa signature (il deviendrait un lien trafiqué).
+     *
+     * On le fabrique donc avec la classe du bundle elle-même (VerifyEmailHelper) et
+     * les MÊMES collaborateurs que le service de l'application, lus dans le conteneur
+     * de test : routeur, signataire d'URL (clé secrète, paramètre « signature ») et
+     * générateur de jeton. Mêmes route, identifiant et adresse que
+     * EmailVerificationService::sendVerificationEmail(). Seule la durée de vie change :
+     * moins une minute, le lien est expiré dès sa création. Sa signature est valable,
+     * et le bundle le refuse avec ExpiredSignatureException, comme le lien d'un email
+     * ouvert plus de 24 heures après l'envoi.
+     *
+     * Le jeton est calculé avec l'adresse du compte AU MOMENT de l'appel : changer
+     * l'adresse ensuite donne un vrai lien expiré envoyé à une ancienne adresse.
+     */
+    protected function expiredVerifyUrl(User $user): string
+    {
+        $container = static::getContainer();
+
+        $router = $container->get('router');
+        self::assertInstanceOf(UrlGeneratorInterface::class, $router);
+        $uriSigner = $container->get('symfonycasts.verify_email.uri_signer');
+        self::assertInstanceOf(UriSigner::class, $uriSigner);
+        $queryUtility = $container->get('symfonycasts.verify_email.query_utility');
+        self::assertInstanceOf(VerifyEmailQueryUtility::class, $queryUtility);
+        $tokenGenerator = $container->get('symfonycasts.verify_email.token_generator');
+        self::assertInstanceOf(VerifyEmailTokenGenerator::class, $tokenGenerator);
+
+        $expiredLinkHelper = new VerifyEmailHelper($router, $uriSigner, $queryUtility, $tokenGenerator, -60);
+
+        return $expiredLinkHelper->generateSignature(
+            'app_verify_email',
+            (string) $user->getId(),
+            $user->getEmail(),
+            ['id' => (string) $user->getId()],
+        )->getSignedUrl();
     }
 
     // ─── Helpers CSRF ─────────────────────────────────────────────────────────

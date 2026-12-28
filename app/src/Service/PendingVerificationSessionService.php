@@ -28,6 +28,13 @@ use Symfony\Component\HttpFoundation\Session\SessionInterface;
  * Une adresse qui ne diffère de celle de l'inscription que par les majuscules
  * est la même adresse (ADR-0045) : elle garde le pronom.
  *
+ * ── D'où vient l'adresse affichée ──────────────────────────────────────────
+ * De deux endroits seulement, qui ne montrent jamais l'adresse d'un autre membre :
+ * l'inscription faite dans ce navigateur (rememberSignup(), adresse que la personne
+ * vient de taper) et un VRAI lien expiré, reçu à cette adresse
+ * (rememberAddressFromLink()). Un lien trafiqué n'écrit rien ici (ADR-0043,
+ * complément du 28/12/2026).
+ *
  * Même style que SignupProfileSessionService : toute la connaissance de ces clés
  * reste dans ce service.
  */
@@ -55,13 +62,18 @@ final class PendingVerificationSessionService
     }
 
     /**
-     * Appelé par AuthController::verifyEmail() quand un lien est expiré ou invalide :
-     * la page de confirmation proposera un nouveau lien pour cette adresse.
+     * Appelé par AuthController::verifyEmail() pour un VRAI lien expiré seulement
+     * (EmailVerificationService::isGenuineExpiredLink() : signé par la plateforme,
+     * pour l'adresse actuelle du compte) : la page de confirmation affichera cette
+     * adresse et proposera un nouveau lien.
      *
-     * Le lien ne prouve rien sur la personne qui l'ouvre (sa signature n'est pas
-     * valable) : le choix d'inscription n'est gardé que s'il concerne déjà CETTE
-     * adresse dans ce navigateur (à la casse près, voir isSameAddress()). Sinon il
-     * est effacé, et la page reste neutre.
+     * Jamais pour un lien trafiqué : n'importe qui peut en fabriquer un pour
+     * n'importe quel compte, et la page montrerait alors l'adresse de ce compte
+     * (faille corrigée le 28/12/2026, ADR-0043).
+     *
+     * Même vrai, un lien expiré ne prouve plus qui l'ouvre : le choix d'inscription
+     * n'est gardé que s'il concerne déjà CETTE adresse dans ce navigateur (à la casse
+     * près, voir isSameAddress()). Sinon il est effacé, et la page reste neutre.
      */
     public function rememberAddressFromLink(SessionInterface $session, string $email): void
     {

@@ -414,12 +414,15 @@ class AuthController extends AbstractController
      * Page de confirmation de l'adresse email : deux états, selon la session.
      *
      *   1. Adresse connue (PendingVerificationSessionService) : la personne vient de
-     *      s'inscrire, ou de cliquer sur un lien expiré, dans ce navigateur. La page
-     *      affiche l'adresse et un bouton « Renvoyer l'email de confirmation ».
+     *      s'inscrire, ou de cliquer sur un vrai lien expiré (reçu à cette adresse),
+     *      dans ce navigateur. La page affiche l'adresse et un bouton « Renvoyer
+     *      l'email de confirmation ».
      *
      *   2. Adresse inconnue (session vide) : la personne arrive d'un autre appareil,
-     *      après l'expiration de sa session, ou depuis le message de refus de la
-     *      page de connexion. La page affiche un champ pour saisir l'adresse.
+     *      après l'expiration de sa session, depuis le message de refus de la page de
+     *      connexion, ou par un lien trafiqué (qui ne pose jamais l'adresse d'un
+     *      compte en session, voir verifyEmail()). La page affiche un champ pour
+     *      saisir l'adresse.
      *
      * Pronom (décision de Gaëlle du 19/12/2026, ADR-0046) : « vous » après une
      * inscription « Structure » dans ce navigateur, « tu » après une inscription
@@ -439,7 +442,7 @@ class AuthController extends AbstractController
     public function checkEmail(Request $request): Response
     {
         // Adresse posée en session par register() (inscription) ou par verifyEmail()
-        // (clic sur un lien expiré).
+        // (clic sur un vrai lien expiré ; jamais par un lien trafiqué).
         $session = $request->getSession();
 
         return $this->render('auth/check_email.html.twig', [
@@ -465,7 +468,10 @@ class AuthController extends AbstractController
      *      resolveRedirectAfterVerification() (inscription « Structure » →
      *      /structure/register, ADR-0046 ; intention matching → accueil, ADR-0033),
      *      sinon par PostLoginRedirectResolver (via LoginSuccessHandler)
-     *   4. En cas d'échec  : message d'erreur clair avec possibilité de renvoyer
+     *   4. En cas d'échec  : message d'erreur clair avec possibilité de renvoyer.
+     *      L'adresse du compte n'est gardée pour la page de confirmation que pour un
+     *      vrai lien expiré (EmailVerificationService::isGenuineExpiredLink()) : un
+     *      lien trafiqué ne montre jamais l'adresse d'un compte (28/12/2026, ADR-0043)
      *
      * L'URL signée contient les paramètres : ?id=X&expires=Y&token=Z
      * Le bundle les parse automatiquement depuis Request::getUri().
@@ -600,30 +606,50 @@ class AuthController extends AbstractController
             $this->emailVerificationService->handleVerification($request, $user);
 
         } catch (VerifyEmailExceptionInterface $e) {
-            // Le bundle lève différentes exceptions selon le problème :
+            // Le bundle lève différentes exceptions selon le problème (ordre des
+            // contrôles : voir EmailVerificationService::isGenuineExpiredLink()) :
+            //   - InvalidSignatureException   → URL falsifiée ou abîmée
             //   - ExpiredSignatureException   → lien expiré (> 24 heures)
-            //   - InvalidSignatureException   → URL falsifiée
             //   - WrongEmailVerifyException   → email changé depuis l'envoi
             //
             // $e->getReason() retourne un message en anglais (interne) : il part dans
             // les journaux, et la page affiche notre propre message en français.
-            // Neutre : la signature n'est pas valable, rien ne prouve qui ouvre le lien.
             $this->logger->info('Lien de confirmation refusé', [
                 'user_id' => $user->getId(),
                 'reason'  => $e->getReason(),
             ]);
+
+            // Même message dans tous les cas, neutre : rien ne prouve qui ouvre le
+            // lien, et le message ne dit rien du compte. Il convient aux deux états
+            // de la page d'arrivée (bouton « Renvoyer » ou champ de saisie).
             $this->addFlash(
                 'error',
                 'Le lien de confirmation est invalide ou a expiré. Un nouveau lien peut être demandé avec le bouton ci-dessous.'
             );
 
-            // Stocke l'email en session pour le formulaire de renvoi. Le choix
-            // d'inscription n'est gardé que s'il concerne déjà cette adresse dans ce
-            // navigateur : sinon la page reste neutre (PendingVerificationSessionService).
-            $this->pendingVerificationSession->rememberAddressFromLink($request->getSession(), $user->getEmail());
+            // ── L'adresse du compte, seulement pour un VRAI lien expiré ─────────
+            //
+            // Vrai lien expiré : signé par la plateforme et envoyé à l'adresse
+            // actuelle du compte. La personne l'a reçu dans cette boîte : on garde
+            // l'adresse en session pour le bouton « Renvoyer », et la page l'affiche.
+            // Le choix d'inscription n'est gardé que s'il concerne déjà cette adresse
+            // dans ce navigateur : sinon la page reste neutre
+            // (PendingVerificationSessionService).
+            //
+            // Tout autre refus (lien trafiqué, adresse changée depuis l'envoi) : RIEN
+            // du compte en session. Avant le 28/12/2026, l'adresse y était gardée dans
+            // tous les cas : avec /verifier-email?id=<numéro> et une fausse signature,
+            // n'importe qui lisait l'adresse de chaque compte pas encore confirmé (les
+            // numéros se suivent). Règle de Gaëlle : l'adresse d'un membre n'est jamais
+            // montrée à un autre membre. La session n'est pas touchée non plus : si ce
+            // navigateur s'est inscrit, la page garde l'adresse et le pronom de CETTE
+            // inscription ; sinon, elle affiche le champ vide, en formulation neutre.
+            if ($this->emailVerificationService->isGenuineExpiredLink($e, $request, $user)) {
+                $this->pendingVerificationSession->rememberAddressFromLink($request->getSession(), $user->getEmail());
+            }
 
-            // Redirige vers la page "vérifie ta boîte mail" pour proposer le renvoi.
-            // NE PAS connecter l'utilisateur ici : la signature est invalide.
+            // Redirige vers la page de confirmation pour proposer un nouveau lien.
+            // NE PAS connecter l'utilisateur ici : le lien n'est pas valable.
             return $this->redirectToRoute('app_check_email');
         }
 

@@ -4,12 +4,17 @@
  # auth/check_email.html.twig — Page de confirmation de l'adresse email
  #
  # Deux états (cf. AuthController::checkEmail()) :
- #   1. Adresse connue : la personne vient de s'inscrire, ou de cliquer sur un lien
- #      expiré, dans ce navigateur. On affiche l'adresse et un bouton « Renvoyer ».
+ #   1. Adresse connue : la personne vient de s'inscrire, ou de cliquer sur un vrai
+ #      lien expiré (reçu à cette adresse), dans ce navigateur. On affiche l'adresse
+ #      et un bouton « Renvoyer ».
  #   2. Adresse inconnue : pas d'adresse en session (autre appareil, session expirée,
- #      arrivée depuis le refus de la page de connexion). On affiche un champ pour
- #      saisir l'adresse du compte. Avant, cet état redirigeait vers /register, où
- #      l'adresse était « déjà utilisée » : une impasse.
+ #      arrivée depuis le refus de la page de connexion, lien trafiqué). On affiche
+ #      un champ pour saisir l'adresse du compte. Avant, cet état redirigeait vers
+ #      /register, où l'adresse était « déjà utilisée » : une impasse.
+ #
+ # Un lien trafiqué ne pose jamais l'adresse d'un compte en session : sans cela,
+ #   /verifier-email?id=<numéro> affichait ici l'adresse de n'importe quel compte pas
+ #   encore confirmé (faille corrigée le 28/12/2026, ADR-0043).
  #
  # Mise en page (kit du site) : page centrée sur Papier, sous le menu du site, une tuile de
  #   formulaire arrondie. Le CSS est partagé : auth/_auth_kit.html.twig.
@@ -87,8 +92,9 @@
                 </header>
 
                 {# ── Adresse email mise en valeur ──
-                 # C'est l'adresse de la personne elle-même (posée en session par sa
-                 # propre inscription ou par le lien qu'elle a cliqué). #}
+                 # C'est l'adresse de la personne elle-même : posée en session par sa
+                 # propre inscription, ou par un vrai lien expiré qu'elle a reçu à
+                 # cette adresse. Jamais par un lien trafiqué (AuthController::verifyEmail()). #}
                 <code class="auth-email-highlight" aria-label="Adresse email de confirmation">
                     {{ email }}
                 </code>

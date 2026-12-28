@@ -22,7 +22,10 @@ use Symfony\Bridge\Twig\Mime\TemplatedEmail;
  *     d'autres majuscules est la même adresse (ADR-0045) et garde ce pronom ;
  *   - rien de visible ne dépend du compte d'une adresse saisie (anti-énumération) :
  *     même refus de connexion pour un artiste et une structure non confirmés, page
- *     neutre pour un lien expiré ouvert dans un autre navigateur.
+ *     neutre pour un lien expiré ouvert dans un autre navigateur ;
+ *   - un lien trafiqué ne montre jamais l'adresse d'un compte : la page garde
+ *     seulement l'adresse et le pronom de l'inscription faite dans ce navigateur
+ *     (faille corrigée le 28/12/2026, ADR-0043).
  *
  * Conventions des E2E : redirections non suivies, jetons CSRF lus dans le HTML,
  * « autre navigateur » = $this->client->restart(). L'email se lit juste après la
@@ -276,29 +279,36 @@ class StructureEmailConfirmationTest extends AbstractE2ETestCase
     }
 
     /**
-     * Lien invalide ou expiré : la signature ne prouve rien sur la personne qui l'ouvre.
-     * Dans le navigateur de l'inscription, la page garde le « vous » ; dans un autre
-     * navigateur, elle est neutre (elle ne révèle pas que le compte est une structure).
+     * Vrai lien expiré : il ne prouve plus qui l'ouvre. Dans le navigateur de
+     * l'inscription, la page garde le « vous » ; dans un autre navigateur, elle montre
+     * l'adresse (le lien a été envoyé à cette boîte) mais reste neutre : elle ne révèle
+     * pas que le compte est une structure.
+     *
+     * Jusqu'au 28/12/2026, ce test utilisait un lien trafiqué, qui gardait lui aussi
+     * l'adresse du compte : c'était la faille (voir le test suivant et
+     * EmailVerificationLinkTest). Le lien est maintenant un vrai lien expiré
+     * (AbstractE2ETestCase::expiredVerifyUrl()).
      */
     public function testLienExpireAfficheUnePageNeutreDansUnAutreNavigateur(): void
     {
         $this->register('vous-lien@test.fr', 'organisation');
-        $badLink = $this->lastVerifyUrl() . 'x'; // jeton modifié : signature refusée
+        $expiredLink = $this->expiredVerifyUrl($this->registeredUser('vous-lien@test.fr'));
 
         // Même navigateur que l'inscription : toujours « vous ».
-        $this->client->request('GET', $badLink);
+        $this->client->request('GET', $expiredLink);
         $this->assertResponseRedirects('/verifier-email/confirmation');
         $this->client->followRedirect();
         $this->assertSelectorTextContains('.auth-flash-error', 'Le lien de confirmation est invalide ou a expiré.');
         $this->assertSelectorTextSame('h1.auth-title', 'Vérifiez votre boîte mail');
 
-        // Autre navigateur : formulation neutre, ni « vous » ni « tu ».
+        // Autre navigateur : l'adresse du lien, en formulation neutre, ni « vous » ni « tu ».
         $this->client->restart();
-        $this->client->request('GET', $badLink);
+        $this->client->request('GET', $expiredLink);
         $this->assertResponseRedirects('/verifier-email/confirmation');
         $this->client->followRedirect();
         $this->assertPageTitleSame('Confirmation de l\'adresse email — Bazaart');
         $this->assertSelectorTextSame('h1.auth-title', 'Confirmation de l\'adresse email');
+        $this->assertSelectorTextContains('.auth-email-highlight', 'vous-lien@test.fr');
         $this->assertSelectorTextContains('.auth-hint', 'Email pas reçu ?');
         $this->assertSelectorTextContains('.auth-flash-error', 'Un nouveau lien peut être demandé avec le bouton ci-dessous.');
         $this->assertSelectorTextNotContains('.auth-form-wrapper', 'Vérifiez');
@@ -312,6 +322,51 @@ class StructureEmailConfirmationTest extends AbstractE2ETestCase
         self::assertSame(self::SUBJECT_VOUS, $this->sentEmail()->getSubject());
         $this->client->followRedirect();
         $this->assertSelectorTextContains('.auth-flash-success', 'L\'email peut arriver dans le dossier des spams.');
+    }
+
+    /**
+     * Lien trafiqué : il ne met jamais l'adresse d'un compte en session (faille
+     * corrigée le 28/12/2026, EmailVerificationLinkTest). Dans le navigateur de
+     * l'inscription, la page garde seulement ce qu'elle savait déjà : l'adresse et le
+     * « vous » de CETTE inscription, même quand le lien vise un autre compte. Dans un
+     * autre navigateur, le propre lien de la structure, abîmé, donne le champ vide, en
+     * formulation neutre : la page ne révèle ni l'adresse ni le type du compte.
+     */
+    public function testLienTrafiqueNeMontreQueCeQueSaitDejaLeNavigateur(): void
+    {
+        $other = $this->createUnverifiedStructure('vous-autre@test.fr');
+        $this->register('vous-trafique@test.fr', 'organisation');
+        $badLink = $this->lastVerifyUrl() . 'x'; // jeton modifié : signature refusée
+
+        // Navigateur de l'inscription, lien abîmé de son propre compte : page inchangée.
+        $this->client->request('GET', $badLink);
+        $this->assertResponseRedirects('/verifier-email/confirmation');
+        $this->client->followRedirect();
+        $this->assertSelectorTextContains('.auth-flash-error', 'Le lien de confirmation est invalide ou a expiré.');
+        $this->assertSelectorTextSame('h1.auth-title', 'Vérifiez votre boîte mail');
+        $this->assertSelectorTextContains('.auth-email-highlight', 'vous-trafique@test.fr');
+
+        // Même navigateur, numéro d'un autre compte : rien de cet autre compte. Avant la
+        // correction, la page passait au neutre et affichait vous-autre@test.fr.
+        $this->client->request('GET', '/verifier-email?id=' . $other->getId());
+        $this->assertResponseRedirects('/verifier-email/confirmation');
+        $this->client->followRedirect();
+        $this->assertSelectorTextSame('h1.auth-title', 'Vérifiez votre boîte mail');
+        $this->assertSelectorTextContains('.auth-email-highlight', 'vous-trafique@test.fr');
+        self::assertStringNotContainsString('vous-autre@test.fr', (string) $this->client->getResponse()->getContent());
+
+        // Autre navigateur, lien abîmé : champ vide, formulation neutre, aucune adresse.
+        $this->client->restart();
+        $this->client->request('GET', $badLink);
+        $this->assertResponseRedirects('/verifier-email/confirmation');
+        $this->client->followRedirect();
+        $this->assertPageTitleSame('Recevoir un nouveau lien — Bazaart');
+        $this->assertSelectorTextSame('h1.auth-title', 'Recevoir un nouveau lien');
+        $this->assertSelectorNotExists('.auth-email-highlight');
+        $this->assertSelectorExists('form[action="/verifier-email/renvoyer"] input[type="email"][name="email"]');
+        $this->assertSelectorTextContains('.auth-flash-error', 'Le lien de confirmation est invalide ou a expiré.');
+        $this->assertSelectorTextNotContains('.auth-form-wrapper', 'Vérifiez');
+        self::assertStringNotContainsString('vous-trafique@test.fr', (string) $this->client->getResponse()->getContent());
     }
 
     // ─── Fabriques et lectures ──────────────────────────────────────────────
@@ -335,6 +390,16 @@ class StructureEmailConfirmationTest extends AbstractE2ETestCase
             'profile_type'     => $profileType,
             '_csrf_token'      => $csrfToken,
         ]);
+    }
+
+    /** Compte créé par register(), relu en base (les requêtes ont vidé l'EntityManager du test). */
+    private function registeredUser(string $address): User
+    {
+        $this->em->clear();
+        $user = $this->em->getRepository(User::class)->findOneBy(['email' => $address]);
+        self::assertInstanceOf(User::class, $user, sprintf('Le compte %s doit exister.', $address));
+
+        return $user;
     }
 
     /** Compte inscrit comme « Structure » (demande à envoyer) qui n'a pas confirmé son adresse. */
