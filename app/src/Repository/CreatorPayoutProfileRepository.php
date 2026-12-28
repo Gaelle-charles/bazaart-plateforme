@@ -71,6 +71,27 @@ class CreatorPayoutProfileRepository extends ServiceEntityRepository
     }
 
     /**
+     * Dossiers qui ont au moins un versement noté, du plus ancien versement au
+     * plus récent (ADR-0044).
+     *
+     * Pour la tâche de nuit, qui efface un dossier 6 mois après son dernier
+     * versement (CreatorPayoutRetentionService). Ils restent peu nombreux : ceux
+     * dont le versement a plus de 6 mois sont effacés chaque nuit.
+     *
+     * @return list<CreatorPayoutProfile>
+     */
+    public function findWithPayout(): array
+    {
+        /** @var list<CreatorPayoutProfile> */
+        return $this->createQueryBuilder('p')
+            ->andWhere('p.lastPayoutAt IS NOT NULL')
+            ->orderBy('p.lastPayoutAt', 'ASC')
+            ->addOrderBy('p.id', 'ASC')
+            ->getQuery()
+            ->getResult();
+    }
+
+    /**
      * Nombre de profils en attente de vérification (badge sidebar admin).
      *
      * Utilisation : AdminBadgeExtension (si on y ajoute un badge pour les versements).

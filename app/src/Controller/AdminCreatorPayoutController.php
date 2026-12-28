@@ -8,6 +8,7 @@ use App\Entity\CreatorPayoutProfile;
 use App\Entity\User;
 use App\Repository\CreatorPayoutProfileRepository;
 use App\Service\CreatorDocumentStorage;
+use App\Service\CreatorPayoutRetentionService;
 use App\Service\CreatorPayoutService;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
@@ -26,6 +27,10 @@ use Symfony\Component\Security\Http\Attribute\IsGranted;
  *     SANS jamais exposer l'URL réelle du fichier (hors public/).
  *   - Jamais de lien direct vers le fichier dans les templates.
  *
+ * VERSEMENTS (ADR-0044) : « Noter le versement » enregistre le jour d'un virement
+ * fait au créateur ; sans nouveau versement, la tâche de nuit efface le dossier
+ * 6 mois après. Toutes les règles sont dans CreatorPayoutService.
+ *
  * Préfixe : /admin/versements (cohérent avec la sidebar admin existante).
  */
 #[IsGranted('ROLE_ADMIN')]
@@ -36,6 +41,7 @@ class AdminCreatorPayoutController extends AbstractController
         private readonly CreatorPayoutProfileRepository $profileRepository,
         private readonly CreatorPayoutService $payoutService,
         private readonly CreatorDocumentStorage $documentStorage,
+        private readonly CreatorPayoutRetentionService $retentionService,
     ) {}
 
     /**
@@ -46,11 +52,16 @@ class AdminCreatorPayoutController extends AbstractController
     #[Route('', name: 'index', methods: ['GET'])]
     public function index(): Response
     {
+        // Profils en attente de vérification (triés par date croissante : FIFO)
+        $pending = $this->profileRepository->findPending();
+        // Profils déjà traités (triés par date de mise à jour décroissante : récents d'abord)
+        $reviewed = $this->profileRepository->findReviewed();
+
         return $this->render('admin/creator_payouts.html.twig', [
-            // Profils en attente de vérification (triés par date croissante : FIFO)
-            'pending'  => $this->profileRepository->findPending(),
-            // Profils déjà traités (triés par date de mise à jour décroissante : récents d'abord)
-            'reviewed' => $this->profileRepository->findReviewed(),
+            'pending'     => $pending,
+            'reviewed'    => $reviewed,
+            // Jour d'effacement prévu par numéro de dossier (seulement ceux qui ont un versement noté)
+            'erasureDays' => $this->retentionService->erasureDaysOf([...$pending, ...$reviewed]),
         ]);
     }
 
@@ -163,6 +174,35 @@ class AdminCreatorPayoutController extends AbstractController
         $this->payoutService->reject($profile, $admin, $reason);
 
         $this->addFlash('success', 'Profil refusé. Le créateur a été notifié avec le motif.');
+        return $this->redirectToRoute('app_admin_creator_payout_index');
+    }
+
+    /**
+     * Note un versement fait au créateur, au jour choisi (aujourd'hui par défaut).
+     *
+     * POST /admin/versements/{id}/versement
+     */
+    #[Route('/{id}/versement', name: 'record_payout', methods: ['POST'], requirements: ['id' => '\d+'])]
+    public function recordPayout(CreatorPayoutProfile $profile, Request $request): Response
+    {
+        if (!$this->isCsrfTokenValid('payout_record_' . $profile->getId(), $request->request->get('_token'))) {
+            $this->addFlash('error', 'Token de sécurité invalide.');
+            return $this->redirectToRoute('app_admin_creator_payout_index');
+        }
+
+        $error = $this->payoutService->recordPayout($profile, $request->request->getString('paidOn'));
+        if ($error !== null) {
+            $this->addFlash('error', $error);
+            return $this->redirectToRoute('app_admin_creator_payout_index');
+        }
+
+        // Le dernier versement peut rester un versement plus récent déjà noté :
+        // le message dit donc celui qui compte, et le jour d'effacement qui en découle.
+        $this->addFlash('success', sprintf(
+            'Versement noté. Dernier versement : le %s. Sans nouveau versement, le dossier sera effacé le %s.',
+            $profile->getLastPayoutAt()?->format('d/m/Y'),
+            $this->retentionService->erasureDayOf($profile)?->format('d/m/Y'),
+        ));
         return $this->redirectToRoute('app_admin_creator_payout_index');
     }
 }

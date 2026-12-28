@@ -6,8 +6,10 @@
 {#
     Template : formulaire de coordonnées bancaires (ADR-0027, Lot 1).
     Variables transmises par CreatorPayoutController#payout() :
-      - profile : App\Entity\CreatorPayoutProfile|null (null = première visite)
-      - dto     : App\DTO\Creator\PayoutProfileDTO|null (données POST en cas d'erreur)
+      - profile    : App\Entity\CreatorPayoutProfile|null (null = première visite)
+      - dto        : App\DTO\Creator\PayoutProfileDTO|null (données POST en cas d'erreur)
+      - erasureDay : \DateTimeImmutable|null — jour où le dossier sera effacé sans
+                     nouveau versement (ADR-0044) ; null sans versement noté
 
     Priorité d'affichage pour pré-remplir les champs :
       1. $dto (données du POST si erreur de validation → on conserve ce que l'user a saisi)
@@ -122,6 +124,15 @@
             <p class="pf-status-text">
                 Ton dossier est validé. Tu recevras tes versements par virement après chaque atelier.
                 Toute modification de tes coordonnées repassera ton dossier en attente de re-vérification.
+            </p>
+        {% endif %}
+
+        {# Le dernier versement noté par l'équipe, et ce qu'il annonce (ADR-0044) :
+           la promesse de la notice RGPD ci-dessous, avec sa date. #}
+        {% if profile.lastPayoutAt and erasureDay %}
+            <p class="pf-status-text">
+                Dernier versement le {{ profile.lastPayoutAt|date('d/m/Y') }}.
+                Sans nouveau versement, tes coordonnées seront effacées le {{ erasureDay|date('d/m/Y') }}.
             </p>
         {% endif %}
     </div>

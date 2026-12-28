@@ -21,6 +21,9 @@ use Symfony\Component\Mime\Email;
  *   - Gérer le stockage sécurisé de la pièce d'identité (délégué à CreatorDocumentStorage).
  *   - Repasser le statut à Pending à chaque modification (re-vérification admin).
  *   - Décisions admin : valider ou refuser avec notification email.
+ *   - Noter les versements et effacer un dossier (ADR-0044) : la tâche de nuit
+ *     efface le dossier 6 mois après le dernier versement
+ *     (CreatorPayoutRetentionService).
  *
  * Le contrôleur (CreatorPayoutController) ne contient aucune logique métier —
  * il orchestre uniquement la requête HTTP → ce service → la réponse HTTP.
@@ -181,6 +184,93 @@ class CreatorPayoutService
 
         // Email au créateur : son profil est refusé avec le motif
         $this->notifyCreatorRejected($profile);
+    }
+
+    /**
+     * Note un versement (virement) fait au créateur (ADR-0044).
+     *
+     * Appelé par le bouton « Noter le versement » de /admin/versements, avec le
+     * jour du virement : aujourd'hui par défaut, ou un jour passé si l'équipe le
+     * note après coup. Sans nouveau versement, la tâche de nuit efface le dossier
+     * 6 mois après (CreatorPayoutRetentionService).
+     *
+     * Règles :
+     *   - seulement sur un dossier validé : on ne paie qu'avec des coordonnées vérifiées ;
+     *   - pas de jour dans le futur, ni avant le dépôt du dossier (faute de frappe) ;
+     *   - un jour plus ancien que le dernier versement déjà noté ne change rien :
+     *     les 6 mois partent toujours du versement le plus récent, une erreur de
+     *     saisie ne peut donc pas avancer l'effacement.
+     *
+     * @param string $paidOn Jour du versement au format AAAA-MM-JJ (champ date du formulaire)
+     *
+     * @return string|null Message d'erreur pour l'équipe, ou null si le versement est noté.
+     */
+    public function recordPayout(CreatorPayoutProfile $profile, string $paidOn): ?string
+    {
+        if (!$profile->isVerified()) {
+            return 'Ce dossier n\'est pas validé : on ne note un versement que sur un dossier validé.';
+        }
+
+        // « ! » met l'heure à minuit. Le contrôle du format écarte les jours qui
+        // n'existent pas : sans lui, le 30 février deviendrait le 2 mars.
+        $day = \DateTime::createFromFormat('!Y-m-d', $paidOn);
+        if ($day === false || $day->format('Y-m-d') !== $paidOn) {
+            return 'Indique le jour du versement.';
+        }
+
+        if ($day > new \DateTime('today')) {
+            return 'Le jour du versement ne peut pas être dans le futur.';
+        }
+
+        $submittedDay = \DateTime::createFromInterface($profile->getSubmittedAt())->setTime(0, 0);
+        if ($day < $submittedDay) {
+            return sprintf(
+                'Le jour du versement ne peut pas être avant le dépôt du dossier, le %s.',
+                $submittedDay->format('d/m/Y'),
+            );
+        }
+
+        $lastPayoutAt = $profile->getLastPayoutAt();
+        if ($lastPayoutAt === null || $day > $lastPayoutAt) {
+            $profile->setLastPayoutAt($day);
+            $this->em->flush();
+        }
+
+        return null;
+    }
+
+    /**
+     * Efface tout le dossier de versement (ADR-0044) : la pièce d'identité
+     * (fichier), puis la ligne en base avec le nom du titulaire, l'IBAN, le BIC et
+     * le SIRET. Le compte du créateur reste : il peut déposer de nouvelles
+     * coordonnées, qui forment un nouveau dossier à vérifier.
+     *
+     * Utilisé par la tâche de nuit, 6 mois après le dernier versement
+     * (CreatorPayoutRetentionService). La suppression du compte a son propre
+     * effacement, dans la même transaction que le reste
+     * (RgpdService::anonymizeUser()).
+     *
+     * Le fichier part en premier : si le disque refuse de le supprimer, rien
+     * n'est effacé en base. Sinon resterait sur le serveur une pièce d'identité
+     * qu'aucun dossier ne mentionne plus, que personne ne penserait à supprimer.
+     *
+     * @return bool false si la pièce d'identité n'a pas pu être supprimée (rien
+     *              n'a été effacé, on peut réessayer)
+     */
+    public function erase(CreatorPayoutProfile $profile): bool
+    {
+        $documentPath = $profile->getIdentityDocumentPath();
+        if ($documentPath !== null) {
+            $this->documentStorage->delete($documentPath);
+            if ($this->documentStorage->exists($documentPath)) {
+                return false;
+            }
+        }
+
+        $this->em->remove($profile);
+        $this->em->flush();
+
+        return true;
     }
 
     // ─── Validation manuelle du DTO ──────────────────────────────────────────
