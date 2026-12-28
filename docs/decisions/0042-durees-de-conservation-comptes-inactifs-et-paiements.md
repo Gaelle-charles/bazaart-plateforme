@@ -105,7 +105,8 @@ bien saisi chez Stripe : Bazaart ne le voit pas.
   6 mois après le dernier versement ». Le site ne connaît pas la date des versements
   (ce sont des virements faits par l'équipe) : rien ne le fait. La politique dit
   seulement ce que le site garantit : supprimées sur demande et, au plus tard, à la
-  suppression du compte. À trancher par Gaëlle.
+  suppression du compte. À trancher par Gaëlle. **Tranché le 28/12/2026 : la
+  promesse est tenue, voir [[0044]].**
 - **Pièce d'identité** : elle reste sur le serveur une fois le dossier vérifié, et
   n'est remplacée que si la personne en dépose une nouvelle. Par minimisation, on
   pourrait la supprimer après la vérification. Non modifié.

@@ -50,6 +50,8 @@ final class LegalPagesTest extends AbstractE2ETestCase
         $this->assertStringContainsString('après 3 ans sans connexion', $retention);
         $this->assertStringContainsString('Se connecter suffit à garder son compte', $retention);
         $this->assertStringContainsString('Coordonnées de versement et pièce d\'identité', $retention);
+        // Fait par la tâche de nuit depuis le 28/12/2026 (ADR-0044).
+        $this->assertStringContainsString('supprimées 6 mois après votre dernier versement', $retention);
         $this->assertStringContainsString('à partir de la fin de l\'année du paiement, puis effacés', $retention);
         $this->assertStringNotContainsString('anonymisées', $retention, 'Ancienne règle des comptes inactifs.');
 

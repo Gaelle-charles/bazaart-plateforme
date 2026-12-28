@@ -1,0 +1,27 @@
+{#
+    Version texte de l'e-mail « coordonnées de versement effacées » (ADR-0044).
+    Mêmes variables et même contenu que payout_details_erased.html.twig.
+#}
+BAZAART — Versements
+====================
+
+Bonjour{% if greeting_name %} {{ greeting_name }}{% endif %},
+
+Ton dernier versement de Bazaart date du {{ last_payout_date }}.
+Comme annoncé sur ta page « Mes coordonnées de versement », nous avons
+effacé, 6 mois plus tard, ce que tu y avais déposé : tes coordonnées
+bancaires (titulaire, IBAN, BIC), ton SIRET et ta pièce d'identité.
+
+Si tu animes un nouvel atelier avec Bazaart, il te suffira de les déposer
+à nouveau sur cette page avant ton prochain versement. L'équipe les
+vérifiera, comme la première fois :
+
+{{ url('app_creator_payout') }}
+
+Une question ? Écris-nous à bonjourbazaart@gmail.com.
+
+L'équipe Bazaart
+
+--------------------------------------------------
+Tu reçois cet e-mail car tu avais déposé tes coordonnées de versement sur bazaart.fr.
+Politique de confidentialité : {{ url('app_legal_privacy') }}

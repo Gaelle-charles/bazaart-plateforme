@@ -8,6 +8,7 @@ use App\DTO\Creator\PayoutProfileDTO;
 use App\Entity\CreatorPayoutProfile;
 use App\Entity\User;
 use App\Repository\CreatorPayoutProfileRepository;
+use App\Service\CreatorPayoutRetentionService;
 use App\Service\CreatorPayoutService;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Request;
@@ -32,6 +33,7 @@ class CreatorPayoutController extends AbstractController
     public function __construct(
         private readonly CreatorPayoutProfileRepository $profileRepository,
         private readonly CreatorPayoutService $payoutService,
+        private readonly CreatorPayoutRetentionService $retentionService,
     ) {}
 
     /**
@@ -123,6 +125,9 @@ class CreatorPayoutController extends AbstractController
             // $dto : données du POST en cas d'erreur (pré-rempli avec ce que l'user a saisi)
             // Si null, le template utilisera les valeurs de $profile (ou des champs vides)
             'dto'     => $dto,
+            // Jour où le dossier sera effacé sans nouveau versement (ADR-0044) ;
+            // null sans dossier ou sans versement noté
+            'erasureDay' => $this->retentionService->erasureDayOf($profile),
         ]);
     }
 }

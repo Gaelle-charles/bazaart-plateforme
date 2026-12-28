@@ -231,7 +231,7 @@ class InactiveAccountService
             ->htmlTemplate('emails/inactive_account_warning.html.twig')
             ->textTemplate('emails/inactive_account_warning.txt.twig')
             ->context([
-                'greeting_name' => $this->greetingName($user),
+                'greeting_name' => $user->getGreetingName(),
                 'erasure_date' => $erasureDate,
             ]);
 
@@ -247,27 +247,5 @@ class InactiveAccountService
 
             return false;
         }
-    }
-
-    /**
-     * Prénom pour le « Bonjour » : le prénom, sinon le nom d'affichage ou de
-     * structure. Jamais l'e-mail (règle de Gaëlle du 21/12/2026). Sans aucun
-     * nom, l'e-mail commence par « Bonjour, ».
-     */
-    private function greetingName(User $user): ?string
-    {
-        $candidates = [
-            $user->getFirstName(),
-            $user->getArtistProfile()?->getDisplayName(),
-            $user->getOrganizationProfile()?->getName(),
-        ];
-
-        foreach ($candidates as $name) {
-            if ($name !== null && trim($name) !== '') {
-                return trim($name);
-            }
-        }
-
-        return null;
     }
 }

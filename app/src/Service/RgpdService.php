@@ -460,6 +460,9 @@ class RgpdService
                     : null,
                 'nom_original_document'  => $payoutProfile->getIdentityDocumentOriginalName(),
                 'statut_verification'    => $payoutProfile->getStatus()->value,
+                // Jour du dernier versement noté par l'équipe : le dossier est
+                // effacé 6 mois après, sans nouveau versement (ADR-0044).
+                'dernier_versement_le'   => $payoutProfile->getLastPayoutAt()?->format('Y-m-d'),
                 'soumis_le'              => $payoutProfile->getSubmittedAt()->format(\DateTimeInterface::ATOM),
                 'mis_a_jour_le'          => $payoutProfile->getUpdatedAt()->format(\DateTimeInterface::ATOM),
             ];

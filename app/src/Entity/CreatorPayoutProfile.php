@@ -160,6 +160,24 @@ class CreatorPayoutProfile
     #[ORM\Column(type: 'datetime', nullable: true)]
     private ?\DateTimeInterface $verifiedAt = null;
 
+    // ─── Versements ───────────────────────────────────────────────────────────
+
+    /**
+     * Jour du dernier versement (virement) fait au créateur, noté par l'équipe
+     * avec le bouton « Noter le versement » de /admin/versements (ADR-0044).
+     *
+     * Sans nouveau versement, le dossier entier est effacé 6 mois après ce jour
+     * (CreatorPayoutRetentionService, tâche de nuit), comme le promet la page
+     * « Mes coordonnées de versement ». null : aucun versement noté, le dossier
+     * n'est pas effacé par la tâche de nuit.
+     *
+     * Une date sans heure (type « date ») : seul le jour compte pour les 6 mois.
+     * Une nouvelle soumission du membre ne la touche pas : les 6 mois comptent
+     * à partir du dernier versement, pas de la dernière modification.
+     */
+    #[ORM\Column(type: 'date', nullable: true)]
+    private ?\DateTimeInterface $lastPayoutAt = null;
+
     // ─── Timestamps ───────────────────────────────────────────────────────────
 
     /**
@@ -339,6 +357,21 @@ class CreatorPayoutProfile
     public function setVerifiedAt(?\DateTimeInterface $verifiedAt): static
     {
         $this->verifiedAt = $verifiedAt;
+        return $this;
+    }
+
+    public function getLastPayoutAt(): ?\DateTimeInterface
+    {
+        return $this->lastPayoutAt;
+    }
+
+    /**
+     * Doctrine (type « date ») n'enregistre qu'un \DateTime modifiable : une date
+     * immuable est donc recopiée, pour ne pas faire échouer l'enregistrement.
+     */
+    public function setLastPayoutAt(?\DateTimeInterface $lastPayoutAt): static
+    {
+        $this->lastPayoutAt = $lastPayoutAt !== null ? \DateTime::createFromInterface($lastPayoutAt) : null;
         return $this;
     }
 

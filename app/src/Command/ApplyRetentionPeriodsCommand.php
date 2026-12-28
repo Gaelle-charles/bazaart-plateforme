@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Command;
 
+use App\Entity\CreatorPayoutProfile;
 use App\Entity\User;
+use App\Service\CreatorPayoutRetentionService;
 use App\Service\InactiveAccountService;
 use App\Service\PaymentHistoryRetentionService;
 use Symfony\Component\Console\Attribute\AsCommand;
@@ -24,13 +26,18 @@ use Symfony\Component\Console\Style\SymfonyStyle;
  *   2. prévient par e-mail les comptes sans connexion depuis 3 ans
  *      (50 au plus par nuit) ;
  *   3. efface l'historique des paiements des comptes supprimés, 10 ans après la
- *      fin de l'année du paiement.
+ *      fin de l'année du paiement ;
+ *   4. efface les dossiers de versement (coordonnées bancaires, SIRET, pièce
+ *      d'identité) 6 mois après le dernier versement noté par l'équipe, et
+ *      prévient chaque créateur par e-mail (ADR-0044).
  *
  * Décision de Gaëlle du 21/12/2026 : tout se fait automatiquement. Rien ne part
  * avant fin 2029 pour les comptes, avant 2037 pour les paiements. Les comptes de
  * l'équipe et ceux qui ont un abonnement en cours ne sont jamais supprimés pour
- * inactivité. Les règles sont dans InactiveAccountService et
- * PaymentHistoryRetentionService ; la commande ne fait que les lancer et rendre
+ * inactivité. Le 28/12/2026, elle a choisi de tenir la promesse de la page « Mes
+ * coordonnées de versement » : effacement 6 mois après le dernier versement.
+ * Les règles sont dans InactiveAccountService, PaymentHistoryRetentionService et
+ * CreatorPayoutRetentionService ; la commande ne fait que les lancer et rendre
  * compte.
  *
  * Contrairement à app:rgpd:effacer-comptes-supprimes, aucune question n'est
@@ -50,18 +57,20 @@ use Symfony\Component\Console\Style\SymfonyStyle;
  *   0 12 * * * /usr/bin/docker exec bazaart_platform_app php bin/console app:rgpd:durees-de-conservation --env=prod >> /var/log/bazaart-rgpd.log 2>&1
  *
  * Le journal ne contient que des numéros de compte, jamais d'e-mail ni de nom.
- * Code de sortie : échec si un e-mail n'a pas pu partir ou si un compte n'a pas
- * pu être supprimé ; ils sont repris la nuit suivante.
+ * Code de sortie : échec si un e-mail de compte inactif n'a pas pu partir, si un
+ * compte n'a pas pu être supprimé ou si une pièce d'identité n'a pas pu être
+ * effacée du disque ; ils sont repris la nuit suivante.
  */
 #[AsCommand(
     name: 'app:rgpd:durees-de-conservation',
-    description: 'Comptes inactifs depuis 3 ans et paiements de plus de 10 ans des comptes supprimés (ADR-0042). À lancer chaque nuit.',
+    description: 'Comptes inactifs depuis 3 ans, paiements de plus de 10 ans des comptes supprimés (ADR-0042) et dossiers de versement 6 mois après le dernier versement (ADR-0044). À lancer chaque nuit.',
 )]
 class ApplyRetentionPeriodsCommand extends Command
 {
     public function __construct(
         private readonly InactiveAccountService $inactiveAccountService,
         private readonly PaymentHistoryRetentionService $paymentHistoryRetentionService,
+        private readonly CreatorPayoutRetentionService $creatorPayoutRetentionService,
     ) {
         parent::__construct();
     }
@@ -107,6 +116,9 @@ class ApplyRetentionPeriodsCommand extends Command
             count($expired['subscriptions']),
         ));
 
+        $io->section('4. Dossiers de versement à effacer (6 mois après le dernier versement)');
+        $this->listPayoutProfiles($io, $this->creatorPayoutRetentionService->profilesToErase($now));
+
         $io->note('Simulation : aucun e-mail envoyé, rien n\'a été modifié.');
 
         return Command::SUCCESS;
@@ -145,7 +157,23 @@ class ApplyRetentionPeriodsCommand extends Command
             $purge['subscriptions'],
         ));
 
-        if ($erasure['failed'] !== [] || $warning['failed'] !== []) {
+        $io->section('4. Dossiers de versement, 6 mois après le dernier versement');
+        $payouts = $this->creatorPayoutRetentionService->eraseExpired($now);
+        $io->text(sprintf('Effacé(s), compte(s) : %s', $this->ids($payouts['erased'])));
+        if ($payouts['notNotified'] !== []) {
+            $io->warning(sprintf(
+                'E-mail non parti : %s. Leur dossier est bien effacé.',
+                $this->ids($payouts['notNotified']),
+            ));
+        }
+        if ($payouts['failed'] !== []) {
+            $io->error(sprintf(
+                'Non effacé(s), pièce d\'identité impossible à supprimer du disque : %s. Rien n\'a été effacé pour eux ; nouvel essai la nuit prochaine.',
+                $this->ids($payouts['failed']),
+            ));
+        }
+
+        if ($erasure['failed'] !== [] || $warning['failed'] !== [] || $payouts['failed'] !== []) {
             return Command::FAILURE;
         }
 
@@ -172,6 +200,32 @@ class ApplyRetentionPeriodsCommand extends Command
                 $user->getLastLoginAt()?->format('d/m/Y') ?? 'jamais (créé le ' . $user->getCreatedAt()?->format('d/m/Y') . ')',
                 $user->getInactivityWarningSentAt()?->format('d/m/Y') ?? '—',
             ], $accounts),
+        );
+    }
+
+    /**
+     * Les dossiers à effacer, par numéro de compte : jamais d'e-mail, de nom ni
+     * d'IBAN dans le journal.
+     *
+     * @param list<CreatorPayoutProfile> $profiles
+     */
+    private function listPayoutProfiles(SymfonyStyle $io, array $profiles): void
+    {
+        if ($profiles === []) {
+            $io->text('Aucun.');
+
+            return;
+        }
+
+        $io->table(
+            ['Compte n°', 'Dernier versement', 'Effacement prévu le'],
+            array_map(static fn (CreatorPayoutProfile $profile): array => [
+                $profile->getUser()->getId(),
+                $profile->getLastPayoutAt()?->format('d/m/Y') ?? '—',
+                $profile->getLastPayoutAt() !== null
+                    ? CreatorPayoutRetentionService::erasureDay($profile->getLastPayoutAt())->format('d/m/Y')
+                    : '—',
+            ], $profiles),
         );
     }
 
