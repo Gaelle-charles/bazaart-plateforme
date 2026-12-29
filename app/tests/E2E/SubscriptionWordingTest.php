@@ -13,10 +13,12 @@ use Symfony\Component\DomCrawler\Crawler;
  * aucun tiret long dans leurs libellés.
  *
  * POURQUOI CE TEST (29/12/2026) :
- *   Deux règles d'écriture du dépôt (CLAUDE.md) n'étaient pas suivies sur ces pages :
+ *   Des règles d'écriture du dépôt (CLAUDE.md) n'étaient pas suivies sur ces pages :
  *     - les textes affichés aux artistes sont au « tu » ;
  *     - aucun tiret long (« — », &#8212;) ni demi-cadratin (« – », &#8211;) dans un
- *       libellé.
+ *       libellé ;
+ *     - « Bazaart », jamais « BazaArt » (la page « Abonnement activé » disait
+ *       « Bienvenue dans la communauté BazaArt »).
  *   La page « Mon abonnement » affichait « Mensuel — 9,90 €/mois », et les messages
  *   flash de SubscriptionController vouvoyaient (« Veuillez réessayer », « Vous avez
  *   déjà un abonnement actif »…).
@@ -315,6 +317,9 @@ final class SubscriptionWordingTest extends AbstractE2ETestCase
     /**
      * Vérifie les règles d'écriture du dépôt sur un texte affiché à un·e artiste.
      *
+     * Nom de l'association : « Bazaart », jamais « BazaArt ». La comparaison tient
+     * compte des majuscules : « BAZAART » (texte en capitales) reste permis.
+     *
      * Tutoiement : on cherche les mots qui n'existent qu'au vouvoiement (« vous »,
      * « votre », « vos », « veuillez ») et les verbes en « -ez » (« Découvrez »,
      * « Gérez », « réessayez »). Quelques mots courants finissent aussi par « -ez »
@@ -326,6 +331,12 @@ final class SubscriptionWordingTest extends AbstractE2ETestCase
             '/[\x{2014}\x{2013}]/u',
             $text,
             sprintf('Tiret long ou demi-cadratin sur %s : « %s »', $where, $text)
+        );
+
+        $this->assertStringNotContainsString(
+            'BazaArt',
+            $text,
+            sprintf('« BazaArt » sur %s (écrire « Bazaart ») : « %s »', $where, $text)
         );
 
         // /u : la chaîne est lue en UTF-8, et \b, \p{L} reconnaissent les lettres
