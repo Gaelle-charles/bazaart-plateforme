@@ -1941,7 +1941,7 @@
 
                 {# Tuile photo en bichromie bleue. Jamais de texte posé sur la photo. #}
                 <div class="tile tile--photo duotone duotone--bleu span-3 row-2 hm-photo--installation">
-                    <img src="{{ asset('images/accueil-installation.jpg') }}" alt="Une visiteuse dans une installation BazaArt : terre, plantes tropicales et photographies exposées" loading="eager" decoding="async">
+                    <img src="{{ asset('images/accueil-installation.jpg') }}" alt="Une visiteuse dans une installation Bazaart : terre, plantes tropicales et photographies exposées" loading="eager" decoding="async">
                 </div>
 
                 {# Opportunités / matching (Moutarde, classeur).
@@ -2650,7 +2650,7 @@
 
             <div class="bento">
                 <div class="tile tile--photo duotone duotone--prune span-4 hm-photo--commu">
-                    <img src="{{ asset('images/accueil-commu.jpg') }}" alt="Deux visiteurs penchés sur des photographies posées sur une table, lors d'une exposition BazaArt" loading="lazy" decoding="async">
+                    <img src="{{ asset('images/accueil-commu.jpg') }}" alt="Deux visiteurs penchés sur des photographies posées sur une table, lors d'une exposition Bazaart" loading="lazy" decoding="async">
                 </div>
 
                 <div class="span-8 hm-threads">
@@ -2705,7 +2705,7 @@
                 <a class="tile span-4" data-space="evenements" href="{{ path('app_event_index') }}">
                     <span class="tile__label"><span>Hub 01</span><span>Programmation</span></span>
                     <h3 class="tile__title">Event</h3>
-                    <p class="tile__text">On produit. Soirées de restitution, vernissages alternatifs, plateaux mixtes : on met les artistes BazaArt sur scène, en vrai, devant des gens.</p>
+                    <p class="tile__text">On produit. Soirées de restitution, vernissages alternatifs, plateaux mixtes : on met les artistes Bazaart sur scène, en vrai, devant des gens.</p>
                     <span class="pastille" aria-hidden="true"></span>
                 </a>
                 <a class="tile span-4" data-space="accompagnement" href="{{ path('app_support_index') }}">
@@ -2787,12 +2787,16 @@
            7. INSCRIPTION — tuile Café. Le formulaire envoie l'email en GET à
            la page d'inscription, qui pré-remplit son champ (parcours plus fluide).
            Masquée pour une personne déjà connectée.
+
+           L'étiquette dit la même chose que la page Tarifs : un mois d'accès complet
+           offert à l'inscription (User::initCreatedAt(), ADR-0028), puis un accès
+           gratuit réduit. « Gratuit en 2026 » n'était plus vrai (retiré le 29/12/2026).
         ══════════════════════════════════════════════════════════════════ #}
         {% if not app.user %}
         <section class="hm-wrap hm-section" aria-labelledby="hm-cta-title">
             <div class="tile hm-cta" data-space="cafe">
                 <div>
-                    <span class="tile__label">Gratuit en 2026</span>
+                    <span class="tile__label">Ton premier mois est offert</span>
                     <h2 class="kit-title" id="hm-cta-title" style="margin-top:14px;">Rejoindre <em>gratuitement</em></h2>
                 </div>
                 <div>
@@ -2801,7 +2805,7 @@
                         <input type="email" id="hm-email-input" name="email" placeholder="ton@email.fr" autocomplete="email">
                         <button type="submit" class="pill pill--moutarde pill--lg">Créer mon compte →</button>
                     </form>
-                    <p class="hm-cta__note">1&nbsp;mois offert · aucune CB requise · <a href="{{ path('app_login') }}">Déjà membre ? Se connecter</a></p>
+                    <p class="hm-cta__note">Aucune CB requise · <a href="{{ path('app_login') }}">Déjà membre ? Se connecter</a></p>
                 </div>
             </div>
         </section>
