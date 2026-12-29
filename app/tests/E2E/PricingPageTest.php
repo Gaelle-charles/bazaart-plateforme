@@ -20,12 +20,14 @@ use Symfony\Component\DomCrawler\Crawler;
  *   Le test ne recopie pas les prix. Il LIT les deux prix affichés en grand sur les
  *   cartes (9,90 € et 79 €), refait les calculs, puis vérifie que chaque chiffre de la
  *   page en découle. Si un jour un prix change à un seul endroit (la carte, le tableau
- *   comparatif ou la ligne des mois offerts), le test casse et montre la phrase qui
- *   ne suit pas.
+ *   comparatif, le calcul de l'économie dans le template, ou l'équivalent mensuel
+ *   passé par SubscriptionController), le test casse et montre la phrase qui ne suit pas.
  *
  * SCÉNARIOS :
  *   1. Le tableau comparatif reprend les prix des cartes
- *   2. Les « mois offerts » de l'annuel correspondent à l'économie (4 aujourd'hui) :
+ *   2. L'équivalent mensuel et l'économie de l'annuel découlent des deux prix
+ *      (au tu, comme le reste de la page, et avec une virgule décimale)
+ *   3. Les « mois offerts » de l'annuel correspondent à l'économie (4 aujourd'hui) :
  *      plus de « 2 mois offerts »
  *
  * La page est publique : on la visite sans se connecter, aucune donnée à créer en base.
@@ -54,6 +56,29 @@ final class PricingPageTest extends AbstractE2ETestCase
             $annual,
             $this->euroCents($this->textOf($crawler, '.pr-compare thead th.pr-compare__col-annual')),
             'Le tableau comparatif doit afficher le même prix annuel que la carte.'
+        );
+    }
+
+    public function testTarifs_LEquivalentMensuelEtLEconomieDecoulentDesDeuxPrix(): void
+    {
+        $crawler = $this->openPricingPage();
+        [$monthly, $annual] = $this->cardPrices($crawler);
+        $equivalent = $this->textOf($crawler, '.pr-card--annual .pr-price__equiv');
+
+        // Équivalent mensuel : 79 € / 12 = 6,583... → 6,58 €, arrondi au centime comme
+        // l'indique SubscriptionController (annualMonthlyEquivalent).
+        $this->assertStringContainsString(
+            sprintf('soit %s €/mois', $this->euros((int) round($annual / 12))),
+            $equivalent,
+            'L\'équivalent mensuel doit être le prix annuel divisé par 12, écrit avec une virgule.'
+        );
+
+        // Économie : 12 × 9,90 € - 79 € = 39,80 €. « économise » au tu : la page tutoie
+        // les artistes partout ailleurs (« Choisis ton abonnement », « Abonne-toi »).
+        $this->assertStringContainsString(
+            sprintf('économise %s €', $this->euros(12 * $monthly - $annual)),
+            $equivalent,
+            'L\'économie annoncée doit être 12 mois de mensuel moins le prix annuel.'
         );
     }
 
@@ -152,5 +177,13 @@ final class PricingPageTest extends AbstractE2ETestCase
         $this->assertSame(1, $found, sprintf('Aucun montant en euros dans « %s ».', $text));
 
         return (int) $matches[1] * 100 + (int) ($matches[2] ?? 0);
+    }
+
+    /**
+     * Centimes → montant écrit comme sur le site : 3980 → « 39,80 ».
+     */
+    private function euros(int $cents): string
+    {
+        return number_format($cents / 100, 2, ',', ' ');
     }
 }

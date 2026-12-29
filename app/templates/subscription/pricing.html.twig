@@ -240,10 +240,13 @@
          # L'économie = 9,90€ x 12 mois - 79€ = 39,80€, soit 4 mois de mensuel
          # (4 x 9,90€ = 39,60€) : c'est le chiffre de la ligne « 4 mois offerts » plus bas.
          # On arrondit à 2 décimales avec le filtre Twig |round.
+         # number_format(2, ',', ' ') écrit les montants à la française : sans lui, Twig
+         # affiche le nombre 6.58 tel quel, avec un point.
+         # « économise » au tu, comme le reste de la page (« Choisis ton abonnement »).
          #}
         <p class="pr-price__equiv">
-            soit {{ annualMonthlyEquivalent }} &euro;/mois,
-            économisez {{ ((9.9 * 12 - 79) | round(2))|number_format(2, ',', ' ') }} &euro;
+            soit {{ annualMonthlyEquivalent|number_format(2, ',', ' ') }} &euro;/mois,
+            économise {{ ((9.9 * 12 - 79) | round(2))|number_format(2, ',', ' ') }} &euro;
         </p>
 
         {# Liste des avantages : identique au mensuel, plus « 4 mois offerts » #}
