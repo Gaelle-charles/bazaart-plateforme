@@ -29,6 +29,10 @@ use Symfony\Component\Security\Http\Attribute\IsGranted;
  * Ce controller ne touche PAS à la BDD directement : c'est le webhook Stripe
  * (StripeWebhookController) qui crée et met à jour les Subscription en BDD.
  * Ce controller se contente d'initier les sessions Checkout et d'afficher l'état.
+ *
+ * Messages flash au « tu » : les pages d'abonnement sont écrites pour les artistes
+ * (règle d'écriture du dépôt, CLAUDE.md §4). tests/E2E/SubscriptionWordingTest.php
+ * vérifie chacun de ces messages sur la page où il s'affiche.
  */
 class SubscriptionController extends AbstractController
 {
@@ -104,8 +108,10 @@ class SubscriptionController extends AbstractController
     {
         // ── Validation CSRF ───────────────────────────────────────────────────
         // Le token est généré dans pricing.html.twig : {{ csrf_token('subscribe_' ~ plan) }}
+        // « Réessaie » suffit : la redirection recharge /tarifs, donc le formulaire
+        // porte déjà un nouveau token.
         if (!$this->isCsrfTokenValid('subscribe_' . $plan, $request->request->get('_token'))) {
-            $this->addFlash('error', 'Token de sécurité invalide. Veuillez réessayer.');
+            $this->addFlash('error', 'Token de sécurité invalide. Réessaie.');
             return $this->redirectToRoute('app_pricing');
         }
 
@@ -117,7 +123,7 @@ class SubscriptionController extends AbstractController
         // page de gestion au lieu de lui permettre d'en créer un second.
         $existingSubscription = $this->subscriptionRepository->findActiveByUser($user);
         if ($existingSubscription !== null) {
-            $this->addFlash('info', 'Vous avez déjà un abonnement actif. Gérez-le depuis votre espace membre.');
+            $this->addFlash('info', 'Tu as déjà un abonnement actif. Gère-le depuis ton espace membre.');
             return $this->redirectToRoute('app_subscription_manage');
         }
 
@@ -136,7 +142,7 @@ class SubscriptionController extends AbstractController
             );
         } catch (\Stripe\Exception\ApiErrorException $e) {
             // Erreur API Stripe (réseau, clé invalide, etc.) → message d'erreur utilisateur
-            $this->addFlash('error', 'Une erreur est survenue lors de la connexion à notre système de paiement. Veuillez réessayer dans quelques instants.');
+            $this->addFlash('error', 'Une erreur est survenue lors de la connexion à notre système de paiement. Réessaie dans quelques instants.');
             return $this->redirectToRoute('app_pricing');
         }
 
@@ -207,7 +213,7 @@ class SubscriptionController extends AbstractController
 
         // Redirection vers la page des tarifs si pas d'abonnement actif
         if ($activeSubscription === null) {
-            $this->addFlash('info', 'Vous n\'avez pas d\'abonnement actif. Découvrez nos offres ci-dessous.');
+            $this->addFlash('info', 'Tu n\'as pas d\'abonnement actif. Découvre nos offres ci-dessous.');
             return $this->redirectToRoute('app_pricing');
         }
 
