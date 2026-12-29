@@ -524,8 +524,10 @@ Une fois cette branche fusionnée, toute mise en ligne lance les deux migrations
 Les étapes 1 à 3 passent donc avant la prochaine mise à jour du serveur. Les deux numéros
 sont plus anciens que des migrations déjà passées en production : Doctrine les exécute avec
 les autres migrations en attente, dans l'ordre des numéros, sans avertissement. Elles ne
-dépendent ni de Version20261221200000 ni de Version20261228120000 (tables et colonnes
-distinctes).
+dépendent ni de Version20261221200000 ni de Version20261228120000 : elles touchent parfois
+la même table (`users`), jamais les mêmes colonnes. `deploy.sh` lance aussi ces
+migrations, mais sans les vérifications de l'étape 4 ni `--all-or-nothing` : pour cette
+mise en ligne, n'utiliser que le bloc de mise à jour de l'étape 4.
 
 Dans l'ordre :
 
@@ -545,8 +547,15 @@ Dans l'ordre :
    les migrations en attente passent dans une seule transaction, donc si l'une échoue,
    aucune n'est appliquée. Sans `--all-or-nothing`, chaque migration a sa propre
    transaction, et un échec dans Version20261218100000 laisserait Version20261217205550
-   appliquée. En cas d'échec, le bloc affiche une ligne « ECHEC » : la base reste dans son
-   état d'avant, mais le nouveau code tourne déjà, donc l'erreur se traite tout de suite.
+   appliquée. En cas d'échec, le bloc affiche une ligne « ECHEC », et l'erreur juste
+   au-dessus nomme l'étape :
+   - `git pull` : rien n'a changé ;
+   - construction de l'image, `up -d`, `composer install` ou migration : la base est dans
+     son état d'avant (`--all-or-nothing`), mais le code du dépôt est déjà le nouveau
+     (`app/` est monté dans le conteneur) et le site peut afficher des erreurs : l'erreur
+     se traite tout de suite ;
+   - `cache:clear` ou `fix-permissions.sh` : les migrations sont déjà appliquées. Ne pas
+     les relancer : lancer les contrôles de fin, puis traiter l'erreur.
 5. **Après la migration**, lancer les contrôles de fin : ils doivent tous renvoyer 0.
 6. **Avant de valider une demande déjà en attente**, regarder la puce « Compte artiste »
    de la liste des demandes. Ces artistes n'ont pas vu l'avertissement de conversion :
@@ -613,7 +622,8 @@ ROLLBACK;
 
 - La colonne `users.roles` est de type `json`, pas `jsonb` : chaque test passe par
   `CAST(roles AS jsonb)`. `ur` ne garde que les rôles en liste ou en objet, les seuls que
-  la migration traite.
+  la migration traite. L'application n'écrit jamais d'autre forme (`User::$roles` est un
+  tableau PHP) ; une autre valeur, écrite à la main, ne serait touchée par aucune étape.
 - psql est lancé avec `-v ON_ERROR_STOP=1`. Sans cette option, une requête en échec annule
   la transaction, les suivantes sont refusées une à une, et la fin du bloc s'affiche quand
   même.
@@ -628,16 +638,18 @@ ROLLBACK;
   `is_structure_partner` à faux sans retirer `ROLE_STRUCTURE`). Pour chaque ligne, Gaëlle
   choisit :
   - la structure est légitime : la revalider
-    (`UPDATE organization_profiles SET is_structure_partner = true WHERE id = <profil_id>`).
-    Sans profil (`profil_id` vide), seul le retrait est possible ;
+    (`UPDATE organization_profiles SET is_structure_partner = true WHERE id = <profil_id> AND user_id = <id> AND is_structure_partner = false`).
+    Attendu : `UPDATE 1`. `UPDATE 0` veut dire que les deux numéros ne vont pas ensemble
+    (par exemple `id` et `profil_id` inversés) : rien n'a changé, reprendre la ligne. Sans
+    profil (`profil_id` vide), seul le retrait est possible ;
   - sinon : retirer `ROLE_STRUCTURE`
-    (`UPDATE users SET roles = CAST(CAST(roles AS jsonb) - 'ROLE_STRUCTURE' AS json) WHERE id = <id>`).
-    Le compte garde ses autres rôles, et l'étape d ne le touche plus. Si la colonne `roles`
-    de la ligne commence par `{` (rôles en objet), la remettre d'abord en liste avec la
-    requête de l'étape a, limitée au compte :
+    (`UPDATE users SET roles = CAST(CAST(roles AS jsonb) - 'ROLE_STRUCTURE' AS json) WHERE id = <id> AND json_typeof(roles) = 'array' AND CAST(roles AS jsonb) @> '["ROLE_STRUCTURE"]'::jsonb`).
+    Attendu : `UPDATE 1`. Le compte garde ses autres rôles, et l'étape d ne le touche plus.
+    `UPDATE 0` : mauvais numéro, ou rôles en objet (la colonne `roles` de la ligne commence
+    par `{`). Sur un objet, l'opérateur `-` retire une clé et non une valeur : d'où la
+    garde `json_typeof(roles) = 'array'`. Remettre alors le compte en liste avec la
+    requête de l'étape a, limitée à lui (attendu : `UPDATE 1`), puis relancer le retrait :
     `UPDATE users SET roles = COALESCE((SELECT json_agg(r.role_value ORDER BY r.ord) FROM json_each_text(users.roles) WITH ORDINALITY AS r(role_key, role_value, ord)), '[]'::json) WHERE id = <id> AND json_typeof(roles) = 'object'`.
-    Sur un objet, l'opérateur `-` retire une clé et non une valeur : sans cette étape, le
-    retrait répond `UPDATE 1` sans rien changer.
 
 Fichiers déjà envoyés (lecture seule, sur le serveur). Les envois sont dans le volume
 Docker `uploads_data`, monté sur `public/uploads` dans le conteneur : le dossier
@@ -649,18 +661,25 @@ nommés par l'application (`logo_…`, `avatar_…`) sont lus :
 docker exec bazaart_platform_app php -r '$n = 0; $k = 0; foreach (array_merge(glob("public/uploads/logos/logo_*") ?: [], glob("public/uploads/avatars/avatar_*") ?: []) as $f) { $n++; $m = mime_content_type($f); if (!in_array($m, ["image/jpeg", "image/png", "image/webp", "image/gif"], true)) { $k++; echo "A REGARDER : ", $m, "  ", $f, PHP_EOL; } } echo "FICHIERS VERIFIES : ", $n, ", A REGARDER : ", $k, PHP_EOL;'
 ```
 
-La commande finit par « FICHIERS VERIFIES : <nombre>, A REGARDER : <nombre> ». Chaque
-ligne « A REGARDER » est un fichier qui n'est pas une image JPEG, PNG, WebP ou GIF : elle
-est transmise à Gaëlle. Le fichier est ensuite retiré dans le conteneur
-(`docker exec bazaart_platform_app rm public/uploads/logos/<fichier>`, ou `avatars/`), et le
-chemin correspondant mis à `NULL` en base (`organization_profiles.logo_path` ou
-`artist_profiles.avatar_path`).
+La commande finit par « FICHIERS VERIFIES : <nombre>, A REGARDER : <nombre> ». Si cette
+ligne manque, la vérification n'a pas tourné : ne pas continuer. `mime_content_type` vient
+de l'extension fileinfo, que l'application utilise déjà pour vérifier les images du forum
+et les pièces d'identité (`getMimeType()`). Chaque ligne « A REGARDER » est un fichier qui
+n'est pas une image JPEG, PNG, WebP ou GIF : elle est transmise à Gaëlle. Le fichier est
+ensuite retiré dans le conteneur
+(`docker exec bazaart_platform_app rm public/uploads/logos/<fichier>`, ou `avatars/`), et
+son chemin mis à `NULL` en base. La base garde le chemin sans le préfixe `public/` :
+`UPDATE organization_profiles SET logo_path = NULL WHERE logo_path = 'uploads/logos/<fichier>'`
+ou `UPDATE artist_profiles SET avatar_path = NULL WHERE avatar_path = 'uploads/avatars/<fichier>'`
+(attendu : `UPDATE 1`).
 
 Contrôles après la migration. Chaque requête doit renvoyer 0 ; le bloc donné à Gaëlle les
-affiche sous la forme « controle 1 : 0 » à « controle 3 : 0 ».
+affiche sous la forme « controle 1 : 0 » à « controle 3 : 0 ». Le contrôle 1 compte les
+rôles restés en objet (étape a), le 2 les structures qui gardent `ROLE_ARTIST` (étape d),
+le 3 les `ROLE_STRUCTURE` sans profil partenaire (requête 4).
 
 ```sql
-SELECT COUNT(*) FROM users WHERE json_typeof(roles) <> 'array';
+SELECT COUNT(*) FROM users WHERE json_typeof(roles) = 'object';
 SELECT COUNT(*) FROM users
 WHERE CAST(roles AS jsonb) @> '["ROLE_STRUCTURE"]'::jsonb
   AND CAST(roles AS jsonb) @> '["ROLE_ARTIST"]'::jsonb
