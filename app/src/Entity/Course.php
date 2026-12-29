@@ -23,7 +23,8 @@ use Doctrine\ORM\Mapping as ORM;
  *   - Une liste d'inscriptions (CourseEnrollment) pour le suivi des apprenants
  *
  * Cycle de vie :
- *   is_published = false  → formation en construction, invisible publiquement
+ *   is_published = false  → formation en construction, ou retirée du site : invisible
+ *                           publiquement (ses inscrits, eux, gardent leur accès)
  *   is_published = true   → publiée, accessible aux inscrits (et en preview pour isFreePreview)
  *
  * Le slug est généré par CourseService::generateSlug() — jamais dans l'entité,
@@ -287,7 +288,8 @@ class Course
 
     /**
      * La formation est-elle visible publiquement ?
-     * false → brouillon (admin seulement)
+     * false → brouillon (admin seulement) ou formation retirée du site
+     *         (admin et membres déjà inscrits, cf. CourseService::unpublish())
      * true  → publiée, visible dans le catalogue et accessible aux inscrits
      *
      * La publication se fait via CourseService::publish() qui valide les prérequis

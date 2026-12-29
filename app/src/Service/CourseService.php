@@ -20,6 +20,7 @@ use Doctrine\ORM\EntityManagerInterface;
  * Ce service centralise toutes les opérations "intelligentes" du module :
  *   - Génération de slug URL-safe avec garantie d'unicité
  *   - Inscription d'un utilisateur à une formation
+ *   - Retrait d'une formation du site, et ce qu'un inscrit en voit ensuite
  *   - Mise à jour de la progression sur une leçon
  *   - Recalcul du pourcentage global d'un enrollment
  *   - Validation des URL vidéo (domaines autorisés uniquement)
@@ -253,6 +254,88 @@ class CourseService
     public function findEnrollment(Course $course, User $user): ?CourseEnrollment
     {
         return $this->enrollmentRepository->findByUserAndCourse($user, $course);
+    }
+
+    // ─── Retrait du site ──────────────────────────────────────────────────────
+
+    /**
+     * Retire une formation du site SANS la supprimer (bouton admin « Retirer du site »).
+     *
+     * Elle repasse en brouillon : elle quitte le catalogue, l'accueil et l'agenda,
+     * sa page répond 404 au public, et plus personne ne peut s'y inscrire ni la
+     * payer. Le bouton « Publier » la remet en ligne.
+     *
+     * Ce qui est gardé :
+     *   - les inscriptions, la progression et les paiements : rien n'est effacé ;
+     *   - l'accès des membres DÉJÀ inscrits (voir findVisibleBySlug()) ;
+     *   - publishedAt, la date de PREMIÈRE publication (voir l'entité Course).
+     *
+     * Pourquoi ne pas supprimer : la commande app:seed:courses recrée, et publie,
+     * toute formation de démonstration dont le slug est absent de la base. Une
+     * formation retirée garde son slug : la commande la laisse tranquille.
+     *
+     * Cas refusé : un événement à venir qui a des inscrits. Leur tableau de bord
+     * n'affiche que les événements publiés (findUpcomingEventsByUser()) : l'adresse
+     * ou le lien de connexion disparaîtrait sans que personne ne soit prévenu. Il
+     * faut d'abord l'annuler (EventCancellationService), ce qui prévient les
+     * inscrits et rembourse ceux qui ont payé.
+     *
+     * @return int Nombre d'inscriptions actives conservées (affiché à l'admin)
+     *
+     * @throws \LogicException si l'événement doit d'abord être annulé. Le message
+     *                         est écrit pour être montré tel quel à l'admin.
+     */
+    public function unpublish(Course $course): int
+    {
+        // COUNT SQL, et non $course->getEnrollments()->count() qui chargerait
+        // toutes les inscriptions en mémoire juste pour les compter.
+        $activeEnrollments = $this->enrollmentRepository->countActiveByCourse($course);
+
+        $startAt         = $course->getEventStartAt();
+        $isUpcomingEvent = $course->isEvent() && $startAt !== null && $startAt > new \DateTime();
+
+        if ($isUpcomingEvent && $activeEnrollments > 0) {
+            throw new \LogicException(sprintf(
+                'Impossible de retirer « %s » du site : des personnes y sont inscrites (%d). '
+                . 'Il faut d\'abord annuler l\'événement, sur cette page : elles seront prévenues '
+                . 'par email, et remboursées si elles ont payé.',
+                $course->getTitle(),
+                $activeEnrollments,
+            ));
+        }
+
+        $course->setIsPublished(false);
+        $this->em->flush();
+
+        return $activeEnrollments;
+    }
+
+    /**
+     * La formation que cette personne a le droit d'ouvrir à /formations/{slug}.
+     *
+     *   - publiée         → tout le monde, visiteur compris ;
+     *   - retirée du site → seulement un membre déjà inscrit (inscription active).
+     *     Il garde ses leçons, et cette page est son chemin pour y revenir. Sans
+     *     cette exception, les liens de son espace apprenant vers la présentation
+     *     mèneraient à une page 404 ;
+     *   - brouillon jamais publié → personne : il n'a pas d'inscrit.
+     *
+     * Les admins ne passent pas par ici : ils voient tout, brouillons compris
+     * (CourseController::show()).
+     */
+    public function findVisibleBySlug(string $slug, ?User $user): ?Course
+    {
+        $published = $this->courseRepository->findPublishedBySlug($slug);
+        if ($published !== null || $user === null) {
+            return $published;
+        }
+
+        $retired = $this->courseRepository->findOneBy(['slug' => $slug]);
+        if ($retired === null || $this->enrollmentRepository->findActiveByUserAndCourse($user, $retired) === null) {
+            return null;
+        }
+
+        return $retired;
     }
 
     // ─── Progression des leçons ───────────────────────────────────────────────

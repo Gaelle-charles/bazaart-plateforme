@@ -171,12 +171,20 @@
                                 Éditer
                             </a>
 
-                            {# Formulaire Publier (si pas encore publié) #}
+                            {#
+                             # Publier (brouillon ou formation retirée) / Retirer du site (publiée).
+                             #
+                             # Message de confirmation : json_encode fabrique la chaîne JavaScript
+                             # entière, guillemets compris. Écrit à la main entre '…', un titre
+                             # avec une apostrophe (« Introduction à l'Afrobeats ») coupait la
+                             # chaîne : le navigateur ignorait le script et envoyait le
+                             # formulaire SANS demander confirmation.
+                             #}
                             {% if not course.isPublished() %}
                                 <form class="adc-publish-form"
                                       method="POST"
                                       action="{{ path('app_admin_course_publish', {id: course.id}) }}"
-                                      onsubmit="return confirm('Publier la formation « {{ course.title|e|replace({'"': '&quot;'}) }} » ? Cette action est visible publiquement.')">
+                                      onsubmit="return confirm({{ ('Publier la formation « ' ~ course.title ~ ' » ? Cette action est visible publiquement.')|json_encode }})">
                                     <input type="hidden" name="_token"
                                            value="{{ csrf_token('publish_course_' ~ course.id) }}">
                                     <button type="submit" class="pill pill--sm pill--sauge">
@@ -191,6 +199,18 @@
                                    rel="noopener">
                                     Voir →
                                 </a>
+
+                                {# Retirer du site : rien n'est supprimé, la formation repasse
+                                   en brouillon (AdminCourseController::unpublish()). #}
+                                <form method="POST"
+                                      action="{{ path('app_admin_course_unpublish', {id: course.id}) }}"
+                                      onsubmit="return confirm({{ ('Retirer « ' ~ course.title ~ ' » du site ? Rien n\'est supprimé : la formation repasse en brouillon, et « Publier » la remettra en ligne.')|json_encode }})">
+                                    <input type="hidden" name="_token"
+                                           value="{{ csrf_token('unpublish_course_' ~ course.id) }}">
+                                    <button type="submit" class="pill pill--sm pill--piment">
+                                        Retirer du site
+                                    </button>
+                                </form>
                             {% endif %}
 
                         </div>

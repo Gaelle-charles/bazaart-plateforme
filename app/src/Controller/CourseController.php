@@ -107,7 +107,8 @@ class CourseController extends AbstractController
      *
      * Accessible sans authentification.
      * Les admins peuvent voir les formations non publiées (pour prévisualisation).
-     * Les visiteurs et apprenants ne voient que les formations publiées.
+     * Les visiteurs et les membres ne voient que les formations publiées, et un
+     * membre déjà inscrit garde la page d'une formation retirée du site.
      */
     #[Route('/{slug}', name: 'show', methods: ['GET'])]
     public function show(string $slug, bool $eventPage = false): Response
@@ -117,13 +118,15 @@ class CourseController extends AbstractController
         // Il sert à donner à chaque contenu SA bonne adresse (voir plus bas).
         // ── Récupération de la formation ─────────────────────────────────────
         // Si l'utilisateur est admin → chercher par slug (publiée ou non)
-        // Sinon → chercher uniquement les publiées (404 si brouillon)
+        // Sinon → une publiée, ou une retirée du site si la personne y est inscrite
         if ($this->isGranted('ROLE_ADMIN')) {
             // findOneBy est la méthode magique de ServiceEntityRepository
             $course = $this->courseRepository->findOneBy(['slug' => $slug]);
         } else {
-            // findPublishedBySlug retourne null si non publiée
-            $course = $this->courseRepository->findPublishedBySlug($slug);
+            /** @var \App\Entity\User|null $visitor null = visiteur non connecté */
+            $visitor = $this->getUser();
+            // null si brouillon, ou si retirée du site et personne non inscrite
+            $course  = $this->courseService->findVisibleBySlug($slug, $visitor);
         }
 
         // 404 si la formation n'existe pas (ou n'est pas publiée pour les non-admins)
@@ -354,7 +357,8 @@ class CourseController extends AbstractController
      * Affiche la vidéo d'une leçon avec la navigation prev/next.
      * Accès autorisé si :
      *   - L'utilisateur est inscrit à la formation, OU
-     *   - La leçon est isFreePreview = true (teaser gratuit), OU
+     *   - La leçon est isFreePreview = true (teaser gratuit) et la formation est
+     *     publiée : un teaser s'arrête quand la formation est retirée du site, OU
      *   - L'utilisateur est ROLE_ADMIN
      *
      * @param int $lessonId L'ID de la leçon (paramètre de route)
@@ -399,10 +403,10 @@ class CourseController extends AbstractController
         // Accès refusé (403) si :
         //   - Pas admin
         //   - Pas inscrit
-        //   - La leçon n'est pas en preview gratuit
+        //   - La leçon n'est pas en preview gratuit d'une formation publiée
         $isAdmin        = $this->isGranted('ROLE_ADMIN');
         $isEnrolled     = ($enrollment !== null);
-        $isFreePreview  = $lesson->isFreePreview();
+        $isFreePreview  = $lesson->isFreePreview() && $course->isPublished();
 
         if (!$isAdmin && !$isEnrolled && !$isFreePreview) {
             throw $this->createAccessDeniedException(

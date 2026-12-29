@@ -141,10 +141,11 @@ Hors périmètre de la règle « Structure seulement », à discuter plus tard :
   Restent, antérieurs à ce lot :
   - PHPStan : plus d'erreur depuis l'intégration de main (28/12/2026), qui a corrigé
     `NotificationService` et retiré l'entrée de baseline de `DiscoverSourcesCommand`.
-  - 18 échecs E2E connus : `PaywallLotDTest` (9), `SwipeLotCTest` (4,
+  - 17 échecs E2E connus : `PaywallLotDTest` (9), `SwipeLotCTest` (4,
     `testAlertEndpoint_*`), `ResourceSubmissionTest` (3, voir « Soumission
-    d'opportunités par les artistes »), `CourseEnrollmentTest` (1),
-    `ProjectImportAndProfileTest` (1).
+    d'opportunités par les artistes »), `ProjectImportAndProfileTest` (1). Un 18e entre
+    0 h et 4 h UTC : `ProjectSpaceTest::testOverviewStaysLightWithManyTasks`, dont la
+    tâche « d'hier » est encore « d'aujourd'hui » en Guadeloupe (vu le 29/12/2026).
   - 40 notices PHPUnit dans les tests unitaires (`SubscriptionCheckerTest` 19,
     `CreatorPayoutServiceValidationTest` 11, `RgpdServiceTest` 10, dont les tests venus
     de main) : doubles sans attente, sans `#[AllowMockObjectsWithoutExpectations]`.
