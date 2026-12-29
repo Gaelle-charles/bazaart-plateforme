@@ -138,10 +138,12 @@ class ArtistProfileController extends AbstractController
     public function directory(): Response
     {
         // ── Vérification du paywall freemium : annuaire artistes réservé aux abonnés ──
+        // Message au tu, comme la page /tarifs où il s'affiche
+        // (tests/E2E/SubscriptionWordingTest.php).
         if (!$this->isGranted(FreemiumVoter::FEATURE_DIRECTORY)) {
             $this->addFlash(
                 'info',
-                'L\'annuaire des artistes est réservé aux abonnés Bazaart. Découvrez nos offres ci-dessous.'
+                'L\'annuaire des artistes est réservé aux abonnés Bazaart. Découvre nos offres ci-dessous.'
             );
             return $this->redirectToRoute('app_pricing');
         }

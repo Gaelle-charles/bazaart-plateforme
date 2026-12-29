@@ -82,11 +82,18 @@
                     {#
                      # Affiche le libellé complet selon la valeur en BDD.
                      # La propriété plan contient 'monthly' ou 'annual'.
+                     #
+                     # Deux-points entre le plan et le prix, et non un tiret long
+                     # (&#8212;, « — ») : règle du dépôt, aucun tiret long ni
+                     # demi-cadratin dans un libellé (corrigé le 29/12/2026).
+                     # &nbsp; avant les deux-points : en français, ils sont précédés
+                     # d'une espace insécable, qui les empêche de partir seuls à la ligne.
+                     # tests/E2E/SubscriptionWordingTest.php vérifie ces deux libellés.
                      #}
                     {% if activeSubscription.plan == 'monthly' %}
-                        Mensuel &#8212; 9,90 &euro;/mois
+                        Mensuel&nbsp;: 9,90 &euro;/mois
                     {% else %}
-                        Annuel &#8212; 79 &euro;/an
+                        Annuel&nbsp;: 79 &euro;/an
                     {% endif %}
                 </span>
             </div>

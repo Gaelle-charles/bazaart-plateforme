@@ -65,11 +65,12 @@ class MessagingController extends AbstractController
     {
         // ── Vérification du paywall freemium : messagerie réservée aux abonnés ────
         // La messagerie privée est une fonctionnalité premium (ADR-0022, Lot D).
-        // On redirige les utilisateurs gratuits vers /tarifs avec un message d'incitation.
+        // On redirige les utilisateurs gratuits vers /tarifs avec un message d'incitation,
+        // au tu comme la page /tarifs (tests/E2E/SubscriptionWordingTest.php).
         if (!$this->isGranted(FreemiumVoter::FEATURE_MESSAGING)) {
             $this->addFlash(
                 'info',
-                'La messagerie privée est réservée aux abonnés Bazaart. Découvrez nos offres ci-dessous.'
+                'La messagerie privée est réservée aux abonnés Bazaart. Découvre nos offres ci-dessous.'
             );
             return $this->redirectToRoute('app_pricing');
         }
@@ -124,10 +125,11 @@ class MessagingController extends AbstractController
         // ── Vérification du paywall freemium : messagerie réservée aux abonnés ────
         // On gate aussi cette route pour éviter qu'un utilisateur gratuit arrive
         // ici depuis un lien direct (ex: bouton "Envoyer un message" sur un profil).
+        // Même message, au tu, que sur /messages.
         if (!$this->isGranted(FreemiumVoter::FEATURE_MESSAGING)) {
             $this->addFlash(
                 'info',
-                'La messagerie privée est réservée aux abonnés Bazaart. Découvrez nos offres ci-dessous.'
+                'La messagerie privée est réservée aux abonnés Bazaart. Découvre nos offres ci-dessous.'
             );
             return $this->redirectToRoute('app_pricing');
         }
