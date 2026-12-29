@@ -1,14 +1,16 @@
 {% extends 'base_app.html.twig' %}
 
 {#
- # organization_profile/show.html.twig — Profil public d'une organisation (kit du site)
+ # organization_profile/show.html.twig — Profil de la structure du compte connecté (kit du site)
  #
  # Variables transmises par OrganizationProfileController::show() :
- #   - profile : OrganizationProfile — le profil à afficher
- #     (si null → le contrôleur redirige vers edit, donc on ne gère pas le cas null ici)
+ #   - profile : OrganizationProfile — le profil à afficher, jamais nul : la page est
+ #     réservée aux structures validées (ADR-0046, StructureVoter::STRUCTURE_VIEW_DASHBOARD) ;
+ #     les autres comptes sont renvoyés vers leur demande (/structure/register).
  #
  # Le contrôleur montre toujours le profil de l'utilisateur connecté (app.user).
- # Il n'y a pas de page "profil public d'une autre orga" dans V1 — uniquement le sien.
+ # Ce n'est pas une page publique : il n'y a ni annuaire ni page publique des
+ # structures (ADR-0046, D9). L'email de contact n'est visible qu'ici et en admin.
  # → "isOwnProfile" est donc toujours true ici, on utilise : app.user == profile.user.
  #
  # Structure :
@@ -17,8 +19,8 @@
  #   - Section "Contact & informations" (email, site, SIRET)
  #}
 
-{% block title %}{{ profile.name }} — Organisation — BazaArt{% endblock %}
-{% block page_title %}Mon organisation{% endblock %}
+{% block title %}{{ profile.name }} — Ma structure — Bazaart{% endblock %}
+{% block page_title %}Ma structure{% endblock %}
 
 {% block stylesheets %}
 {{ parent() }}
@@ -84,7 +86,6 @@
 .org-hero__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: auto; }
 .org-badge-partner  { background: var(--moutarde); border-color: var(--moutarde); color: var(--cafe); font-weight: 700; }
 .org-badge-verified { background: var(--sauge);    border-color: var(--sauge);    color: var(--marine); font-weight: 700; }
-/* « En attente » : simple contour (pas d'aplat, ce n'est pas une alerte). */
 /* Sur Brun, la pilule pleine prend l'encre Papier (comme .space-head du kit). */
 .org-hero .pill--solid,
 .org-hero a.pill:hover { background: var(--papier); border-color: var(--papier); color: var(--brun); }
@@ -181,14 +182,24 @@
                 </span>
             {% endif %}
 
+            {#
+             # Site web : un vrai lien seulement pour une adresse http:// ou https://
+             # (ADR-0046). Les adresses enregistrées avant la validation serveur
+             # (StructureApplicationData) n'ont pas été contrôlées : un « javascript: »
+             # ne doit jamais devenir un lien cliquable. Sinon, texte simple.
+            #}
             {% if profile.websiteUrl %}
                 <span class="org-hero__meta-item">
                     <span aria-hidden="true">↗</span>
-                    <a href="{{ profile.websiteUrl }}"
-                       target="_blank"
-                       rel="noopener noreferrer">
-                        {{ profile.websiteUrl|replace({'https://': '', 'http://': ''}) }}
-                    </a>
+                    {% if profile.websiteUrl matches '{^https?://}i' %}
+                        <a href="{{ profile.websiteUrl }}"
+                           target="_blank"
+                           rel="noopener noreferrer">
+                            {{ profile.websiteUrl|replace({'https://': '', 'http://': ''}) }}
+                        </a>
+                    {% else %}
+                        {{ profile.websiteUrl }}
+                    {% endif %}
                 </span>
             {% endif %}
 
@@ -214,14 +225,17 @@
             {% endif %}
 
             {#
-             # Badge de vérification SIRET.
+             # Badge de vérification (bouton « Vérifier » de /admin/users,
+             # AdminController::verifyOrganization()).
              # Même logique : isVerified est une propriété booléenne, pas une variable Twig.
              # On appelle directement profile.verified (→ isVerified() ou getVerified()).
+             #
+             # Pas de pastille « En attente de vérification » : cette page n'est ouverte
+             # qu'aux structures validées (ADR-0046), et la validation ne pose pas ce
+             # badge. La pastille annonçait donc une vérification que rien ne lance.
             #}
             {% if profile.verified %}
                 <span class="pill pill--static org-badge-verified">✓ Vérifiée</span>
-            {% else %}
-                <span class="pill pill--static org-badge-pending">En attente de vérification</span>
             {% endif %}
 
             {#
@@ -293,11 +307,16 @@
                 <div class="org-link-item">
                     <span class="org-link-item__key">Site web</span>
                     <span class="org-link-item__val">
-                        <a href="{{ profile.websiteUrl }}"
-                           target="_blank"
-                           rel="noopener noreferrer">
+                        {# Même règle que dans l'en-tête : lien seulement en http(s). #}
+                        {% if profile.websiteUrl matches '{^https?://}i' %}
+                            <a href="{{ profile.websiteUrl }}"
+                               target="_blank"
+                               rel="noopener noreferrer">
+                                {{ profile.websiteUrl }}
+                            </a>
+                        {% else %}
                             {{ profile.websiteUrl }}
-                        </a>
+                        {% endif %}
                     </span>
                 </div>
             {% endif %}

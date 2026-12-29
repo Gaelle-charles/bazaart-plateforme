@@ -1,0 +1,107 @@
+{#
+    Email de validation d'une demande de compte structure (ADR-0046, D4).
+    Envoyé par StructureNotifier::sendApproved() à l'adresse de connexion du compte.
+    Variables : structureName, wasArtist, alertDisabled, dashboardUrl (URL absolue),
+    contact_email (globale).
+    Gabarit autonome (pas d'extends), mise en page en tables et styles en ligne,
+    comme password_reset.html.twig.
+
+    Compatibilité email (Gmail, Outlook, Apple Mail) :
+      - mise en page par <table> (flexbox et grid ne sont pas compris partout) ;
+      - tout le CSS est en ligne (beaucoup de clients ignorent les balises <style>) ;
+      - URL absolues uniquement (dashboardUrl est généré avec ABSOLUTE_URL).
+
+    Écriture : « vous », pas de liste à puces, aucun tiret long ni demi-cadratin.
+    Le texte du badge du bandeau est #E8401F sur fond #F5F1E6 : dans password_reset,
+    il a la couleur de son fond et reste illisible (défaut à ne pas recopier).
+#}
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Votre structure est validée</title>
+</head>
+<body style="margin: 0; padding: 0; background-color: #F5F1E6; font-family: 'Bricolage Grotesque', Arial, sans-serif; font-size: 16px; color: #2D1D20;">
+{# Conteneur principal centré, 600 px au plus pour la lisibilité #}
+<table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="background-color: #F5F1E6; padding: 20px 0;">
+    <tr>
+        <td align="center">
+            <table role="presentation" cellpadding="0" cellspacing="0" width="600" style="max-width: 600px; width: 100%; background-color: #F5F1E6; border-radius: 16px; overflow: hidden; border: 1px solid #2D1D20;">
+                {# ── Bandeau : fond Piment #E8401F, logo texte et badge ────────── #}
+                <tr>
+                    <td style="background-color: #E8401F; padding: 28px 32px;">
+                        <table role="presentation" cellpadding="0" cellspacing="0" width="100%">
+                            <tr>
+                                <td><span style="font-size: 28px; font-weight: 800; color: #F5F1E6; letter-spacing: 2px;">BAZAART</span></td>
+                                <td align="right"><span style="background-color: #F5F1E6; color: #E8401F; font-size: 12px; padding: 4px 10px; border-radius: 999px;">Compte structure</span></td>
+                            </tr>
+                        </table>
+                    </td>
+                </tr>
+                {# ── Introduction : la décision et ses effets ─────────────────── #}
+                <tr>
+                    <td style="padding: 32px 32px 16px 32px;">
+                        <p style="margin: 0 0 12px 0; font-size: 18px; font-weight: bold;">Bonjour,</p>
+                        <p style="margin: 0 0 16px 0; color: #5A3A22; line-height: 1.6;">
+                            Bonne nouvelle : la structure <strong>« {{ structureName }} »</strong> est validée sur Bazaart.
+                        </p>
+                        <p style="margin: 0 0 16px 0; color: #5A3A22; line-height: 1.6;">
+                            Vos opportunités sont désormais publiées directement, sans validation manuelle.
+                        </p>
+                        {# Règle « Structure seulement » : la validation a retiré ROLE_ARTIST #}
+                        {% if wasArtist %}
+                            <p style="margin: 0 0 16px 0; color: #5A3A22; line-height: 1.6;">
+                                Ce compte n'est plus un compte artiste : Mon atelier et les opportunités recommandées ne sont plus accessibles.
+                            </p>
+                        {% endif %}
+                        {# L'alerte email de ressources a été coupée en même temps (D4) #}
+                        {% if alertDisabled %}
+                            <p style="margin: 0 0 16px 0; color: #5A3A22; line-height: 1.6;">
+                                Votre alerte email sur les nouvelles opportunités est coupée : vous ne recevrez plus ces emails.
+                            </p>
+                        {% endif %}
+                        {# Les rôles ont changé : Symfony déconnecte une session déjà ouverte #}
+                        <p style="margin: 0; color: #5A3A22; line-height: 1.6;">
+                            Connectez-vous pour accéder à votre espace structure. Si une session était ouverte, il vous faudra vous reconnecter une fois.
+                        </p>
+                    </td>
+                </tr>
+                {# ── Bouton vers l'espace structure, puis lien de secours ─────── #}
+                <tr>
+                    <td style="padding: 16px 32px 32px 32px; text-align: center;">
+                        <a href="{{ dashboardUrl }}"
+                           style="display: inline-block; background-color: #2D1D20; color: #F5F1E6; text-decoration: none; padding: 16px 32px; border-radius: 999px; font-size: 16px; font-weight: bold; letter-spacing: 0.5px; font-family: 'Space Mono', 'Courier New', monospace; text-transform: uppercase;">
+                            Accéder à mon espace structure
+                        </a>
+                        <p style="margin: 16px 0 0 0; color: #5A3A22; font-size: 12px; line-height: 1.5;">
+                            Si le bouton ne fonctionne pas, copiez ce lien dans votre navigateur&nbsp;:<br>
+                            <span style="color: #E8401F; word-break: break-all; font-size: 11px;">{{ dashboardUrl }}</span>
+                        </p>
+                    </td>
+                </tr>
+                {# ── Contact de l'équipe ─────────────────────────────────────── #}
+                <tr>
+                    <td style="padding: 0 32px 32px 32px; color: #5A3A22; line-height: 1.6;">
+                        <p style="margin: 0 0 8px 0;">Une question ? Écrivez-nous à <a href="mailto:{{ contact_email }}" style="color: #E8401F;">{{ contact_email }}</a>.</p>
+                        <p style="margin: 0;">L'équipe Bazaart</p>
+                    </td>
+                </tr>
+                {# ── Pied de page (sans les tirets longs de password_reset) ───── #}
+                <tr>
+                    <td style="background-color: #2D1D20; padding: 24px 32px; border-radius: 0 0 16px 16px;">
+                        <p style="margin: 0 0 8px 0; color: #F5F1E6; font-size: 12px; text-align: center; line-height: 1.6;">
+                            Vous recevez cet email parce qu'une demande de compte structure a été envoyée depuis votre compte sur
+                            <a href="https://bazaart.fr" style="color: #F5C545; text-decoration: none;">bazaart.fr</a>.
+                        </p>
+                        <p style="margin: 0; color: #F5F1E6; font-size: 11px; text-align: center;">
+                            Bazaart, Pôle Lab : plateforme dédiée aux artistes de la diaspora afro-atlantique.
+                        </p>
+                    </td>
+                </tr>
+            </table>
+        </td>
+    </tr>
+</table>
+</body>
+</html>

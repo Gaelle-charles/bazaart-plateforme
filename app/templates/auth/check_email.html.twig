@@ -4,19 +4,32 @@
  # auth/check_email.html.twig — Page de confirmation de l'adresse email
  #
  # Deux états (cf. AuthController::checkEmail()) :
- #   1. Adresse connue : la personne vient de s'inscrire, ou de cliquer sur un lien
- #      expiré, dans ce navigateur. On affiche l'adresse et un bouton « Renvoyer ».
+ #   1. Adresse connue : la personne vient de s'inscrire, ou de cliquer sur un vrai
+ #      lien expiré (reçu à cette adresse), dans ce navigateur. On affiche l'adresse
+ #      et un bouton « Renvoyer ».
  #   2. Adresse inconnue : pas d'adresse en session (autre appareil, session expirée,
- #      arrivée depuis le refus de la page de connexion). On affiche un champ pour
- #      saisir l'adresse du compte. Avant, cet état redirigeait vers /register, où
- #      l'adresse était « déjà utilisée » : une impasse.
+ #      arrivée depuis le refus de la page de connexion, lien trafiqué). On affiche
+ #      un champ pour saisir l'adresse du compte. Avant, cet état redirigeait vers
+ #      /register, où l'adresse était « déjà utilisée » : une impasse.
+ #
+ # Un lien trafiqué ne pose jamais l'adresse d'un compte en session : sans cela,
+ #   /verifier-email?id=<numéro> affichait ici l'adresse de n'importe quel compte pas
+ #   encore confirmé (faille corrigée le 28/12/2026, ADR-0043).
  #
  # Mise en page (kit du site) : page centrée sur Papier, sous le menu du site, une tuile de
  #   formulaire arrondie. Le CSS est partagé : auth/_auth_kit.html.twig.
  #
+ # Pronom (décision de Gaëlle du 19/12/2026, ADR-0046) : « vous » après une
+ #   inscription « Structure » dans ce navigateur, « tu » après une inscription
+ #   « Artiste », formulation neutre sinon (état 2, ou lien expiré ouvert dans un
+ #   autre navigateur). Le pronom ne vient jamais du compte d'une adresse
+ #   (PendingVerificationSessionService) : la page ne révèle rien sur les comptes.
+ #
  # Variables injectées par AuthController::checkEmail() :
  #   - email         : string|null — l'adresse à laquelle le lien a été envoyé (état 1),
  #                     ou null quand la session n'en contient pas (état 2)
+ #   - voice         : 'vous'|'tu'|null — pronom à employer (null : neutre ; toujours
+ #                     null dans l'état 2)
  #   - link_validity : string — durée de validité du lien (« 24 heures »), la même
  #                     que dans l'email (EmailVerificationService::LINK_VALIDITY_LABEL)
  #
@@ -26,7 +39,17 @@
  #   2. Retourner à la page de connexion (lien vers app_login)
  #}
 
-{% block title %}{{ email ? 'Vérifie ta boîte mail' : 'Recevoir un nouveau lien' }} — BazaArt{% endblock %}
+{% block title %}
+    {%- if not email -%}
+        Recevoir un nouveau lien
+    {%- elseif voice == 'vous' -%}
+        Vérifiez votre boîte mail
+    {%- elseif voice == 'tu' -%}
+        Vérifie ta boîte mail
+    {%- else -%}
+        Confirmation de l'adresse email
+    {%- endif %} — Bazaart
+{%- endblock %}
 
 {% block stylesheets %}
 {{ parent() }}
@@ -54,25 +77,35 @@
             {% if email %}
                 {# ── ÉTAT 1 — En-tête : adresse connue ── #}
                 <header class="auth-header">
-                    <h1 class="auth-title">Vérifie ta <em>boîte mail</em></h1>
+                    <h1 class="auth-title">
+                        {%- if voice == 'vous' -%}
+                            Vérifiez votre <em>boîte mail</em>
+                        {%- elseif voice == 'tu' -%}
+                            Vérifie ta <em>boîte mail</em>
+                        {%- else -%}
+                            Confirmation de l'<em>adresse email</em>
+                        {%- endif -%}
+                    </h1>
                     <p class="auth-subtitle">
                         Un lien de confirmation a été envoyé à cette adresse :
                     </p>
                 </header>
 
                 {# ── Adresse email mise en valeur ──
-                 # C'est l'adresse de la personne elle-même (posée en session par sa
-                 # propre inscription ou par le lien qu'elle a cliqué). #}
+                 # C'est l'adresse de la personne elle-même : posée en session par sa
+                 # propre inscription, ou par un vrai lien expiré qu'elle a reçu à
+                 # cette adresse. Jamais par un lien trafiqué (AuthController::verifyEmail()). #}
                 <code class="auth-email-highlight" aria-label="Adresse email de confirmation">
                     {{ email }}
                 </code>
             {% else %}
-                {# ── ÉTAT 2 — En-tête : adresse à saisir ── #}
+                {# ── ÉTAT 2 — En-tête : adresse à saisir ──
+                 # Formulation neutre : rien ne dit qui lit la page (artiste ou structure). #}
                 <header class="auth-header">
                     <h1 class="auth-title">Recevoir un nouveau <em>lien</em></h1>
                     <p class="auth-subtitle">
-                        Indique l'adresse email de ton compte. S'il attend encore sa
-                        confirmation, on t'envoie un nouveau lien.
+                        Saisir l'adresse email du compte : s'il attend encore sa
+                        confirmation, un nouveau lien y sera envoyé.
                     </p>
                 </header>
             {% endif %}
@@ -107,7 +140,7 @@
                             type="email"
                             id="resend-email"
                             name="email"
-                            placeholder="toi@exemple.com"
+                            placeholder="nom@exemple.com"
                             autocomplete="email"
                             required
                             autofocus>
@@ -133,10 +166,14 @@
 
             {# ── Conseil : vérifier les spams ── #}
             <p class="auth-hint">
-                {% if email %}
+                {% if not email %}
+                    L'email peut arriver dans le dossier des spams ou des courriers indésirables.
+                {% elseif voice == 'vous' %}
+                    Vous n'avez pas reçu l'email ? Vérifiez votre dossier de spams ou de courriers indésirables.
+                {% elseif voice == 'tu' %}
                     Tu n'as pas reçu l'email ? Vérifie ton dossier de spams ou courriers indésirables.
                 {% else %}
-                    L'email peut arriver dans ton dossier de spams ou courriers indésirables.
+                    Email pas reçu ? Il est peut-être dans le dossier des spams ou des courriers indésirables.
                 {% endif %}
                 Le lien est valable {{ link_validity }}.
             </p>

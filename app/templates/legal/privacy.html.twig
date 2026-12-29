@@ -186,14 +186,18 @@
                 <strong>Logs serveur (IP) :</strong> 30 jours maximum.
             </li>
             {# Décrit ce que fait RgpdService::anonymizeUser() avec
-               AccountErasureService (ADR-0041, décision du 21/12/2026). #}
+               AccountErasureService (ADR-0041, décision du 21/12/2026), y compris les
+               candidatures de Mon atelier (ADR-0040) et la demande de compte structure
+               (ADR-0046). À tenir à jour avec le docblock d'AccountErasureService. #}
             <li>
                 <strong>Après une demande de suppression :</strong> vos données personnelles
                 sont effacées immédiatement : nom, prénom, e-mail, photo, bio, ville, liens,
-                coordonnées de votre structure, coordonnées bancaires et pièce d'identité,
-                notifications, favoris, alertes et propositions de formation. Vos
-                contenus publiés (posts, commentaires, sujets et réponses du forum, messages
-                envoyés, ressources) restent en ligne sous le nom « Compte supprimé ».
+                coordonnées de votre structure, demande de compte structure pas encore
+                validée, coordonnées bancaires et pièce d'identité, notifications, favoris,
+                alertes, candidatures de « Mon atelier » avec leurs notes et propositions de
+                formation. Vos contenus publiés (posts, commentaires, sujets et réponses du
+                forum, messages envoyés, ressources) restent en ligne sous le nom
+                « Compte supprimé ».
             </li>
             {# Fait chaque nuit par CreatorPayoutRetentionService, à partir du jour de
                versement noté par l'équipe ; sur demande, bouton « Effacer ce dossier »
@@ -281,10 +285,19 @@
                 <strong>Droit à la portabilité (art. 20) :</strong> vos données vous sont
                 fournies dans un format lisible par machine (JSON).
             </li>
+            {#
+                Paramètres du compte (ADR-0046) : même règle que la page « Mes données »
+                (rgpd/index.html.twig) et que le lien « Paramètres » de la barre latérale.
+                Profil artiste pour qui a droit au matching, profil de la structure pour
+                une structure validée, demande de compte structure sinon. Pour un
+                visiteur, le profil artiste, comme avant : la page exige la connexion.
+            #}
+            {% set rectifyRoute = (not app.user or is_granted('MATCHING_FORM')) ? 'app_artist_profile_edit'
+                : (is_granted('STRUCTURE_ONLY') ? 'app_org_profile_edit' : 'app_structure_register') %}
             <li>
                 <strong>Droit de rectification (art. 16) :</strong> vous pouvez modifier
                 vos informations depuis votre
-                <a href="{{ path('app_artist_profile_edit') }}">espace de paramètres</a>.
+                <a href="{{ path(rectifyRoute) }}">espace de paramètres</a>.
             </li>
             <li>
                 <strong>Droit à l'effacement (art. 17) :</strong> vous pouvez demander

@@ -1,0 +1,58 @@
+{#
+ # atelier/_form_fields.html.twig — Champs communs aux formulaires de candidature
+ #
+ # Utilisé par :
+ #   - application_new.html.twig  (candidature extérieure : tous les champs) ;
+ #   - application_show.html.twig (fiche de travail : titre, organisme et lien
+ #     seulement pour une candidature extérieure).
+ #
+ # Variables : data (ApplicationFormData), stages (ApplicationStage[]),
+ #             external (bool) — afficher titre, organisme et lien.
+ # Les noms de champs correspondent à ApplicationFormData::fromRequest().
+ #}
+{% set _idp = idPrefix ?? 'at' %}
+
+{% if external %}
+    <div class="form-group">
+        <label class="form-label" for="{{ _idp }}-title">Titre de l'appel *</label>
+        <input type="text" id="{{ _idp }}-title" name="title" class="form-input"
+               value="{{ data.title }}" maxlength="255" required
+               placeholder="Ex. : Résidence d'écriture 2027">
+    </div>
+
+    <div class="form-group">
+        <label class="form-label" for="{{ _idp }}-organization">Organisme</label>
+        <input type="text" id="{{ _idp }}-organization" name="organization" class="form-input"
+               value="{{ data.organization }}" maxlength="255"
+               placeholder="Ex. : Région Guadeloupe">
+    </div>
+
+    <div class="form-group">
+        <label class="form-label" for="{{ _idp }}-url">Lien vers l'appel</label>
+        <input type="url" id="{{ _idp }}-url" name="url" class="form-input"
+               value="{{ data.url }}" maxlength="500" inputmode="url"
+               placeholder="https://…">
+    </div>
+{% endif %}
+
+<div class="form-group">
+    <label class="form-label" for="{{ _idp }}-deadline">{{ external ? 'Date limite' : 'Mon échéance personnelle' }}</label>
+    <input type="date" id="{{ _idp }}-deadline" name="personalDeadline" class="form-input"
+           value="{{ data.personalDeadline ? data.personalDeadline|date('Y-m-d') }}">
+    <p class="at-hint">
+        {% if external %}
+            Sans date, la candidature n'apparaîtra pas dans tes échéances.
+        {% else %}
+            Facultatif : pour te fixer une date plus tôt que la date officielle.
+        {% endif %}
+    </p>
+</div>
+
+<div class="form-group">
+    <label class="form-label" for="{{ _idp }}-stage">Étape</label>
+    <select id="{{ _idp }}-stage" name="stage" class="form-input">
+        {% for option in stages %}
+            <option value="{{ option.value }}" {{ option.value == data.stage.value ? 'selected' }}>{{ option.label }}</option>
+        {% endfor %}
+    </select>
+</div>

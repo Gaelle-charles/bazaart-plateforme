@@ -1,7 +1,7 @@
 # ADR-0029 — ROLE_ARTIST attribué dès l'inscription (suppression du statut "user seul")
 
 - **Date** : 2026-06-27
-- **Statut** : arbitré
+- **Statut** : arbitré, en partie remplacé par ADR-0046 (18/12/2026)
 - **Décidé par** : Gaëlle
 
 ## Contexte
@@ -65,8 +65,21 @@ réinitialiser à `ROLE_USER` (compte en cours de suppression, ne doit pas reste
 - **Matching inchangé** : le gating réel reste `MatchingProfileChecker::isComplete()`.
   La machine d'états de la home affiche le formulaire inline pour un artiste au profil
   incomplet, et les cartes une fois complet.
-- **Structures** : parcours inchangé (`/structure/register` + validation admin ajoute
+- **Structures** : ~~parcours inchangé (`/structure/register` + validation admin ajoute
   `ROLE_STRUCTURE`). Possibilité d'affiner plus tard (retirer `ROLE_ARTIST` quand on
-  devient structure) si le double rôle pose problème.
+  devient structure) si le double rôle pose problème.~~ Remplacé par ADR-0046 : le choix
+  « Structure » à l'inscription ne donne pas `ROLE_ARTIST`, et la validation d'une
+  structure retire `ROLE_ARTIST` (règle « Structure seulement »).
 - **À surveiller** : aucune route ne doit supposer que `ROLE_ARTIST` implique un profil
   complet (utiliser `MatchingProfileChecker` pour cela).
+
+## Mise à jour (18/12/2026)
+
+ADR-0046 garde `ROLE_ARTIST` dès l'inscription pour le choix « Artiste » (inscription par
+formulaire ou par Google), mais pas pour le choix « Structure ». C'est en partie
+l'option C ci-dessus : le choix est demandé à l'inscription, mais `ROLE_STRUCTURE` n'est
+donné qu'à la validation par l'équipe. Une structure validée n'a jamais
+`ROLE_ARTIST` (sauf un admin, tant qu'il est admin). La migration `Version20261218100000`
+rejoue le rattrapage des comptes « user seul » décrit plus haut, en excluant aussi les
+comptes de l'Espace projets (`ROLE_PROJECT`), les inscriptions « Structure » et les
+demandes de compte structure en attente.

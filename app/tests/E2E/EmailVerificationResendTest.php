@@ -21,7 +21,9 @@ use Symfony\Bridge\Twig\Mime\TemplatedEmail;
  *   1. Sans session, la page de confirmation affiche un champ email (plus de redirection).
  *   2. Saisir l'adresse d'un compte non confirmé envoie un nouveau lien à cette adresse.
  *   3. La réponse est la même pour un compte non confirmé, un compte déjà confirmé et une
- *      adresse inconnue (anti-énumération) ; seul le compte non confirmé reçoit un email.
+ *      adresse inconnue (anti-énumération), que le compte soit artiste ou structure
+ *      (« vous » pour les structures, ADR-0046) ; seul un compte non confirmé reçoit un
+ *      email.
  *   4. Un token CSRF invalide ramène sur la page de confirmation, plus sur /register.
  *   5. Sur /login, le refus d'un compte non confirmé propose un bouton de renvoi,
  *      pré-rempli avec l'adresse saisie, qui envoie bien un nouveau lien.
@@ -97,18 +99,34 @@ class EmailVerificationResendTest extends AbstractE2ETestCase
     /**
      * Le formulaire est public : n'importe qui peut y taper n'importe quelle adresse.
      * La réponse ne doit pas permettre de savoir si l'adresse a un compte, ni si ce
-     * compte est confirmé.
+     * compte est confirmé, ni s'il s'agit d'un artiste ou d'une structure : seul
+     * l'email envoyé parle en « vous » à une structure (ADR-0046), et seule la
+     * personne qui le reçoit le voit.
      */
     public function testResendAnswersTheSameWhateverTheAccount(): void
     {
         $this->createTestUser(email: 'non.confirme@test.fr', password: 'TestPass12!', verified: false);
         $this->createTestUser(email: 'confirme@test.fr', password: 'TestPass12!', verified: true);
+        $this->createTestUser(email: 'artiste.non.confirme@test.fr', password: 'TestPass12!', roles: ['ROLE_ARTIST'], verified: false);
+        // Inscription « Structure » pas encore confirmée, et structure déjà confirmée.
+        $this->createPendingOrganisationUser('structure.non.confirmee@test.fr')->setIsVerified(false);
+        $this->em->flush();
+        $this->createPendingOrganisationUser('structure.confirmee@test.fr');
 
         // Adresse → nombre d'emails attendus.
         $cases = [
-            'non.confirme@test.fr' => 1, // compte qui attend sa confirmation : on envoie
-            'confirme@test.fr'     => 0, // compte déjà confirmé : rien à envoyer
-            'inconnu@test.fr'      => 0, // aucun compte : rien à envoyer
+            'non.confirme@test.fr'            => 1, // compte qui attend sa confirmation : on envoie
+            'confirme@test.fr'                => 0, // compte déjà confirmé : rien à envoyer
+            'inconnu@test.fr'                 => 0, // aucun compte : rien à envoyer
+            'artiste.non.confirme@test.fr'    => 1, // artiste non confirmé : email en « tu »
+            'structure.non.confirmee@test.fr' => 1, // structure non confirmée : email en « vous »
+            'structure.confirmee@test.fr'     => 0, // structure déjà confirmée : rien à envoyer
+        ];
+        // Objet attendu de l'email envoyé : il suit le compte, pas la page.
+        $subjects = [
+            'non.confirme@test.fr'            => '[Bazaart] Confirme ton adresse email',
+            'artiste.non.confirme@test.fr'    => '[Bazaart] Confirme ton adresse email',
+            'structure.non.confirmee@test.fr' => '[Bazaart] Confirmez votre adresse email',
         ];
 
         $pages = [];
@@ -123,6 +141,11 @@ class EmailVerificationResendTest extends AbstractE2ETestCase
 
             // Seul le compte non confirmé reçoit un email…
             $this->assertEmailCount($expectedEmails, null, 'Nombre d\'emails envoyés pour ' . $address);
+            if ($expectedEmails === 1) {
+                $email = $this->getMailerMessage();
+                $this->assertInstanceOf(TemplatedEmail::class, $email);
+                $this->assertSame($subjects[$address], $email->getSubject(), 'Objet de l\'email pour ' . $address);
+            }
 
             // … mais la réponse ne le laisse pas deviner : même redirection…
             $this->assertResponseRedirects('/verifier-email/confirmation');

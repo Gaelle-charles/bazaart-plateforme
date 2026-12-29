@@ -33,6 +33,8 @@ use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
  *   7. Email déjà utilisé : refus
  *   8. Jeton CSRF invalide : refus
  *   9. Un compte non admin ne peut pas créer de compte (403)
+ *  10. Un champ profile_type ajouté à la requête est ignoré : le compte reste
+ *      artiste (ADR-0046 : un compte structure passe par sa demande)
  */
 class AdminUserCreationTest extends AbstractE2ETestCase
 {
@@ -242,6 +244,29 @@ class AdminUserCreationTest extends AbstractE2ETestCase
 
         $this->assertResponseStatusCodeSame(403);
         $this->assertNull($this->findUser('intrus@test.fr'));
+    }
+
+    // ─── Test 10 : pas de compte structure depuis ce formulaire (ADR-0046) ───
+
+    /**
+     * Le formulaire admin ne propose pas le choix « Structure » de l'inscription :
+     * un champ profile_type ajouté à la requête est ignoré. Le compte reste artiste,
+     * sans la date du choix « Structure » ; un compte structure passe par sa demande
+     * et la décision de l'équipe.
+     */
+    public function testProfileTypeFieldIsIgnoredAccountStaysArtist(): void
+    {
+        $form = $this->openUsersPageAsAdmin();
+        $this->fillCreationForm($form, email: 'pas.structure@test.fr');
+
+        $this->client->request('POST', $form->getUri(), ['profile_type' => 'organisation'] + $form->getPhpValues());
+        $this->assertResponseRedirects('/admin/users');
+
+        $user = $this->findUser('pas.structure@test.fr');
+        $this->assertNotNull($user);
+        $this->assertSame(['ROLE_ARTIST'], $user->getStoredRoles());
+        $this->assertNull($user->getStructureRequestedAt());
+        $this->assertTrue($user->isVerified());
     }
 
     // ─── Helpers ─────────────────────────────────────────────────────────────

@@ -62,4 +62,62 @@ Les options 1 et 2 ensemble, plus l'option 3 avec une durée de 24 heures.
   (3 renvois / 10 min / adresse).
 - **À garder synchronisé** : `lifetime` dans `config/packages/symfonycasts_verify_email.yaml`
   et la durée affichée, `EmailVerificationService::LINK_VALIDITY_LABEL`.
-- Tests E2E : `AuthFlashMessagesTest`, `EmailVerificationResendTest`.
+- **Complément du 28/12/2026 (décision de Gaëlle du 19/12/2026, ADR-0046, question 6)** :
+  la confirmation de l'adresse vouvoie les structures. L'email, sujet compris, suit le
+  compte : « vous » pour une structure, « tu » pour un artiste. La page de confirmation
+  suit l'inscription faite dans ce navigateur (`PendingVerificationSessionService`) :
+  « vous » après le choix « Structure », « tu » après le choix « Artiste ». Pour
+  l'adresse de cette inscription, la réponse au renvoi prend le même pronom que la page
+  (« Pensez à regarder dans vos spams. » après une inscription « Structure »).
+- **Textes qui passent au neutre** (ni « tu » ni « vous »), pour tout le monde : le
+  refus de connexion d'un compte non confirmé (`UserChecker`), les messages d'un lien
+  qui ne confirme rien (lien invalide ou expiré, adresse déjà confirmée, compte qui
+  n'existe plus), les réponses au renvoi pour une adresse mal formée ou pour une autre
+  adresse que celle de l'inscription faite dans ce navigateur (à la casse près :
+  « Alice@… » et « alice@… » sont la même adresse, ADR-0045), et la page de
+  confirmation quand le navigateur ne garde aucun souvenir de l'inscription (autre
+  appareil, session expirée, adresse saisie à la main, lien expiré ouvert ailleurs).
+  Avant ce complément, tous ces textes tutoyaient tout le monde (« Ton adresse email
+  n'est pas encore confirmée », « Connecte-toi pour continuer », « Pense à regarder dans
+  tes spams », « Vérifie ta boîte mail »). Raison : rien ne prouve qui lit ces textes,
+  et choisir le pronom d'après le compte de l'adresse saisie révélerait qu'elle
+  appartient à une structure. La réponse au renvoi ne dépend donc toujours pas du
+  compte de l'adresse saisie, comme le veut la décision.
+- **Écart à faire confirmer par Gaëlle** : dans ces textes, les artistes perdent eux
+  aussi le « tu », alors que sa décision dit « les artistes restent tutoyés ». L'écart
+  est voulu (anti-énumération) : un « tu » réservé aux comptes artistes trahirait le
+  type du compte aussi sûrement qu'un « vous » réservé aux structures. Autres réponses
+  possibles, sans pronom choisi d'après le compte : « tu » pour tout le monde dans ces
+  textes (les structures y seraient tutoyées), ou « vous » pour tout le monde (les
+  artistes y seraient vouvoyés).
+- **28/12/2026, lien trafiqué** : un lien refusé ne garde l'adresse du compte en session
+  (pour la page de confirmation et son bouton « Renvoyer ») que s'il est un vrai lien
+  expiré, signé par la plateforme pour l'adresse actuelle du compte
+  (`EmailVerificationService::isGenuineExpiredLink()`, qui refait le contrôle du jeton
+  de l'adresse, que le bundle fait après celui de la date). Avant, tout lien refusé
+  l'y mettait : `/verifier-email?id=<numéro>` avec une fausse signature montrait
+  l'adresse de chaque compte pas encore confirmé. Lien trafiqué ou adresse changée
+  depuis l'envoi : rien du compte en session, champ vide et message neutre ; un
+  navigateur qui s'est inscrit garde son adresse et son pronom. Identifiant inconnu et
+  compte déjà confirmé : inchangés. Tests : `EmailVerificationLinkTest`,
+  `EmailVerificationServiceTest`.
+- **28/12/2026, connexion Google d'un compte pas encore confirmé** (défaut venu de main,
+  vu à la relecture de l'intégration) : un compte inscrit par le formulaire et jamais
+  confirmé, que Google retrouve ensuite (même adresse, à la casse près depuis
+  ADR-0045), reste refusé par `UserChecker`. La page disait seulement « La connexion via
+  Google a échoué. Veuillez réessayer. » : réessayer échouait à chaque fois, sans bouton
+  de renvoi. `GoogleAuthenticator::onAuthenticationFailure()` envoie maintenant ce refus
+  vers « Mot de passe oublié », avec une explication neutre et rien du compte en
+  session. Le lien de réinitialisation remplace le mot de passe et confirme l'adresse
+  (`PasswordResetService::resetPassword()`, sauf compte anonymisé), puisqu'il prouve
+  l'accès à la boîte : le compte s'ouvre ensuite, avec Google aussi. Le compte n'est
+  pas confirmé sur la foi de Google : il garderait le mot de passe choisi à sa création,
+  peut-être par quelqu'un d'autre que la propriétaire de l'adresse. Le même risque
+  existe par le bouton « Recevoir un nouveau lien » et par le formulaire de renvoi, qui
+  confirment le compte sans toucher au mot de passe : à trancher avec Gaëlle
+  (`docs/a-voir-ensuite.md`, dette technique). Les autres échecs Google gardent un
+  message général, devenu neutre (« Merci de réessayer »). Tests :
+  `GoogleUnconfirmedAccountTest`, `GoogleAuthenticatorSignupTest`,
+  `PasswordResetServiceTest`.
+- Tests E2E : `AuthFlashMessagesTest`, `EmailVerificationResendTest`,
+  `StructureEmailConfirmationTest`.

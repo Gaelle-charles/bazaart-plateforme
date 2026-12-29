@@ -6,6 +6,7 @@ namespace App\Service;
 
 use App\DTO\RegisterDTO;
 use App\Entity\User;
+use App\Enum\SignupProfileType;
 use App\Repository\UserRepository;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
@@ -26,6 +27,9 @@ class AuthService
      * L'utilisateur devra cliquer sur le lien de confirmation envoyé par email
      * avant de pouvoir se connecter.
      *
+     * Les rôles dépendent du choix fait sur la page d'inscription ($dto->profileType,
+     * « Artiste » par défaut ou « Structure ») : voir applySignupProfile().
+     *
      * Note : l'envoi de l'email de confirmation est volontairement fait dans le
      * contrôleur (AuthController::register) et non ici. Raison : le service email
      * a besoin de l'URL signée, qui dépend du routeur Symfony — injecter le routeur
@@ -33,7 +37,7 @@ class AuthService
      */
     public function register(RegisterDTO $dto): ?User
     {
-        $user = $this->buildNewUser($dto);
+        $user = $this->buildNewUser($dto, $dto->profileType);
 
         // null = l'email est déjà pris (voir buildNewUser()).
         if ($user === null) {
@@ -59,15 +63,21 @@ class AuthService
      *      (ROLE_ARTIST, posé par buildNewUser()). Si l'admin a coché « Donner le
      *      rôle administrateur », il reçoit ROLE_ADMIN EN PLUS : on garde ROLE_ARTIST
      *      pour qu'un admin rétrogradé plus tard redevienne artiste et jamais
-     *      « user seul » (même règle que AdminController::toggleAdmin()).
+     *      « user seul » (même règle que StructureService::demoteAdmin(), appelée
+     *      par AdminController::toggleAdmin()).
+     *      Toujours « Artiste » (ADR-0046) : le formulaire admin ne propose pas le
+     *      choix « Structure », et un champ profile_type ajouté à la requête est
+     *      ignoré. Un compte structure passe par sa demande et la décision de
+     *      l'équipe (ROLE_STRUCTURE posé par StructureService à la validation).
      *
      *   2. Compte confirmé d'office (isVerified = true), décision de Gaëlle du
      *      21/12/2026. Pourquoi ne pas envoyer l'e-mail de confirmation ?
      *      - c'est l'admin qui saisit l'adresse et qui transmet le mot de passe à la
      *        personne : l'équipe se porte garante de l'adresse ;
-     *      - le lien de confirmation n'est valable qu'une heure, et la page qui en
-     *        renvoie un nouveau a besoin de la session d'inscription (que cette
-     *        personne n'a jamais eue) : passé ce délai, elle serait bloquée ;
+     *      - le lien de confirmation n'est valable que 24 heures (ADR-0043) : passé ce
+     *        délai, la personne devrait en demander un nouveau elle-même (depuis la
+     *        page de connexion ou /verifier-email/confirmation), pour un compte
+     *        qu'elle n'a pas créé ;
      *      - le texte de l'e-mail (« Tu n'as pas créé de compte ? Ignore cet email »)
      *        l'inviterait à l'ignorer, puisqu'elle n'a pas créé le compte elle-même.
      *      Contrepartie : une faute de frappe dans l'adresse ne sera pas détectée.
@@ -80,7 +90,8 @@ class AuthService
      */
     public function createByAdmin(RegisterDTO $dto, bool $grantAdminRole): ?User
     {
-        $user = $this->buildNewUser($dto);
+        // Compte artiste d'office, quel que soit $dto->profileType (voir point 1).
+        $user = $this->buildNewUser($dto, SignupProfileType::Artist);
 
         // null = l'email est déjà pris (voir buildNewUser()).
         if ($user === null) {
@@ -109,8 +120,13 @@ class AuthService
      *
      * Partie commune à register() et createByAdmin() : chacune ajoute ensuite ce
      * qui lui est propre, puis enregistre (persist + flush).
+     *
+     * @param SignupProfileType $profileType choix « Artiste » ou « Structure » qui fixe
+     *                                       les rôles (applySignupProfile()) : celui de
+     *                                       la page d'inscription pour register(),
+     *                                       toujours « Artiste » pour createByAdmin()
      */
-    private function buildNewUser(RegisterDTO $dto): ?User
+    private function buildNewUser(RegisterDTO $dto, SignupProfileType $profileType): ?User
     {
         // Vérifie si l'email est déjà pris, sans tenir compte des majuscules
         // (ADR-0045) : « Alice@Exemple.fr » est refusée si « alice@exemple.fr »
@@ -122,14 +138,10 @@ class AuthService
 
         $user = new User();
         $user->setEmail($dto->email);
-        // ADR-0029 (Option A) : tout nouvel inscrit reçoit ROLE_ARTIST dès la création
-        // du compte, et plus seulement après complétion du profil. Objectif : ne plus
-        // avoir de comptes "ROLE_USER seul" (statut intermédiaire ambigu côté admin) ;
-        // chaque compte est artiste par défaut. Les structures reçoivent ROLE_STRUCTURE
-        // en plus, via la validation admin (StructureService).
-        // NB : on ne stocke QUE le rôle supplémentaire ; User::getRoles() ajoute
-        // automatiquement ROLE_USER, et la hiérarchie (ROLE_ARTIST: [ROLE_USER]) l'implique.
-        $user->setRoles(['ROLE_ARTIST']);
+        // Rôles selon le choix « Artiste » (ROLE_ARTIST, ADR-0029) ou « Structure »
+        // (aucun rôle et marqueur de demande, ADR-0046). Même règle pour un compte
+        // créé par Google (GoogleAuthenticator), d'où une méthode publique.
+        $this->applySignupProfile($user, $profileType);
         $user->setPassword(
             $this->passwordHasher->hashPassword($user, $dto->password)
         );
@@ -141,6 +153,40 @@ class AuthService
         $user->setLastName($dto->lastName);
 
         return $user;
+    }
+
+    /**
+     * Applique le choix fait à l'inscription (ADR-0046, D1 et D2) :
+     *   - « Artiste »   → ROLE_ARTIST (ADR-0029, inchangé) ;
+     *   - « Structure » (valeur technique 'organisation', SignupProfileType::Organisation)
+     *                   → aucun rôle supplémentaire, et la date du choix est
+     *                     enregistrée (User::$structureRequestedAt). La personne est
+     *                     ensuite guidée vers /structure/register. ROLE_STRUCTURE ne
+     *                     sera ajouté qu'à la validation par l'équipe (StructureService).
+     *
+     * Appelée par register() (formulaire /register) et par GoogleAuthenticator pour un
+     * compte créé par Google. Réservée à un compte NOUVEAU : elle remplace les rôles
+     * stockés, elle ne les complète pas.
+     *
+     * On ne stocke jamais ROLE_USER : User::getRoles() l'ajoute toujours, et la
+     * hiérarchie (ROLE_ARTIST: [ROLE_USER]) l'implique.
+     * Ne fait pas de flush : l'appelant persiste le compte qu'il vient de créer.
+     */
+    public function applySignupProfile(User $user, SignupProfileType $profileType): void
+    {
+        if ($profileType === SignupProfileType::Organisation) {
+            // Pas de ROLE_ARTIST : une demande de compte structure n'a pas les outils
+            // artiste (Mon atelier, matching), ADR-0046 D3.
+            $user->setRoles([]);
+            $user->setStructureRequestedAt(new \DateTimeImmutable());
+
+            return;
+        }
+
+        // ADR-0029 (Option A) : tout nouvel inscrit « Artiste » reçoit ROLE_ARTIST dès la
+        // création du compte, et plus seulement après complétion du profil. Objectif :
+        // ne plus avoir de comptes « ROLE_USER seul » (statut ambigu côté admin).
+        $user->setRoles(['ROLE_ARTIST']);
     }
 
     /**

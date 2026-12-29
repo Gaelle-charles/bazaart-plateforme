@@ -11,6 +11,7 @@ use Symfony\Bridge\Twig\Mime\TemplatedEmail;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\Mailer\MailerInterface;
 use Symfony\Component\Mime\Address;
+use SymfonyCasts\Bundle\VerifyEmail\Exception\ExpiredSignatureException;
 use SymfonyCasts\Bundle\VerifyEmail\Exception\VerifyEmailExceptionInterface;
 use SymfonyCasts\Bundle\VerifyEmail\VerifyEmailHelperInterface;
 
@@ -18,12 +19,16 @@ use SymfonyCasts\Bundle\VerifyEmail\VerifyEmailHelperInterface;
  * EmailVerificationService — Logique métier de la vérification d'adresse email.
  *
  * Ce service est le pendant de PasswordResetService pour la vérification d'email.
- * Il encapsule deux responsabilités :
+ * Il encapsule trois responsabilités :
  *
  *   1. sendVerificationEmail() — Génère une URL signée et envoie l'email de confirmation
  *      resendIfPending()       — Même envoi à partir d'une adresse, seulement si le
  *                                compte attend sa confirmation (renvoi du lien)
  *   2. handleVerification()    — Valide la signature lors du clic sur le lien
+ *   3. isGenuineExpiredLink()  — Après un refus : dit si le lien était un VRAI lien
+ *                                expiré, seul cas où la page de confirmation peut
+ *                                afficher l'adresse du compte (faille corrigée le
+ *                                28/12/2026, ADR-0043)
  *
  * ─── Comment fonctionne symfonycasts/verify-email-bundle ? ─────────────────────
  *
@@ -133,12 +138,22 @@ class EmailVerificationService
         $verifyUrl = $signatureComponents->getSignedUrl();
 
         // ── Étape 2 : Envoyer l'email ─────────────────────────────────────────
+        //
+        // « Vous » pour une structure, « tu » pour un artiste (décision de Gaëlle du
+        // 19/12/2026, ADR-0046) : l'objet et les deux gabarits suivent le COMPTE, quel
+        // que soit l'endroit d'où part l'email (inscription, page de confirmation,
+        // page de connexion). Personne n'est connecté ici : le choix se fait sur les
+        // données stockées du compte (User::isAddressedAsStructure()).
+        $isStructure = $user->isAddressedAsStructure();
+
         try {
             $email = (new TemplatedEmail())
                 // Expéditeur avec nom d'affichage — cohérent avec les autres emails du projet
                 ->from(new Address(self::FROM_EMAIL, self::FROM_NAME))
                 ->to($user->getEmail())
-                ->subject('[Bazaart] Confirme ton adresse email')
+                ->subject($isStructure
+                    ? '[Bazaart] Confirmez votre adresse email'
+                    : '[Bazaart] Confirme ton adresse email')
                 // Template HTML principal (tables + CSS inline pour compatibilité email)
                 ->htmlTemplate('emails/verify_email.html.twig')
                 // Fallback texte brut pour clients qui bloquent le HTML
@@ -150,6 +165,8 @@ class EmailVerificationService
                     // Durée lisible pour l'utilisateur — même constante que sur la page
                     // /verifier-email/confirmation (cf. LINK_VALIDITY_LABEL)
                     'expiresIn'    => self::LINK_VALIDITY_LABEL,
+                    // true : textes en « vous » (structure) ; false : en « tu » (artiste)
+                    'isStructure'  => $isStructure,
                 ]);
 
             $this->mailer->send($email);
@@ -252,5 +269,88 @@ class EmailVerificationService
             sprintf('Email confirmé pour l\'utilisateur %s', $user->getEmail()),
             ['user_id' => $user->getId()]
         );
+    }
+
+    // ─── Méthode 3 : Un lien refusé peut-il montrer l'adresse du compte ? ────
+
+    /**
+     * Dit si un lien refusé par handleVerification() est un VRAI lien expiré : signé
+     * par la plateforme, pour l'adresse ACTUELLE du compte, et refusé seulement parce
+     * que ses 24 heures sont passées.
+     *
+     * C'est le seul cas où AuthController::verifyEmail() garde l'adresse du compte en
+     * session, pour que la page de confirmation l'affiche avec le bouton « Renvoyer ».
+     * Ce lien a été envoyé à cette adresse : la personne qui le tient l'a reçu dans
+     * cette boîte (ou quelqu'un le lui a transmis). L'adresse ne lui apprend rien.
+     *
+     * Tout autre refus ne prouve rien : n'importe qui peut taper
+     * /verifier-email?id=<numéro> avec une fausse signature, et les numéros des comptes
+     * se suivent. Avant cette méthode, tout refus gardait l'adresse du compte : on
+     * pouvait lire, numéro après numéro, l'adresse de chaque compte pas encore
+     * confirmé. Règle de Gaëlle : l'adresse d'un membre n'est jamais montrée à un
+     * autre membre (et le RGPD dit la même chose).
+     *
+     * ── Ordre des contrôles du bundle (lu dans vendor/, pas supposé) ─────────
+     * VerifyEmailHelper::validateEmailConfirmationFromRequest()
+     * (symfonycasts/verify-email-bundle 1.18) contrôle, dans cet ordre :
+     *   1. la signature de l'URL (UriSigner::checkRequest()), qui couvre tous les
+     *      paramètres du lien → InvalidSignatureException ;
+     *   2. la date d'expiration (paramètre « expires ») → ExpiredSignatureException ;
+     *   3. le jeton de l'adresse (paramètre « token », empreinte de l'identifiant et
+     *      de l'adresse du compte) → WrongEmailVerifyException.
+     *
+     * ExpiredSignatureException arrive donc toujours APRÈS une signature valide : le
+     * lien vient bien de la plateforme. Mais elle arrive AVANT le contrôle du jeton :
+     * un lien expiré envoyé à une ANCIENNE adresse du compte (par exemple l'adresse
+     * d'avant l'anonymisation, à la suppression du compte) lève lui aussi
+     * ExpiredSignatureException. Montrer l'adresse actuelle à son porteur la
+     * révélerait : on refait donc ici ce troisième contrôle.
+     *
+     * Ce contrôle protège aussi si une version future du bundle changeait l'ordre :
+     * le jeton est une empreinte faite avec la clé secrète de l'application,
+     * impossible à fabriquer sans elle.
+     *
+     * @param VerifyEmailExceptionInterface $failure exception levée par handleVerification()
+     * @param Request                       $request la requête du clic (paramètres du lien)
+     * @param User                          $user    le compte désigné par l'identifiant du lien
+     */
+    public function isGenuineExpiredLink(VerifyEmailExceptionInterface $failure, Request $request, User $user): bool
+    {
+        // Lien trafiqué (InvalidSignatureException) ou adresse changée depuis l'envoi
+        // d'un lien encore valable (WrongEmailVerifyException) : rien ne prouve que
+        // la personne a reçu le lien à l'adresse actuelle du compte.
+        if (!$failure instanceof ExpiredSignatureException) {
+            return false;
+        }
+
+        // ── Jeton attendu pour l'adresse ACTUELLE du compte ───────────────────
+        //
+        // Le bundle ne donne pas le jeton seul : on le lit dans un lien fabriqué
+        // comme celui de sendVerificationEmail() (même route, même identifiant,
+        // même adresse). Ce lien n'est envoyé à personne, il sert juste à ce calcul.
+        // Le jeton ne dépend que de l'identifiant, de l'adresse et de la clé secrète
+        // de l'application, pas de l'heure : il est identique à celui du lien cliqué
+        // si l'adresse n'a pas changé depuis l'envoi.
+        $currentLink = $this->verifyEmailHelper->generateSignature(
+            'app_verify_email',
+            (string) $user->getId(),
+            $user->getEmail(),
+            ['id' => (string) $user->getId()],
+        )->getSignedUrl();
+
+        // parse_url() isole la partie après le « ? », parse_str() la découpe en
+        // tableau (et décode les caractères échappés du jeton, comme « %2B » pour « + »).
+        parse_str((string) parse_url($currentLink, PHP_URL_QUERY), $currentParams);
+        $expectedToken = $currentParams['token'] ?? null;
+
+        // all() plutôt que getString() : un « token » envoyé en tableau (token[]=…)
+        // ne doit pas faire planter la page (erreur 400), seulement être refusé.
+        $clickedToken = $request->query->all()['token'] ?? null;
+
+        // hash_equals() compare en temps constant, comme le bundle : la durée de la
+        // comparaison ne dit rien du jeton attendu.
+        return is_string($expectedToken)
+            && is_string($clickedToken)
+            && hash_equals($expectedToken, $clickedToken);
     }
 }

@@ -11,6 +11,7 @@ use App\Entity\Live;
 use App\Entity\LiveAttendee;
 use App\Entity\MatchConsultation;
 use App\Entity\Notification;
+use App\Entity\OpportunityApplication;
 use App\Entity\ResourceAlert;
 use App\Entity\ResourceFavorite;
 use App\Entity\Subscription;
@@ -38,9 +39,13 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
  *     - le profil artiste : nom affiché (remplacé par « Compte supprimé »), bio,
  *       ville, liens, fichier photo ;
  *     - le profil de structure : nom (remplacé par « Compte supprimé »), SIRET,
- *       description, site, e-mail de contact, ville, fichier logo ;
+ *       description, site, e-mail de contact, ville, fichier logo ; pour une
+ *       demande de compte structure pas encore validée, ses dates d'envoi et de
+ *       refus (OrganizationProfileService::anonymizeProfile(), ADR-0046) ;
+ *     - le choix « Structure » fait à l'inscription (ADR-0046) ;
  *     - ce qui ne servait qu'à elle : notifications reçues, favoris, alerte,
- *       historique de matching, inscriptions aux lives à venir ;
+ *       historique de matching, inscriptions aux lives à venir, candidatures de
+ *       « Mon atelier » avec leurs notes (ADR-0040) ;
  *     - ses propositions de formation (mini-bio, lien de portfolio) ;
  *     - son nom dans les notifications reçues par les autres membres.
  *
@@ -74,13 +79,20 @@ class AccountErasureService
      * mini-bio et un lien de portfolio ; on ne peut plus recontacter la personne.
      * (La cascade prévue sur leur clé étrangère ne joue pas : la ligne du compte
      * n'est jamais supprimée, seulement anonymisée.)
+     *
+     * Candidatures de « Mon atelier » (ADR-0040) : notes, échéances, candidatures
+     * extérieures. Le compteur public « N artistes intéressés » baisse d'autant.
+     * La migration de l'atelier a recopié les favoris de TOUS les comptes, y compris
+     * ceux déjà supprimés : la commande app:rgpd:effacer-comptes-supprimes les voit
+     * donc aussi (remainingPersonalData()).
      */
     private const OWN_DATA = [
-        Notification::class      => ['recipient', 'notification(s) reçue(s)'],
-        ResourceFavorite::class  => ['user', 'favori(s)'],
-        ResourceAlert::class     => ['user', 'alerte ressources'],
-        MatchConsultation::class => ['user', 'consultation(s) de matchs'],
-        CourseProposal::class    => ['proposedBy', 'proposition(s) de formation'],
+        Notification::class           => ['recipient', 'notification(s) reçue(s)'],
+        ResourceFavorite::class       => ['user', 'favori(s)'],
+        ResourceAlert::class          => ['user', 'alerte ressources'],
+        MatchConsultation::class      => ['user', 'consultation(s) de matchs'],
+        CourseProposal::class         => ['proposedBy', 'proposition(s) de formation'],
+        OpportunityApplication::class => ['user', 'candidature(s) de Mon atelier'],
     ];
 
     /**
@@ -106,6 +118,9 @@ class AccountErasureService
         private readonly ConversationRepository $conversationRepository,
         private readonly StripeService $stripeService,
         private readonly LoggerInterface $logger,
+        // Profil de structure (ADR-0046) : ses règles d'effacement en place
+        // (anonymizeProfile()) sont écrites une seule fois, dans son service.
+        private readonly OrganizationProfileService $organizationProfileService,
         #[Autowire('%kernel.project_dir%')]
         private readonly string $projectDir,
     ) {}
@@ -171,7 +186,10 @@ class AccountErasureService
             // Dernière connexion et e-mail « compte inactif » (ADR-0042) : ne
             // servent plus à rien une fois le compte supprimé.
             ->setLastLoginAt(null)
-            ->setInactivityWarningSentAt(null);
+            ->setInactivityWarningSentAt(null)
+            // Choix « Structure » fait à l'inscription (ADR-0046) : effacé même
+            // sans profil de structure (demande pas encore envoyée).
+            ->setStructureRequestedAt(null);
 
         // ── Profil artiste ────────────────────────────────────────────────────
         // Le nom d'affichage ne peut pas rester vide (colonne obligatoire) :
@@ -191,16 +209,14 @@ class AccountErasureService
         // ── Profil de structure ───────────────────────────────────────────────
         // Même règle pour le nom de la structure, qui reste affiché sur les
         // ressources qu'elle a publiées : elles apparaissent sous « Compte supprimé ».
+        // Effacé EN PLACE par OrganizationProfileService::anonymizeProfile()
+        // (ADR-0046) : SIRET, description, site, e-mail de contact, ville et logo
+        // vidés ; une demande pas encore validée perd ses dates et sort de la liste
+        // de l'équipe. Jamais supprimé : la cascade supprimerait la ligne users.
+        // La méthode renvoie le chemin du logo, supprimé après la transaction.
         $organizationProfile = $user->getOrganizationProfile();
         if ($organizationProfile !== null) {
-            $files[] = $organizationProfile->getLogoPath();
-            $organizationProfile->setName(User::DELETED_ACCOUNT_NAME)
-                ->setSiret(null)
-                ->setDescription(null)
-                ->setWebsiteUrl(null)
-                ->setContactEmail(null)
-                ->setLocation(null)
-                ->setLogoPath(null);
+            $files[] = $this->organizationProfileService->anonymizeProfile($organizationProfile);
         }
 
         // ── Ce qui ne servait qu'à la personne (voir OWN_DATA) ────────────────
@@ -278,6 +294,9 @@ class AccountErasureService
         if ($user->getLastLoginAt() !== null || $user->getInactivityWarningSentAt() !== null) {
             $remaining[] = 'date de dernière connexion';
         }
+        if ($user->getStructureRequestedAt() !== null) {
+            $remaining[] = 'choix « Structure » à l\'inscription';
+        }
 
         $artistProfile = $user->getArtistProfile();
         if ($artistProfile !== null && (
@@ -292,6 +311,7 @@ class AccountErasureService
             $remaining[] = 'profil artiste (nom, bio, photo, liens…)';
         }
 
+        // Mêmes règles qu'OrganizationProfileService::anonymizeProfile().
         $organizationProfile = $user->getOrganizationProfile();
         if ($organizationProfile !== null && (
             $organizationProfile->getName() !== User::DELETED_ACCOUNT_NAME
@@ -301,6 +321,11 @@ class AccountErasureService
             || $organizationProfile->getContactEmail() !== null
             || $organizationProfile->getLocation() !== null
             || $organizationProfile->getLogoPath() !== null
+            // Demande pas encore validée : ses dates d'envoi et de refus (ADR-0046).
+            || (!$organizationProfile->isStructurePartner() && (
+                $organizationProfile->getStructureApplicationAt() !== null
+                || $organizationProfile->getStructureRejectedAt() !== null
+            ))
         )) {
             $remaining[] = 'profil structure (nom, SIRET, contact, logo…)';
         }

@@ -10,6 +10,9 @@ use App\Repository\CoursePaymentRepository;
 use App\Repository\PostRepository;
 use App\Repository\ResourceRepository;
 use App\Repository\SubscriptionRepository;
+use App\Security\Voter\AtelierVoter;
+use App\Security\Voter\StructureVoter;
+use App\Service\Atelier\AtelierOverview;
 use App\Service\EventCancellationService;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Response;
@@ -26,6 +29,17 @@ use Symfony\Component\Security\Http\Attribute\IsGranted;
  *   - Bandeau abonnement
  *   - Widget événements à venir (ajouté Phase 2 Formation ADR-0014)
  *   - Grille principale (ressources + communauté | accès rapides + profil)
+ *   - Tuile « Mon atelier » (ADR-0040 lot 1) : candidatures en cours et
+ *     prochaines échéances, pour les artistes uniquement
+ *
+ * Comptes structure (ADR-0046) : PAS de redirection d'une structure validée vers
+ * /structure/dashboard. Cette page est la seule qui affiche le lien visio, l'adresse
+ * exacte et le bouton d'annulation des inscriptions aux événements et formations,
+ * ainsi que la tuile d'abonnement ; les paiements et les annulations y renvoient.
+ * Une structure peut s'inscrire à une formation : la rediriger lui ferait perdre ces
+ * informations. Le gabarit s'adapte à l'état du compte (structure_request,
+ * structure_pending, structure_only). L'arrivée d'une structure validée sur son
+ * espace se fait après la connexion seulement (PostLoginRedirectResolver).
  */
 #[IsGranted('ROLE_USER')]
 class DashboardController extends AbstractController
@@ -42,6 +56,8 @@ class DashboardController extends AbstractController
         private readonly CoursePaymentRepository    $paymentRepository,
         // Pour vérifier si la fenêtre de remboursement est ouverte (Phase 3)
         private readonly EventCancellationService   $cancellationService,
+        // Résumé de « Mon atelier » pour la tuile du tableau de bord (ADR-0040 lot 1)
+        private readonly AtelierOverview            $atelierOverview,
         // Note : CourseProposalRepository retiré (ADR-0012 révisé juin 2026 — widget membre supprimé)
     ) {}
 
@@ -117,6 +133,13 @@ class DashboardController extends AbstractController
             ];
         }
 
+        // Tuile « Mon atelier » : seulement pour qui a accès à l'atelier (les
+        // artistes). On passe null aux autres : le template n'affiche alors rien.
+        // C'est le Voter qui décide (règle du projet : jamais getRoles()).
+        $atelierTile = $this->isGranted(AtelierVoter::ACCESS)
+            ? $this->atelierOverview->dashboardTile($user)
+            : null;
+
         return $this->render('dashboard/index.html.twig', [
             'user'               => $user,
             'recent_resources'   => $recentResources,
@@ -128,6 +151,21 @@ class DashboardController extends AbstractController
             'upcoming_events'    => $upcomingEvents,
             // Phase 3 : enrichi avec les métadonnées d'annulation (can_cancel, refund_eligible, is_paid)
             'enrollments_cancel_info' => $enrollmentsWithCancelInfo,
+            // {openTotal, next: list<OpportunityApplication>, today} ou null
+            'atelier_tile'       => $atelierTile,
+
+            // ── Comptes structure (ADR-0046) : le gabarit adapte la page ─────────
+            // État de la demande de compte structure : 'to_send' (choix « Structure »
+            // à l'inscription, formulaire pas encore envoyé), 'pending', 'rejected',
+            // ou null (pas de demande, ou structure déjà validée).
+            'structure_request'  => $user->getStructureRequestStatus(),
+            // Demande de compte structure sans droit artiste (état B) : pas de profil
+            // artiste ni de matching, le gabarit renvoie vers la demande à la place.
+            'structure_pending'  => $this->isGranted(StructureVoter::STRUCTURE_PENDING),
+            // Structure validée sans droit artiste (« Structure seulement », état D) :
+            // le gabarit affiche le nom et le logo de la structure, et le lien vers son
+            // espace à la place des outils artistes.
+            'structure_only'     => $this->isGranted(StructureVoter::STRUCTURE_ONLY),
         ]);
     }
 }

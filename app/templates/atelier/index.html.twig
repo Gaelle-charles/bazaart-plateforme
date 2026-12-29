@@ -1,0 +1,123 @@
+{% extends 'atelier/_layout.html.twig' %}
+
+{#
+ # atelier/index.html.twig — Vue d'ensemble de « Mon atelier » (ADR-0040, lot 1)
+ #
+ # Variables (AtelierController::index) :
+ #   overview         — tableau de AtelierOverview::overview() :
+ #                      counts (par étape), openTotal, closedTotal,
+ #                      soon (≤ 7 jours), later (8 à 30 jours), overdue, today
+ #   checklist        — cases « Bien démarrer » (AtelierOverview::checklist())
+ #   checklistVisible — bool : ni masquée, ni terminée
+ #   openStages       — les trois étapes « en cours », dans l'ordre (ApplicationStage)
+ #   showTour         — bool : afficher la visite guidée (première visite)
+ #
+ # Version « simple » du lot 1 : échéances et candidatures par étape. Les projets,
+ # les tâches en retard et les montants obtenus s'ajouteront avec leurs lots.
+ #}
+
+{% block title %}Mon atelier — Bazaart{% endblock %}
+{% block page_title %}Mon atelier{% endblock %}
+
+{% block atelier_content %}
+{% set today = overview.today %}
+
+{# ── Checklist « Bien démarrer » ─────────────────────────────────────────── #}
+{% if checklistVisible %}
+    <section class="at-panel" aria-labelledby="at-checklist-title" style="margin-bottom:18px;">
+        <h2 class="kit-label at-panel__title" id="at-checklist-title">Bien démarrer</h2>
+        <ul class="at-checklist">
+            {% for item in checklist %}
+                <li>
+                    <span class="at-check {{ item.done ? 'at-check--done' }}" aria-hidden="true">{{ item.done ? '✓' : '' }}</span>
+                    <div>
+                        {% if item.done %}
+                            <span class="at-checklist__label at-checklist__label--done">{{ item.label }}</span>
+                            <span class="sr-only">(fait)</span>
+                        {% else %}
+                            <a href="{{ path(item.route) }}" class="at-checklist__label">{{ item.label }}</a>
+                        {% endif %}
+                        <p class="at-checklist__hint">{{ item.hint }}</p>
+                    </div>
+                </li>
+            {% endfor %}
+        </ul>
+        <form method="post" action="{{ path('app_atelier_checklist_hide') }}" class="at-checklist__foot">
+            <input type="hidden" name="_token" value="{{ csrf_token('atelier_checklist') }}">
+            <button type="submit" class="at-linkbutton">Masquer cette liste</button>
+        </form>
+    </section>
+{% endif %}
+
+{% if overview.openTotal == 0 and overview.closedTotal == 0 %}
+
+    {# ── État vide : aucune candidature ── #}
+    <section class="at-panel">
+        <h2 class="kit-title kit-title--sm" style="margin:0 0 10px;">Ton atelier est prêt</h2>
+        <p style="margin:0 0 16px; max-width:60ch;">
+            Ajoute une opportunité du catalogue avec le cœur de sa fiche, ou enregistre
+            une candidature trouvée ailleurs. Tu retrouveras ici tes prochaines dates limites.
+        </p>
+        <div class="at-form__actions">
+            <a href="{{ path('app_resource_index') }}" class="pill pill--solid">Explorer les opportunités →</a>
+            <a href="{{ path('app_atelier_application_new') }}" class="pill">Ajouter une candidature extérieure</a>
+        </div>
+    </section>
+
+{% else %}
+
+<div class="at-overview">
+
+    {# ── Colonne principale : les échéances ── #}
+    <div>
+        <section class="at-panel" aria-labelledby="at-soon-title">
+            <h2 class="kit-label at-panel__title" id="at-soon-title">Cette semaine</h2>
+            {% if overview.soon is empty %}
+                <p class="at-panel__empty">Aucune date limite dans les 7 prochains jours.</p>
+            {% else %}
+                {% include 'atelier/_deadline_list.html.twig' with {items: overview.soon} %}
+            {% endif %}
+
+            <h2 class="kit-label at-subtitle">Dans le mois</h2>
+            {% if overview.later is empty %}
+                <p class="at-panel__empty">Rien d'autre d'ici 30 jours.</p>
+            {% else %}
+                {% include 'atelier/_deadline_list.html.twig' with {items: overview.later} %}
+            {% endif %}
+        </section>
+
+        {# Candidatures encore ouvertes dont la date est passée : l'artiste a sans
+           doute déposé (ou laissé tomber) sans mettre l'étape à jour. #}
+        {% if overview.overdue is not empty %}
+            <section class="at-panel" aria-labelledby="at-overdue-title">
+                <h2 class="kit-label at-panel__title" id="at-overdue-title">Date passée, toujours en cours</h2>
+                <p class="at-hint" style="margin:0 0 6px;">Pense à mettre leur étape à jour : déposée, ou abandonnée.</p>
+                {% include 'atelier/_deadline_list.html.twig' with {items: overview.overdue} %}
+            </section>
+        {% endif %}
+    </div>
+
+    {# ── Colonne de droite : candidatures par étape (tuile Brun « Mon espace ») ── #}
+    <aside>
+        <div class="for-you">
+            <span class="for-you__label">En cours</span>
+            <p class="for-you__figure">{{ overview.openTotal }}</p>
+            <p class="for-you__text">candidature{{ overview.openTotal > 1 ? 's' }} en cours</p>
+            <ul class="at-stages">
+                {% for stage in openStages %}
+                    <li><span>{{ stage.label }}</span><span>{{ overview.counts[stage.value] }}</span></li>
+                {% endfor %}
+                {# Les candidatures closes (acceptée, refusée, abandonnée) ne comptent pas
+                   dans « en cours » : une ligne à part, séparée par un filet. #}
+                <li class="at-stages__closed"><span>Résultats</span><span>{{ overview.closedTotal }}</span></li>
+            </ul>
+            <p style="margin:14px 0 0;">
+                <a href="{{ path('app_atelier_applications') }}" class="pill" style="color:var(--papier); border-color:var(--papier);">Voir mes candidatures →</a>
+            </p>
+        </div>
+    </aside>
+
+</div>
+
+{% endif %}
+{% endblock %}

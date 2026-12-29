@@ -5,14 +5,20 @@ declare(strict_types=1);
 namespace App\Tests\E2E;
 
 use App\Entity\User;
+use App\Enum\SignupProfileType;
 use App\Repository\UserRepository;
 use App\Security\GoogleAuthenticator;
+use App\Security\PostLoginRedirectResolver;
+use App\Service\AuthService;
 use App\Service\MatchingFormSessionService;
+use App\Service\SignupProfileSessionService;
 use KnpU\OAuth2ClientBundle\Client\ClientRegistry;
 use KnpU\OAuth2ClientBundle\Client\OAuth2ClientInterface;
 use League\OAuth2\Client\Provider\GoogleUser;
 use League\OAuth2\Client\Token\AccessToken;
 use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\Session\Session;
+use Symfony\Component\HttpFoundation\Session\Storage\MockArraySessionStorage;
 use Symfony\Component\Mime\Email;
 use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
 use Symfony\Component\RateLimiter\RateLimiterFactory;
@@ -43,6 +49,8 @@ use Symfony\Component\Security\Core\Authorization\AuthorizationCheckerInterface;
  *      casses d'une adresse : changer les majuscules ne donne pas de nouveaux envois.
  *   8. La connexion Google retrouve le compte inscrit avec des majuscules, sans en
  *      créer un second.
+ *   9. Même chose avec le choix « Structure » du bouton Google de l'inscription
+ *      (ADR-0046) : le compte existant garde ses rôles, et la personne est prévenue.
  *
  * Note sur les emails : Symfony garde la trace des emails de la DERNIÈRE requête :
  * assertEmailCount() doit donc être appelé juste après le POST.
@@ -267,8 +275,14 @@ class EmailCaseInsensitiveTest extends AbstractE2ETestCase
             password: 'TestPass12!',
         );
 
+        // Retour de Google avec une session : GoogleAuthenticator y lit le choix
+        // « Artiste » ou « Structure » de la page d'inscription (ADR-0046, D2).
+        // Session vide : choix « Artiste », sans effet sur un compte existant.
+        $request = new Request();
+        $request->setSession(new Session(new MockArraySessionStorage()));
+
         $passport = $this->googleAuthenticatorReturning('alice.martin@gmail.com')
-            ->authenticate(new Request());
+            ->authenticate($request);
 
         // getUser() lance la recherche du compte (le « user loader » du badge).
         $user = $passport->getUser();
@@ -278,6 +292,47 @@ class EmailCaseInsensitiveTest extends AbstractE2ETestCase
             1,
             $this->countAccountsIgnoringCase('alice.martin@gmail.com'),
             'Aucun second compte ne doit être créé.',
+        );
+    }
+
+    // ─── Test 9 : bouton Google « Structure » de l'inscription ──────────────
+
+    /**
+     * Choix « Structure » sur le bouton Google de /register (ADR-0046, D2), pour une
+     * adresse déjà inscrite avec d'autres majuscules : c'est le même compte. Il est
+     * retrouvé, ses rôles ne changent pas, aucun second compte n'est créé, et le
+     * signal « compte existant » est posé pour prévenir la personne.
+     */
+    public function testGoogleStructureChoiceFindsAccountRegisteredWithCapitals(): void
+    {
+        $existing = $this->createTestUser(
+            email:    'Lakou.Collectif@gmail.com',
+            password: 'TestPass12!',
+            roles:    ['ROLE_ARTIST'],
+        );
+
+        $signupProfileSession = new SignupProfileSessionService();
+        $session = new Session(new MockArraySessionStorage());
+        $signupProfileSession->remember($session, SignupProfileType::Organisation);
+        $request = new Request();
+        $request->setSession($session);
+
+        $user = $this->googleAuthenticatorReturning('lakou.collectif@gmail.com')
+            ->authenticate($request)
+            ->getUser();
+
+        $this->assertInstanceOf(User::class, $user);
+        $this->assertSame($existing->getId(), $user->getId(), 'Google doit retrouver le compte existant.');
+        $this->assertSame(['ROLE_ARTIST'], $user->getStoredRoles(), 'Un compte existant garde ses rôles.');
+        $this->assertNull($user->getStructureRequestedAt());
+        $this->assertSame(
+            1,
+            $this->countAccountsIgnoringCase('lakou.collectif@gmail.com'),
+            'Aucun second compte ne doit être créé.',
+        );
+        $this->assertTrue(
+            $signupProfileSession->pullExistingAccount($session),
+            'La personne doit être prévenue que ce compte existait déjà.',
         );
     }
 
@@ -313,14 +368,20 @@ class EmailCaseInsensitiveTest extends AbstractE2ETestCase
         /** @var MatchingFormSessionService $matchingFormSession */
         $matchingFormSession = $container->get(MatchingFormSessionService::class);
 
+        // Mêmes collaborateurs que le vrai service (ADR-0046) : choix d'inscription
+        // gardé en session, règle des rôles d'un nouveau compte (AuthService) et
+        // redirections après connexion (PostLoginRedirectResolver).
+        $signupProfileSession = new SignupProfileSessionService();
+
         return new GoogleAuthenticator(
             $clientRegistry,
             $router,
             $userRepository,
             $this->em,
             $hasher,
-            $authChecker,
-            $matchingFormSession,
+            $signupProfileSession,
+            new AuthService($this->em, $userRepository, $hasher),
+            new PostLoginRedirectResolver($router, $authChecker, $matchingFormSession, $signupProfileSession),
         );
     }
 

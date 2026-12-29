@@ -6,6 +6,7 @@ namespace App\Tests\E2E;
 
 use App\Entity\ArtistProfile;
 use App\Entity\Notification;
+use App\Entity\OpportunityApplication;
 use App\Entity\Subscription;
 use App\Entity\User;
 use App\Enum\NotificationType;
@@ -67,6 +68,11 @@ final class EraseDeletedAccountsCommandTest extends AbstractE2ETestCase
         $this->em->persist(
             (new Notification())->setRecipient($this->oldDeleted)->setType(NotificationType::NewLive)
         );
+        // « Mon atelier » (ADR-0040) : la migration de l'atelier a recopié les favoris
+        // de tous les comptes, y compris ceux déjà supprimés, en candidatures.
+        $this->em->persist(
+            (new OpportunityApplication($this->oldDeleted))->setExternalTitle('Résidence reprise des favoris')
+        );
 
         $this->alreadyErased = $this->createRegularUser('deja.efface@test.fr');
 
@@ -107,6 +113,7 @@ final class EraseDeletedAccountsCommandTest extends AbstractE2ETestCase
         $this->assertStringContainsString('prénom ou nom', $display);
         $this->assertStringContainsString('profil artiste', $display);
         $this->assertStringContainsString('1 notification(s) reçue(s)', $display);
+        $this->assertStringContainsString('1 candidature(s) de Mon atelier', $display);
         $this->assertStringContainsString('1 compte(s) à effacer. Rien n\'a été modifié.', $display);
 
         $user = $this->find($this->oldDeleted);
@@ -133,6 +140,7 @@ final class EraseDeletedAccountsCommandTest extends AbstractE2ETestCase
         $this->assertNull($user->getArtistProfile()?->getBio());
         $this->assertFileDoesNotExist($this->publicPath(self::AVATAR));
         $this->assertSame(0, $this->em->getRepository(Notification::class)->count(['recipient' => $user]));
+        $this->assertSame(0, $this->em->getRepository(OpportunityApplication::class)->count(['user' => $user]));
         $this->assertSame('2026-11-03 10:00', $user->getAnonymizedAt()?->format('Y-m-d H:i'), 'La date de la demande d\'origine est gardée.');
         $this->assertSame('Lina', $this->find($this->active)->getFirstName(), 'Un compte actif n\'est jamais touché.');
 

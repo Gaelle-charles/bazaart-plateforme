@@ -33,7 +33,7 @@ use Twig\TwigFunction;
  *
  * COMPTEURS EXPOSES (4 fonctions) :
  *   - admin_badge_resources_pending()     : ressources a valider (Validation)
- *   - admin_badge_structures_pending()    : candidatures Structure en attente
+ *   - admin_badge_structures_pending()    : demandes de compte structure en attente
  *   - admin_badge_proposals_pending()     : propositions de formation en attente
  *   - admin_badge_scraped_pending()       : opportunites scrapees a verifier
  *
@@ -98,7 +98,8 @@ class AdminBadgeExtension extends AbstractExtension
     }
 
     /**
-     * Nombre de candidatures Structure en attente d'activation par un admin.
+     * Nombre de demandes de compte structure en attente de décision (mêmes critères
+     * que la liste /admin/structures/pending, ADR-0046).
      * Badge affiché sur l'onglet "Structures" de la sidebar.
      */
     public function getStructuresPending(): int

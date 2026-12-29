@@ -88,6 +88,11 @@ final class InactiveAccountsCommandTest extends AbstractE2ETestCase
         $this->assertEmailTextBodyContains($email, 'http://localhost/login');
         $this->assertEmailHtmlBodyContains($email, 'href="http://localhost/login"');
         $this->assertEmailHtmlBodyContains($email, 'http://localhost/profil/rgpd');
+        // Ce qui sera effacé : les candidatures de « Mon atelier » (ADR-0040) en font
+        // partie (RgpdService::anonymizeUser()). Avant le 28/12/2026, l'e-mail ne les
+        // citait pas.
+        $this->assertEmailTextBodyContains($email, 'vos favoris et vos candidatures de « Mon atelier »');
+        $this->assertEmailHtmlBodyContains($email, 'vos candidatures de « Mon atelier » (avec leurs notes) seront effacés');
 
         // Relancée (la nuit suivante, ou deux fois le même jour) : pas de deuxième e-mail.
         [$code] = $this->runCommand();

@@ -1,0 +1,12 @@
+{# atelier/_errors.html.twig — Erreurs de validation (list<string>) en tête de formulaire #}
+{% if errors is not empty %}
+    <div class="at-errors" role="alert">
+        {% if errors|length == 1 %}
+            {{ errors|first }}
+        {% else %}
+            <ul>
+                {% for error in errors %}<li>{{ error }}</li>{% endfor %}
+            </ul>
+        {% endif %}
+    </div>
+{% endif %}

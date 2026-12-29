@@ -4,12 +4,22 @@ declare(strict_types=1);
 
 namespace App\Tests\E2E;
 
+use App\Entity\ArtistProfile;
+use App\Entity\OrganizationProfile;
+use App\Entity\ResourceAlert;
+use App\Entity\Subscription;
 use App\Entity\User;
+use App\Enum\StructureType;
 use App\Repository\UserRepository;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
+use Symfony\Component\HttpFoundation\UriSigner;
 use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
+use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
+use SymfonyCasts\Bundle\VerifyEmail\Generator\VerifyEmailTokenGenerator;
+use SymfonyCasts\Bundle\VerifyEmail\Util\VerifyEmailQueryUtility;
+use SymfonyCasts\Bundle\VerifyEmail\VerifyEmailHelper;
 
 /**
  * AbstractE2ETestCase — Classe de base pour tous les tests fonctionnels E2E.
@@ -56,9 +66,11 @@ abstract class AbstractE2ETestCase extends WebTestCase
      * On crée un nouveau client à chaque test pour isoler les états de session.
      * On récupère aussi l'EntityManager pour pouvoir interroger la BDD dans les tests.
      *
-     * Note : on ne tronque pas la base ici pour ne pas ralentir les tests.
-     * Chaque test est responsable de créer ses propres données via createTestUser() etc.
-     * La base est vidée UNE SEULE FOIS au début de la suite via tearDownAfterClass().
+     * Note : on ne tronque pas la base ici. Chaque classe de test qui crée des
+     * données appelle purgeDatabase() dans son propre setUp(), donc avant chacun de
+     * ses tests, puis crée ses données via createTestUser() etc. Les rares classes
+     * qui ne l'appellent pas ne laissent rien en base : pages publiques, emails sans
+     * compte, ou transaction annulée à la fin de chaque test (StructureRolesMigrationTest).
      */
     protected function setUp(): void
     {
@@ -134,6 +146,7 @@ abstract class AbstractE2ETestCase extends WebTestCase
             forum_categories,
             resource_alerts,
             resource_favorites,
+            opportunity_applications,
             resources,
             resource_types,
             notifications,
@@ -267,6 +280,237 @@ abstract class AbstractE2ETestCase extends WebTestCase
         return $org;
     }
 
+    // ─── Helpers « structures » (ADR-0046) ───────────────────────────────────
+    //
+    // Les quatre états d'un compte (ADR-0046, §2) :
+    //   A. artiste ................................ createArtistUser()
+    //   B. structure en attente (inscription « Structure ») :
+    //        'to_send', 'pending' ou 'rejected' ... createPendingOrganisationUser()
+    //   C. artiste qui demande à devenir structure  createArtistUser() + createApplication()
+    //   D. structure validée ...................... createStructureUser()
+    //
+    // Tous ces comptes ont le mot de passe « TestPass12! » (conforme CDC §9), pour
+    // pouvoir passer par loginThroughForm() quand le test vérifie la redirection
+    // après connexion. Leur onboarding n'est PAS marqué comme fait (valeur par défaut),
+    // pour que les gardes d'onboarding soient réellement testées.
+    //
+    // Les helpers qui reçoivent un compte (createApplication(), createArtistProfile(),
+    // createActiveSubscription(), createResourceAlert()) acceptent aussi un compte créé
+    // avant une requête HTTP : il est relu en base s'il a été détaché (managedUser()).
+
+    /**
+     * Crée un compte inscrit comme « Structure » (choix « organisation » sur /register,
+     * état B) : rôles stockés [], marqueur structureRequestedAt = maintenant, compte
+     * vérifié, mot de passe « TestPass12! ».
+     *
+     * Le marqueur reste posé quelle que soit l'étape, comme en vrai : il n'est effacé
+     * qu'à la validation ou par « Je suis finalement artiste ».
+     *
+     * @param string $status état voulu de User::getStructureRequestStatus() :
+     *                       - 'to_send'  : demande pas encore envoyée (aucun profil) ;
+     *                       - 'pending'  : demande envoyée (profil de createApplication()) ;
+     *                       - 'rejected' : demande refusée (createApplication($user, true)).
+     *
+     * @throws \InvalidArgumentException pour un autre état (faute de frappe dans un test)
+     */
+    protected function createPendingOrganisationUser(string $email, string $status = 'to_send'): User
+    {
+        if (!in_array($status, ['to_send', 'pending', 'rejected'], true)) {
+            throw new \InvalidArgumentException(sprintf(
+                'État de demande inconnu « %s » : attendu to_send, pending ou rejected.',
+                $status,
+            ));
+        }
+
+        $user = $this->createTestUser(
+            email:    $email,
+            password: 'TestPass12!',
+            roles:    [],
+        );
+        $user->setStructureRequestedAt(new \DateTimeImmutable());
+        $this->em->flush();
+
+        if ($status !== 'to_send') {
+            $this->createApplication($user, rejected: $status === 'rejected');
+        }
+
+        return $user;
+    }
+
+    /**
+     * Crée une structure validée (état D) : rôles stockés ['ROLE_STRUCTURE'], sans
+     * ROLE_ARTIST (règle « Structure seulement »), compte vérifié, mot de passe
+     * « TestPass12! », et profil partenaire tel que le laisse la validation :
+     * isStructurePartner = true, structureActivatedAt (la veille), date de demande
+     * gardée (il y a 3 jours), type Association, email de contact « contact.<email> ».
+     *
+     * Les deux côtés de la relation sont posés (setUser() puis
+     * User::setOrganizationProfile()), puis refresh() relit le compte en base.
+     * Pour une structure qui était artiste, ajouter createArtistProfile() (ancien
+     * profil gardé en base).
+     */
+    protected function createStructureUser(string $email, string $name = 'Structure Test E2E'): User
+    {
+        $user = $this->createTestUser(
+            email:    $email,
+            password: 'TestPass12!',
+            roles:    ['ROLE_STRUCTURE'],
+        );
+
+        $profile = new OrganizationProfile();
+        // setUser() AVANT User::setOrganizationProfile() : cette dernière lit getUser(),
+        // et OrganizationProfile::$user est une propriété typée sans valeur par défaut.
+        $profile
+            ->setUser($user)
+            ->setName($name)
+            ->setStructureType(StructureType::Association)
+            ->setContactEmail('contact.' . $email)
+            ->setIsStructurePartner(true)
+            ->setStructureApplicationAt(new \DateTime('-3 days'))
+            ->setStructureActivatedAt(new \DateTime('-1 day'));
+        $user->setOrganizationProfile($profile);
+
+        $this->em->persist($profile);
+        $this->em->flush();
+        $this->em->refresh($user);
+
+        return $user;
+    }
+
+    /**
+     * Enregistre une demande de compte structure envoyée (ou refusée) pour un compte
+     * existant, sans toucher à ses rôles : par exemple un artiste qui demande à devenir
+     * structure (état C), ou un compte inscrit comme « Structure » (état B).
+     *
+     * Le profil d'organisation du compte est réutilisé s'il existe (relation OneToOne,
+     * user_id unique) ; sinon un profil est créé : nom « Structure candidate E2E »,
+     * email de contact « contact.<email de connexion> » (distinct de l'email de
+     * connexion, auquel partent les emails de décision).
+     *
+     * Dates : demande envoyée la veille. Si $rejected : demande il y a 3 jours et refus
+     * la veille. Ces dates passées garantissent qu'un renvoi fait pendant le test donne
+     * une date de demande plus récente, même dans la même seconde.
+     */
+    protected function createApplication(User $user, bool $rejected = false): OrganizationProfile
+    {
+        // Compte relu en base s'il a été détaché par une requête HTTP (voir managedUser()).
+        $user    = $this->managedUser($user);
+        $profile = $user->getOrganizationProfile();
+        if ($profile === null) {
+            $profile = new OrganizationProfile();
+            // Même ordre que createStructureUser() : setUser() d'abord.
+            $profile
+                ->setUser($user)
+                ->setName('Structure candidate E2E');
+            $user->setOrganizationProfile($profile);
+        }
+
+        if ($profile->getContactEmail() === null) {
+            $profile->setContactEmail('contact.' . $user->getEmail());
+        }
+
+        $profile
+            ->setStructureType(StructureType::Association)
+            ->setStructureApplicationAt(new \DateTime($rejected ? '-3 days' : '-1 day'))
+            ->setStructureRejectedAt($rejected ? new \DateTimeImmutable('-1 day') : null);
+
+        $this->em->persist($profile);
+        $this->em->flush();
+
+        return $profile;
+    }
+
+    // ─── Helpers de profil artiste, d'abonnement et d'alerte ─────────────────
+
+    /**
+     * Crée un profil artiste minimal (nom d'artiste seulement) pour un compte existant.
+     * Sert aussi à simuler l'ANCIEN profil artiste d'une structure validée, que la règle
+     * « Structure seulement » garde en base (ADR-0046). Même forme que
+     * SwipeLotCTest::createArtistProfileForUser().
+     */
+    protected function createArtistProfile(User $user, string $displayName): ArtistProfile
+    {
+        $user    = $this->managedUser($user);
+        $profile = new ArtistProfile();
+        // User::setArtistProfile() appelle setUser() : les deux côtés de la relation
+        // sont posés, et $user->getArtistProfile() répond tout de suite.
+        $user->setArtistProfile($profile);
+        $profile->setDisplayName($displayName);
+
+        $this->em->persist($profile);
+        $this->em->flush();
+
+        return $profile;
+    }
+
+    /**
+     * Crée un abonnement Stripe actif : statut 'active', plan mensuel, fin de période
+     * dans 30 jours (Subscription::isActive() vrai). Identifiants Stripe aléatoires :
+     * stripe_subscription_id est unique en base. Même forme que
+     * PaywallLotDTest::creerAbonnementActif().
+     */
+    protected function createActiveSubscription(User $user): Subscription
+    {
+        $subscription = new Subscription();
+        $subscription
+            ->setUser($this->managedUser($user))
+            ->setStripeSubscriptionId('sub_test_' . bin2hex(random_bytes(8)))
+            ->setStripeCustomerId('cus_test_' . bin2hex(random_bytes(8)))
+            ->setPlan('monthly')
+            ->setStatus('active')
+            // currentPeriodEnd dans 30 jours : abonnement actif
+            ->setCurrentPeriodEnd(new \DateTime('+30 days'));
+
+        $this->em->persist($subscription);
+        $this->em->flush();
+
+        return $subscription;
+    }
+
+    /**
+     * Crée le réglage d'alerte email des nouvelles opportunités d'un compte
+     * (table resource_alerts, une ligne par compte). $active = false : ligne gardée
+     * mais alerte coupée, comme après la validation d'une structure (ADR-0046, D4).
+     * Même forme que SwipeLotCTest.
+     */
+    protected function createResourceAlert(User $user, bool $active = true): ResourceAlert
+    {
+        $alert = new ResourceAlert();
+        $alert->setUser($this->managedUser($user));
+        $alert->setNotifyOnNewResource($active);
+
+        $this->em->persist($alert);
+        $this->em->flush();
+
+        return $alert;
+    }
+
+    /**
+     * Version gérée par l'EntityManager d'un compte passé à un helper.
+     *
+     * Après une requête HTTP, le KernelBrowser redémarre le noyau avant la requête
+     * suivante, ce qui vide l'EntityManager : un compte créé AVANT une requête est
+     * alors détaché, et Doctrine refuserait de le relier à une nouvelle ligne
+     * (« A new entity was found through the relationship… »). On le relit en base.
+     *
+     * ⚠️ Dans ce cas, l'objet du test n'est pas mis à jour (ex. son profil
+     * d'organisation) : comme ailleurs dans les E2E, relire le compte après une
+     * requête ($this->em->clear() puis find()) avant d'asserter dessus.
+     */
+    private function managedUser(User $user): User
+    {
+        if ($this->em->contains($user)) {
+            return $user;
+        }
+
+        $managed = $this->em->find(User::class, $user->getId());
+        if ($managed === null) {
+            throw new \LogicException(sprintf('Compte %s introuvable en base.', $user->getEmail()));
+        }
+
+        return $managed;
+    }
+
     // ─── Helper de connexion ──────────────────────────────────────────────────
 
     /**
@@ -282,12 +526,98 @@ abstract class AbstractE2ETestCase extends WebTestCase
      *   - loginUser() bypass tout ça et simule directement une session valide.
      *   - Les tests de connexion réelle (RegistrationTest) font exception et
      *     testent le formulaire explicitement.
+     *
+     * ⚠️ Plusieurs comptes dans un même test : loginUser() écrit le jeton dans la
+     *    session du PREMIER cookie de session du navigateur. Une fois que l'application
+     *    a renouvelé l'identifiant de session (Security::login(), connexion par le
+     *    formulaire), le navigateur garde deux cookies et envoie le plus récent : le
+     *    compte connecté ne changerait pas. Appeler $this->client->restart() (autre
+     *    navigateur, cookies vidés) avant de connecter le compte suivant.
      */
     protected function loginAs(User $user): void
     {
         // loginUser() place l'utilisateur dans la session du firewall "main"
         // (défini dans security.yaml). La requête suivante sera authentifiée.
         $this->client->loginUser($user);
+    }
+
+    /**
+     * Se connecte par le VRAI formulaire : GET /login, lecture du jeton _csrf_token,
+     * puis POST /login (champs email et password, cf. security.yaml form_login).
+     *
+     * À utiliser quand le test vérifie la redirection APRÈS connexion
+     * (LoginSuccessHandler : page mémorisée, formulaire structure, espace structure…),
+     * que loginAs() court-circuite. La redirection n'est pas suivie : le test vérifie
+     * lui-même la réponse (assertResponseRedirects()).
+     *
+     * Une page demandée avant (ex. GET /atelier sans être connecté) reste mémorisée en
+     * session : le GET /login de ce helper ne l'efface pas.
+     *
+     * ⚠️ login_throttling (security.yaml) : 5 échecs en 15 minutes bloquent la
+     * connexion ; une connexion réussie remet le compteur à zéro.
+     */
+    protected function loginThroughForm(string $email, string $password): void
+    {
+        $this->client->request('GET', '/login');
+
+        // Jeton « authenticate » (CSRF sans état, csrf.yaml) lu dans le HTML rendu.
+        $csrfToken = $this->getCsrfTokenFromHtml('input[name="_csrf_token"]');
+        self::assertNotSame(
+            '',
+            $csrfToken,
+            'GET /login doit afficher le formulaire de connexion (compte déjà connecté ?).',
+        );
+
+        $this->client->request('POST', '/login', [
+            'email'       => $email,
+            'password'    => $password,
+            '_csrf_token' => $csrfToken,
+        ]);
+    }
+
+    // ─── Helper : vrai lien de confirmation expiré (ADR-0043) ────────────────
+
+    /**
+     * Vrai lien de confirmation d'adresse, déjà expiré.
+     *
+     * Les tests de la confirmation lisent le lien dans l'email envoyé (lastVerifyUrl())
+     * et en font un lien trafiqué en lui ajoutant un caractère. Aucun ne fabriquait de
+     * lien expiré : le lien de l'email est valable 24 heures, et changer son paramètre
+     * « expires » casserait sa signature (il deviendrait un lien trafiqué).
+     *
+     * On le fabrique donc avec la classe du bundle elle-même (VerifyEmailHelper) et
+     * les MÊMES collaborateurs que le service de l'application, lus dans le conteneur
+     * de test : routeur, signataire d'URL (clé secrète, paramètre « signature ») et
+     * générateur de jeton. Mêmes route, identifiant et adresse que
+     * EmailVerificationService::sendVerificationEmail(). Seule la durée de vie change :
+     * moins une minute, le lien est expiré dès sa création. Sa signature est valable,
+     * et le bundle le refuse avec ExpiredSignatureException, comme le lien d'un email
+     * ouvert plus de 24 heures après l'envoi.
+     *
+     * Le jeton est calculé avec l'adresse du compte AU MOMENT de l'appel : changer
+     * l'adresse ensuite donne un vrai lien expiré envoyé à une ancienne adresse.
+     */
+    protected function expiredVerifyUrl(User $user): string
+    {
+        $container = static::getContainer();
+
+        $router = $container->get('router');
+        self::assertInstanceOf(UrlGeneratorInterface::class, $router);
+        $uriSigner = $container->get('symfonycasts.verify_email.uri_signer');
+        self::assertInstanceOf(UriSigner::class, $uriSigner);
+        $queryUtility = $container->get('symfonycasts.verify_email.query_utility');
+        self::assertInstanceOf(VerifyEmailQueryUtility::class, $queryUtility);
+        $tokenGenerator = $container->get('symfonycasts.verify_email.token_generator');
+        self::assertInstanceOf(VerifyEmailTokenGenerator::class, $tokenGenerator);
+
+        $expiredLinkHelper = new VerifyEmailHelper($router, $uriSigner, $queryUtility, $tokenGenerator, -60);
+
+        return $expiredLinkHelper->generateSignature(
+            'app_verify_email',
+            (string) $user->getId(),
+            $user->getEmail(),
+            ['id' => (string) $user->getId()],
+        )->getSignedUrl();
     }
 
     // ─── Helpers CSRF ─────────────────────────────────────────────────────────

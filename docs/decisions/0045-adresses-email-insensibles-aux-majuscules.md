@@ -75,6 +75,19 @@ Option 2.
 - **Performance** : la recherche n'utilise pas l'index unique de `email` et parcourt la
   table `users`, ce qui reste rapide à sa taille actuelle. Si la table grossit beaucoup,
   on pourra ajouter par migration un index `CREATE INDEX … ON users (LOWER(email))`.
+- **Deux créations au même instant** (vu à la relecture du 28/12/2026) : le refus d'une
+  adresse déjà prise à la casse près est un contrôle de l'application (recherche, puis
+  enregistrement), et l'index unique de `email` compare à l'identique. Deux créations
+  qui arrivent en même temps pour « Alice@x.fr » et « alice@x.fr » (deux inscriptions,
+  ou une inscription et une première connexion Google) passent donc toutes les deux :
+  deux comptes pour la même boîte. Cas très improbable ; la règle des doublons ci-dessus
+  garde la connexion prévisible. Avec la même casse, l'index unique refuse la seconde,
+  mais ni l'inscription ni la connexion Google ne traitent ce refus : erreur 500. Pour
+  fermer les deux cas, plus tard : une migration avec un index UNIQUE sur
+  `LOWER(email)`, après avoir traité les doublons trouvés par la requête ci-dessus
+  (sinon la migration échoue) ; puis, quand l'enregistrement est refusé, la réponse
+  « Cet email est déjà utilisé. » à l'inscription, et une nouvelle recherche du compte,
+  qui existe alors, pour la connexion Google.
 - **Règle pour la suite** : toute nouvelle recherche de compte par adresse passe par
   `findOneByEmailIgnoringCase()`, jamais par `findOneBy(['email' => …])`.
 - Tests E2E : `EmailCaseInsensitiveTest`.

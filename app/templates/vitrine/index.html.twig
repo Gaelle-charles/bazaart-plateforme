@@ -44,6 +44,7 @@
    2. .lp-*  : petits composants historiques encore utilisés par le matching
    3. .swipe-* / .mf-* / .mlw-* : section matching (fonctionnel inchangé)
    4. Habillage kit du matching (coins ronds, pilules, pas d'ombre)
+   5. .hm-structure : bloc structure à la place du matching (ADR-0046)
 ===================================================================== */
 
 /* ── 1. MISE EN PAGE DE L'ACCUEIL ──────────────────────────────────────── */
@@ -1879,6 +1880,13 @@
     .hm-events { margin-top: 10px; line-height: 1.9; }
     .hm-events li { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .hm-events li:last-child { padding-right: 64px; }
+
+/* ── 5. BLOC STRUCTURE (ADR-0046, D6) ──────────────────────────────────────
+   Remplace le formulaire de matching dans #swipe-section pour une structure
+   validée et pour une demande de compte structure (vitrine/_structure_home.html.twig).
+   Une tuile en contour, sans hauteur minimale : un texte et une ou deux pilules. */
+.hm-structure { min-height: 0; gap: 14px; padding: 24px 26px; }
+.hm-structure .tile__text { max-width: 62ch; }
 </style>
 {% endblock %}
 
@@ -1905,8 +1913,19 @@
                         formations, mises en relation.
                     </p>
                     <div class="pill-row">
-                        {% if app.user %}
-                            {# Déjà connecté·e : « Rejoindre » n'a plus de sens, on mène au matching. #}
+                        {#
+                            Bouton principal, selon le compte (ADR-0046, D6) :
+                              - structure validée : son espace structure ;
+                              - demande de compte structure : le formulaire de demande ;
+                              - autre compte connecté : « Rejoindre » n'a plus de sens, on
+                                mène au matching ;
+                              - visiteur : l'inscription.
+                        #}
+                        {% if structureHome == 'validated' %}
+                            <a class="pill pill--solid" href="{{ path('app_structure_dashboard') }}">Mon espace structure</a>
+                        {% elseif structureHome is not null %}
+                            <a class="pill pill--solid" href="{{ path('app_structure_register') }}">Ma demande structure</a>
+                        {% elseif app.user %}
                             <a class="pill pill--solid" href="#swipe-section">Voir mon matching</a>
                         {% else %}
                             <a class="pill pill--solid" href="{{ path('app_register') }}">Rejoindre gratuitement</a>
@@ -1925,7 +1944,23 @@
                     <img src="{{ asset('images/accueil-installation.jpg') }}" alt="Une visiteuse dans une installation BazaArt : terre, plantes tropicales et photographies exposées" loading="eager" decoding="async">
                 </div>
 
-                {# Opportunités / matching (Moutarde, classeur). #}
+                {# Opportunités / matching (Moutarde, classeur).
+                   ADR-0046 (D6) : une structure validée ou une demande de compte structure
+                   n'a pas de matching. Au même emplacement (span-6, même espace), elle voit
+                   une tuile « Les opportunités » qui mène au catalogue. #}
+                {% if structureHome is not null %}
+                <a class="tile span-6" data-space="opportunites" href="{{ path('app_resource_index') }}">
+                    <span class="tile__label"><span>Les opportunités</span><span>catalogue</span></span>
+                    {% if openOpportunitiesCount > 0 %}
+                        {# Nombre RÉEL d'opportunités ouvertes sur le site. #}
+                        <span class="tile__figure">{{ openOpportunitiesCount }} <em>opportunité{{ openOpportunitiesCount > 1 ? 's' : '' }}</em></span>
+                    {% else %}
+                        <span class="tile__figure">Les <em>opportunités</em></span>
+                    {% endif %}
+                    <p class="tile__text">Les appels ouverts en ce moment, indexés chaque semaine.</p>
+                    <span class="pastille pastille--lg" aria-hidden="true"></span>
+                </a>
+                {% else %}
                 <a class="tile span-6" data-space="opportunites" href="#swipe-section">
                     <span class="tile__label"><span>Ton matching</span><span>3 étapes · modifiable</span></span>
                     {% if isArtist is defined and isArtist and swipeCount is defined and swipeCount > 0 %}
@@ -1943,6 +1978,7 @@
                     {% endif %}
                     <span class="pastille pastille--lg" aria-hidden="true"></span>
                 </a>
+                {% endif %}{# fin de la tuile matching ou catalogue #}
 
                 {# Forum (Lavande, chaise). #}
                 <a class="tile span-3" data-space="forum" href="{{ path('app_forum_index') }}">
@@ -2002,6 +2038,9 @@
                 → Ecran paywall incitant a l'abonnement
              3. app.user existant (artiste ou non) + profil incomplet
                 → Formulaire multi-etapes pour completer le profil
+                ADR-0046 : seulement avec MatchingVoter::MATCHING_FORM. Une structure
+                validée ou une demande de compte structure (structureHome non nul) voit
+                à la place le bloc vitrine/_structure_home.html.twig.
              4. Visiteur non connecte (ADR-0033 : mur de connexion)
                 → matching/_matching_login_wall.html.twig : accroche courte + CTA
                   "Se connecter" / "S'inscrire pour matcher". Le formulaire
@@ -2296,11 +2335,13 @@
                                     method="POST"
                                     action="{{ path('app_resource_favorite_toggle', { id: match.resource_id }) }}"
                                     class="swipe-card__fallback-form"
-                                    aria-label="Ajouter '{{ match.title }}' en favori"
+                                    aria-label="Ajouter '{{ match.title }}' à mon atelier"
                                 >
                                     <input type="hidden" name="_token" value="{{ csrf_token('resource_favorite_' ~ match.resource_id) }}">
+                                    {# mode=add : « intéressé·e » ajoute à l'atelier, ne retire jamais (ADR-0040 §4) #}
+                                    <input type="hidden" name="mode" value="add">
                                     <button type="submit" class="lp-btn lp-btn--accent" style="width:100%;justify-content:center;">
-                                        Interessé(e) &middot; Ajouter en favori
+                                        Intéressé·e &middot; Ajouter à mon atelier
                                     </button>
                                 </form>
                                 {% endif %}
@@ -2339,12 +2380,12 @@
                                     <span class="swipe-action__label swipe-action__label--nope" aria-hidden="true">&larr; Passer</span>
                                 </div>
 
-                                {# Bouton "Interesse(e)" = swipe droite = ajouter en favori #}
+                                {# Bouton "Intéressé·e" = swipe droite = ajouter à « Mon atelier » #}
                                 <div class="swipe-action">
                                     <button
                                         type="button"
                                         class="swipe-btn-fav swbtn swbtn--like"
-                                        aria-label="Ajouter en favori"
+                                        aria-label="Ajouter à mon atelier"
                                         title="Interessé(e) (fleche droite)"
                                     >
                                         {# Icone coeur en SVG #}
@@ -2478,14 +2519,30 @@
                     </div>
                 {% endif %}
 
+            {# ─── ÉTAT STRUCTURE (ADR-0046, D6) : bloc structure à la place du matching ───
+                Une structure validée (structureHome = 'validated') et une demande de
+                compte structure ('to_send', 'pending' ou 'rejected') n'ont pas droit au
+                formulaire de matching, qui donnerait ROLE_ARTIST : HomeController ne le
+                prépare pas pour elles (MatchingVoter::MATCHING_FORM). Elles voient un bloc
+                structure (statut et lien, ou « Publier une offre »). Les deux branches
+                ci-dessus (isArtist) ne les concernent pas : ces comptes n'ont pas
+                ROLE_ARTIST. #}
+            {% elseif structureHome is not null %}
+
+                {% include 'vitrine/_structure_home.html.twig' %}
+
             {# ─── ETAT 3 : Utilisateur CONNECTÉ dont le profil n'est pas complet ───────
-                Couvre désormais TOUT utilisateur connecté qui n'a pas encore un profil
-                matching complet : artiste au profil incomplet ET utilisateur connecté
-                pas encore artiste. Dans les deux cas, on lui montre le formulaire de
-                matching, qu'il peut remplir directement (sans passer par l'onboarding).
+                Couvre TOUT utilisateur connecté qui n'a pas encore un profil matching
+                complet et qui a droit au formulaire : artiste au profil incomplet ET
+                utilisateur connecté pas encore artiste (membre sans rôle, ROLE_PROJECT
+                seul). Dans les deux cas, on lui montre le formulaire de matching, qu'il
+                peut remplir directement (sans passer par l'onboarding).
                 Les états 1 et 2 (artiste profil complet / limite atteinte) ont déjà été
-                captés au-dessus → ici "app.user" implique forcément profil non complet. #}
-            {% elseif app.user %}
+                captés au-dessus → ici "app.user" implique forcément profil non complet.
+                ADR-0046 : le jeton matchingForm_csrfToken n'est généré par HomeController
+                que si le formulaire est préparé (MatchingVoter::MATCHING_FORM) ; il sert
+                donc de garde. #}
+            {% elseif app.user and matchingForm_csrfToken is not null %}
 
                 <div class="lp-section-header">
                     <div class="lp-section-header__left">
@@ -2507,6 +2564,20 @@
                     depuis la session si elles existent.
                 #}
                 {% include 'matching/_matching_form.html.twig' %}
+
+            {# ─── Compte connecté sans droit au matching et sans demande de structure ──
+                Cas anormal (ADR-0046) : ROLE_STRUCTURE sans structure validée. On garde
+                un titre pour l'aria-labelledby de la section, et un lien vers le
+                catalogue. #}
+            {% elseif app.user %}
+
+                <div class="lp-section-header">
+                    <div class="lp-section-header__left">
+                        <span class="lp-section-header__index" aria-hidden="true">00</span>
+                        <h2 class="lp-section-header__title" id="lp-swipe-title">Les opportunités</h2>
+                    </div>
+                </div>
+                <a class="pill pill--solid" href="{{ path('app_resource_index') }}">Explorer les opportunités</a>
 
             {# ─── ETAT 4 : VISITEUR NON connecté → mur de connexion (ADR-0033) ────────
                 Le formulaire multi-étapes n'est plus jamais rendu aux visiteurs.
@@ -2777,12 +2848,19 @@
     dans le DOM) : inutile de charger ce script pour lui.
 
     Le script reste défensivement sûr si le formulaire est absent : init() sort
-    immédiatement si #matching-form-wrap est introuvable dans le DOM. Le garde
-    "app.user" ci-dessous évite simplement un aller-réseau inutile pour les visiteurs.
+    immédiatement si #matching-form-wrap est introuvable dans le DOM.
+
+    ADR-0046 : la garde est le jeton matchingForm_csrfToken. HomeController ne le
+    génère que si le formulaire est préparé (compte connecté, profil incomplet et
+    MatchingVoter::MATCHING_FORM) : jamais pour un visiteur, un artiste au profil
+    complet, une structure validée ou une demande de compte structure. Ce gabarit
+    n'est rendu que par HomeController, donc la variable est toujours définie.
+    « not swipeLimitReached » garde l'ancien cas : quand la limite quotidienne est
+    atteinte, l'écran d'abonnement s'affiche à la place du formulaire.
 
     defer : non-bloquant, exécuté après le parsing du DOM.
 #}
-{% if app.user and (profileComplete is not defined or not profileComplete) and (swipeLimitReached is not defined or not swipeLimitReached) %}
+{% if matchingForm_csrfToken is not null and not swipeLimitReached %}
     <script src="{{ asset('js/matching-form.js') }}" defer></script>
 {% endif %}
 {% endblock %}

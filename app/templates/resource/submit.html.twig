@@ -173,29 +173,46 @@
 
 <div class="submit-wrap">
 
-    {# ── Chapeau introductif ── #}
+    {# ── Chapeau introductif ──
+       Page réservée à ROLE_STRUCTURE (et aux admins) : écrite en « vous » (ADR-0046, D9).
+       Même règle que ResourceService::createResource() : un admin, ou une structure
+       validée (profil partenaire), publie directement ; sinon l'équipe examine
+       l'opportunité avant de la publier. #}
+    {% set publishesDirectly = organization is not null and (is_granted('ROLE_ADMIN') or organization.structurePartner) %}
     <p class="submit-intro">
-        Partage une opportunité avec la communauté Bazaart.<br>
-        Ta soumission sera examinée par notre équipe avant publication.
+        Partagez une opportunité avec la communauté Bazaart.
+        {% if organization is not null %}
+            <br>
+            {% if publishesDirectly %}
+                Elle est publiée dès l'envoi, au nom de votre structure.
+            {% else %}
+                L'équipe Bazaart l'examinera avant de la publier.
+            {% endif %}
+        {% endif %}
     </p>
 
     {# ═════════════════════════════════════════════════════════════════════
        CAS 1 : L'utilisateur n'a pas de profil organisation
-       → On bloque le formulaire et on l'invite à créer un profil.
+       → On bloque le formulaire et on l'invite à compléter sa demande.
        La logique de vérification est dans le contrôleur — ici on affiche
        juste le message adapté.
+
+       ADR-0046 : le profil d'organisation naît avec la demande de compte
+       structure (/structure/register), plus jamais sur /profile/organization/edit
+       (réservé aux structures validées, qui renverrait vers la demande : on
+       mène donc directement à la demande, sans boucle). La page n'est ouverte
+       qu'à ROLE_STRUCTURE (et aux admins) : on écrit « vous ».
     ═════════════════════════════════════════════════════════════════════ #}
     {% if organization is null %}
 
         <div class="alert-block" role="alert">
             {# Numéro décoratif style éditorial #}
-            <h2 class="kit-title kit-title--sm alert-block__title">Profil organisation <em>requis</em></h2>
+            <h2 class="kit-title kit-title--sm alert-block__title">Profil de structure <em>requis</em></h2>
             <p class="alert-block__text">
-                Pour soumettre une ressource, tu dois d'abord créer un profil organisation.<br>
-                Cela nous permet d'identifier la structure qui propose l'opportunité.
+                Pour publier une offre, votre structure doit d'abord être validée par l'équipe Bazaart.
             </p>
-            <a href="{{ path('app_org_profile_edit') }}" class="pill pill--lg pill--solid pill--bold btn-primary-ink">
-                Créer mon profil organisation →
+            <a href="{{ path('app_structure_register') }}" class="pill pill--lg pill--solid pill--bold btn-primary-ink">
+                Compléter ma demande de compte structure →
             </a>
         </div>
 
@@ -288,8 +305,8 @@
                                   id="description"
                                   name="description"
                                   required
-                                  placeholder="Décris la ressource, les critères d'éligibilité, les modalités de candidature…">{{ formData['description'] ?? '' }}</textarea>
-                        <span class="field-hint">Sois précis·e : une bonne description aide les artistes à évaluer rapidement si l'opportunité leur correspond.</span>
+                                  placeholder="Décrivez la ressource, les critères d'éligibilité, les modalités de candidature…">{{ formData['description'] ?? '' }}</textarea>
+                        <span class="field-hint">Une description précise aide les artistes à évaluer rapidement si l'opportunité leur correspond.</span>
                     </div>
 
                 </div>
@@ -304,8 +321,8 @@
                 <div class="form-section__body">
 
                     <p class="field-hint" style="margin:0 0 14px;">
-                        Coche toutes les disciplines concernées par cette opportunité.<br>
-                        Laisse vide si la ressource est ouverte à toutes les disciplines.
+                        Cochez toutes les disciplines concernées par cette opportunité.<br>
+                        Laissez vide si la ressource est ouverte à toutes les disciplines.
                     </p>
 
                     {#
@@ -358,7 +375,7 @@
                                id="deadline"
                                name="deadline"
                                value="{{ formData['deadline'] ?? '' }}">
-                        <span class="field-hint">Laisse vide si la date n'est pas encore connue.</span>
+                        <span class="field-hint">Laissez vide si la date n'est pas encore connue.</span>
                     </div>
 
                     {# Lien externe #}
@@ -383,7 +400,7 @@
             #}
             <div class="submit-actions">
                 <button type="submit" class="pill pill--lg pill--solid pill--bold btn-submit">
-                    Soumettre pour validation
+                    {{ publishesDirectly ? 'Publier l\'opportunité' : 'Soumettre pour validation' }}
                 </button>
                 <a href="{{ path('app_resource_index') }}" class="pill pill--lg btn-cancel">
                     Annuler

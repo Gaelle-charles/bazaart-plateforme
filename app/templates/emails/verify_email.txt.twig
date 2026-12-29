@@ -1,23 +1,51 @@
-BAZAART -- Confirme ton adresse email
-=====================================
+{#
+    Version texte de verify_email.html.twig (même contenu). Mêmes variables :
+    user, verifyUrl, expiresIn, isStructure (true : « vous », compte structure ;
+    false : « tu », compte artiste ; décision de Gaëlle du 19/12/2026, ADR-0046).
+
+    Le lien reste SEUL sur sa ligne : les tests le lisent ici avec une expression
+    régulière, et un client de messagerie le rend cliquable plus facilement.
+    Aucun tiret long ni demi-cadratin.
+#}
+{% if isStructure %}
+BAZAART : confirmez votre adresse email
+=======================================
+{% else %}
+BAZAART : confirme ton adresse email
+====================================
+{% endif %}
 
 {% set display_name = user.email|split('@')|first %}
 Bonjour {{ display_name }},
 
-Merci d'avoir rejoint BazaArt, la plateforme des artistes de la diaspora afro-atlantique.
+Merci d'avoir rejoint Bazaart, la plateforme des artistes de la diaspora afro-atlantique.
 
+{% if isStructure %}
+Pour activer votre compte, confirmez votre adresse email en copiant-collant le lien ci-dessous dans votre navigateur :
+{% else %}
 Pour activer ton compte, confirme ton adresse email en copiant-collant le lien ci-dessous dans ton navigateur :
+{% endif %}
 
 {{ verifyUrl }}
 
-Ce lien est valable {{ expiresIn }}.
+{% if isStructure %}
+Ce lien est valable {{ expiresIn }}. Passé ce délai, vous pourrez en demander un nouveau depuis la page de connexion.
+
+Une fois votre adresse confirmée, vous pourrez présenter votre structure à l'équipe Bazaart.
+{% else %}
+Ce lien est valable {{ expiresIn }}. Passé ce délai, tu pourras en demander un nouveau depuis la page de connexion.
+{% endif %}
 
 ---
 
-Tu n'as pas cree de compte sur BazaArt ? Ignore simplement cet email.
-Aucun compte ne sera active tant que le lien de confirmation n'est pas utilise.
+{% if isStructure %}
+Vous n'avez pas créé de compte sur Bazaart ? Ignorez simplement cet email.
+{% else %}
+Tu n'as pas créé de compte sur Bazaart ? Ignore simplement cet email.
+{% endif %}
+Aucun compte ne sera activé tant que le lien de confirmation n'aura pas été utilisé.
 
 ---
 
-BazaArt, Pole Lab : https://bazaart.fr
-Plateforme dediee aux artistes de la diaspora afro-atlantique.
+Bazaart, Pôle Lab : https://bazaart.fr
+Plateforme dédiée aux artistes de la diaspora afro-atlantique.

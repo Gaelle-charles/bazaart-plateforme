@@ -4,25 +4,32 @@ declare(strict_types=1);
 
 namespace App\Controller;
 
+use App\DTO\Structure\StructureApplicationData;
 use App\Entity\User;
+use App\Enum\StructureType;
 use App\Repository\OrganizationProfileRepository;
 use App\Repository\ResourceRepository;
+use App\Repository\SubscriptionRepository;
+use App\Security\Voter\AtelierVoter;
 use App\Security\Voter\StructureVoter;
 use App\Service\StructureService;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
+use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
 
 /**
- * StructureController — gère les pages du parcours "Compte Structure".
+ * StructureController — gère les pages du parcours « Compte Structure » (ADR-0046).
  *
- * Les routes de ce controller sont protégées par security.yaml :
- *   - /structure/register → ROLE_USER (tout utilisateur connecté)
- *   - /structure/dashboard → ROLE_STRUCTURE (structure validée uniquement)
+ * Les routes de ce controller sont protégées par security.yaml, puis par StructureVoter :
+ *   - /structure/register           → ROLE_USER (tout compte connecté) + STRUCTURE_REGISTER
+ *   - /structure/finalement-artiste → ROLE_USER (règle générale) + STRUCTURE_BECOME_ARTIST
+ *   - /structure/dashboard          → ROLE_STRUCTURE + STRUCTURE_VIEW_DASHBOARD
  *
  * Le controller est volontairement "fin" : toute la logique métier
- * est dans StructureService. Le controller ne fait qu'orchestrer :
+ * est dans StructureService, la lecture et la validation de la saisie dans
+ * StructureApplicationData. Le controller ne fait qu'orchestrer :
  *   1. Récupérer les données de la requête
  *   2. Appeler le service
  *   3. Afficher le résultat (flash + redirect ou template Twig)
@@ -34,122 +41,189 @@ class StructureController extends AbstractController
         private readonly StructureService $structureService,
         private readonly OrganizationProfileRepository $orgRepository,
         private readonly ResourceRepository $resourceRepository,
+        // Reconnexion après « Je suis finalement artiste » (les rôles changent).
+        private readonly Security $security,
+        // Avertissement d'abonnement Stripe en cours sur la page de demande (D7).
+        private readonly SubscriptionRepository $subscriptionRepository,
     ) {}
 
     // ─────────────────────────────────────────────────────────────────────────
-    // PAGE D'INSCRIPTION — /structure/register
+    // PAGE DE DEMANDE — /structure/register
     // ─────────────────────────────────────────────────────────────────────────
 
     /**
-     * Formulaire de candidature au statut Structure partenaire.
+     * Demande de compte structure (ADR-0046) : premier envoi, renvoi après refus,
+     * et écran d'état de la demande.
      *
-     * GET  → Affiche le formulaire (pré-rempli si l'utilisateur a déjà un profil org)
-     * POST → Traite la candidature via StructureService::applyAsStructure()
+     * GET  → selon l'état de la demande (OrganizationProfile::getStructureApplicationStatus()) :
+     *          - aucune demande ('to_send' ou rien) : formulaire vide ou prérempli ;
+     *          - 'pending' : écran « Demande envoyée », sans formulaire ;
+     *          - 'rejected' : écran « Demande refusée » puis formulaire prérempli.
+     *        Une structure déjà validée est renvoyée vers son espace.
+     * POST → lecture (StructureApplicationData::fromRequest()), validation, puis
+     *        StructureService::applyAsStructure(). En cas d'erreur, le formulaire est
+     *        réaffiché avec le code 422, les messages et les saisies.
      *
-     * Cas gérés avant d'afficher le formulaire :
-     *   - Déjà structure active → redirect vers le dashboard
-     *   - Candidature déjà en cours → flash info + redirect vers dashboard
-     *     (evite la double soumission et rassure l'utilisateur)
+     * La page reste ouverte aux artistes (D7) : ils voient un avertissement et doivent
+     * cocher la case de conversion, puisque la validation leur retirera ROLE_ARTIST.
+     *
+     * Variables du gabarit structure/register.html.twig (Twig est en strict_variables
+     * en test : toutes sont TOUJOURS passées) :
+     *   - orgProfile            : ?OrganizationProfile, la demande existante (ou null) ;
+     *   - applicationStatus     : 'pending', 'rejected' ou null (pas de demande envoyée) ;
+     *   - requestStatus         : User::getStructureRequestStatus() : 'to_send',
+     *                             'pending', 'rejected' ou null ;
+     *   - form                  : StructureApplicationData, saisie à réafficher ;
+     *   - errors                : list<string>, messages de validation (vide en GET) ;
+     *   - structureTypes        : list<StructureType>, options de la liste « Type » ;
+     *   - showConversionWarning : bool, compte artiste (avertissement + case à cocher) ;
+     *   - hasActiveSubscription : bool, abonnement Stripe en cours (avertissement) ;
+     *   - canBecomeArtist       : bool, bouton « Je suis finalement artiste ».
      */
     #[Route('/register', name: 'register', methods: ['GET', 'POST'])]
     public function register(Request $request): Response
     {
-        // Récupère l'utilisateur connecté.
-        // isGranted('ROLE_USER') est garanti par security.yaml pour cette route,
-        // mais on type-check pour satisfaire PHPStan et éviter des null pointer.
+        // Tout compte connecté peut demander un compte structure (security.yaml exige
+        // déjà ROLE_USER) ; la règle est dans le voter.
+        $this->denyAccessUnlessGranted(StructureVoter::STRUCTURE_REGISTER);
+
         /** @var User $user */
         $user = $this->getUser();
 
-        // ── Récupère le profil existant (s'il existe) ─────────────────────────
-        $orgProfile = $this->orgRepository->findByUser($user);
+        // Le profil est normalement chargé avec le compte (relation inverse OneToOne) ;
+        // le repository sert de filet.
+        $orgProfile = $user->getOrganizationProfile() ?? $this->orgRepository->findByUser($user);
 
-        // ── Guard : déjà une structure active ────────────────────────────────
-        // Si l'utilisateur est déjà une structure partenaire validée,
-        // on le redirige directement vers son dashboard — pas besoin de re-candidater.
+        // ── Structure déjà validée : rien à demander, direction son espace ────
         if ($orgProfile !== null && $orgProfile->isStructurePartner()) {
             return $this->redirectToRoute('app_structure_dashboard');
         }
 
-        // ── Guard : candidature déjà en cours d'examen ───────────────────────
-        // Si l'org a déjà candidaté (structureApplicationAt != null) et que la
-        // candidature n'est pas encore traitée (isStructurePartner = false),
-        // on laisse le code continuer vers le render() sans ajouter de flash.
-        //
-        // Pourquoi ne pas ajouter de flash ici ?
-        // Le template register.html.twig détecte `alreadyApplied = true` et
-        // affiche directement un écran de statut "Demande envoyée" avec son propre
-        // texte explicatif. Ajouter un addFlash('info') ici provoquerait un
-        // double message identique (flash global dans base_app + texte du template).
-        if ($orgProfile !== null && $orgProfile->hasPendingStructureApplication()) {
-            // On laisse délibérément passer — le template gère l'affichage du statut.
-        }
+        // État de la demande : 'pending', 'rejected' ou null ('approved' est écarté
+        // juste au-dessus). Une seule source : l'entité, plus de calcul ici.
+        $applicationStatus = $orgProfile?->getStructureApplicationStatus();
 
-        // ── Traitement POST ───────────────────────────────────────────────────
+        // D7 : un compte qui a « Mon atelier » doit cocher la case de conversion. Pas un
+        // admin : il garde ses rôles stockés à la validation (StructureService::activateStructure()).
+        $requiresConsent = $this->isGranted(AtelierVoter::ACCESS) && !$this->isGranted('ROLE_ADMIN');
+
+        // Choix par défaut (question ouverte d'ADR-0046) : la validation ne résilie pas
+        // un abonnement Stripe en cours, l'avertissement le dit. SubscriptionChecker::isSubscribed()
+        // ne convient pas : il compte aussi l'essai gratuit et l'admin, qui ne sont pas facturés.
+        $hasActiveSubscription = $requiresConsent
+            && $this->subscriptionRepository->findActiveByUser($user) !== null;
+
+        // En GET (et après un envoi réussi), le formulaire est prérempli depuis la
+        // demande existante. La case de conversion n'est jamais précochée.
+        $form = StructureApplicationData::fromProfile($orgProfile);
+        $errors = [];
+
         if ($request->isMethod('POST')) {
-            // Vérification du token CSRF (protection contre les attaques Cross-Site Request Forgery)
-            // Le token 'structure_register' doit correspondre au hidden input dans le formulaire Twig.
-            if (!$this->isCsrfTokenValid('structure_register', $request->request->get('_token'))) {
-                $this->addFlash('error', 'Token de sécurité invalide. Veuillez rafraîchir la page et réessayer.');
+            // Demande déjà en cours d'examen : on ne la modifie pas pendant que l'équipe
+            // la lit (le formulaire n'est pas affiché dans cet état, mais un POST direct
+            // reste possible). Contrôlé avant le jeton : rien n'est modifié ici.
+            if ($applicationStatus === 'pending') {
+                $this->addFlash('info', 'Votre demande est déjà en cours d\'examen.');
+
                 return $this->redirectToRoute('app_structure_register');
             }
 
-            // Passe les données du formulaire au service.
-            // Le service valide, crée/met à jour le profil, et retourne soit le profil
-            // sauvegardé, soit une string d'erreur (erreur de validation).
-            $result = $this->structureService->applyAsStructure($user, $request->request->all());
+            // Vérification du jeton CSRF (identifiant 'structure_register', champ _token).
+            if (!$this->isCsrfTokenValid('structure_register', $request->request->getString('_token'))) {
+                $this->addFlash('error', 'Token de sécurité invalide. Veuillez recharger la page et réessayer.');
 
-            if (is_string($result)) {
-                // Le service a renvoyé une string → c'est un message d'erreur de validation
-                $this->addFlash('error', $result);
                 return $this->redirectToRoute('app_structure_register');
             }
 
-            // Succès : le profil est sauvegardé, la candidature est enregistrée
-            $this->addFlash(
-                'success',
-                'Votre candidature a bien été reçue ! ' .
-                'L\'équipe Bazaart l\'examinera dans les 48 heures. ' .
-                'Vous recevrez un email de confirmation.'
-            );
+            // Lecture et validation de la saisie (ADR-0046) : le service ne valide plus
+            // les champs, il reçoit un StructureApplicationData déjà vérifié.
+            $form = StructureApplicationData::fromRequest($request);
+            $errors = $form->validate($requiresConsent);
 
-            // Redirect vers confirmation (même route avec le flash affiché)
-            return $this->redirectToRoute('app_structure_register');
-        }
+            if ($errors === []) {
+                // Le service crée ou met à jour le profil et renvoie soit le profil
+                // enregistré, soit un message d'état (demande déjà en cours ou déjà
+                // validée, par exemple après un double envoi).
+                $result = $this->structureService->applyAsStructure($user, $form);
+                if (!is_string($result)) {
+                    // Flash court : l'écran « Demande envoyée » affiché juste en dessous
+                    // donne déjà l'adresse qui recevra la décision et le délai habituel
+                    // (seule mention des « 48 h ouvrées »).
+                    $this->addFlash('success', 'Votre demande a bien été envoyée.');
 
-        // ── Affichage GET du formulaire ───────────────────────────────────────
-
-        // Calcul : l'utilisateur a-t-il déjà soumis une candidature ?
-        // Une candidature existe si le profil org existe ET que structureApplicationAt est renseigné.
-        $alreadyApplied = $orgProfile !== null && $orgProfile->getStructureApplicationAt() !== null;
-
-        // Calcul du statut de la candidature, utilisé dans le template pour
-        // afficher le bon message (en attente, approuvée, etc.).
-        $applicationStatus = null;
-        if ($alreadyApplied) {
-            if ($orgProfile->isStructurePartner()) {
-                // isStructurePartner() = true → la structure a été validée par l'admin.
-                $applicationStatus = 'approved';
-            } elseif ($orgProfile->getStructureActivatedAt() !== null) {
-                // Double garde : activatedAt renseigné sans isStructurePartner → considéré approuvé.
-                $applicationStatus = 'approved';
-            } else {
-                // La candidature existe (applicationAt renseigné) mais n'est pas encore validée.
-                // En V1 il n'existe pas de champ "rejected" sur l'entité :
-                // une structure refusée reste techniquement "pending" côté BDD.
-                // Ce cas est géré côté admin (message direct à la structure).
-                $applicationStatus = 'pending';
+                    // Post/Redirect/Get : le GET affiche l'écran « Demande envoyée ».
+                    return $this->redirectToRoute('app_structure_register');
+                }
+                $errors[] = $result;
             }
         }
 
         return $this->render('structure/register.html.twig', [
-            // Profil existant pour pré-remplir les champs du formulaire.
-            // null si l'utilisateur n'a jamais créé de profil organisation.
-            'orgProfile'        => $orgProfile,
-            // Booléen : true si une candidature a déjà été soumise.
-            'alreadyApplied'    => $alreadyApplied,
-            // String : 'pending' | 'approved' | null (null si aucune candidature).
-            'applicationStatus' => $applicationStatus,
-        ]);
+            'orgProfile'            => $orgProfile,
+            'applicationStatus'     => $applicationStatus,
+            'requestStatus'         => $user->getStructureRequestStatus(),
+            'form'                  => $form,
+            'errors'                => $errors,
+            'structureTypes'        => StructureType::cases(),
+            'showConversionWarning' => $requiresConsent,
+            'hasActiveSubscription' => $hasActiveSubscription,
+            'canBecomeArtist'       => $this->isGranted(StructureVoter::STRUCTURE_BECOME_ARTIST),
+        ], new Response(status: $errors === [] ? Response::HTTP_OK : Response::HTTP_UNPROCESSABLE_ENTITY));
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // « JE SUIS FINALEMENT ARTISTE » — POST /structure/finalement-artiste
+    // ─────────────────────────────────────────────────────────────────────────
+
+    /**
+     * « Je suis finalement artiste » (ADR-0046, D5) : le compte devient un compte artiste.
+     *
+     * Proposé à un compte « Structure » (valeur technique 'organisation') qui n'a pas
+     * encore envoyé sa demande, ou dont la demande a été refusée. Refusé (403) pendant
+     * l'examen d'une demande, et à un compte déjà artiste, structure ou admin
+     * (StructureVoter::STRUCTURE_BECOME_ARTIST). Le voter passe AVANT le jeton CSRF :
+     * un compte qui n'y a pas droit reçoit 403, jeton valide ou non.
+     *
+     * Le service (StructureService::revertToArtist()) donne ROLE_ARTIST et abandonne la
+     * demande. Ici, on reconnecte la personne : sans cela, Symfony la déconnecterait à
+     * la requête suivante (il compare les rôles de la session à ceux de la base).
+     *
+     * Suite : l'étape 2 de l'onboarding (profil artiste), ou le tableau de bord si
+     * l'onboarding est déjà fait.
+     */
+    #[Route('/finalement-artiste', name: 'become_artist', methods: ['POST'])]
+    public function becomeArtist(Request $request): Response
+    {
+        $this->denyAccessUnlessGranted(StructureVoter::STRUCTURE_BECOME_ARTIST);
+
+        if (!$this->isCsrfTokenValid('structure_become_artist', $request->request->getString('_token'))) {
+            $this->addFlash('error', 'Token de sécurité invalide. Veuillez recharger la page et réessayer.');
+
+            return $this->redirectToRoute('app_structure_register');
+        }
+
+        /** @var User $user */
+        $user = $this->getUser();
+        $error = $this->structureService->revertToArtist($user);
+        if ($error !== null) {
+            $this->addFlash('error', $error);
+
+            return $this->redirectToRoute('app_structure_register');
+        }
+
+        // Les rôles viennent de changer : sans nouvelle connexion, Symfony déconnecterait
+        // la personne à la requête suivante (il compare les rôles de la session à ceux de
+        // la base). Même authentificateur que la confirmation d'email (AuthController) :
+        // le pare-feu en déclare deux, il faut nommer celui du formulaire. La réponse du
+        // gestionnaire de connexion est ignorée : on choisit la suite ici.
+        $this->security->login($user, 'security.authenticator.form_login.main', 'main');
+
+        // Message ajouté APRÈS login() : la session est migrée à la connexion (nouvel
+        // identifiant, mêmes attributs), le message survit donc jusqu'à la page suivante.
+        // « tu » : la personne est désormais artiste.
+        $this->addFlash('success', 'Ton compte est maintenant un compte artiste. Complète ton profil pour recevoir des opportunités qui te correspondent.');
+
+        return $this->redirectToRoute($user->isOnboardingCompleted() ? 'app_dashboard' : 'app_onboarding_step2');
     }
 
     // ─────────────────────────────────────────────────────────────────────────

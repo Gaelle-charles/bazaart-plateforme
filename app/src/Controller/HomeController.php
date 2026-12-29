@@ -14,6 +14,8 @@ use App\Repository\DisciplineRepository;
 use App\Repository\ForumThreadRepository;
 use App\Repository\ResourceAlertRepository;
 use App\Repository\ResourceRepository;
+use App\Security\Voter\MatchingVoter;
+use App\Security\Voter\StructureVoter;
 use App\Service\EventAgendaService;
 use App\Service\MatchingFormSessionService;
 use App\Service\MatchingProfileChecker;
@@ -46,6 +48,13 @@ use Symfony\Component\Security\Csrf\CsrfTokenManagerInterface;
  *        pour ce cas)
  *     2. Utilisateur connecté avec profil complet (ROLE_ARTIST) → section swipe
  *     3. Utilisateur connecté avec profil incomplet (artiste ou non) → formulaire matching
+ *
+ * ÉVOLUTION ADR-0046 (D6, règle « Structure seulement ») :
+ *   Une structure validée et une demande de compte structure (choix « Structure » à
+ *   l'inscription, demande envoyée ou refusée) n'ont pas droit au matching
+ *   (MatchingVoter::MATCHING_FORM) : le formulaire n'est plus préparé pour elles, et
+ *   la variable structureHome dit au Twig quel bloc structure afficher à la place.
+ *   Un artiste qui demande un compte structure garde le matching jusqu'à la validation.
  */
 final class HomeController extends AbstractController
 {
@@ -128,6 +137,10 @@ final class HomeController extends AbstractController
      *   swipeRemainingViews  int            — Consultations de matchs restantes aujourd'hui (Lot D)
      *   swipeLimitReached    bool           — Limite quotidienne atteinte ? (Lot D)
      *   swipeRecordViewCsrf  string|null    — Token CSRF pour POST /swipe/record-view (Lot D)
+     *   structureHome        string|null    — Bloc structure à la place du matching (ADR-0046) :
+     *                                         'validated' (structure validée), 'to_send',
+     *                                         'pending' ou 'rejected' (demande de compte
+     *                                         structure), null pour tous les autres comptes
      */
     #[Route('/', name: 'app_home')]
     public function index(Request $request): Response
@@ -189,6 +202,23 @@ final class HomeController extends AbstractController
 
         // getUser() retourne null si non connecté, sinon l'objet utilisateur.
         $user = $this->getUser();
+
+        // ── Bloc structure (ADR-0046, D6) ─────────────────────────────────────────
+        // Les structures et les demandes de structure voient un bloc structure à la
+        // place du formulaire de matching. Les décisions passent par StructureVoter :
+        //   - STRUCTURE_ONLY    : structure validée, sans droit artiste → 'validated' ;
+        //   - STRUCTURE_PENDING : demande de compte structure pas encore validée →
+        //     'to_send' (formulaire pas encore envoyé), 'pending' ou 'rejected'.
+        // null pour un visiteur, un artiste (même s'il a une demande en cours : il garde
+        // le matching jusqu'à la validation) et un admin.
+        $structureHome = null;
+        if ($user instanceof User) {
+            if ($this->isGranted(StructureVoter::STRUCTURE_ONLY)) {
+                $structureHome = 'validated';
+            } elseif ($this->isGranted(StructureVoter::STRUCTURE_PENDING)) {
+                $structureHome = $user->getStructureRequestStatus(); // 'to_send', 'pending' ou 'rejected'
+            }
+        }
 
         if ($user instanceof User && $this->isGranted('ROLE_ARTIST')) {
             // L'utilisateur est connecté ET artiste : on charge les données de swipe.
@@ -305,7 +335,13 @@ final class HomeController extends AbstractController
         //   - Visiteur non connecté (quel que soit son profil, puisqu'il n'en a pas)
         //     → le Twig affiche le mur de connexion.
         //   - Artiste connecté avec profil complet → le Twig affiche la section swipe.
-        $needsMatchingForm = ($user instanceof User) && !$profileComplete;
+        //   - ADR-0046 : compte sans droit au matching (structure validée, demande de
+        //     compte structure) → le Twig affiche le bloc structure (structureHome).
+        //     Ni disciplines, ni données de session, ni jeton CSRF 'matching_form' :
+        //     MatchingFormController refuse d'ailleurs ces comptes avant le CSRF.
+        $needsMatchingForm = ($user instanceof User)
+            && !$profileComplete
+            && $this->isGranted(MatchingVoter::MATCHING_FORM);
         $matchingFormDisciplines = $needsMatchingForm
             ? $this->disciplineRepository->findAll()
             : [];
@@ -433,6 +469,10 @@ final class HomeController extends AbstractController
             // swipeDailyLimit : la constante limite quotidienne pour affichage dans l'UI
             // (renommée depuis swipeWeeklyLimit — passage hebdo → quotidien, juin 2026)
             'swipeDailyLimit'      => SubscriptionChecker::FREE_DAILY_MATCH_LIMIT,
+
+            // ── Bloc structure (ADR-0046, D6) ────────────────────────────────────
+            // 'validated', 'to_send', 'pending', 'rejected' ou null (voir plus haut).
+            'structureHome'        => $structureHome,
         ]);
     }
 }

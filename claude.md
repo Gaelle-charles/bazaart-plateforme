@@ -39,7 +39,7 @@ Stratégie de la semaine : **mix corrections rapides + démarrage V1 Ressourceri
 2. Convertir les constantes `STATUS_*` en enums PHP 8.1 (Article, Resource, ScrapedResource)
 
 ### Démarrage V1 Ressourcerie (J3–J5)
-3. Créer le rôle `ROLE_STRUCTURE` + workflow d'activation admin
+3. Créer le rôle `ROLE_STRUCTURE` + workflow d'activation admin (fait ; règle « Structure seulement », ADR-0046)
 4. Page `/structure/register` + dashboard `/structure/dashboard`
 5. Adaptation entité `Resource` (champs `submitter_role`, `auto_published`, `published_at`, `validated_at`, `validated_by_id`)
 
@@ -141,7 +141,7 @@ docker compose exec app php bin/console    # Lancer une commande Symfony
 ### Langue
 - **Code** : anglais (classes, variables, méthodes)
 - **Commentaires** : français, **abondants** pour faciliter mon apprentissage
-- **Contenu utilisateur** : français (V1)
+- **Contenu utilisateur** : français (V1). « Vous » pour les structures (et les demandes de compte structure), « tu » pour les artistes, tournure neutre quand la page ne sait pas qui la lit (confirmation de l'adresse, ADR-0046 §11) ; « Bazaart », jamais « BazaArt »
 
 ### Standards PHP / Symfony
 - **PSR-12** pour le formatage
@@ -264,17 +264,21 @@ Ce résumé est un repère rapide. En cas de divergence, le CDC fait foi.
 
 ```
 ROLE_USER          ─ Tout utilisateur authentifié (de base)
-ROLE_ARTIST        ─ Profil artiste activé
-ROLE_STRUCTURE     ─ Compte structure validé par admin (NOUVEAU V1)
+ROLE_ARTIST        ─ Compte artiste (choix « Artiste » à l'inscription, ADR-0029)
+ROLE_STRUCTURE     ─ Structure validée par l'équipe ; jamais avec ROLE_ARTIST, sauf admin (ADR-0046)
 ROLE_MODERATOR     ─ Modérateur communauté (NOUVEAU V1)
 ROLE_ADMIN         ─ Équipe Bazaart
 ```
+
+**Demande de compte structure** : pas un rôle mais un état (`User::getStructureRequestStatus()`), lu par `StructureVoter` (`STRUCTURE_PENDING`, `STRUCTURE_ONLY`, `STRUCTURE_BECOME_ARTIST`) et `MatchingVoter` (`MATCHING_FORM`). Sur la page d'inscription, le choix affiché « Structure » a pour valeur technique `organisation` (ADR-0046).
 
 **Hiérarchie** (config/packages/security.yaml) :
 - `ROLE_ADMIN` hérite de tous les autres
 - `ROLE_MODERATOR`, `ROLE_STRUCTURE`, `ROLE_ARTIST` héritent de `ROLE_USER`
 
 **Sécurité** : toujours utiliser des **Voters** pour les autorisations (jamais `if ($user->getRoles()...)`).
+Pour **modifier** des rôles, partir des rôles stockés (`User::getStoredRoles()`), jamais de `isGranted()` : un admin hérite de `ROLE_ARTIST` sans forcément l'avoir en base (ADR-0046).
+Le bouton « Admin » de la page Utilisateurs passe par `StructureService::promoteAdmin()` et `demoteAdmin()` : la règle « Structure seulement » s'applique à la rétrogradation (ADR-0046, §1).
 
 ---
 
@@ -285,8 +289,9 @@ ROLE_ADMIN         ─ Équipe Bazaart
 ### User (existante, à conserver)
 ```
 - id, email (unique), password (bcrypt)
-- roles: json, default: ["ROLE_USER"]
+- roles: json (liste JSON des rôles stockés ; ROLE_USER n'a pas besoin d'y figurer, getRoles() l'ajoute)
 - createdAt (readonly), isVerified
+- structureRequestedAt (nullable) : date du choix « Structure » à l'inscription, effacée à la validation, par « Je suis finalement artiste » ou à la suppression du compte (ADR-0046, AccountErasureService)
 ```
 
 ### Resource (existante, à adapter)

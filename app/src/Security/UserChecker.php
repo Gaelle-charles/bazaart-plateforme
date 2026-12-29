@@ -16,17 +16,21 @@ use Symfony\Component\Security\Core\User\UserInterface;
  * Symfony appelle ce checker automatiquement pour TOUS les firewalls
  * qui le déclarent (formulaire de login ET Google OAuth via custom_authenticators).
  *
- * Problème résolu :
- *   Sans ce checker, un compte anonymisé (RGPD droit à l'oubli) peut être
- *   contourné via Google OAuth. Si l'utilisateur tente de se reconnecter
- *   avec Google après anonymisation, GoogleAuthenticator ne trouve plus son
- *   email (remplacé par "anonymise_X@bazaart-deleted.fr") et crée un NOUVEAU
- *   compte — ce qui bypass complètement l'anonymisation.
+ * Deux refus (checkPreAuth()), pour les deux modes de connexion :
+ *   1. Compte anonymisé (RGPD, droit à l'effacement). Son adresse a été remplacée
+ *      par « anonymise_X@bazaart-deleted.fr » et son mot de passe par une valeur
+ *      que personne ne connaît : ce refus est une sécurité de plus. Google, lui, ne
+ *      retrouve jamais ce compte, puisqu'il cherche l'adresse Google, qui n'est plus
+ *      celle du compte. Une connexion Google avec l'ancienne adresse crée donc un
+ *      NOUVEAU compte, vide, comme une nouvelle inscription par le formulaire : rien
+ *      de l'ancien compte n'y revient. (Ce commentaire disait avant que ce checker
+ *      empêchait cette création : c'était faux, il ne voit jamais l'ancien compte
+ *      dans ce cas.)
+ *   2. Adresse email pas encore confirmée (détail dans checkPreAuth()).
  *
- * Solution :
- *   checkPreAuth() est appelé par Symfony AVANT la vérification du mot de passe
- *   ou du token OAuth. Si le compte est marqué anonymisé (anonymizedAt != null),
- *   on lève une exception qui bloque l'authentification immédiatement.
+ * checkPreAuth() est appelé par Symfony AVANT la vérification du mot de passe
+ * (formulaire). Pour Google, il est appelé dès que GoogleAuthenticator a retrouvé
+ * ou créé le compte. Une exception levée ici bloque la connexion immédiatement.
  *
  * Enregistrement dans security.yaml :
  *   firewalls:
@@ -86,14 +90,28 @@ class UserChecker implements UserCheckerInterface
         //
         // Ce blocage couvre TOUS les modes d'authentification déclarés dans
         // security.yaml pour le firewall "main" : form_login ET Google OAuth.
-        // (Pour Google, isVerified est mis à true à la création du compte —
-        //  voir GoogleAuthenticator::authenticate() — donc ce bloc ne les bloque pas.)
+        //
+        // Pour Google, deux cas :
+        //   - compte CRÉÉ par Google : confirmé d'office à sa création (Google a
+        //     vérifié l'adresse, GoogleAuthenticator::authenticate()), donc jamais
+        //     bloqué ici ;
+        //   - compte EXISTANT, créé par le formulaire et jamais confirmé, que Google
+        //     retrouve (même adresse, à la casse près, ADR-0045) : il EST bloqué ici,
+        //     exprès. Le confirmer sur la foi de Google garderait le mot de passe
+        //     choisi à sa création, peut-être par quelqu'un d'autre que la
+        //     propriétaire de l'adresse. GoogleAuthenticator::onAuthenticationFailure()
+        //     envoie la personne vers « Mot de passe oublié » : le lien remplace ce mot
+        //     de passe et confirme l'adresse (PasswordResetService::resetPassword()).
+        //     (Ce commentaire disait avant que Google n'était jamais bloqué ici :
+        //     c'était faux pour ce second cas.)
         //
         // Message avec instruction claire : l'utilisateur sait quoi faire.
         //
         // Exception dédiée (EmailNotVerifiedException) : la page de connexion la
         // reconnaît et affiche, sous ce message, un bouton « Recevoir un nouveau lien
         // de confirmation » qui reprend l'adresse saisie (cf. AuthController::login()).
+        // Ce bouton ne concerne que le formulaire : le refus Google est traité par
+        // GoogleAuthenticator, qui affiche son propre message.
         // Avant, le message renvoyait vers /verifier-email/confirmation, une page qui,
         // sans session, redirigeait vers /register : une impasse.
         //
@@ -101,11 +119,16 @@ class UserChecker implements UserCheckerInterface
         // Ce message, et donc le bouton, s'affichent aussi avec un mauvais mot de
         // passe. Le bouton ne donne pas plus de pouvoir que le formulaire public de
         // /verifier-email/confirmation : même limite de 3 renvois / 10 min / adresse.
+        //
+        // Formulation NEUTRE (ni « tu » ni « vous ») : ce message s'affiche avant la
+        // vérification du mot de passe, à quiconque tape l'adresse. Le pronom d'un
+        // compte (« vous » pour une structure, décision de Gaëlle du 19/12/2026,
+        // ADR-0046) révélerait son type. L'email de confirmation, lui, suit le compte.
         if (!$user->isVerified()) {
             throw new EmailNotVerifiedException(
-                'Ton adresse email n\'est pas encore confirmée. '
-                . 'Clique sur le lien reçu par email ; s\'il a expiré ou si tu ne le retrouves pas, '
-                . 'demande un nouveau lien ci-dessous.'
+                'Cette adresse email n\'est pas encore confirmée. '
+                . 'Le lien de confirmation a été envoyé par email ; s\'il a expiré ou reste introuvable, '
+                . 'un nouveau lien peut être demandé ci-dessous.'
             );
         }
     }

@@ -83,12 +83,20 @@
             au format JSON (lisible par tout logiciel de traitement de données).
         </p>
 
+        {# Une rubrique par entrée de RgpdService::exportUserData(), à tenir à jour si
+           l'export change (droit d'accès, art. 15). RgpdExportTest vérifie que chaque
+           rubrique du fichier est annoncée ici. Avant le 28/12/2026, la phrase oubliait
+           les candidatures de « Mon atelier », les coordonnées de versement, les
+           opportunités consultées, la progression et les propositions de formation. #}
         <p class="rgpd-card__desc">
-            Ce fichier contient : votre compte, vos profils artiste et organisation,
-            vos ressources soumises, favoris et alertes, vos posts, commentaires
-            et « j'aime », vos messages envoyés, votre activité sur le forum,
-            vos notifications, vos inscriptions aux lives et aux formations,
-            votre abonnement et vos paiements.
+            Ce fichier contient : votre compte, vos profils artiste et structure,
+            vos ressources soumises, favoris et alertes, les opportunités que vous avez
+            consultées, vos candidatures de « Mon atelier » (avec leurs notes),
+            vos posts, commentaires et « j'aime », vos messages envoyés, votre activité
+            sur le forum, vos notifications, vos inscriptions aux lives et aux formations
+            (avec votre progression), vos propositions de formation, vos coordonnées de
+            versement (IBAN masqué, jour du dernier versement), votre abonnement et vos
+            paiements.
         </p>
 
         <div class="rgpd-card__rights">
@@ -153,9 +161,9 @@
         <ul class="rgpd-list">
             <li>Votre e-mail est remplacé par une adresse fictive et votre mot de passe invalidé : plus aucune connexion n'est possible</li>
             <li>Vos nom et prénom, votre photo, votre bio, votre ville et vos liens sont effacés, et votre profil disparaît de l'annuaire</li>
-            <li>Pour une structure : son nom, son SIRET, sa description, son e-mail de contact et son logo sont effacés</li>
+            <li>Pour une structure : son nom, son SIRET, sa description, son e-mail de contact et son logo sont effacés, ainsi qu'une demande de compte structure pas encore validée</li>
             <li>Vos coordonnées bancaires et votre pièce d'identité, si vous les aviez déposées pour être payé(e), sont supprimées</li>
-            <li>Vos notifications, favoris, alertes, propositions de formation et inscriptions aux lives à venir sont supprimés</li>
+            <li>Vos notifications, favoris, alertes, candidatures de « Mon atelier » (avec leurs notes), propositions de formation et inscriptions aux lives à venir sont supprimés</li>
             <li>Vos posts, commentaires, sujets et réponses du forum, messages envoyés et ressources publiées restent, sous le nom « Compte supprimé »</li>
             <li>Si vous avez un abonnement, il est arrêté immédiatement : plus aucun prélèvement, et la période en cours n'est pas remboursée</li>
             <li>L'historique de vos paiements est conservé 10 ans, comme la loi l'impose pour la comptabilité, puis effacé</li>
@@ -223,9 +231,22 @@
         <div class="rgpd-right-item">
             <span class="pill pill--static rgpd-right-badge">Art. 16</span>
             <h3 class="rgpd-right-title">Droit de rectification</h3>
+            {#
+                Paramètres du compte (ADR-0046), même règle que le lien « Paramètres » de
+                la barre latérale (_partials/sidebar_artiste.html.twig) :
+                  - profil artiste pour qui a droit au matching (MatchingVoter::MATCHING_FORM) ;
+                  - profil de la structure pour une structure validée (STRUCTURE_ONLY) :
+                    le profil artiste lui est refusé ;
+                  - sinon, la demande de compte structure, où le profil se complète et se
+                    corrige avant la validation (la barre latérale l'appelle « Ma demande
+                    structure »).
+                Cette page exige la connexion : app.user est toujours défini ici.
+            #}
+            {% set rectifyRoute = is_granted('MATCHING_FORM') ? 'app_artist_profile_edit'
+                : (is_granted('STRUCTURE_ONLY') ? 'app_org_profile_edit' : 'app_structure_register') %}
             <p class="rgpd-right-desc">
                 Modifiez vos informations depuis vos
-                <a href="{{ path('app_artist_profile_edit') }}">paramètres de profil</a>.
+                <a href="{{ path(rectifyRoute) }}">paramètres de profil</a>.
             </p>
         </div>
 

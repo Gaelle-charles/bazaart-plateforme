@@ -15,6 +15,7 @@ use App\Entity\Live;
 use App\Entity\LiveAttendee;
 use App\Entity\MatchConsultation;
 use App\Entity\Notification;
+use App\Entity\OpportunityApplication;
 use App\Entity\OrganizationProfile;
 use App\Entity\Post;
 use App\Entity\Resource;
@@ -46,8 +47,8 @@ use App\Tests\Support\FakeStripeHttpClient;
  *   2. Structure : nom, SIRET, description, site, e-mail de contact, ville et
  *      fichier logo effacés
  *   3. Ce qui ne servait qu'à la personne : notifications, favoris, alerte,
- *      historique de matching, proposition de formation et inscription à un
- *      live à venir supprimés ;
+ *      historique de matching, proposition de formation, candidatures de
+ *      « Mon atelier » (ADR-0040) et inscription à un live à venir supprimés ;
  *      l'inscription à un live passé reste comptée
  *   4. Son nom chez les autres : retiré des notifications de message et de forum
  *      qui viennent d'elle, et d'elles seules
@@ -204,6 +205,14 @@ final class AccountDeletionTest extends AbstractE2ETestCase
         $this->em->persist((new ResourceFavorite())->setUser($this->artist)->setResource($resource));
         $this->em->persist((new ResourceAlert())->setUser($this->artist));
         $this->em->persist(new MatchConsultation($this->artist, $resource));
+        // « Mon atelier » (ADR-0040) : une opportunité du catalogue et une
+        // candidature extérieure, avec des notes personnelles.
+        $this->em->persist((new OpportunityApplication($this->artist))->setResource($resource));
+        $this->em->persist(
+            (new OpportunityApplication($this->artist))
+                ->setExternalTitle('Appel à projets de la Région')
+                ->setNotes('Relancer la chargée de mission avant le 15.')
+        );
         $this->em->persist((new LiveAttendee())->setLive($upcoming)->setUser($this->artist));
         $this->em->persist((new LiveAttendee())->setLive($past)->setUser($this->artist));
         $this->em->persist(
@@ -226,7 +235,8 @@ final class AccountDeletionTest extends AbstractE2ETestCase
         $artist = $this->reload($this->artist);
         foreach ([Notification::class => 'recipient', ResourceFavorite::class => 'user',
                   ResourceAlert::class => 'user', MatchConsultation::class => 'user',
-                  CourseProposal::class => 'proposedBy'] as $class => $field) {
+                  CourseProposal::class => 'proposedBy',
+                  OpportunityApplication::class => 'user'] as $class => $field) {
             $this->assertSame(0, $this->em->getRepository($class)->count([$field => $artist]), $class);
         }
 

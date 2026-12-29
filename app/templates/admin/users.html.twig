@@ -48,6 +48,9 @@
     .adm-role-chip--admin     { background: var(--cafe); border-color: var(--cafe); color: var(--papier); }
     .adm-role-chip--structure { background: var(--bleu-caraibe); border-color: var(--bleu-caraibe); color: var(--marine); }
     .adm-role-chip--artist    { background: var(--moutarde); border-color: var(--moutarde); color: var(--cafe); }
+    /* Demande de compte structure pas encore décidée (ADR-0046) : contour en
+       pointillés Bleu caraïbe, la couleur de la puce « Structure », sans aplat. */
+    .adm-role-chip--pending   { background: transparent; border: 1.5px dashed var(--bleu-caraibe); color: var(--cafe); }
 
     .adm-cell-empty { font: 400 11px var(--mono); color: var(--ink-mute); }
     .adm-footnote { margin: 14px 0 0; font: 400 11px/1.5 var(--mono); letter-spacing: .04em; color: var(--ink-mute); }
@@ -196,9 +199,9 @@
 
                     {#
                       Chips de rôles codées par couleur.
-                      On itère sur user.roles qui inclut automatiquement ROLE_USER
-                      grâce à la hiérarchie des rôles Symfony.
-                      On affiche uniquement les rôles non génériques.
+                      user.roles (User::getRoles()) : les rôles stockés en base plus
+                      ROLE_USER, SANS la hiérarchie (un admin n'y a pas ROLE_ARTIST
+                      s'il ne l'a pas stocké). On affiche uniquement les rôles non génériques.
                     #}
                     <td>
                         <div class="ak-actions" style="gap:4px;">
@@ -211,8 +214,28 @@
                             {% if 'ROLE_ARTIST' in user.roles %}
                                 <span class="ak-status adm-role-chip--artist">Artiste</span>
                             {% endif %}
-                            {# ROLE_USER est affiché uniquement si l'utilisateur n'a pas d'autre rôle #}
-                            {% if not isAdmin and 'ROLE_STRUCTURE' not in user.roles and 'ROLE_ARTIST' not in user.roles %}
+
+                            {#
+                              Demande de compte structure (ADR-0046, D3) :
+                              User::getStructureRequestStatus() vaut 'to_send' (inscription
+                              « Structure », demande pas encore envoyée), 'pending' (envoyée,
+                              en attente de décision), 'rejected' (refusée, pas encore
+                              renvoyée) ou null (aucune demande en cours, ou structure validée).
+                              Un artiste qui candidate (état C) affiche donc « Artiste » ET
+                              « Structure en attente » ; une inscription « Structure » (état B)
+                              seulement « Structure en attente » (ou « Structure refusée »).
+                            #}
+                            {% set structureRequest = user.structureRequestStatus %}
+                            {% if structureRequest in ['to_send', 'pending'] %}
+                                <span class="ak-status adm-role-chip--pending"
+                                      title="{{ structureRequest == 'to_send' ? 'Inscription « Structure » : formulaire structure pas encore envoyé' : 'Demande de compte structure en attente de décision' }}">Structure en attente</span>
+                            {% elseif structureRequest == 'rejected' %}
+                                <span class="ak-status ak-status--off" title="Demande de compte structure refusée, pas encore renvoyée">Structure refusée</span>
+                            {% endif %}
+
+                            {# ROLE_USER (« User ») est affiché uniquement si le compte n'a ni
+                               autre rôle ni demande de compte structure en cours. #}
+                            {% if not isAdmin and 'ROLE_STRUCTURE' not in user.roles and 'ROLE_ARTIST' not in user.roles and structureRequest is null %}
                                 <span class="ak-status ak-status--off">User</span>
                             {% endif %}
                         </div>
@@ -234,6 +257,9 @@
                         {% if user.organizationProfile %}
                             <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
                                 <span style="font-size:13px; font-weight:500;">{{ user.organizationProfile.name }}</span>
+                                {# Type de structure (ADR-0046, D8). Absent pour les profils
+                                   créés avant le type obligatoire : rien n'est affiché. #}
+                                {% if user.organizationProfile.structureType %}<span class="adm-cell-empty">{{ user.organizationProfile.structureType.label }}</span>{% endif %}
                                 {% if user.organizationProfile.isVerified %}
                                     <span class="ak-status ak-status--ok">✓ Vérifiée</span>
                                 {% else %}

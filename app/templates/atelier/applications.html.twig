@@ -1,0 +1,171 @@
+{% extends 'atelier/_layout.html.twig' %}
+
+{#
+ # atelier/applications.html.twig — Candidatures de « Mon atelier » (ADR-0040, lot 1)
+ #
+ # Deux présentations des MÊMES données dans la page ; le CSS choisit selon la
+ # largeur d'écran (atelier.css, @media 900px) :
+ #   - ordinateur : Kanban, colonnes À étudier / En préparation / Déposée / Résultats,
+ #     cartes déplaçables (atelier.js) ;
+ #   - téléphone : liste groupée par étape, avec un menu « Étape » sur chaque carte
+ #     (le glisser-déposer au doigt sur un petit écran est peu fiable).
+ #
+ # Variables (AtelierController::applications) :
+ #   board      — {stages: {valeur d'étape: list<OpportunityApplication>}, total: int}
+ #   origin     — filtre actif : 'bazaart', 'exterieure' ou null
+ #   stages     — toutes les étapes (ApplicationStage::cases()), pour les menus
+ #   openStages — les trois étapes en cours, dans l'ordre des colonnes
+ #   closedStages — les trois étapes de clôture (colonne « Résultats »)
+ #   today      — aujourd'hui à minuit (pastilles J-x)
+ #   showTour   — bool : visite guidée
+ #}
+
+{% block title %}Mes candidatures — Mon atelier — Bazaart{% endblock %}
+{% block page_title %}Mes candidatures{% endblock %}
+
+{% block atelier_content %}
+
+{# ── Filtre par origine ── #}
+{% set _filters = [
+    {value: null,         label: 'Toutes'},
+    {value: 'bazaart',    label: 'Bazaart'},
+    {value: 'exterieure', label: 'Extérieures'},
+] %}
+<nav class="at-filters" aria-label="Filtrer par origine">
+    {% for f in _filters %}
+        <a href="{{ path('app_atelier_applications', f.value ? {origine: f.value} : {}) }}"
+           class="pill {{ origin == f.value ? 'pill--solid' }}"
+           {% if origin == f.value %}aria-current="page"{% endif %}>{{ f.label }}</a>
+    {% endfor %}
+</nav>
+
+{% if board.total == 0 %}
+
+    <section class="at-panel">
+        {% if origin %}
+            <p class="at-panel__empty">Aucune candidature avec ce filtre.</p>
+        {% else %}
+            <h2 class="kit-title kit-title--sm" style="margin:0 0 10px;">Pas encore de candidature</h2>
+            <p style="margin:0 0 16px; max-width:60ch;">
+                Le cœur d'une fiche du catalogue ajoute l'opportunité ici, à l'étape « À étudier ».
+                Un appel repéré ailleurs ? Ajoute-le en candidature extérieure.
+            </p>
+            <div class="at-form__actions">
+                <a href="{{ path('app_resource_index') }}" class="pill pill--solid">Explorer les opportunités →</a>
+                <a href="{{ path('app_atelier_application_new') }}" class="pill">Ajouter une candidature extérieure</a>
+            </div>
+        {% endif %}
+    </section>
+
+{% else %}
+
+{# ═══════════════════════════════════════════════════════════════════════════
+   KANBAN (ordinateur)
+   Chaque zone de dépôt porte data-at-drop et data-stage ; atelier.js envoie,
+   après un dépôt, l'étape et l'ordre des cartes de la zone (data-at-drop-list).
+   ═══════════════════════════════════════════════════════════════════════════ #}
+<div class="at-board" id="at-board">
+
+    {% for stage in openStages %}
+        {% set _cards = board.stages[stage.value] %}
+        <section class="at-col" data-at-drop data-stage="{{ stage.value }}" aria-labelledby="at-col-{{ stage.value }}">
+            <header class="at-col__head">
+                <h2 class="kit-label" id="at-col-{{ stage.value }}" style="margin:0;">{{ stage.label }}</h2>
+                <span class="at-col__count" data-at-count>{{ _cards|length }}</span>
+            </header>
+            <div class="at-col__list" data-at-drop-list>
+                {% for application in _cards %}
+                    {% include 'atelier/_card.html.twig' %}
+                {% endfor %}
+            </div>
+        </section>
+    {% endfor %}
+
+    {# Colonne « Résultats » : Acceptée, Refusée, Abandonnée. Dépliée par défaut
+       tant qu'elle contient peu de cartes ; au-delà, repliée pour laisser la place
+       aux candidatures en cours. Dépliée, chaque étape est une zone de dépôt. #}
+    {% set _closedCount = 0 %}
+    {% for stage in closedStages %}
+        {% set _closedCount = _closedCount + board.stages[stage.value]|length %}
+    {% endfor %}
+    <section class="at-col" aria-labelledby="at-col-results">
+        <details class="at-results" {{ _closedCount <= 6 ? 'open' }}>
+            <summary class="at-col__head">
+                <h2 class="kit-label" id="at-col-results" style="margin:0;">
+                    <span class="at-results__chevron" aria-hidden="true">›</span> Résultats
+                </h2>
+                <span class="at-col__count">{{ _closedCount }}</span>
+            </summary>
+            {% for stage in closedStages %}
+                {% set _cards = board.stages[stage.value] %}
+                <div class="at-subzone" data-at-drop data-stage="{{ stage.value }}">
+                    <div class="at-subzone__head">
+                        <span class="kit-label">{{ stage.label }}</span>
+                        <span class="kit-label" data-at-count>{{ _cards|length }}</span>
+                    </div>
+                    <div class="at-col__list" data-at-drop-list>
+                        {% for application in _cards %}
+                            {% include 'atelier/_card.html.twig' %}
+                        {% endfor %}
+                    </div>
+                </div>
+            {% endfor %}
+        </details>
+    </section>
+
+</div>
+
+{# ═══════════════════════════════════════════════════════════════════════════
+   LISTE (téléphone)
+   Groupée par étape. Le menu « Étape » de chaque carte envoie le formulaire :
+   automatiquement avec JavaScript (atelier.js, [data-at-autosubmit]), avec le
+   bouton « OK » sinon. _back ramène à la même page (avec le filtre actif).
+   ═══════════════════════════════════════════════════════════════════════════ #}
+<div class="at-list">
+    {% for stage in stages %}
+        {% set _cards = board.stages[stage.value] %}
+        {% if _cards is not empty %}
+            <section class="at-group" aria-labelledby="at-group-{{ stage.value }}">
+                <header class="at-group__head">
+                    <h2 class="kit-label" id="at-group-{{ stage.value }}" style="margin:0;">{{ stage.label }}</h2>
+                    <span class="at-col__count">{{ _cards|length }}</span>
+                </header>
+                <ul class="at-group__list">
+                    {% for application in _cards %}
+                        <li class="at-card">
+                            <a href="{{ path('app_atelier_application_show', {id: application.id}) }}"
+                               style="color:inherit; text-decoration:none; display:block;">
+                                <span class="at-card__top">
+                                    <span class="kit-label at-card__origin">{{ application.external ? 'Extérieure' : 'Bazaart' }}</span>
+                                    {% if not application.stage.closed %}
+                                        {% include 'atelier/_deadline_pill.html.twig' %}
+                                    {% endif %}
+                                </span>
+                                <span class="at-card__title">{{ application.displayTitle }}</span>
+                                {% if application.displayOrganization %}
+                                    <span class="at-card__org" style="display:block;">{{ application.displayOrganization }}</span>
+                                {% endif %}
+                            </a>
+                            <form method="post"
+                                  action="{{ path('app_atelier_application_stage', {id: application.id}) }}"
+                                  class="at-stage-form">
+                                <input type="hidden" name="_token" value="{{ csrf_token('atelier_application_' ~ application.id) }}">
+                                <input type="hidden" name="_back" value="{{ app.request.requestUri }}">
+                                <label class="sr-only" for="at-stage-{{ application.id }}">Étape de « {{ application.displayTitle }} »</label>
+                                <select name="stage" id="at-stage-{{ application.id }}" class="form-input" data-at-autosubmit>
+                                    {% for option in stages %}
+                                        <option value="{{ option.value }}" {{ option.value == application.stage.value ? 'selected' }}>{{ option.label }}</option>
+                                    {% endfor %}
+                                </select>
+                                <button type="submit" class="pill at-stage-form__submit">OK</button>
+                            </form>
+                        </li>
+                    {% endfor %}
+                </ul>
+            </section>
+        {% endif %}
+    {% endfor %}
+</div>
+
+{% endif %}
+{% endblock %}

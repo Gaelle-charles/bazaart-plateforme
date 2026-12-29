@@ -924,12 +924,12 @@ a.ak-btn-reject:hover, button.ak-btn-reject:hover { background: var(--piment); b
                 </svg>
                 Structures
                 {#
-                    Badge "candidatures en attente" — appelle admin_badge_structures_pending()
+                    Badge des demandes de compte structure en attente : appelle admin_badge_structures_pending()
                     definie dans AdminBadgeExtension. Affiche uniquement si > 0.
                 #}
                 {% set _sp = admin_badge_structures_pending() %}
                 {% if _sp > 0 %}
-                    <span class="sd-badge sd-badge--warn" aria-label="{{ _sp }} candidature(s) en attente">{{ _sp }}</span>
+                    <span class="sd-badge sd-badge--warn" aria-label="{{ _sp }} demande(s) de compte structure en attente">{{ _sp }}</span>
                 {% endif %}
             </a>
 

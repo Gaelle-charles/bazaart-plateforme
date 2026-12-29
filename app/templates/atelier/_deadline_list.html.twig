@@ -1,0 +1,22 @@
+{#
+ # atelier/_deadline_list.html.twig — Liste d'échéances de la vue d'ensemble
+ #
+ # Variables : items (list<OpportunityApplication>), today (fourni par la page).
+ # Chaque ligne mène à la fiche de travail de la candidature.
+ #}
+<ul class="at-deadlines">
+    {% for application in items %}
+        <li>
+            <a href="{{ path('app_atelier_application_show', {id: application.id}) }}" class="at-deadline">
+                {% include 'atelier/_deadline_pill.html.twig' %}
+                <span>
+                    <span class="at-deadline__title">{{ application.displayTitle }}</span>
+                    {% if application.displayOrganization %}
+                        <span class="kit-label at-deadline__meta"> · {{ application.displayOrganization }}</span>
+                    {% endif %}
+                </span>
+                <span class="kit-label at-deadline__meta">{{ application.stage.label }}</span>
+            </a>
+        </li>
+    {% endfor %}
+</ul>

@@ -1,0 +1,59 @@
+{% extends 'base_dashboard.html.twig' %}
+
+{#
+ # atelier/_layout.html.twig — Gabarit commun des pages de « Mon atelier » (ADR-0040)
+ #
+ # Hérite du layout « Mon espace » (barre latérale Brun, flash messages) et ajoute :
+ #   - la feuille de style public/css/atelier.css et le script public/js/atelier.js ;
+ #   - le jeton CSRF des appels fetch() (glisser-déposer, notes), dans
+ #     <meta name="atelier-csrf"> : atelier.js le renvoie dans l'en-tête X-CSRF-Token ;
+ #   - les onglets de l'atelier ;
+ #   - la visite guidée de 3 écrans, tant que l'artiste ne l'a pas vue (showTour).
+ #
+ # Les pages enfants remplissent {% block page_title %} et {% block atelier_content %}.
+ # Onglets du lot 1 : Vue d'ensemble et Candidatures. Projets, Calendrier et
+ # Documents arriveront avec leurs lots : on n'affiche pas d'onglet vide.
+ #}
+
+{% block sidebar %}
+    {% include '_partials/sidebar_artiste.html.twig' %}
+{% endblock %}
+
+{% block stylesheets %}
+    {{ parent() }}
+    {# Classe « js » posée tout de suite sur <html> : le CSS cache alors les boutons
+       qui ne servent que sans JavaScript (« OK » du menu d'étape, « Enregistrer les
+       notes »), sans clignotement au chargement. #}
+    <script>document.documentElement.classList.add('js');</script>
+    <meta name="atelier-csrf" content="{{ csrf_token('atelier_ajax') }}">
+    <link rel="stylesheet" href="{{ asset('css/atelier.css') }}">
+{% endblock %}
+
+{% block content %}
+    {% set _route = app.request.attributes.get('_route') %}
+
+    <nav class="at-tabs" aria-label="Mon atelier">
+        <a href="{{ path('app_atelier_index') }}"
+           class="pill {{ _route == 'app_atelier_index' ? 'pill--solid' }}"
+           {% if _route == 'app_atelier_index' %}aria-current="page"{% endif %}>Vue d'ensemble</a>
+        <a href="{{ path('app_atelier_applications') }}"
+           class="pill {{ _route starts with 'app_atelier_application' ? 'pill--solid' }}"
+           {% if _route == 'app_atelier_applications' %}aria-current="page"{% endif %}>Candidatures</a>
+        <span class="at-tabs__spacer"></span>
+        <a href="{{ path('app_atelier_application_new') }}" class="pill pill--moutarde">+ Candidature extérieure</a>
+    </nav>
+
+    {% block atelier_content %}{% endblock %}
+
+    {# Message flottant utilisé par atelier.js (erreur de déplacement, etc.) #}
+    <div class="at-toast" id="at-toast" role="status" aria-live="polite"></div>
+
+    {% if showTour ?? false %}
+        {% include 'atelier/_tour.html.twig' %}
+    {% endif %}
+{% endblock %}
+
+{% block javascripts %}
+    {{ parent() }}
+    <script src="{{ asset('js/atelier.js') }}" defer></script>
+{% endblock %}
