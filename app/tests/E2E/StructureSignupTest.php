@@ -262,10 +262,15 @@ class StructureSignupTest extends AbstractE2ETestCase
     // ═════════════════════════════════════════════════════════════════════
 
     /**
-     * Lien de confirmation ouvert dans un AUTRE navigateur (session vide) : la personne
-     * est connectée et arrive sur /structure/register. Le choix est lu en base
+     * Lien de confirmation ouvert dans un AUTRE navigateur (session vide) : la page
+     * demande le mot de passe choisi à l'inscription (décision de Gaëlle du
+     * 29/12/2026, ADR-0043). Avec ce mot de passe, la personne est connectée et
+     * arrive sur /structure/register. Le choix est lu en base
      * (User::$structureRequestedAt), pas en session. La page affiche la variante
      * « Dernière étape » du formulaire.
+     *
+     * Le navigateur de l'inscription, lui, est connecté dès le clic : voir
+     * SignupWithSomeoneElsesAddressTest.
      */
     public function testConfirmationEmailOrganisationRedirigeVersLeFormulaireStructure(): void
     {
@@ -275,6 +280,16 @@ class StructureSignupTest extends AbstractE2ETestCase
         // Autre navigateur : plus de cookie, donc plus de session.
         $this->client->restart();
         $this->client->request('GET', $verifyUrl);
+
+        // La page du mot de passe, neutre ; l'adresse n'est pas encore confirmée.
+        $this->assertResponseIsSuccessful();
+        $this->assertSelectorExists('input[type="password"][name="password"]');
+        self::assertFalse($this->reloadUser($email)->isVerified(), 'Le clic seul ne confirme pas l\'adresse dans un autre navigateur.');
+
+        $this->client->request('POST', $verifyUrl, [
+            'password'    => self::PASSWORD,
+            '_csrf_token' => $this->getCsrfTokenFromHtml('input[name="_csrf_token"]'),
+        ]);
         $this->assertResponseRedirects('/structure/register');
 
         // Email confirmé en base.
@@ -291,27 +306,38 @@ class StructureSignupTest extends AbstractE2ETestCase
     }
 
     /**
-     * Second clic sur le même lien, encore dans un autre navigateur (compte déjà
-     * vérifié, personne non connectée : branche « déjà confirmé » de
-     * AuthController::verifyEmail()) : même arrivée sur /structure/register.
+     * Second clic sur le même lien, dans un autre navigateur, une fois l'adresse
+     * confirmée : depuis le 29/12/2026 (ADR-0043), le lien ne connecte plus
+     * personne. Page de connexion, avec un message neutre ; la connexion par le
+     * formulaire mène ensuite au formulaire structure, comme toute connexion d'une
+     * demande pas encore envoyée (PostLoginRedirectResolver, étape 0).
      */
-    public function testSecondClicSurLeLienRedirigeAussiVersLeFormulaireStructure(): void
+    public function testSecondClicSurLeLienMeneALaConnexionPuisAuFormulaireStructure(): void
     {
         $email     = 'signup-second-clic@test.fr';
         $verifyUrl = $this->registerAsStructure($email);
 
-        // Premier clic (autre navigateur).
-        $this->client->restart();
+        // Premier clic, dans le navigateur de l'inscription : connecté tout de suite.
         $this->client->request('GET', $verifyUrl);
         $this->assertResponseRedirects('/structure/register');
         self::assertTrue($this->reloadUser($email)->isVerified(), 'Précondition : le premier clic confirme l\'email.');
 
-        // Second clic, dans un troisième navigateur : le compte est déjà vérifié.
+        // Second clic, dans un autre navigateur : le compte est déjà vérifié.
         $this->client->restart();
         $this->client->request('GET', $verifyUrl);
-        $this->assertResponseRedirects('/structure/register');
+        $this->assertResponseRedirects('/login');
 
-        // Connecté par ce second clic : le formulaire s'ouvre.
+        $this->client->followRedirect();
+        $this->assertResponseIsSuccessful();
+        $this->assertSelectorTextContains('.auth-flash-info', 'Ce compte est déjà confirmé. Il ne reste plus qu\'à se connecter.');
+
+        // Pas connecté par ce clic : le formulaire structure renvoie vers /login.
+        $this->client->request('GET', '/structure/register');
+        $this->assertResponseRedirects('/login');
+
+        // Connexion par le formulaire : direction le formulaire structure.
+        $this->loginThroughForm($email, self::PASSWORD);
+        $this->assertResponseRedirects('/structure/register');
         $this->client->request('GET', '/structure/register');
         $this->assertResponseIsSuccessful();
         $this->assertSelectorTextContains('.reg-hero__eyebrow', 'Dernière étape');

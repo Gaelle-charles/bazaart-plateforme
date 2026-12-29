@@ -153,22 +153,18 @@ Hors périmètre de la règle « Structure seulement », à discuter plus tard :
 - **`app:promote-admin`** (`PromoteAdminCommand`) part encore de `getRoles()` et
   enregistre `ROLE_USER` en base. Sans effet sur les droits, mais contraire à la règle
   d'ADR-0046 : modifier les rôles à partir de `getStoredRoles()`.
-- **Compte créé avec l'adresse d'une autre personne** (défaut venu de main, vu à la
-  relecture du 28/12/2026, **à trancher avec Gaëlle**) : n'importe qui peut s'inscrire
-  avec l'adresse d'une autre personne et un mot de passe de son choix. Si la vraie
-  propriétaire de l'adresse confirme ensuite ce compte (bouton « Recevoir un nouveau
-  lien de confirmation » de la page de connexion, ou formulaire public de renvoi), elle
-  est connectée, mais le compte garde le mot de passe de son créateur : il peut y entrer
-  à son tour et voir ce qu'elle y met (messages, candidatures et notes, coordonnées de
-  versement), jusqu'à ce qu'elle change de mot de passe. Le refus Google d'un compte non
-  confirmé évite déjà ce piège : il mène à « Mot de passe oublié », qui remplace le mot
-  de passe et confirme l'adresse (ADR-0043, complément du 28/12/2026). Piste à
-  discuter : après le clic sur le lien de confirmation, ne connecter automatiquement que
-  le navigateur qui a fait l'inscription (`PendingVerificationSessionService`) ;
-  ailleurs, message « Adresse confirmée » et passage par la page de connexion, où
-  « Mot de passe oublié » sert à qui n'a jamais choisi ce mot de passe. À éviter :
-  laisser une nouvelle inscription remplacer le mot de passe d'un compte non confirmé
-  (l'ancien lien de confirmation resterait valable).
+- **Compte créé avec l'adresse d'une autre personne** : réglé le 29/12/2026 (décision
+  de Gaëlle, ADR-0043, complément du 29/12/2026). N'importe qui pouvait s'inscrire avec
+  l'adresse d'une autre personne et un mot de passe de son choix ; si la vraie
+  propriétaire ouvrait ensuite le lien de confirmation, elle était connectée dans un
+  compte qui gardait le mot de passe du créateur. Le lien ne connecte maintenant
+  directement que le navigateur qui a fait l'inscription
+  (`PendingVerificationSessionService::isSignupBrowserFor()`). Ailleurs, une page
+  neutre demande le mot de passe choisi à l'inscription : le bon confirme l'adresse et
+  connecte ; sinon rien ne change, et « Mot de passe oublié » remplace le mot de passe
+  et confirme l'adresse. Le lien d'un compte déjà confirmé ne connecte plus personne.
+  Une nouvelle inscription ne remplace toujours pas le mot de passe d'un compte non
+  confirmé. Tests : `SignupWithSomeoneElsesAddressTest`.
 - **`/verifier-email?id=N` avec une fausse signature** (défaut antérieur, vu à la
   relecture du 28/12/2026) : depuis la correction de la fuite d'adresses, la page ne
   montre plus rien du compte, mais la réponse change encore selon le compte. Identifiant

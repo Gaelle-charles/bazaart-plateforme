@@ -68,6 +68,7 @@ Après vérification email (verifyEmail()) : si `!user.isOnboardingCompleted()` 
 - Si user déjà connecté → dashboard direct.
 - Si non connecté + signature valide → `handleVerification()` (idempotent) + `Security::login()` + dashboard.
 - Si non connecté + signature invalide/expirée → flash info + /login. Jamais de connexion sans signature valide.
+- **Remplacé le 29/12/2026 (ADR-0043, complément du 29/12/2026)** : un lien valable d'un compte déjà confirmé ne connecte plus personne (page de connexion, même message qu'un lien trafiqué). Le lien d'un compte pas encore confirmé ne connecte directement que le navigateur de l'inscription (`PendingVerificationSessionService::isSignupBrowserFor()`) ; ailleurs, il demande le mot de passe choisi à l'inscription. Raison : n'importe qui peut s'inscrire avec l'adresse d'une autre personne.
 
 ## Email de bienvenue
 

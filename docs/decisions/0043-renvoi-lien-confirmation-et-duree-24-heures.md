@@ -52,10 +52,12 @@ Les options 1 et 2 ensemble, plus l'option 3 avec une durée de 24 heures.
 
 ## Conséquences
 
-- **Sécurité** : le lien de confirmation connecte aussi la personne à son compte
-  (`AuthController::verifyEmail()`). Il reste donc une clé du compte pendant 24 heures
-  pour qui a accès à la boîte mail. Le lien de réinitialisation du mot de passe reste à
-  1 heure.
+- **Sécurité** : jusqu'au 29/12/2026, le lien de confirmation connectait aussi la
+  personne qui l'ouvrait (`AuthController::verifyEmail()`) : il restait une clé du compte
+  pendant 24 heures pour qui avait accès à la boîte mail, même après la confirmation.
+  Depuis, il ne connecte directement que le navigateur qui a fait l'inscription, et
+  ailleurs il demande le mot de passe choisi à l'inscription (complément du 29/12/2026,
+  plus bas). Le lien de réinitialisation du mot de passe reste à 1 heure.
 - **Limite connue** : le contrôle « adresse non confirmée » a lieu avant la vérification
   du mot de passe (`checkPreAuth`). Le refus, et donc le bouton, s'affichent aussi avec un
   mauvais mot de passe. Le bouton ne donne pas plus de pouvoir que le formulaire public
@@ -115,9 +117,53 @@ Les options 1 et 2 ensemble, plus l'option 3 avec une durée de 24 heures.
   peut-être par quelqu'un d'autre que la propriétaire de l'adresse. Le même risque
   existe par le bouton « Recevoir un nouveau lien » et par le formulaire de renvoi, qui
   confirment le compte sans toucher au mot de passe : à trancher avec Gaëlle
-  (`docs/a-voir-ensuite.md`, dette technique). Les autres échecs Google gardent un
+  (`docs/a-voir-ensuite.md`, dette technique). Tranché le 29/12/2026 : voir le
+  complément de cette date, plus bas. Les autres échecs Google gardent un
   message général, devenu neutre (« Merci de réessayer »). Tests :
   `GoogleUnconfirmedAccountTest`, `GoogleAuthenticatorSignupTest`,
   `PasswordResetServiceTest`.
+- **Complément du 29/12/2026, compte créé avec l'adresse d'une autre personne**
+  (décision de Gaëlle du 29/12/2026 ; défaut venu de main, vu à la relecture du
+  28/12/2026). N'importe qui pouvait s'inscrire avec l'adresse d'une autre personne et
+  un mot de passe de son choix. Si la vraie propriétaire de l'adresse ouvrait ensuite le
+  lien de confirmation (celui de l'inscription, ou un nouveau lien demandé par le bouton
+  ou le formulaire de renvoi), elle était connectée, mais le compte gardait le mot de
+  passe du créateur : il pouvait s'y connecter à son tour et voir ce qu'elle y mettait
+  (messages, candidatures, notes de Mon atelier, coordonnées de versement). Le lien
+  prouve l'accès à la boîte mail, pas le choix du mot de passe. Depuis :
+  - **Dans le navigateur qui a fait l'inscription** : le lien confirme l'adresse et
+    connecte directement, comme avant. Ce navigateur est reconnu par une marque en
+    session, posée à l'inscription (`PendingVerificationSessionService::rememberSignup()`,
+    relue par `isSignupBrowserFor()`), donc seulement tant que sa session dure. Un vrai
+    lien expiré ne pose jamais cette marque.
+  - **Ailleurs** (autre navigateur, autre appareil, session expirée) : une page neutre
+    demande le mot de passe choisi à l'inscription (`auth/verify_email_password.html.twig`,
+    `AuthController::askRegistrationPassword()`). Bon mot de passe : adresse confirmée et
+    connexion, avec les mêmes redirections qu'avant (inscription « Structure » →
+    `/structure/register`, ADR-0046 ; intention matching → accueil, ADR-0033). Mauvais
+    mot de passe ou champ vide : rien ne change. La page propose « Mot de passe oublié »,
+    dont le lien remplace le mot de passe et confirme l'adresse (complément du
+    28/12/2026) : c'est la sortie de la propriétaire qui n'a jamais choisi ce mot de
+    passe. Le formulaire porte un jeton CSRF et compte les essais : 5 par compte en
+    15 minutes (`verify_email_password_limiter`), après quoi même le bon mot de passe
+    est refusé jusqu'à la fin du délai.
+  - **Compte déjà confirmé** : le lien ne connecte plus personne. Page de connexion,
+    avec le même message que pour un lien trafiqué (« Ce compte est déjà confirmé »).
+  - `EmailVerificationService::handleVerification()` est remplacée par `validateLink()`
+    (contrôle du lien seul), `confirmAddress()` et `isRegistrationPassword()`.
+  - **Option écartée** : laisser une nouvelle inscription remplacer le mot de passe d'un
+    compte non confirmé (l'ancien lien de confirmation resterait valable).
+  - **Ce que les réponses ne disent pas** (ADR-0046, point 11) : la page du mot de passe
+    et son message d'erreur sont les mêmes pour un compte artiste et un compte structure,
+    ni « tu » ni « vous », sans l'adresse. Le créateur reçoit le même refus de connexion
+    avant et après le clic de la propriétaire ; après « Mot de passe oublié », le même
+    refus que pour une adresse sans compte. Les signaux antérieurs restent tels quels,
+    notés dans `docs/a-voir-ensuite.md` (« Cet email est déjà utilisé. » à l'inscription,
+    refus « pas encore confirmée » avant le contrôle du mot de passe,
+    `/verifier-email?id=N`).
+  - **Pour une personne qui confirme son adresse depuis un autre appareil** : une étape
+    de plus, son mot de passe. Aucune migration : la marque vit en session.
+  - Tests : `SignupWithSomeoneElsesAddressTest` (scénario complet), `StructureSignupTest`,
+    `EmailVerificationServiceTest`, `PendingVerificationSessionServiceTest`.
 - Tests E2E : `AuthFlashMessagesTest`, `EmailVerificationResendTest`,
   `StructureEmailConfirmationTest`.

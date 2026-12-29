@@ -12,6 +12,10 @@ use Psr\Log\NullLogger;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\UriSigner;
 use Symfony\Component\Mailer\MailerInterface;
+use Symfony\Component\PasswordHasher\Hasher\NativePasswordHasher;
+use Symfony\Component\PasswordHasher\Hasher\PasswordHasherFactory;
+use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasher;
+use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
 use Symfony\Component\Routing\Generator\UrlGenerator;
 use Symfony\Component\Routing\RequestContext;
 use Symfony\Component\Routing\Route;
@@ -25,21 +29,31 @@ use SymfonyCasts\Bundle\VerifyEmail\Util\VerifyEmailQueryUtility;
 use SymfonyCasts\Bundle\VerifyEmail\VerifyEmailHelper;
 
 /**
- * EmailVerificationService::isGenuineExpiredLink() : seul un VRAI lien expiré peut
- * montrer l'adresse du compte sur la page de confirmation (faille corrigée le
- * 28/12/2026, complément d'ADR-0043).
+ * EmailVerificationService :
+ *   - isGenuineExpiredLink() : seul un VRAI lien expiré peut montrer l'adresse du
+ *     compte sur la page de confirmation (faille corrigée le 28/12/2026, complément
+ *     d'ADR-0043) ;
+ *   - validateLink(), confirmAddress(), isRegistrationPassword() : un lien valable
+ *     ne confirme plus rien à lui seul. Il faut aussi le navigateur de
+ *     l'inscription, ou le mot de passe choisi à l'inscription (décision de Gaëlle
+ *     du 29/12/2026, complément d'ADR-0043).
  *
  * Le vrai VerifyEmailHelper du bundle, réglé comme dans l'application (paramètre de
  * signature « signature », même route), avec une clé secrète de test. Seuls l'envoi
  * d'email, la base et le journal sont remplacés : ils ne servent pas à la validation.
+ * Les mots de passe passent par un vrai hacheur (bcrypt au coût minimal, pour la
+ * vitesse).
  *
  * Ces tests fixent aussi l'ordre des contrôles du bundle installé (signature, puis
- * date, puis jeton de l'adresse), sur lequel repose la méthode : si une mise à jour
- * le changeait, ils le diraient.
+ * date, puis jeton de l'adresse), sur lequel repose isGenuineExpiredLink() : si une
+ * mise à jour le changeait, ils le diraient.
  */
 class EmailVerificationServiceTest extends TestCase
 {
     private const string SECRET = 'cle-secrete-des-tests-unitaires';
+
+    /** Mot de passe choisi à l'inscription du compte de test. */
+    private const string PASSWORD = 'Createur12!';
 
     private User $user;
 
@@ -48,6 +62,67 @@ class EmailVerificationServiceTest extends TestCase
         $this->user = (new User())->setEmail('awa@test.fr');
         // Pas de setId() sur une entité Doctrine : réflexion, comme dans les autres tests.
         (new \ReflectionProperty(User::class, 'id'))->setValue($this->user, 42);
+        $this->user->setPassword($this->hasher()->hashPassword($this->user, self::PASSWORD));
+    }
+
+    // ─── Un lien valable ne confirme plus rien à lui seul (29/12/2026) ──────
+
+    public function testLienValableNeConfirmePasLAdresseASeulFait(): void
+    {
+        $em = $this->createMock(EntityManagerInterface::class);
+        // Rien n'est enregistré : le compte n'a pas changé.
+        $em->expects(self::never())->method('flush');
+
+        // Aucune exception : le lien est valable…
+        $this->service($em)->validateLink(Request::create($this->link(lifetime: 3600)), $this->user);
+
+        // … mais l'adresse n'est pas confirmée pour autant.
+        self::assertFalse($this->user->isVerified());
+    }
+
+    public function testLienValableEnvoyeEnPostEstAussiValable(): void
+    {
+        // Le formulaire du mot de passe repart vers la même adresse signée, en POST :
+        // le bundle lit les paramètres du lien dans l'adresse, pas dans le formulaire.
+        $request = Request::create($this->link(lifetime: 3600), 'POST', ['password' => self::PASSWORD]);
+
+        $this->service()->validateLink($request, $this->user);
+
+        self::assertFalse($this->user->isVerified());
+    }
+
+    public function testConfirmAddressConfirmeEtEnregistre(): void
+    {
+        $em = $this->createMock(EntityManagerInterface::class);
+        // Enregistré tout de suite : Security::login() relit le compte juste après
+        // (UserChecker refuse une adresse pas encore confirmée).
+        $em->expects(self::once())->method('flush');
+
+        $this->service($em)->confirmAddress($this->user);
+
+        self::assertTrue($this->user->isVerified());
+    }
+
+    public function testMotDePasseDeLInscriptionEstReconnu(): void
+    {
+        self::assertTrue($this->service()->isRegistrationPassword($this->user, self::PASSWORD));
+    }
+
+    public function testAutreMotDePasseNEstPasReconnu(): void
+    {
+        $service = $this->service();
+
+        foreach ([
+            'autre mot de passe'      => 'MotDePasse12!',
+            'champ vide'              => '',
+            'majuscules différentes'  => 'createur12!',
+            'espace en plus'          => self::PASSWORD . ' ',
+        ] as $label => $attempt) {
+            self::assertFalse($service->isRegistrationPassword($this->user, $attempt), $label);
+        }
+
+        // Rien de tout ça ne confirme l'adresse.
+        self::assertFalse($this->user->isVerified());
     }
 
     public function testVraiLienExpireEstReconnu(): void
@@ -129,15 +204,33 @@ class EmailVerificationServiceTest extends TestCase
 
     // ─── Outils ──────────────────────────────────────────────────────────────
 
-    /** Le service, avec le vrai helper du bundle (durée de 24 heures, comme en production). */
-    private function service(): EmailVerificationService
+    /**
+     * Le service, avec le vrai helper du bundle (durée de 24 heures, comme en
+     * production) et un vrai hacheur de mots de passe.
+     *
+     * @param EntityManagerInterface|null $em base de données simulée, pour compter les
+     *                                        enregistrements (null : une qui ne fait rien)
+     */
+    private function service(?EntityManagerInterface $em = null): EmailVerificationService
     {
         return new EmailVerificationService(
             $this->helper(lifetime: 86400),
             $this->createStub(MailerInterface::class),
-            $this->createStub(EntityManagerInterface::class),
+            $em ?? $this->createStub(EntityManagerInterface::class),
             new NullLogger(),
+            $this->hasher(),
         );
+    }
+
+    /**
+     * Hacheur de mots de passe : bcrypt, comme « auto » en production, au coût
+     * minimal (4) pour que les tests restent rapides.
+     */
+    private function hasher(): UserPasswordHasherInterface
+    {
+        return new UserPasswordHasher(new PasswordHasherFactory([
+            User::class => new NativePasswordHasher(cost: 4),
+        ]));
     }
 
     /**
@@ -178,7 +271,7 @@ class EmailVerificationServiceTest extends TestCase
     private function failureOf(string $link): VerifyEmailExceptionInterface
     {
         try {
-            $this->service()->handleVerification(Request::create($link), $this->user);
+            $this->service()->validateLink(Request::create($link), $this->user);
         } catch (VerifyEmailExceptionInterface $failure) {
             return $failure;
         }
