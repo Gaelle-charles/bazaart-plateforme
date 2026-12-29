@@ -45,10 +45,13 @@
 
     <div class="kit-footer__bar kit-footer__legal">
         <ul class="kit-footer__links" role="list">
-            <li>© {{ "now"|date("Y") }} BazaArt, association loi 1901</li>
+            <li>© {{ "now"|date("Y") }} Bazaart, association loi 1901</li>
             <li><a href="{{ path('app_legal_privacy') }}">Confidentialité</a></li>
             <li><a href="{{ path('app_legal_cgu') }}">CGU</a></li>
             <li><a href="{{ path('app_legal_mentions') }}">Mentions légales</a></li>
+            {# Rouvre la bannière pour changer d'avis (cookieConsentReopen, base.html.twig).
+               Un <button>, pas un lien : il ne mène à aucune page. #}
+            <li><button type="button" onclick="cookieConsentReopen()">Gérer les cookies</button></li>
         </ul>
         <span>Site réalisé par <a href="https://gaellecode.fr" target="_blank" rel="noopener noreferrer">Gaëlle Code</a></span>
     </div>

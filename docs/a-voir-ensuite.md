@@ -33,6 +33,22 @@ En pause. Tout est masqué côté public par le paramètre `app.lives_enabled`
 (`app/config/services.yaml`). Le repasser à `true` réaffiche le menu, le pied
 de page, la tuile du forum et les lives dans l'agenda.
 
+## Page Confidentialité et cookies (29/12/2026)
+
+La page décrit ce que le site fait vraiment. À garder vrai, et à voir avec l'avocat
+qui relira ces textes en 2027 :
+
+- **Vidéos de formation** : quand une vraie formation avec vidéo sera publiée, ajouter
+  l'hébergeur (YouTube, Vimeo ou Bunny.net) aux prestataires de la section 5.
+- **Durée de conservation chez Google Analytics** : c'est un réglage du compte Google,
+  invisible dans le code. La page ne donne que la durée des cookies.
+- **Durée du choix** : `cookie_consent` garde la réponse 1 an. La CNIL cite 6 mois comme
+  bonne pratique, pas comme une obligation.
+- **Pages mesurées** : pour qui a accepté, Google Analytics reçoit l'adresse et le titre
+  des pages, espace membre et admin compris (`base.html.twig` est commun). Un titre
+  contient le nom d'un membre : « Démarrer une conversation avec … ».
+- **Section 8** : elle promet un email aux membres en cas de modification significative.
+
 ## Étapes suivantes annoncées par Gaëlle
 
 - Architecture : réfléchir ensemble aux nouvelles fonctionnalités.

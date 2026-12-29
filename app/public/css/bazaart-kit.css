@@ -509,6 +509,9 @@ body:has(.space-head) .nav { background: var(--space-bg); color: var(--space-ink
 .kit-footer__links li + li::before { content: "·"; margin: 0 9px; opacity: .6; }
 .kit-footer a { color: inherit; text-decoration: none; }
 .kit-footer a:hover { color: var(--moutarde); }
+/* « Gérer les cookies » : un bouton, avec l'allure des liens voisins. */
+.kit-footer__links button { padding: 0; border: 0; background: none; color: inherit; font: inherit; letter-spacing: inherit; text-transform: inherit; cursor: pointer; }
+.kit-footer__links button:hover { color: var(--moutarde); }
 .kit-footer__legal { opacity: .72; padding-top: 6px; padding-bottom: 0; }
 
 /* Le logo BazaArt bord à bord. Volontairement coupé en bas (comme sur les maquettes) :
