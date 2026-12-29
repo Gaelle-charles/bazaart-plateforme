@@ -237,7 +237,8 @@
 
         {#
          # Équivalent mensuel avec économie réalisée.
-         # L'économie = 9,90€ x 12 mois - 79€ = 39,80€.
+         # L'économie = 9,90€ x 12 mois - 79€ = 39,80€, soit 4 mois de mensuel
+         # (4 x 9,90€ = 39,60€) : c'est le chiffre de la ligne « 4 mois offerts » plus bas.
          # On arrondit à 2 décimales avec le filtre Twig |round.
          #}
         <p class="pr-price__equiv">
@@ -245,14 +246,21 @@
             économisez {{ ((9.9 * 12 - 79) | round(2))|number_format(2, ',', ' ') }} &euro;
         </p>
 
-        {# Liste des avantages — identique au mensuel + bonus "2 mois offerts" #}
+        {# Liste des avantages : identique au mensuel, plus « 4 mois offerts » #}
         <ul class="pr-features">
             <li>&#10003; Accès au forum communautaire</li>
             <li>&#10003; Ressourcerie complète (opportunités + alertes)</li>
             <li>&#10003; Messagerie privée entre membres</li>
             <li>&#10003; Accès aux lives programmés</li>
-            {# Avantage exclusif du plan annuel : 2 mois gratuits vs mensuel #}
-            <li>&#10003; 2 mois offerts vs mensuel</li>
+            {#
+             # Avantage propre au plan annuel. 4 mois et pas 2 : les 39,80€ économisés
+             # paient 4 mois de mensuel (4 x 9,90€ = 39,60€).
+             # Jusqu'au 29/12/2026, la ligne disait « 2 mois offerts vs mensuel », ce qui
+             # n'aurait été juste qu'avec un annuel à 99€ (9,90€ x 12 - 99€ = 19,80€).
+             # Si un prix change, ce nombre change aussi : tests/E2E/PricingPageTest.php
+             # refait le calcul à partir des prix affichés et échoue s'ils ne suivent pas.
+             #}
+            <li>&#10003; 4 mois offerts par rapport au mensuel</li>
         </ul>
 
         {#
