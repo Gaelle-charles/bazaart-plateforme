@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace App\Tests\E2E;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\DomCrawler\Crawler;
 
 /**
- * PricingPageTest : la page des tarifs (/tarifs) ne se contredit pas sur l'abonnement annuel.
+ * PricingPageTest : la page des tarifs (/tarifs) ne se contredit pas sur l'abonnement
+ * annuel, et ne promet pas les lives pendant qu'ils sont en pause.
  *
  * POURQUOI CE TEST (29/12/2026) :
  *   La carte annuelle affichait à la fois « économisez 39,80 € » et « 2 mois offerts
@@ -29,6 +31,8 @@ use Symfony\Component\DomCrawler\Crawler;
  *      (au tu, comme le reste de la page, et avec une virgule décimale)
  *   3. Les « mois offerts » de l'annuel correspondent à l'économie (4 aujourd'hui) :
  *      plus de « 2 mois offerts »
+ *   4. Les lives n'apparaissent que s'ils sont ouverts (app.lives_enabled) : sur les
+ *      deux cartes, dans le tableau comparatif et dans la note sous le tableau
  *
  * La page est publique : on la visite sans se connecter, aucune donnée à créer en base.
  */
@@ -107,6 +111,49 @@ final class PricingPageTest extends AbstractE2ETestCase
             array_values(array_unique($matches[1])),
             'La carte annuelle ne doit annoncer qu\'un seul nombre de mois offerts.'
         );
+    }
+
+    /**
+     * Les deux états de l'interrupteur sont vérifiés, quel que soit celui du site le jour
+     * du test : relancer les lives ne doit pas casser ce test, et doit suffire à les
+     * faire revenir sur la page.
+     *
+     * @param int $features nombre d'avantages listés sur la carte mensuelle
+     */
+    #[DataProvider('livesSwitchProvider')]
+    public function testTarifs_NePrometLesLivesQueSIlsSontOuverts(bool $livesEnabled, int $features, string $note): void
+    {
+        // Même variable que celle de config/packages/twig.yaml. Elle vaut pour la première
+        // requête du test : le noyau n'est redémarré qu'à la suivante.
+        static::getContainer()->get('twig')->addGlobal('lives_enabled', $livesEnabled);
+
+        $crawler = $this->openPricingPage();
+
+        // Contenu de la page seulement : le menu et le pied de page ont leur propre condition.
+        $this->assertSame(
+            $livesEnabled,
+            1 === preg_match('/\blives?\b/iu', $this->textOf($crawler, 'main#main-content')),
+            'La page Tarifs doit parler des lives seulement s\'ils sont ouverts.'
+        );
+
+        $monthly = $crawler->filter('.pr-card--monthly .pr-features li');
+        $annual  = $crawler->filter('.pr-card--annual .pr-features li');
+        $this->assertCount($features, $monthly);
+        $this->assertCount($features + 1, $annual, 'Même liste que le mensuel, plus les mois offerts.');
+
+        $rows = $crawler->filter('.pr-compare tbody th')->each(static fn (Crawler $th): string => $th->text());
+        $this->assertSame($livesEnabled, in_array('Lives', $rows, true));
+
+        $this->assertStringContainsString($note, $this->textOf($crawler, '.pr-compare__note'));
+    }
+
+    /**
+     * @return iterable<string, array{0: bool, 1: int, 2: string}>
+     */
+    public static function livesSwitchProvider(): iterable
+    {
+        yield 'lives en pause' => [false, 3, '(consultation réduite des opportunités, sans alertes ni messagerie). Abonne-toi'];
+        yield 'lives ouverts'  => [true, 4, '(consultation réduite des opportunités, sans alertes, messagerie ni lives). Abonne-toi'];
     }
 
     // ─── Outils de lecture de la page ─────────────────────────────────────────

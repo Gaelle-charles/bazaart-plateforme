@@ -31,7 +31,8 @@ formation, ou lui donner sa propre entité.
 
 En pause. Tout est masqué côté public par le paramètre `app.lives_enabled`
 (`app/config/services.yaml`). Le repasser à `true` réaffiche le menu, le pied
-de page, la tuile du forum et les lives dans l'agenda.
+de page, la tuile du forum, les lives dans l'agenda et ceux de la page Tarifs
+(les deux cartes, le tableau et sa note, depuis le 29/12/2026).
 
 ## Page Confidentialité et cookies (29/12/2026)
 
