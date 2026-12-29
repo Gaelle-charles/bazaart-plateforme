@@ -85,9 +85,11 @@ class ResourceController extends AbstractController
         if (!$this->isGranted(FreemiumVoter::FEATURE_CATALOGUE)) {
             // Message expliquant le contexte et invitant à s'abonner.
             // "info" plutôt que "warning" : ton bienveillant, pas punitif.
+            // « Découvre » au tu : le message s'affiche sur /tarifs, page écrite
+            // pour les artistes (tests/E2E/SubscriptionWordingTest.php).
             $this->addFlash(
                 'info',
-                'Le catalogue complet des ressources est réservé aux abonnés Bazaart. Découvrez nos offres ci-dessous.'
+                'Le catalogue complet des ressources est réservé aux abonnés Bazaart. Découvre nos offres ci-dessous.'
             );
             return $this->redirectToRoute('app_pricing');
         }
@@ -377,11 +379,12 @@ class ResourceController extends AbstractController
     {
         // ── Vérification du paywall freemium : alertes réservées aux abonnés ─────
         // Les alertes personnalisées sont une fonctionnalité premium (ADR-0022).
-        // On redirige les utilisateurs gratuits vers /tarifs avec un message clair.
+        // On redirige les utilisateurs gratuits vers /tarifs avec un message clair,
+        // au tu comme la page /tarifs (tests/E2E/SubscriptionWordingTest.php).
         if (!$this->isGranted(FreemiumVoter::FEATURE_ALERTS)) {
             $this->addFlash(
                 'info',
-                'Les alertes personnalisées sont réservées aux abonnés Bazaart. Découvrez nos offres ci-dessous.'
+                'Les alertes personnalisées sont réservées aux abonnés Bazaart. Découvre nos offres ci-dessous.'
             );
             return $this->redirectToRoute('app_pricing');
         }

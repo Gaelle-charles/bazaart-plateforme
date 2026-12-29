@@ -32,6 +32,9 @@ use Symfony\Component\DomCrawler\Crawler;
  *        - « S'abonner » déjà abonné·e → « Mon abonnement » ;
  *        - « S'abonner » avec un token de sécurité invalide → /tarifs ;
  *        - « S'abonner » quand Stripe ne répond pas → /tarifs.
+ *   4. Les messages du paywall (ADR-0022), qui renvoient vers /tarifs les comptes
+ *      sans abonnement ni essai gratuit en cours, sont au « tu » eux aussi :
+ *      « Découvre nos offres ci-dessous », comme la page qui les affiche.
  *
  * Stripe n'est jamais appelé pour de vrai : FakeStripeHttpClient remplace le réseau
  * (même outil que AccountDeletionTest).
@@ -209,6 +212,58 @@ final class SubscriptionWordingTest extends AbstractE2ETestCase
             'Une erreur est survenue lors de la connexion à notre système de paiement. Réessaie dans quelques instants.',
             '/tarifs'
         );
+    }
+
+    // ─── 4. Messages du paywall, affichés sur /tarifs ────────────────────────
+
+    /**
+     * Chaque page réservée aux abonnés et le message affiché sur /tarifs après le
+     * renvoi. « {recipient} » est remplacé par l'id d'un autre membre (lien
+     * « Envoyer un message » d'un profil).
+     *
+     * @return iterable<string, array{0: string, 1: string}>
+     */
+    public static function paywalledPages(): iterable
+    {
+        yield 'catalogue des ressources' => [
+            '/resources',
+            'Le catalogue complet des ressources est réservé aux abonnés Bazaart. Découvre nos offres ci-dessous.',
+        ];
+        yield 'alertes personnalisées' => [
+            '/resources/alerts',
+            'Les alertes personnalisées sont réservées aux abonnés Bazaart. Découvre nos offres ci-dessous.',
+        ];
+        yield 'annuaire des artistes' => [
+            '/profile/artist/directory',
+            'L\'annuaire des artistes est réservé aux abonnés Bazaart. Découvre nos offres ci-dessous.',
+        ];
+        yield 'messagerie' => [
+            '/messages',
+            'La messagerie privée est réservée aux abonnés Bazaart. Découvre nos offres ci-dessous.',
+        ];
+        yield 'nouveau message' => [
+            '/messages/new/{recipient}',
+            'La messagerie privée est réservée aux abonnés Bazaart. Découvre nos offres ci-dessous.',
+        ];
+    }
+
+    #[DataProvider('paywalledPages')]
+    public function testPaywall_SansAbonnement_MessageAuTuSurLesTarifs(string $url, string $expected): void
+    {
+        $artist = $this->createArtistUser();
+        // Tout nouveau compte a un mois d'essai gratuit (ADR-0028, User::initCreatedAt()),
+        // pendant lequel le paywall laisse passer : on le fait finir hier.
+        $artist->setTrialEndsAt(new \DateTime('-1 day'));
+        $this->em->flush();
+
+        $recipient = $this->createRegularUser('destinataire@test.fr');
+        $this->loginAs($artist);
+
+        $this->client->request('GET', str_replace('{recipient}', (string) $recipient->getId(), $url));
+        $this->assertResponseRedirects('/tarifs');
+        $this->client->followRedirect();
+
+        $this->assertFlashOnPage('info', $expected, '/tarifs (renvoi depuis ' . $url . ')');
     }
 
     // ─── Outils ───────────────────────────────────────────────────────────────
