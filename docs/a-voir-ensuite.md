@@ -48,6 +48,11 @@ qui relira ces textes en 2027 :
 - **Pages mesurées** : pour qui a accepté, Google Analytics reçoit l'adresse et le titre
   des pages, espace membre et admin compris (`base.html.twig` est commun). Un titre
   contient le nom d'un membre : « Démarrer une conversation avec … ».
+- **Pages jamais mesurées** (30/12/2026) : « Nouveau mot de passe » et la confirmation de
+  l'adresse, car leur adresse contient le code secret d'un lien reçu par email. Toute
+  nouvelle page de ce genre doit écrire `{% set secret_in_url = true %}` (expliqué en haut
+  de `base.html.twig`). Le `session_id` des pages de retour de Stripe n'est pas un secret :
+  il ne sert à rien sans la clé secrète de Stripe.
 - **Section 8** : elle promet un email aux membres en cas de modification significative.
 
 ## Étapes suivantes annoncées par Gaëlle

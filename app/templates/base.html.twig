@@ -3,6 +3,24 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    {#
+        ── Page dont l'adresse contient un code secret ───────────────────────
+        Exemple : le lien « mot de passe oublié » reçu par email. Qui a l'adresse a le
+        code. Le gabarit d'une telle page écrit, après son {% extends %} :
+
+            {% set secret_in_url = true %}
+
+        Deux protections, toujours ensemble :
+        1. la balise ci-dessous : le navigateur ne donne l'adresse ni à la page suivante
+           (où Google Analytics la lirait comme page de provenance), ni à un autre site ;
+        2. Google Analytics n'est jamais chargé sur la page (voir en bas de ce fichier) :
+           il enverrait l'adresse complète à Google.
+        Vérifié par tests/E2E/SecretUrlPagesTest.php.
+    #}
+    {% set secret_in_url = secret_in_url ?? false %}
+    {% if secret_in_url %}
+    <meta name="referrer" content="no-referrer">
+    {% endif %}
     <title>{% block title %}Bazaart{% endblock %}</title>
 
     {#
@@ -706,11 +724,16 @@
  #      → cookieConsent('audience') appelle window._bzrtLoadGA() ci-dessus
  #   3. L'utilisateur refuse, y compris après avoir accepté
  #      → cookieConsent('refused') appelle window._bzrtStopGA() ci-dessus
+ #
+ # Exception : une page dont l'adresse contient un code secret (secret_in_url, voir le
+ # <head>). Le chargement n'y est même pas écrit. « Accepter » y enregistre le choix, et
+ # la mesure commence à la page suivante ; « Refuser » y marche comme ailleurs.
  # ══════════════════════════════════════════════════════════════════════════════ #}
 <script>
 (function () {
     var GA_ID = 'G-3X14NKYMLG'; /* ID de mesure de la propriété app.bazaart.fr */
 
+    {% if not secret_in_url %}
     /* Initialise le dataLayer et la fonction gtag SANS déclencher de requête réseau.
      * gtag() empile des commandes que le vrai script GA traitera une fois chargé. */
     window.dataLayer = window.dataLayer || [];
@@ -738,6 +761,10 @@
         gtag('config', GA_ID);
     }
 
+    /* Exposée pour que cookieConsent('audience') puisse l'appeler dès le clic. */
+    window._bzrtLoadGA = loadGA;
+    {% endif %}
+
     /**
      * Arrête la mesure et efface les cookies de Google Analytics.
      * 'ga-disable-…' est l'interrupteur prévu par Google : gtag.js ne mesure plus rien.
@@ -761,8 +788,7 @@
         });
     }
 
-    /* Expose les deux fonctions pour que cookieConsent() puisse les appeler immédiatement */
-    window._bzrtLoadGA = loadGA;
+    /* Exposée pour que cookieConsent('refused') puisse l'appeler dès le clic. */
     window._bzrtStopGA = stopGA;
 
     /* Lecture du cookie de consentement (même logique que la bannière ci-dessus) */
@@ -775,12 +801,13 @@
         return null;
     }
 
-    /* Si l'utilisateur avait déjà accepté → GA se charge dès l'ouverture de la page.
+    /* Si l'utilisateur avait déjà accepté → GA se charge dès l'ouverture de la page
+     * (sauf si l'adresse contient un code secret : _bzrtLoadGA n'existe pas).
      * S'il a refusé, on efface aussi un cookie qu'un autre onglet, encore ouvert avec
      * GA au moment du refus, aurait pu reposer. */
     var choice = getCookieLocal('cookie_consent');
-    if (choice === 'audience') {
-        loadGA();
+    if (choice === 'audience' && typeof window._bzrtLoadGA === 'function') {
+        window._bzrtLoadGA();
     } else if (choice === 'refused') {
         stopGA();
     }
