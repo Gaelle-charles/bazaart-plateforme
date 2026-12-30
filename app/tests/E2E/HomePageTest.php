@@ -16,6 +16,7 @@ namespace App\Tests\E2E;
  *   1. L'étiquette du bloc annonce le premier mois offert, et un compte neuf reçoit
  *      bien un mois : si la durée change dans le code, ce test rappelle le texte
  *   2. L'accueil écrit « Bazaart », jamais « BazaArt »
+ *   3. L'accroche dit où se trouve l'association : en Guadeloupe
  */
 final class HomePageTest extends AbstractE2ETestCase
 {
@@ -55,5 +56,13 @@ final class HomePageTest extends AbstractE2ETestCase
             $this->assertStringNotContainsString('BazaArt', $alt);
         }
         $this->assertStringNotContainsString('BazaArt', $crawler->filter('title')->text());
+    }
+
+    public function testAccroche_DitOuSeTrouveLAssociation(): void
+    {
+        $this->client->request('GET', '/');
+
+        $this->assertResponseIsSuccessful();
+        $this->assertSelectorTextContains('.hm-hero', 'Bazaart est une association basée en Guadeloupe.');
     }
 }
