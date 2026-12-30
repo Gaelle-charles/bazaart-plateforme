@@ -17,6 +17,7 @@ namespace App\Tests\E2E;
  *      bien un mois : si la durée change dans le code, ce test rappelle le texte
  *   2. L'accueil écrit « Bazaart », jamais « BazaArt »
  *   3. L'accroche dit où se trouve l'association : en Guadeloupe
+ *   4. Le pied de page dit que le site est réalisé bénévolement
  */
 final class HomePageTest extends AbstractE2ETestCase
 {
@@ -64,5 +65,13 @@ final class HomePageTest extends AbstractE2ETestCase
 
         $this->assertResponseIsSuccessful();
         $this->assertSelectorTextContains('.hm-hero', 'Bazaart est une association basée en Guadeloupe.');
+    }
+
+    public function testPiedDePage_DitQueLeSiteEstRealiseBenevolement(): void
+    {
+        $this->client->request('GET', '/');
+
+        $this->assertResponseIsSuccessful();
+        $this->assertSelectorTextContains('.kit-footer__legal', 'Site réalisé bénévolement par Gaëlle Code');
     }
 }
