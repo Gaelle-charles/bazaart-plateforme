@@ -35,6 +35,7 @@ L'ordre est : CSRF → rate limit → lookup user. Bon ordre : anti-énumératio
 Dans verifyEmail() : handleVerification() (flush isVerified=true) AVANT Security::login().
 UserChecker::checkPreAuth() lit isVerified depuis la BDD — l'ordre est critique et correct.
 Security::login() n'est jamais appelé si VerifyEmailExceptionInterface est levée.
+Depuis le 29/12/2026 (ADR-0043) : confirmAddress() (flush) AVANT Security::login(), dans AuthController::confirmAndLogIn(), appelé seulement dans le navigateur de l'inscription ou après le bon mot de passe de l'inscription.
 
 **8. Paramètre id dans l'URL : INCLUS dans la signature (CORRECT, CONFIRMÉ)**
 generateSignature() passe ['id' => (string) $user->getId()] comme $extraParams.
@@ -48,6 +49,7 @@ Pas d'IDOR exploitable : si l'id est modifié → signature invalide → pas de 
 **10. Cas double-clic (user déjà vérifié) : CORRECT**
 verifyEmail() vérifie d'abord if ($user->isVerified()) AVANT d'appeler handleVerification().
 Si connecté → redirect dashboard. Si non connecté → redirect login avec flash 'success'. Pas d'erreur 500.
+Depuis le 29/12/2026 (ADR-0043) : non connecté → /login avec le flash 'info' « Ce compte est déjà confirmé », le même que pour un lien trafiqué ; le lien ne connecte plus personne.
 
 **11. Cas id absent ou user inexistant : CORRECT**
 id null → flash 'error' + redirect /register. User null → flash 'error' + redirect /register. Comportement gracieux confirmé.
@@ -60,6 +62,7 @@ EmailVerificationService::handleVerification() appelle $this->verifyEmailHelper-
 La méthode non-dépréciée est validateEmailConfirmationFromRequest(Request $request, string $userId, string $userEmail).
 **Why:** PHPStan niveau 6 ne détecte pas les dépréciations trigger_deprecation() — il faudrait PHPStan niveau 8+ ou l'extension phpstan-deprecation-rules. Ce point peut passer inaperçu.
 **How to apply:** Signaler en Avertissement. Correction simple : remplacer l'appel dans handleVerification().
+Réglé avant le 29/12/2026 : l'appel passe par validateEmailConfirmationFromRequest(), aujourd'hui dans EmailVerificationService::validateLink().
 
 **14. Rate limiting renvoi : log warning présent (CORRECT)**
 Logger::warning() est appelé quand le rate limit est dépassé. Point résiduel de la relecture précédente résolu.

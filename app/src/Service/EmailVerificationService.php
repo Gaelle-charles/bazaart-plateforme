@@ -11,6 +11,7 @@ use Symfony\Bridge\Twig\Mime\TemplatedEmail;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\Mailer\MailerInterface;
 use Symfony\Component\Mime\Address;
+use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
 use SymfonyCasts\Bundle\VerifyEmail\Exception\ExpiredSignatureException;
 use SymfonyCasts\Bundle\VerifyEmail\Exception\VerifyEmailExceptionInterface;
 use SymfonyCasts\Bundle\VerifyEmail\VerifyEmailHelperInterface;
@@ -19,16 +20,38 @@ use SymfonyCasts\Bundle\VerifyEmail\VerifyEmailHelperInterface;
  * EmailVerificationService — Logique métier de la vérification d'adresse email.
  *
  * Ce service est le pendant de PasswordResetService pour la vérification d'email.
- * Il encapsule trois responsabilités :
+ * Il encapsule ces responsabilités :
  *
  *   1. sendVerificationEmail() — Génère une URL signée et envoie l'email de confirmation
  *      resendIfPending()       — Même envoi à partir d'une adresse, seulement si le
  *                                compte attend sa confirmation (renvoi du lien)
- *   2. handleVerification()    — Valide la signature lors du clic sur le lien
+ *   2. validateLink()          — Contrôle le lien cliqué (signature, date, adresse),
+ *                                sans rien changer au compte
+ *      confirmAddress()        — Marque l'adresse comme confirmée
+ *      isRegistrationPassword() — Dit si un mot de passe est celui du compte, pour
+ *                                confirmer depuis un autre navigateur que celui de
+ *                                l'inscription (29/12/2026, ADR-0043)
  *   3. isGenuineExpiredLink()  — Après un refus : dit si le lien était un VRAI lien
  *                                expiré, seul cas où la page de confirmation peut
  *                                afficher l'adresse du compte (faille corrigée le
  *                                28/12/2026, ADR-0043)
+ *
+ * ─── Pourquoi contrôler le lien et confirmer en deux temps ? ──────────────────
+ *
+ * Le lien prouve que la personne a accès à la boîte mail. Il ne prouve pas qu'elle
+ * a choisi le mot de passe du compte : n'importe qui peut s'inscrire avec l'adresse
+ * d'une autre personne. Avant le 29/12/2026, un lien valable confirmait l'adresse
+ * et connectait la personne qui l'ouvrait : la vraie propriétaire de l'adresse se
+ * retrouvait dans un compte qui gardait le mot de passe du créateur, et celui-ci
+ * pouvait y entrer à son tour.
+ *
+ * AuthController::verifyEmail() contrôle donc d'abord le lien (validateLink()),
+ * puis ne confirme (confirmAddress()) que :
+ *   - dans le navigateur qui a fait l'inscription (PendingVerificationSessionService) ;
+ *   - ailleurs, avec le mot de passe choisi à l'inscription (isRegistrationPassword()).
+ * Sans ce mot de passe, la personne passe par « Mot de passe oublié » : le lien
+ * reçu remplace le mot de passe ET confirme l'adresse
+ * (PasswordResetService::resetPassword()).
  *
  * ─── Comment fonctionne symfonycasts/verify-email-bundle ? ─────────────────────
  *
@@ -55,7 +78,8 @@ use SymfonyCasts\Bundle\VerifyEmail\VerifyEmailHelperInterface;
  *
  * - L'URL signée devient invalide si l'email de l'utilisateur change.
  * - La signature utilise APP_SECRET : impossible à forger sans accès au serveur.
- * - Un lien déjà utilisé (isVerified=true) est ignoré gracieusement.
+ * - Un lien déjà utilisé (isVerified=true) ne connecte plus personne : il mène à
+ *   la page de connexion (AuthController::verifyEmail(), depuis le 29/12/2026).
  */
 class EmailVerificationService
 {
@@ -74,10 +98,13 @@ class EmailVerificationService
     public const LINK_VALIDITY_LABEL = '24 heures';
 
     public function __construct(
-        private readonly VerifyEmailHelperInterface $verifyEmailHelper,
-        private readonly MailerInterface            $mailer,
-        private readonly EntityManagerInterface     $em,
-        private readonly LoggerInterface            $logger,
+        private readonly VerifyEmailHelperInterface  $verifyEmailHelper,
+        private readonly MailerInterface             $mailer,
+        private readonly EntityManagerInterface      $em,
+        private readonly LoggerInterface             $logger,
+        // Pour isRegistrationPassword() : compare un mot de passe tapé à l'empreinte
+        // enregistrée du compte, avec le même algorithme que la connexion.
+        private readonly UserPasswordHasherInterface $passwordHasher,
     ) {}
 
     // ─── Méthode 1 : Envoi de l'email de confirmation ────────────────────────
@@ -220,29 +247,35 @@ class EmailVerificationService
         $this->sendVerificationEmail($user, $intent);
     }
 
-    // ─── Méthode 2 : Validation du lien de confirmation ──────────────────────
+    // ─── Méthode 2 : Contrôle du lien de confirmation ────────────────────────
 
     /**
-     * Valide la signature contenue dans la requête de vérification.
+     * Contrôle le lien de confirmation cliqué, SANS rien changer au compte.
      *
-     * Cette méthode est appelée quand l'utilisateur clique sur le lien reçu par email.
-     * Elle vérifie :
+     * Cette méthode est appelée quand quelqu'un ouvre le lien reçu par email (et
+     * quand la page qui demande le mot de passe est envoyée : le formulaire repart
+     * vers la même adresse signée). Elle vérifie :
      *   1. Que la signature HMAC est valide (non falsifiée)
      *   2. Que le lien n'a pas expiré
      *   3. Que l'email dans le lien correspond toujours à l'email de l'utilisateur
      *
-     * Si tout est OK : marque l'utilisateur comme vérifié et persiste.
-     * Sinon : lève une VerifyEmailExceptionInterface que le contrôleur doit attraper.
+     * Si tout est OK : ne fait rien, et l'appelant décide de la suite
+     * (AuthController::verifyEmail() : confirmer dans le navigateur de l'inscription,
+     * demander le mot de passe ailleurs). Sinon : lève une
+     * VerifyEmailExceptionInterface que le contrôleur doit attraper.
+     *
+     * Avant le 29/12/2026, la même méthode (handleVerification()) confirmait aussi
+     * l'adresse : un lien valable suffisait, voir le docblock de la classe.
      *
      * @param Request $request La requête HTTP contenant l'URL signée (query string)
      * @param User    $user    L'utilisateur identifié par l'id dans l'URL
      *
      * @throws VerifyEmailExceptionInterface si la signature est invalide ou expirée
      */
-    public function handleVerification(Request $request, User $user): void
+    public function validateLink(Request $request, User $user): void
     {
-        // validateEmailConfirmation() vérifie la signature HMAC et l'expiration.
-        // En cas de problème, elle lève une exception spécifique au bundle :
+        // validateEmailConfirmationFromRequest() vérifie la signature HMAC, la date
+        // et l'adresse. En cas de problème, elle lève une exception du bundle :
         //   - ExpiredSignatureException     → lien expiré
         //   - InvalidSignatureException     → URL falsifiée
         //   - WrongEmailVerifyException     → l'email a changé depuis l'envoi
@@ -251,14 +284,29 @@ class EmailVerificationService
         // ce qui permet au contrôleur de les attraper en un seul catch.
         // validateEmailConfirmationFromRequest() remplace validateEmailConfirmation()
         // (dépréciée depuis verify-email-bundle v1.17). On lui passe directement la Request :
-        // le bundle en extrait l'URI signée. Mêmes contrôles (signature HMAC, expiration, email).
+        // le bundle lit les paramètres du lien dans la partie après le « ? » de
+        // l'adresse, que la requête soit un GET (clic) ou un POST (formulaire du mot
+        // de passe, envoyé à la même adresse).
         $this->verifyEmailHelper->validateEmailConfirmationFromRequest(
             $request,
             (string) $user->getId(),     // L'id attendu (doit correspondre à celui dans l'URL)
             $user->getEmail(),           // L'email attendu (doit correspondre à celui dans l'URL)
         );
+    }
 
-        // ── La signature est valide : marquer l'utilisateur comme vérifié ────
+    /**
+     * Marque l'adresse du compte comme confirmée, et l'enregistre.
+     *
+     * À appeler seulement après validateLink(), et seulement quand la personne a
+     * prouvé qu'elle a choisi le mot de passe du compte : inscription faite dans ce
+     * navigateur, ou mot de passe retapé (isRegistrationPassword()).
+     *
+     * L'enregistrement (flush) se fait ICI, avant Security::login() dans le
+     * contrôleur : UserChecker::checkPreAuth(), appelé par login(), refuse un compte
+     * dont l'adresse n'est pas confirmée.
+     */
+    public function confirmAddress(User $user): void
+    {
         $user->setIsVerified(true);
 
         // flush() sans persist() : l'entité est déjà gérée par Doctrine
@@ -271,10 +319,35 @@ class EmailVerificationService
         );
     }
 
+    /**
+     * Ce mot de passe est-il celui du compte, choisi à l'inscription ?
+     *
+     * Sert à confirmer l'adresse depuis un autre navigateur ou un autre appareil que
+     * celui de l'inscription (AuthController::verifyEmail()) : le lien prouve l'accès
+     * à la boîte mail, le mot de passe prouve que c'est bien la personne qui a créé
+     * le compte. La vraie propriétaire d'une adresse utilisée par quelqu'un d'autre
+     * ne connaît pas ce mot de passe : elle passe par « Mot de passe oublié », qui le
+     * remplace et confirme l'adresse.
+     *
+     * Même comparaison que la connexion (empreinte du mot de passe, même algorithme).
+     * Un champ vide n'est jamais le bon mot de passe.
+     *
+     * @param string $plainPassword le mot de passe tapé, tel quel (aucun trim() : un
+     *                              espace peut faire partie du mot de passe)
+     */
+    public function isRegistrationPassword(User $user, string $plainPassword): bool
+    {
+        if ($plainPassword === '') {
+            return false;
+        }
+
+        return $this->passwordHasher->isPasswordValid($user, $plainPassword);
+    }
+
     // ─── Méthode 3 : Un lien refusé peut-il montrer l'adresse du compte ? ────
 
     /**
-     * Dit si un lien refusé par handleVerification() est un VRAI lien expiré : signé
+     * Dit si un lien refusé par validateLink() est un VRAI lien expiré : signé
      * par la plateforme, pour l'adresse ACTUELLE du compte, et refusé seulement parce
      * que ses 24 heures sont passées.
      *
@@ -310,7 +383,7 @@ class EmailVerificationService
      * le jeton est une empreinte faite avec la clé secrète de l'application,
      * impossible à fabriquer sans elle.
      *
-     * @param VerifyEmailExceptionInterface $failure exception levée par handleVerification()
+     * @param VerifyEmailExceptionInterface $failure exception levée par validateLink()
      * @param Request                       $request la requête du clic (paramètres du lien)
      * @param User                          $user    le compte désigné par l'identifiant du lien
      */

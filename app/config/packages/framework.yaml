@@ -109,6 +109,23 @@ framework:
             limit: 3
             interval: '10 minutes'
 
+        # ── Rate limiter du mot de passe demandé au clic sur le lien ──────────
+        #
+        # Quand le lien de confirmation est ouvert ailleurs que dans le navigateur
+        # de l'inscription, une page demande le mot de passe choisi à l'inscription
+        # (AuthController::verifyEmail(), décision de Gaëlle du 29/12/2026, ADR-0043).
+        # Comme pour /login (login_throttling : 5 essais en 15 minutes), on limite
+        # les essais : 5 sur une fenêtre glissante de 15 minutes, par COMPTE
+        # (identifié par son numéro, pas par l'IP : changer d'appareil ou de réseau
+        # ne donne pas de nouveaux essais).
+        #
+        # Nommage : ce limiter crée le service "limiter.verify_email_password_limiter".
+        # Il est lié à $verifyEmailPasswordLimiter dans services.yaml (binding explicite).
+        verify_email_password_limiter:
+            policy: 'sliding_window'
+            limit: 5
+            interval: '15 minutes'
+
 when@test:
     framework:
         test: true
@@ -148,3 +165,13 @@ when@test:
                 policy: 'sliding_window'
                 limit: 1000        # Pratiquement illimité en test
                 interval: '10 minutes'
+
+            # Et pour le mot de passe demandé au clic sur le lien. Indispensable : la
+            # base de test est vidée avant chaque test (TRUNCATE … RESTART IDENTITY),
+            # les numéros de comptes reviennent donc à 1, et les compteurs (Redis)
+            # d'un test passeraient au suivant. Le refus est testé en consommant les
+            # 1 000 essais d'un coup (SignupWithSomeoneElsesAddressTest).
+            verify_email_password_limiter:
+                policy: 'sliding_window'
+                limit: 1000        # Pratiquement illimité en test
+                interval: '15 minutes'

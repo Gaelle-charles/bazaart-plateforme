@@ -36,7 +36,9 @@ use SymfonyCasts\Bundle\VerifyEmail\Exception\VerifyEmailExceptionInterface;
  *   - register()               : inscription + envoi email de confirmation
  *   - checkEmail()             : page "vérifie ta boîte mail" après inscription, ou
  *                                champ email pour redemander un lien sans session
- *   - verifyEmail()            : validation du lien de confirmation cliqué
+ *   - verifyEmail()            : validation du lien de confirmation cliqué ; hors du
+ *                                navigateur de l'inscription, demande du mot de passe
+ *                                choisi à l'inscription (29/12/2026, ADR-0043)
  *   - resendVerificationEmail(): renvoyer l'email de confirmation (réponse neutre)
  *
  * Convention Symfony :
@@ -58,6 +60,8 @@ class AuthController extends AbstractController
      *   - UserRepository            : retrouver l'utilisateur pour la vérification
      *   - RateLimiterFactory $registerLimiter : limite les créations de comptes (5/15min/IP)
      *   - RateLimiterFactory $verifyEmailLimiter : limite les renvois d'email (3/10min/email)
+     *   - RateLimiterFactory $verifyEmailPasswordLimiter : limite les essais du mot de
+     *                                 passe demandé au clic sur le lien (5/15min/compte)
      *   - Security                  : connexion programmatique après vérification email (Lot 1)
      *
      * Note : le rate limiting de /login est géré automatiquement par Symfony Security
@@ -81,12 +85,22 @@ class AuthController extends AbstractController
     // clé de session ('_security.main.target_path').
     private const FIREWALL_NAME = 'main';
 
+    /**
+     * Intention du jeton CSRF du formulaire qui demande le mot de passe au clic sur
+     * le lien (verifyEmail(), cas 2). Jeton gardé en session, comme 'resend_verify'.
+     */
+    private const PASSWORD_STEP_CSRF_ID = 'verify_email_password';
+
     public function __construct(
         private readonly AuthService                $authService,
         private readonly EmailVerificationService   $emailVerificationService,
         private readonly UserRepository             $userRepository,
         private readonly RateLimiterFactory         $registerLimiter,
         private readonly RateLimiterFactory         $verifyEmailLimiter,
+        // Essais du mot de passe demandé quand le lien est ouvert ailleurs que dans
+        // le navigateur de l'inscription (verifyEmail(), décision de Gaëlle du
+        // 29/12/2026, ADR-0043) : 5 par compte en 15 minutes.
+        private readonly RateLimiterFactory         $verifyEmailPasswordLimiter,
         // Logger injecté pour tracer les abus de rate limiting sur le renvoi d'email
         // (détection d'un attaquant qui tenterait de spammer la boîte d'un utilisateur).
         // Symfony autorise LoggerInterface dans les contrôleurs via autowiring.
@@ -372,9 +386,13 @@ class AuthController extends AbstractController
                     // « Structure » écrit cette page en « vous », « Artiste » en « tu »
                     // (décision de Gaëlle du 19/12/2026, ADR-0046). Chaque inscription
                     // remplace l'adresse et le choix précédents.
+                    // Le compte créé est retenu aussi : dans CE navigateur, son lien de
+                    // confirmation connecte directement ; ailleurs, il demande le mot de
+                    // passe qui vient d'être choisi (décision de Gaëlle du 29/12/2026,
+                    // ADR-0043, voir verifyEmail()).
                     $this->pendingVerificationSession->rememberSignup(
                         $request->getSession(),
-                        $user->getEmail(),
+                        $user,
                         $dto->profileType,
                     );
 
@@ -458,23 +476,55 @@ class AuthController extends AbstractController
     // ─── Route : /verifier-email ──────────────────────────────────────────────
 
     /**
-     * Route de vérification d'email — appelée quand l'utilisateur clique sur le lien.
+     * Route de vérification d'email — appelée quand quelqu'un ouvre le lien reçu.
      *
-     * Fonctionnement :
-     *   1. On charge l'utilisateur par son id (passé dans l'URL signée)
-     *   2. On délègue la validation de la signature au service
-     *   3. En cas de succès : isVerified=true persisted, connexion automatique via
-     *      Security::login(), puis redirection choisie par
-     *      resolveRedirectAfterVerification() (inscription « Structure » →
-     *      /structure/register, ADR-0046 ; intention matching → accueil, ADR-0033),
-     *      sinon par PostLoginRedirectResolver (via LoginSuccessHandler)
-     *   4. En cas d'échec  : message d'erreur clair avec possibilité de renvoyer.
-     *      L'adresse du compte n'est gardée pour la page de confirmation que pour un
-     *      vrai lien expiré (EmailVerificationService::isGenuineExpiredLink()) : un
-     *      lien trafiqué ne montre jamais l'adresse d'un compte (28/12/2026, ADR-0043)
+     * ── Ce que prouve le lien (décision de Gaëlle du 29/12/2026, ADR-0043) ──────
+     * Le lien prouve l'accès à la boîte mail. Il ne prouve pas le choix du mot de
+     * passe : n'importe qui peut s'inscrire avec l'adresse d'une autre personne et un
+     * mot de passe de son choix. Avant le 29/12/2026, un lien valable confirmait
+     * l'adresse ET connectait la personne qui l'ouvrait : la vraie propriétaire de
+     * l'adresse entrait dans un compte qui gardait le mot de passe du créateur, et
+     * celui-ci pouvait s'y connecter à son tour (messages, candidatures, notes de
+     * Mon atelier, coordonnées de versement).
      *
-     * L'URL signée contient les paramètres : ?id=X&expires=Y&token=Z
-     * Le bundle les parse automatiquement depuis Request::getUri().
+     * Les quatre cas, une fois le compte retrouvé par l'identifiant du lien :
+     *   1. Lien valable, adresse pas encore confirmée, NAVIGATEUR DE L'INSCRIPTION
+     *      (PendingVerificationSessionService::isSignupBrowserFor()) : la personne
+     *      qui ouvre le lien est celle qui a choisi le mot de passe. Adresse
+     *      confirmée et connexion directe, comme avant.
+     *   2. Lien valable, adresse pas encore confirmée, AILLEURS (autre navigateur,
+     *      autre appareil, ou session expirée depuis l'inscription) : une page
+     *      demande le mot de passe choisi à l'inscription (askRegistrationPassword()).
+     *      Bon mot de passe : adresse confirmée et connexion. Sinon, rien ne change.
+     *      La page propose « Mot de passe oublié », dont le lien remplace le mot de
+     *      passe et confirme l'adresse (PasswordResetService::resetPassword()). Tant
+     *      que rien de tout ça n'est fait, le compte reste fermé à tout le monde,
+     *      Google compris (UserChecker).
+     *   3. Lien valable, adresse DÉJÀ confirmée : le lien ne connecte plus personne.
+     *      Page de connexion, avec le même message que pour un lien trafiqué.
+     *   4. Lien refusé (trafiqué, expiré, adresse changée depuis l'envoi) : comme
+     *      avant (refuseLink()). L'adresse du compte n'est gardée pour la page de
+     *      confirmation que pour un vrai lien expiré (28/12/2026, ADR-0043).
+     *
+     * Après une confirmation (cas 1 et 2), confirmAndLogIn() choisit la redirection
+     * (inscription « Structure » → /structure/register, ADR-0046 ; intention
+     * matching → accueil, ADR-0033 ; sinon PostLoginRedirectResolver).
+     *
+     * ── Ce que les réponses ne disent pas (ADR-0046, point 11) ──────────────────
+     * Les pages des cas 2 à 4 sont neutres (ni « tu » ni « vous ») et les mêmes pour
+     * un compte artiste et un compte structure. La page du mot de passe ne montre
+     * pas l'adresse. Le cas 3 répond comme un lien trafiqué : la réponse ne dit pas
+     * si le lien était valable. Et le créateur qui essaie de se connecter reçoit,
+     * tant que l'adresse n'est pas confirmée, le même refus qu'avant le clic de la
+     * propriétaire : il ne peut pas savoir qu'elle a ouvert le lien.
+     *
+     * GET : clic sur le lien. POST : formulaire du mot de passe (cas 2), envoyé à la
+     * même adresse signée. Le lien est contrôlé de nouveau à chaque requête.
+     *
+     * L'URL signée contient les paramètres : ?expires=…&id=…&signature=…&token=…
+     * (plus intent=matching pour une inscription venue du matching, ADR-0033).
+     * Le bundle les lit dans la partie après le « ? » de l'adresse, en GET comme en
+     * POST.
      *
      * ── Lot 2 (à venir) ───────────────────────────────────────────────────────
      * Quand le module Onboarding sera implémenté (Lot 2), la redirection finale
@@ -482,7 +532,7 @@ class AuthController extends AbstractController
      * complété son profil. Le gating se fera probablement dans un EventListener
      * sur KernelEvents::REQUEST (ou dans le dashboard lui-même), pas ici.
      */
-    #[Route('/verifier-email', name: 'app_verify_email')]
+    #[Route('/verifier-email', name: 'app_verify_email', methods: ['GET', 'POST'])]
     public function verifyEmail(Request $request): Response
     {
         // ── Identifier l'utilisateur depuis le paramètre "id" dans l'URL ──────
@@ -491,9 +541,9 @@ class AuthController extends AbstractController
         // On le récupère ici pour charger l'entité User correspondante.
         // Si l'id est absent ou invalide → on ne peut pas valider → /register.
         //
-        // Formulations NEUTRES (ni « tu » ni « vous ») jusqu'à la validation de la
-        // signature : avant, rien ne prouve qui ouvre le lien, et le pronom ne doit
-        // rien dire du compte visé (décision de Gaëlle du 19/12/2026, ADR-0046).
+        // Formulations NEUTRES (ni « tu » ni « vous ») sur tout ce parcours : rien ne
+        // prouve qui ouvre le lien, et le pronom ne doit rien dire du compte visé
+        // (décision de Gaëlle du 19/12/2026, ADR-0046).
         $userId = $request->query->get('id');
 
         if ($userId === null) {
@@ -513,172 +563,251 @@ class AuthController extends AbstractController
             return $this->redirectToRoute('app_register');
         }
 
-        // ── Si l'email est déjà vérifié : traitement contextuel ──────────────
+        // ── Adresse déjà confirmée, et quelqu'un est connecté dans ce navigateur ──
         //
-        // Cas typique : l'utilisateur reclique un lien dont le compte a déjà été confirmé.
-        // On distingue 3 sous-cas :
-        //
-        //   a) L'utilisateur EST DÉJÀ AUTHENTIFIÉ en session
-        //      → on le renvoie au dashboard (le gating onboarding s'occupera du reste).
-        //
-        //   b) L'utilisateur N'EST PAS authentifié ET la signature du lien est ENCORE VALIDE
-        //      → On peut lui faire confiance : le lien prouve qu'il possède la boîte email.
-        //      → On marque isVerified=true (idempotent), on le connecte, et on redirige
-        //        vers le dashboard (le gating le renverra vers l'onboarding si besoin).
-        //      → UX : "j'avais ouvert l'email dans un autre navigateur, je reclique" → ça marche.
-        //
-        //   c) L'utilisateur N'EST PAS authentifié ET la signature est INVALIDE/EXPIRÉE
-        //      → Flash informatif + redirection /login (on ne peut pas le connecter sans preuve).
-        //
-        // SÉCURITÉ : on ne connecte JAMAIS sans avoir validé la signature HMAC.
-        if ($user->isVerified()) {
-            // Sous-cas a) : déjà authentifié → redirection directe
-            if ($this->getUser() !== null) {
-                // Neutre : le compte connecté n'est pas forcément celui du lien.
-                $this->addFlash('success', 'Cette adresse email est déjà confirmée.');
-                return $this->redirectToRoute('app_dashboard');
-            }
-
-            // Sous-cas b) et c) : on valide la signature pour décider
-            try {
-                // handleVerification() est idempotent : si isVerified=true,
-                // il repose setIsVerified(true) + flush() sans erreur.
-                // On l'utilise ici pour valider la signature ET garder le code DRY.
-                $this->emailVerificationService->handleVerification($request, $user);
-
-                // Signature valide → connexion automatique (même logique qu'un premier clic)
-                $this->addFlash('success', 'Adresse email confirmée. Bienvenue sur Bazaart !');
-                $this->pendingVerificationSession->forget($request->getSession());
-
-                $loginResponse = $this->security->login(
-                    $user,
-                    'security.authenticator.form_login.main',
-                    'main'
-                );
-
-                // ── Redirection post-confirmation (second clic sur un lien déjà utilisé) ─
-                //
-                // Même décision qu'au premier clic (plus bas), par la même méthode :
-                // resolveRedirectAfterVerification() commence par les deux gardes
-                // d'ADR-0046 (demande de compte structure à envoyer → /structure/register ;
-                // pas de droit au matching → aucune redirection vers le matching), puis
-                // vérifie l'intention portée par le LIEN (ADR-0033, valable sur n'importe
-                // quel appareil).
-                // ATTENTION : ce contrôle doit précéder l'usage de $loginResponse. Celle-ci
-                // est produite par LoginSuccessHandler (PostLoginRedirectResolver), qui ne
-                // connaît PAS le paramètre ?intent= de cette requête (il ne lit que la
-                // session). Si on retournait $loginResponse en premier (comme avant
-                // ADR-0033), le contrôle d'intention ne serait JAMAIS atteint :
-                // $loginResponse est quasi systématiquement non nulle.
-                $verificationRedirect = $this->resolveRedirectAfterVerification($request, $user);
-                if ($verificationRedirect !== null) {
-                    return $verificationRedirect;
-                }
-
-                if ($loginResponse !== null) {
-                    return $loginResponse;
-                }
-
-                // Pas de matching en cours → dashboard classique.
-                // Le gating demandera à l'utilisateur de compléter son profil si besoin.
-                return $this->redirectToRoute('app_dashboard');
-
-            } catch (VerifyEmailExceptionInterface) {
-                // Sous-cas c) : signature invalide ou expirée → pas de connexion
-                // On affiche un message clair plutôt que de renvoyer vers /register
-                // (le compte existe déjà, l'utilisateur doit juste se connecter normalement).
-                // Neutre : la signature n'est pas valable, rien ne prouve qui lit ce message.
-                $this->addFlash('info', 'Ce compte est déjà confirmé. Il ne reste plus qu\'à se connecter.');
-                return $this->redirectToRoute('app_login');
-            }
+        // Cas typique : la personne reclique son lien alors qu'elle est déjà dans son
+        // compte. On la renvoie au tableau de bord, sans rien contrôler de plus (rien
+        // ne change, personne n'est connecté par le lien).
+        // Neutre : le compte connecté n'est pas forcément celui du lien.
+        if ($user->isVerified() && $this->getUser() !== null) {
+            $this->addFlash('success', 'Cette adresse email est déjà confirmée.');
+            return $this->redirectToRoute('app_dashboard');
         }
 
-        // ── Déléguer la validation de la signature au service ─────────────────
+        // ── Contrôle du lien (signature, date, adresse), sans rien changer ────
+        //
+        // SÉCURITÉ : on ne confirme et ne connecte JAMAIS sans avoir validé la
+        // signature HMAC. Le POST du formulaire du mot de passe repasse par ici :
+        // un lien trafiqué ne confirme rien, même avec le bon mot de passe.
         try {
-            // handleVerification() fait deux choses atomiquement :
-            //   1. Valide la signature HMAC (lève une exception si invalide/expiré)
-            //   2. Persiste user.isVerified = true via EntityManager::flush()
-            //
-            // IMPORTANT : le flush() est fait AVANT qu'on appelle Security::login()
-            // ci-dessous. C'est indispensable car UserChecker::checkPreAuth() vérifie
-            // isVerified en base — si on appelait login() avant le flush(), le checker
-            // lirait encore isVerified=false et bloquerait la connexion.
-            $this->emailVerificationService->handleVerification($request, $user);
-
+            $this->emailVerificationService->validateLink($request, $user);
         } catch (VerifyEmailExceptionInterface $e) {
-            // Le bundle lève différentes exceptions selon le problème (ordre des
-            // contrôles : voir EmailVerificationService::isGenuineExpiredLink()) :
-            //   - InvalidSignatureException   → URL falsifiée ou abîmée
-            //   - ExpiredSignatureException   → lien expiré (> 24 heures)
-            //   - WrongEmailVerifyException   → email changé depuis l'envoi
-            //
-            // $e->getReason() retourne un message en anglais (interne) : il part dans
-            // les journaux, et la page affiche notre propre message en français.
-            $this->logger->info('Lien de confirmation refusé', [
+            // Cas 4 : lien refusé.
+            return $this->refuseLink($request, $user, $e);
+        }
+
+        // ── Cas 3 : lien valable, adresse déjà confirmée ──────────────────────
+        //
+        // Avant le 29/12/2026, ce lien connectait la personne, même des jours plus
+        // tard tant qu'il était valable (24 heures), dans n'importe quel navigateur.
+        // Maintenant, il ne reste qu'à se connecter : même réponse qu'un lien trafiqué.
+        if ($user->isVerified()) {
+            return $this->redirectToLoginAsAlreadyConfirmed();
+        }
+
+        // ── Cas 1 : navigateur de l'inscription → confirmation et connexion ────
+        if ($this->pendingVerificationSession->isSignupBrowserFor($request->getSession(), $user)) {
+            return $this->confirmAndLogIn($request, $user);
+        }
+
+        // ── Cas 2 : ailleurs → le mot de passe choisi à l'inscription ─────────
+        return $this->askRegistrationPassword($request, $user);
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // MÉTHODES PRIVÉES de verifyEmail()
+    // ─────────────────────────────────────────────────────────────────────────
+
+    /**
+     * Cas 4 de verifyEmail() : lien refusé par EmailVerificationService::validateLink()
+     * (trafiqué ou abîmé, expiré, ou envoyé à une ancienne adresse du compte). Rien
+     * ne change au compte, personne n'est connecté.
+     *
+     * @param VerifyEmailExceptionInterface $failure la raison du refus, donnée par le bundle
+     */
+    private function refuseLink(Request $request, User $user, VerifyEmailExceptionInterface $failure): Response
+    {
+        // Le bundle lève différentes exceptions selon le problème (ordre des
+        // contrôles : voir EmailVerificationService::isGenuineExpiredLink()) :
+        //   - InvalidSignatureException   → URL falsifiée ou abîmée
+        //   - ExpiredSignatureException   → lien expiré (> 24 heures)
+        //   - WrongEmailVerifyException   → email changé depuis l'envoi
+        //
+        // getReason() retourne un message en anglais (interne) : il part dans les
+        // journaux, et la page affiche notre propre message en français.
+        $this->logger->info('Lien de confirmation refusé', [
+            'user_id' => $user->getId(),
+            'reason'  => $failure->getReason(),
+        ]);
+
+        // Compte déjà confirmé : pas de connexion sans preuve, il reste à se
+        // connecter normalement. Plutôt que de renvoyer vers /register (le compte
+        // existe déjà).
+        if ($user->isVerified()) {
+            return $this->redirectToLoginAsAlreadyConfirmed();
+        }
+
+        // Même message dans tous les cas, neutre : rien ne prouve qui ouvre le
+        // lien, et le message ne dit rien du compte. Il convient aux deux états
+        // de la page d'arrivée (bouton « Renvoyer » ou champ de saisie).
+        $this->addFlash(
+            'error',
+            'Le lien de confirmation est invalide ou a expiré. Un nouveau lien peut être demandé avec le bouton ci-dessous.'
+        );
+
+        // ── L'adresse du compte, seulement pour un VRAI lien expiré ─────────
+        //
+        // Vrai lien expiré : signé par la plateforme et envoyé à l'adresse
+        // actuelle du compte. La personne l'a reçu dans cette boîte : on garde
+        // l'adresse en session pour le bouton « Renvoyer », et la page l'affiche.
+        // Le choix d'inscription n'est gardé que s'il concerne déjà cette adresse
+        // dans ce navigateur : sinon la page reste neutre
+        // (PendingVerificationSessionService). Le compte n'est pas marqué comme
+        // créé dans ce navigateur pour autant : le nouveau lien, ouvert ici,
+        // demandera le mot de passe, sauf si ce navigateur a fait l'inscription.
+        //
+        // Tout autre refus (lien trafiqué, adresse changée depuis l'envoi) : RIEN
+        // du compte en session. Avant le 28/12/2026, l'adresse y était gardée dans
+        // tous les cas : avec /verifier-email?id=<numéro> et une fausse signature,
+        // n'importe qui lisait l'adresse de chaque compte pas encore confirmé (les
+        // numéros se suivent). Règle de Gaëlle : l'adresse d'un membre n'est jamais
+        // montrée à un autre membre. La session n'est pas touchée non plus : si ce
+        // navigateur s'est inscrit, la page garde l'adresse et le pronom de CETTE
+        // inscription ; sinon, elle affiche le champ vide, en formulation neutre.
+        if ($this->emailVerificationService->isGenuineExpiredLink($failure, $request, $user)) {
+            $this->pendingVerificationSession->rememberAddressFromLink($request->getSession(), $user->getEmail());
+        }
+
+        // Redirige vers la page de confirmation pour proposer un nouveau lien.
+        // NE PAS connecter l'utilisateur ici : le lien n'est pas valable.
+        return $this->redirectToRoute('app_check_email');
+    }
+
+    /**
+     * Page de connexion, avec un message neutre : le compte est déjà confirmé.
+     *
+     * Même réponse pour un lien valable (cas 3 de verifyEmail()) et pour un lien
+     * refusé (cas 4) d'un compte confirmé : la réponse ne dit pas si le lien était
+     * valable. Neutre : rien ne prouve qui lit ce message.
+     */
+    private function redirectToLoginAsAlreadyConfirmed(): Response
+    {
+        $this->addFlash('info', 'Ce compte est déjà confirmé. Il ne reste plus qu\'à se connecter.');
+
+        return $this->redirectToRoute('app_login');
+    }
+
+    /**
+     * Cas 2 de verifyEmail() : lien valable ouvert ailleurs que dans le navigateur
+     * de l'inscription. On demande le mot de passe choisi à l'inscription.
+     *
+     * GET (clic sur le lien) : la page, champ vide.
+     * POST (formulaire de cette page, envoyé à la même adresse signée, déjà
+     * contrôlée par verifyEmail()) : jeton CSRF, limite d'essais, puis mot de passe.
+     *   - bon mot de passe : adresse confirmée et connexion (confirmAndLogIn()) ;
+     *   - sinon : la même page, avec un message. Le compte ne change pas.
+     *
+     * Pourquoi le mot de passe suffit : celui qui s'inscrit avec l'adresse d'une
+     * autre personne a choisi ce mot de passe, mais ne reçoit pas le lien ; la
+     * propriétaire de l'adresse reçoit le lien, mais ne connaît pas ce mot de passe.
+     * Seule la personne qui a les deux (la même personne, sur un autre appareil)
+     * confirme ici. La propriétaire passe par « Mot de passe oublié », qui remplace
+     * le mot de passe du créateur.
+     *
+     * Limite d'essais : 5 par compte en 15 minutes (verify_email_password_limiter,
+     * framework.yaml), comme la connexion (login_throttling). Le compteur suit le
+     * compte, pas l'adresse IP : changer d'appareil ne donne pas de nouveaux essais.
+     */
+    private function askRegistrationPassword(Request $request, User $user): Response
+    {
+        // ── Premier affichage : clic sur le lien ──────────────────────────────
+        if (!$request->isMethod('POST')) {
+            return $this->renderPasswordStep(null);
+        }
+
+        // ── Jeton CSRF ─────────────────────────────────────────────────────────
+        // Empêche un autre site d'envoyer ce formulaire à l'insu de la personne.
+        // all() plutôt que getString() : une valeur envoyée en tableau ne doit pas
+        // faire planter la page (erreur 400), seulement être refusée.
+        $fields    = $request->request->all();
+        $csrfToken = $fields['_csrf_token'] ?? null;
+        if (!is_string($csrfToken) || !$this->isCsrfTokenValid(self::PASSWORD_STEP_CSRF_ID, $csrfToken)) {
+            return $this->renderPasswordStep('La page a expiré. Merci de saisir de nouveau le mot de passe.');
+        }
+
+        // ── Limite d'essais, AVANT de regarder le mot de passe ────────────────
+        // Le compteur est consommé à chaque envoi, bon ou mauvais mot de passe :
+        // après un bon mot de passe, l'adresse est confirmée et la page ne
+        // s'affiche plus pour ce compte.
+        $limit = $this->verifyEmailPasswordLimiter->create((string) $user->getId())->consume(1);
+
+        if (!$limit->isAccepted()) {
+            $minutes = max(1, (int) ceil(($limit->getRetryAfter()->getTimestamp() - time()) / 60));
+
+            // Log de sécurité : quelqu'un essaie des mots de passe sur ce compte.
+            $this->logger->warning('Limite d\'essais du mot de passe de confirmation atteinte', [
                 'user_id' => $user->getId(),
-                'reason'  => $e->getReason(),
             ]);
 
-            // Même message dans tous les cas, neutre : rien ne prouve qui ouvre le
-            // lien, et le message ne dit rien du compte. Il convient aux deux états
-            // de la page d'arrivée (bouton « Renvoyer » ou champ de saisie).
-            $this->addFlash(
-                'error',
-                'Le lien de confirmation est invalide ou a expiré. Un nouveau lien peut être demandé avec le bouton ci-dessous.'
-            );
-
-            // ── L'adresse du compte, seulement pour un VRAI lien expiré ─────────
-            //
-            // Vrai lien expiré : signé par la plateforme et envoyé à l'adresse
-            // actuelle du compte. La personne l'a reçu dans cette boîte : on garde
-            // l'adresse en session pour le bouton « Renvoyer », et la page l'affiche.
-            // Le choix d'inscription n'est gardé que s'il concerne déjà cette adresse
-            // dans ce navigateur : sinon la page reste neutre
-            // (PendingVerificationSessionService).
-            //
-            // Tout autre refus (lien trafiqué, adresse changée depuis l'envoi) : RIEN
-            // du compte en session. Avant le 28/12/2026, l'adresse y était gardée dans
-            // tous les cas : avec /verifier-email?id=<numéro> et une fausse signature,
-            // n'importe qui lisait l'adresse de chaque compte pas encore confirmé (les
-            // numéros se suivent). Règle de Gaëlle : l'adresse d'un membre n'est jamais
-            // montrée à un autre membre. La session n'est pas touchée non plus : si ce
-            // navigateur s'est inscrit, la page garde l'adresse et le pronom de CETTE
-            // inscription ; sinon, elle affiche le champ vide, en formulation neutre.
-            if ($this->emailVerificationService->isGenuineExpiredLink($e, $request, $user)) {
-                $this->pendingVerificationSession->rememberAddressFromLink($request->getSession(), $user->getEmail());
-            }
-
-            // Redirige vers la page de confirmation pour proposer un nouveau lien.
-            // NE PAS connecter l'utilisateur ici : le lien n'est pas valable.
-            return $this->redirectToRoute('app_check_email');
+            return $this->renderPasswordStep(sprintf(
+                'Trop d\'essais. Merci d\'attendre %d minute%s avant de réessayer, ou de passer par « Mot de passe oublié ».',
+                $minutes,
+                $minutes > 1 ? 's' : ''
+            ));
         }
 
-        // ── Succès : email confirmé → connexion automatique ───────────────────
-        //
-        // À ce point :
-        //   - La signature est valide (aucune exception levée)
-        //   - user.isVerified = true est persisté en base (flush() fait dans handleVerification)
-        //   - UserChecker::checkPreAuth() laissera passer cet utilisateur
-        //
-        // Security::login() est l'API officielle Symfony 6.2+ pour l'authentification
-        // programmatique. Elle :
-        //   1. Crée un UsernamePasswordToken pour le firewall spécifié
-        //   2. Stocke le token dans la session (TokenStorage)
-        //   3. Déclenche l'événement SecurityEvents::INTERACTIVE_LOGIN
-        //   4. Régénère l'id de session (protection contre la fixation de session)
-        //
-        // Le deuxième paramètre est le nom du firewall déclaré dans security.yaml.
-        // Ici 'main' — c'est le firewall qui couvre toutes les URLs de l'application.
-        //
-        // Note : login() retourne une Response|null. Si le firewall a des listeners
-        // qui veulent rediriger (ex: remember_me, _target_path), ils peuvent renvoyer
-        // une Response. On l'utilise si elle existe, sinon on redirige vers le dashboard.
+        // ── Le mot de passe choisi à l'inscription ────────────────────────────
+        // Tel quel, sans trim() : un espace peut faire partie du mot de passe.
+        $password = $fields['password'] ?? '';
+        if (!is_string($password) || !$this->emailVerificationService->isRegistrationPassword($user, $password)) {
+            $this->logger->info('Mot de passe refusé à la confirmation de l\'adresse', [
+                'user_id' => $user->getId(),
+            ]);
+
+            return $this->renderPasswordStep('Ce mot de passe ne correspond pas à celui choisi à l\'inscription.');
+        }
+
+        return $this->confirmAndLogIn($request, $user);
+    }
+
+    /**
+     * Affiche la page qui demande le mot de passe (auth/verify_email_password.html.twig).
+     *
+     * Toujours la même page, quel que soit le compte : formulation neutre, ni
+     * adresse ni type de compte (ADR-0046, point 11). Le formulaire repart vers la
+     * même adresse signée (lue par le gabarit dans app.request.requestUri).
+     *
+     * @param string|null $error message à afficher (mauvais mot de passe, trop
+     *                           d'essais, page expirée), ou null au premier affichage
+     */
+    private function renderPasswordStep(?string $error): Response
+    {
+        return $this->render('auth/verify_email_password.html.twig', [
+            'error'         => $error,
+            // Intention du jeton CSRF, la même que celle contrôlée au POST
+            'csrf_token_id' => self::PASSWORD_STEP_CSRF_ID,
+        ]);
+    }
+
+    /**
+     * Cas 1 et 2 de verifyEmail() : confirme l'adresse, connecte la personne et
+     * choisit la page d'arrivée.
+     *
+     * À n'appeler qu'après un lien validé ET une preuve que la personne a choisi le
+     * mot de passe du compte (navigateur de l'inscription, ou mot de passe retapé).
+     */
+    private function confirmAndLogIn(Request $request, User $user): Response
+    {
+        // IMPORTANT : confirmAddress() enregistre (flush) AVANT Security::login()
+        // ci-dessous. C'est indispensable car UserChecker::checkPreAuth(), appelé
+        // par login(), vérifie isVerified : si on appelait login() avant le flush(),
+        // le checker lirait encore isVerified=false et bloquerait la connexion.
+        $this->emailVerificationService->confirmAddress($user);
+
         $this->addFlash('success', 'Adresse email confirmée. Bienvenue sur Bazaart !');
 
         // On vide la session de confirmation : le compte est maintenant actif
+        // (adresse, choix d'inscription et marque du compte créé ici).
         $this->pendingVerificationSession->forget($request->getSession());
 
-        // Connexion programmatique sur le firewall 'main'.
+        // ── Connexion programmatique sur le firewall 'main' ───────────────────
+        //
+        // Security::login() est l'API officielle Symfony 6.2+ pour l'authentification
+        // programmatique. Elle :
+        //   1. Crée un token pour le firewall spécifié
+        //   2. Stocke le token dans la session (TokenStorage)
+        //   3. Déclenche l'événement SecurityEvents::INTERACTIVE_LOGIN
+        //   4. Régénère l'id de session (protection contre la fixation de session)
         //
         // Signature complète de Security::login() :
         //   login(UserInterface $user, ?string $authenticatorName, ?string $firewallName, ...)
@@ -697,6 +826,8 @@ class AuthController extends AbstractController
         //   1. C'est l'authenticator "natif" pour les connexions par email/mot de passe.
         //   2. Security::login() ne re-vérifie PAS les credentials quand on lui passe
         //      directement un UserInterface — il crée juste le token de session.
+        //      La preuve vient d'ici : lien validé, plus navigateur de l'inscription
+        //      ou mot de passe retapé.
         //   3. GoogleAuthenticator serait incorrect sémantiquement (pas de token OAuth ici).
         //
         // C'est le service ID auto-généré par Symfony pour le form_login du firewall 'main'.
@@ -712,11 +843,16 @@ class AuthController extends AbstractController
         //   2. ADR-0046 : un compte sans droit au matching (structure, demande de
         //      structure) n'est jamais envoyé vers le formulaire de matching ;
         //   3. ADR-0033 (RÉVISION) : intention portée par le LIEN cliqué
-        //      (?intent=matching dans l'URL signée). C'est la correction du bug
-        //      cross-device : si l'utilisateur confirme son email depuis un AUTRE
-        //      appareil que celui de l'inscription, la session de CET appareil ne
-        //      contient aucun signal matching. L'intention voyage dans le LIEN
-        //      lui-même : elle est donc disponible ICI, quel que soit l'appareil.
+        //      (?intent=matching dans l'URL signée). Si la personne confirme son
+        //      email depuis un AUTRE appareil que celui de l'inscription, la session
+        //      de CET appareil ne contient aucun signal matching. L'intention voyage
+        //      dans le LIEN lui-même : elle est donc disponible ICI, quel que soit
+        //      l'appareil (le formulaire du mot de passe repart vers la même adresse
+        //      signée, intention comprise).
+        // ATTENTION : ce contrôle doit précéder l'usage de $loginResponse. Celle-ci
+        // est produite par LoginSuccessHandler (PostLoginRedirectResolver), qui ne
+        // connaît PAS le paramètre ?intent= de cette requête (il ne lit que la
+        // session) : $loginResponse est quasi systématiquement non nulle.
         $verificationRedirect = $this->resolveRedirectAfterVerification($request, $user);
         if ($verificationRedirect !== null) {
             return $verificationRedirect;
@@ -743,8 +879,10 @@ class AuthController extends AbstractController
 
     /**
      * Décide où envoyer la personne juste après la confirmation de son email, avant
-     * la réponse générale de connexion ($loginResponse). Appelée aux DEUX endroits de
-     * verifyEmail() : premier clic et second clic sur un lien déjà utilisé.
+     * la réponse générale de connexion ($loginResponse). Appelée par confirmAndLogIn(),
+     * dans le navigateur de l'inscription comme après le mot de passe retapé ailleurs.
+     * (Avant le 29/12/2026, elle servait aussi au second clic sur un lien déjà
+     * utilisé : ce clic ne connecte plus personne, voir verifyEmail(), cas 3.)
      *
      * Appelée APRÈS Security::login() : le token est déjà posé, donc isGranted()
      * répond pour ce compte.

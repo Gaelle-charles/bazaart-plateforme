@@ -126,7 +126,9 @@ ADR-0037). La migration donne `ROLE_ARTIST` aux membres sans étiquette, sauf
 - Après la confirmation de l'email (au premier comme au second clic), puis à chaque
   connexion tant que la demande n'est pas envoyée, la personne arrive sur
   `/structure/register`. Une page demandée avant la connexion est alors oubliée. Une fois
-  la demande envoyée, plus aucune redirection forcée.
+  la demande envoyée, plus aucune redirection forcée. Depuis le 29/12/2026, le second
+  clic mène d'abord à la page de connexion, et un lien ouvert dans un autre navigateur
+  demande le mot de passe de l'inscription (ADR-0043, complément du 29/12/2026).
 - Si la limite de débit bloque l'inscription, le retour vers `/register` garde le choix
   « Structure ».
 - **Google** : sur `/register`, le bouton Google porte le choix

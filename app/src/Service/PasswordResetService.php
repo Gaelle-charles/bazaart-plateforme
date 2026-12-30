@@ -222,17 +222,21 @@ class PasswordResetService
 
         // ── 4. Confirmer l'adresse email (relecture du 28/12/2026) ───────────
         // Le lien de réinitialisation est parti à l'adresse du compte : s'en servir
-        // prouve l'accès à cette boîte, exactement comme le lien de confirmation
-        // (EmailVerificationService::handleVerification()). Un compte pas encore
-        // confirmé devient donc confirmé ici.
+        // prouve l'accès à cette boîte, comme le lien de confirmation
+        // (EmailVerificationService::validateLink()). Un compte pas encore confirmé
+        // devient donc confirmé ici. Contrairement au lien de confirmation, ce lien
+        // remplace aussi le mot de passe : il n'a pas besoin de demander celui choisi
+        // à l'inscription (ADR-0043, complément du 29/12/2026).
         //
         // POURQUOI c'est utile : un compte créé par le formulaire et jamais confirmé
         // est refusé par UserChecker, y compris quand la personne passe par Google.
         // GoogleAuthenticator::onAuthenticationFailure() l'envoie alors vers
-        // « Mot de passe oublié » : ce parcours remplace le mot de passe choisi à la
-        // création du compte (peut-être par quelqu'un d'autre que la propriétaire de
-        // l'adresse) et, grâce à cette ligne, ouvre le compte dans la foulée. Sans elle,
-        // la connexion qui suit serait encore refusée (« pas encore confirmée »).
+        // « Mot de passe oublié », comme la page de /verifier-email qui demande le mot
+        // de passe de l'inscription (AuthController::askRegistrationPassword()) : ce
+        // parcours remplace le mot de passe choisi à la création du compte (peut-être
+        // par quelqu'un d'autre que la propriétaire de l'adresse) et, grâce à cette
+        // ligne, ouvre le compte dans la foulée. Sans elle, la connexion qui suit serait
+        // encore refusée (« pas encore confirmée »).
         //
         // Sauf compte anonymisé (RGPD) : il doit rester non confirmé
         // (RgpdService::anonymizeUser()). UserChecker le refuse de toute façon, mais un

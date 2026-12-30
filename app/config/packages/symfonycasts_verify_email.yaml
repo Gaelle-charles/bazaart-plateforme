@@ -6,10 +6,15 @@ symfonycasts_verify_email:
     #   Avec 1 heure, une personne qui lisait ses mails plus tard (le lendemain,
     #   sur un autre appareil) trouvait un lien déjà expiré.
     #
-    # Contrepartie à connaître :
-    #   ce lien CONNECTE aussi la personne à son compte (AuthController::verifyEmail()
-    #   appelle Security::login() après la confirmation). Pendant 24 heures, quelqu'un
-    #   qui a accès à sa boîte mail peut donc entrer dans le compte avec ce lien.
+    # Ce que le lien permet pendant ces 24 heures (décision de Gaëlle du 29/12/2026,
+    # ADR-0043) :
+    #   il ne connecte directement que le navigateur qui a fait l'inscription, tant que
+    #   sa session dure. Ailleurs, il demande le mot de passe choisi à l'inscription
+    #   avant de confirmer l'adresse et de connecter (AuthController::verifyEmail()).
+    #   Une fois l'adresse confirmée, il ne connecte plus personne. Avoir accès à la
+    #   boîte mail ne suffit donc pas pour entrer dans le compte avec ce lien.
+    #   (Avant le 29/12/2026, il connectait toute personne qui l'ouvrait, pendant
+    #   24 heures, même après la confirmation.)
     #   Le lien de réinitialisation du mot de passe reste, lui, à 1 heure
     #   (PasswordResetService) : il permet de changer le mot de passe, on le garde court.
     #

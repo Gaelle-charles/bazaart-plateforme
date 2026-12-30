@@ -79,6 +79,10 @@ services:
             # Renvoi de l'email de confirmation : 3 renvois / 10 min / email
             # Lié à $verifyEmailLimiter dans AuthController::__construct().
             Symfony\Component\RateLimiter\RateLimiterFactory $verifyEmailLimiter: '@limiter.verify_email_limiter'
+            # Mot de passe demandé quand le lien de confirmation est ouvert ailleurs que
+            # dans le navigateur de l'inscription : 5 essais / 15 min / compte (ADR-0043).
+            # Lié à $verifyEmailPasswordLimiter dans AuthController::__construct().
+            Symfony\Component\RateLimiter\RateLimiterFactory $verifyEmailPasswordLimiter: '@limiter.verify_email_password_limiter'
             # Adresse de l'équipe Bazaart qui reçoit les emails admin (propositions de
             # formation, signalements forum). Définie dans .env (ADMIN_EMAIL), surchargeable
             # en prod via .env.local. Injectée partout où un service déclare $adminEmail.

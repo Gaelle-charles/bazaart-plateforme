@@ -219,6 +219,9 @@ class GoogleAuthenticator extends OAuth2Authenticator implements AuthenticationE
         // rien ne prouve que c'était la propriétaire de l'adresse : n'importe qui peut
         // s'inscrire avec l'adresse d'une autre personne. Confirmer le compte garderait
         // ce mot de passe, et son auteur pourrait ensuite entrer dans le compte.
+        // Même règle pour le lien de confirmation depuis le 29/12/2026 (ADR-0043) :
+        // ouvert ailleurs que dans le navigateur de l'inscription, il demande ce mot
+        // de passe avant de confirmer quoi que ce soit (AuthController::verifyEmail()).
         //
         // POURQUOI « Mot de passe oublié » plutôt que le renvoi du lien de confirmation ?
         // Le lien de réinitialisation part à la même adresse, et il REMPLACE le mot de

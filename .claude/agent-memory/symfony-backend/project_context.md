@@ -155,7 +155,7 @@ Plateforme bazaart.fr pour artistes de la diaspora afro-atlantique.
 
 **Chantier Confirmation Email — Lot 1 (18 juin 2026) :**
 - Bundle installé : `symfonycasts/verify-email-bundle` v1.18.0
-- `EmailVerificationService` : sendVerificationEmail() (URL signée HMAC via VerifyEmailHelper) + handleVerification() (validation signature)
+- `EmailVerificationService` : sendVerificationEmail() (URL signée HMAC via VerifyEmailHelper) + handleVerification() (validation signature). Remplacée le 29/12/2026 par validateLink() (contrôle du lien seul), confirmAddress() et isRegistrationPassword() : voir ADR-0043, complément du 29/12/2026
 - `AuthController` : register() envoie l'email + redirige vers /verifier-email/confirmation ; nouvelles routes app_check_email, app_verify_email, app_resend_verify_email
 - Templates : emails/verify_email.html.twig + .txt.twig (brandé Bazaart lime/sombre), auth/check_email.html.twig (split-screen Street avec form renvoi)
 - `UserChecker::checkPreAuth()` : bloque isVerified=false avec message clair (en plus du blocage isAnonymized existant)
