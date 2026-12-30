@@ -21,6 +21,7 @@
  #   activeLevel      CourseLevel|null  niveau filtré (null = tous)
  #   freeOnly         bool              filtre « gratuit » actif ?
  #   availableLevels  CourseLevel[]     niveaux ayant au moins une formation publiée
+ #                                      (vide = aucune formation publiée du tout)
  #   hasFreeCourses   bool              existe-t-il une formation gratuite publiée ?
  # Préfixe CSS local : .cf- (course-formation). Tout le reste vient de bazaart-kit.css.
  #
@@ -135,12 +136,12 @@
         {# Picto décoratif → masqué aux lecteurs d'écran. #}
         <span class="pastille" aria-hidden="true"></span>
         <h1 class="duo-head__title">FORMA<em>tions</em></h1>
-        <p class="duo-head__lead">Des formations et ateliers conçus par l'équipe BazaArt pour les artistes de la communauté afro-atlantique.</p>
+        <p class="duo-head__lead">Des formations et ateliers conçus par l'équipe Bazaart pour les artistes de la communauté afro-atlantique.</p>
     </div>
     <figure class="tile tile--photo duotone duotone--vert duo-head__tile" style="margin:0;">
         {# alt vide : la photo est une ambiance, la légende dit l'essentiel. #}
         <img src="{{ asset('images/hero-formations.jpg') }}" alt="" loading="eager">
-        <figcaption class="tile__caption">Photo · Formations BazaArt</figcaption>
+        <figcaption class="tile__caption">Photo · Formations Bazaart</figcaption>
     </figure>
 </header>
 
@@ -152,10 +153,16 @@
     Pilule active = pleine (classe is-active du kit) + aria-current pour les
     lecteurs d'écran. Une pilule n'est proposée que si elle mène à au moins une
     formation (availableLevels / hasFreeCourses, calculés par le repository) ;
-    on l'affiche aussi si elle est active, pour ne jamais cacher le filtre en cours. #}
+    on l'affiche aussi si elle est active, pour ne jamais cacher le filtre en cours.
+
+    Catalogue vide (aucune formation publiée) : ni compteur « 0 formation », ni
+    pilules, puisqu'il n'y a rien à filtrer. Toute formation publiée a un niveau :
+    pas de niveau disponible veut donc dire pas de formation publiée. #}
 {% set noFilter = activeLevel is null and not freeOnly %}
+{% set emptyCatalogue = availableLevels is empty %}
 <div class="kit-section-head cf-catalogue-head" id="catalogue">
     <h2 class="kit-title">CATA<em>logue</em></h2>
+    {% if not emptyCatalogue %}
     <span class="kit-label">
         {{ totalCourses }} formation{{ totalCourses > 1 ? 's' : '' }} disponible{{ totalCourses > 1 ? 's' : '' }}
     </span>
@@ -186,13 +193,15 @@
                {% if freeOnly %}aria-current="true"{% endif %}>Gratuit</a>
         {% endif %}
     </nav>
+    {% endif %}{# /catalogue non vide #}
 </div>
 
 {% if courses is empty %}
     {# Deux états vides : un filtre sans résultat (on propose de tout revoir),
-       ou un catalogue réellement vide. #}
+       ou un catalogue réellement vide (même si l'adresse porte un vieux filtre :
+       « Voir toutes les formations » ne mènerait alors à rien). #}
     <div class="cf-empty" role="status">
-        {% if noFilter %}
+        {% if noFilter or emptyCatalogue %}
             <p class="kit-label">Aucune formation disponible pour le moment. Reviens bientôt !</p>
         {% else %}
             <p class="kit-label">Aucune formation ne correspond à ce filtre pour le moment.</p>

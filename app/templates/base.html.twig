@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{% block title %}BazaArt{% endblock %}</title>
+    <title>{% block title %}Bazaart{% endblock %}</title>
 
     {#
         ── Balises META SEO ──────────────────────────────────────────────────
@@ -19,7 +19,7 @@
         - Twitter Card (miniature lors d'un partage sur X/Twitter)
         Les pages qui n'ont rien de spécial laissent ce bloc vide.
     #}
-    <meta name="description" content="{% block meta_description %}BazaArt, la plateforme des artistes de la diaspora afro-atlantique : opportunités, communauté et formation.{% endblock %}">
+    <meta name="description" content="{% block meta_description %}Bazaart, la plateforme des artistes de la diaspora afro-atlantique : opportunités, communauté et formation.{% endblock %}">
     {% block meta_extra %}{% endblock %}
 
     {# Favicon : le « B » Papier sur fond Piment. Un fond de COULEUR pleine reste
@@ -210,8 +210,8 @@
     <div class="nav-inner">
 
         {# Logo : un masque CSS (.nav-logo__mark) qui prend l'encre de la barre.
-           Le texte « BazaArt, accueil » est lu par les lecteurs d'écran (aria-label). #}
-        <a href="{{ path('app_home') }}" class="nav-logo" aria-label="BazaArt, accueil">
+           Le texte « Bazaart, accueil » est lu par les lecteurs d'écran (aria-label). #}
+        <a href="{{ path('app_home') }}" class="nav-logo" aria-label="Bazaart, accueil">
             <span class="nav-logo__mark" aria-hidden="true"></span>
         </a>
 
@@ -458,8 +458,18 @@
     Fonctionnement :
     1. Le script vérifie si le cookie "cookie_consent" existe.
     2. Si absent → la bannière est affichée (display: flex).
-    3. Au clic sur "Accepter" → cookie posé (max-age: 1 an), bannière masquée.
-    4. Au clic sur "Refuser" → cookie posé (max-age: 1 an), bannière masquée.
+    3. Au clic sur "Accepter" → cookie posé (max-age: 1 an), bannière masquée,
+       Google Analytics chargé.
+    4. Au clic sur "Refuser" → cookie posé (max-age: 1 an), bannière masquée. Si la
+       mesure d'audience avait été acceptée avant, elle s'arrête et ses cookies
+       sont effacés.
+    5. Le lien « Gérer les cookies » (pied de page et page Confidentialité) rouvre
+       la bannière à tout moment : cookieConsentReopen().
+
+    Le texte dit ce que « Accepter » autorise (Google Analytics) : à tenir à jour
+    avec la page Confidentialité (legal/privacy.html.twig, sections 2, 3, 5 et 7) si
+    un autre outil est ajouté. Il est neutre, ni « tu » ni « vous » : la bannière
+    s'adresse aux artistes comme aux structures.
 
     Pourquoi un cookie et pas localStorage ?
     - Les cookies peuvent être lus côté serveur (pour décider d'injecter des scripts
@@ -497,8 +507,10 @@
         font-family: var(--body, sans-serif);
      ">
 
-    {# Texte informatif #}
-    <div style="flex: 1; min-width: 0;"> {# min-width:0 permet au flex-item de rétrécir sous 280px sur mobile #}
+    {# Texte informatif. Base de 320px : sur téléphone, les boutons passent sous le texte
+       (flex-wrap du bandeau) au lieu de le serrer dans une colonne étroite.
+       min-width:0 permet au texte de rétrécir encore sur les très petits écrans. #}
+    <div style="flex: 1 1 320px; min-width: 0;">
         <span id="cookie-banner-title"
               style="font-family: var(--mono, monospace);
                      font-size: 10px;
@@ -513,7 +525,9 @@
         <p id="cookie-banner-desc"
            style="font-size: 13px; line-height: 1.5; margin: 0; opacity: .85;">
             Ce site utilise des cookies nécessaires à son fonctionnement (session, authentification).
-            <a href="{{ path('app_legal_privacy') }}"
+            «&nbsp;Accepter&nbsp;» autorise aussi la mesure d'audience avec Google Analytics.
+            Ce choix peut être changé à tout moment.
+            <a href="{{ path('app_legal_privacy') }}#section-cookies"
                style="color: var(--accent, #F5C545); text-decoration: underline;">
                 En savoir plus
             </a>
@@ -546,7 +560,7 @@
         {# Bouton "Accepter" — fond vert acide (CTA) #}
         <button id="cookie-accept"
                 type="button"
-                onclick="cookieConsent('accepted')"
+                onclick="cookieConsent('audience')"
                 style="
                     padding: 8px 16px;
                     font: 700 11px/1 var(--body, sans-serif);
@@ -589,6 +603,9 @@
     var COOKIE_MAX_AGE = 31536000; /* 1 an en secondes */
     var banner = document.getElementById('cookie-banner');
 
+    /* Élément qui a rouvert la bannière : il reprend le focus après le choix. */
+    var openedFrom = null;
+
     /**
      * Lit la valeur d'un cookie par son nom.
      * Retourne null si le cookie n'existe pas.
@@ -611,7 +628,13 @@
      * Pose le cookie de consentement et masque la bannière.
      * Appelée par les boutons "Accepter" et "Refuser".
      *
-     * @param {string} value - 'accepted' ou 'refused'
+     * Pourquoi 'audience' et plus 'accepted' : jusqu'au 29/12/2026, la bannière ne
+     * parlait que de cookies nécessaires, alors que « Accepter » chargeait Google
+     * Analytics. Un ancien 'accepted' ne vaut donc pas accord pour la mesure
+     * d'audience : la bannière est montrée à nouveau, une fois, à ces visiteurs.
+     * Un ancien 'refused' reste valable.
+     *
+     * @param {string} value - 'audience' (mesure d'audience acceptée) ou 'refused'
      */
     window.cookieConsent = function (value) {
         /* Écriture du cookie : un seul cookie à la fois avec document.cookie */
@@ -629,16 +652,40 @@
         if (banner) {
             banner.style.display = 'none';
         }
+        if (openedFrom) {
+            openedFrom.focus();
+            openedFrom = null;
+        }
 
         /* Si l'utilisateur vient d'accepter, charger Google Analytics immédiatement.
          * Sans ça, GA ne se chargerait qu'à la prochaine visite (après rechargement). */
-        if (value === 'accepted' && typeof window._bzrtLoadGA === 'function') {
+        if (value === 'audience' && typeof window._bzrtLoadGA === 'function') {
             window._bzrtLoadGA();
+        }
+        /* Refus, y compris après avoir accepté : la mesure s'arrête tout de suite. */
+        if (value === 'refused' && typeof window._bzrtStopGA === 'function') {
+            window._bzrtStopGA();
         }
     };
 
-    /* Au chargement de la page : afficher la bannière si pas encore de consentement */
-    if (banner && getCookie(COOKIE_NAME) === null) {
+    /**
+     * Rouvre la bannière pour changer d'avis. Appelée par le lien « Gérer les
+     * cookies » (_footer.html.twig et legal/privacy.html.twig). Le choix en cours
+     * reste valable tant qu'un des deux boutons n'est pas cliqué.
+     */
+    window.cookieConsentReopen = function () {
+        if (!banner) { return; }
+        openedFrom = document.activeElement;
+        banner.style.display = 'flex';
+        /* Focus dans la bannière : elle s'affiche en bas de l'écran, loin du lien pour
+         * une personne qui navigue au clavier ou avec un lecteur d'écran. */
+        document.getElementById('cookie-refuse').focus();
+    };
+
+    /* Au chargement de la page : afficher la bannière tant qu'aucun choix valable n'est
+     * enregistré (pas de cookie, ou ancien 'accepted', voir cookieConsent ci-dessus). */
+    var choice = getCookie(COOKIE_NAME);
+    if (banner && choice !== 'audience' && choice !== 'refused') {
         /* display: flex car la bannière utilise flexbox */
         banner.style.display = 'flex';
     }
@@ -652,11 +699,13 @@
  # Le script GA ne se charge JAMAIS avant que l'utilisateur ait cliqué "Accepter"
  # sur la bannière cookie. C'est obligatoire depuis le RGPD (art. 82 LIL / ePrivacy).
  #
- # Deux cas gérés :
+ # Trois cas gérés :
  #   1. L'utilisateur a déjà accepté lors d'une session précédente
- #      → getCookie('cookie_consent') === 'accepted' → chargement immédiat
+ #      → getCookie('cookie_consent') === 'audience' → chargement immédiat
  #   2. L'utilisateur vient d'accepter sur cette page
- #      → cookieConsent('accepted') appelle window._bzrtLoadGA() ci-dessus
+ #      → cookieConsent('audience') appelle window._bzrtLoadGA() ci-dessus
+ #   3. L'utilisateur refuse, y compris après avoir accepté
+ #      → cookieConsent('refused') appelle window._bzrtStopGA() ci-dessus
  # ══════════════════════════════════════════════════════════════════════════════ #}
 <script>
 (function () {
@@ -674,6 +723,8 @@
      * Un flag _gaLoaded évite les doubles chargements si la fonction est appelée deux fois.
      */
     function loadGA() {
+        /* Lève l'arrêt posé par stopGA() si la personne accepte à nouveau. */
+        window['ga-disable-' + GA_ID] = false;
         if (window._gaLoaded) { return; }
         window._gaLoaded = true;
 
@@ -687,8 +738,32 @@
         gtag('config', GA_ID);
     }
 
-    /* Expose la fonction pour que cookieConsent() puisse l'appeler immédiatement */
+    /**
+     * Arrête la mesure et efface les cookies de Google Analytics.
+     * 'ga-disable-…' est l'interrupteur prévu par Google : gtag.js ne mesure plus rien.
+     * Il sert sur la page en cours ; sur les suivantes, le script n'est plus chargé.
+     * Google groupe ses envois : un événement collecté juste AVANT le refus peut encore
+     * partir dans les 5 secondes, aucun autre ensuite (vérifié avec le vrai script).
+     */
+    function stopGA() {
+        window['ga-disable-' + GA_ID] = true;
+
+        /* Un cookie ne s'efface qu'en redonnant le domaine sur lequel il a été posé.
+         * Google choisit le plus large (.bazaart.fr pour app.bazaart.fr) : on essaie
+         * donc la page elle-même, puis chaque niveau du nom de domaine. */
+        var levels = location.hostname.split('.');
+        ['_ga', '_ga_' + GA_ID.replace('G-', '')].forEach(function (name) {
+            var expired = name + '=; max-age=0; path=/';
+            document.cookie = expired;
+            for (var i = 0; i < levels.length - 1; i++) {
+                document.cookie = expired + '; domain=.' + levels.slice(i).join('.');
+            }
+        });
+    }
+
+    /* Expose les deux fonctions pour que cookieConsent() puisse les appeler immédiatement */
     window._bzrtLoadGA = loadGA;
+    window._bzrtStopGA = stopGA;
 
     /* Lecture du cookie de consentement (même logique que la bannière ci-dessus) */
     function getCookieLocal(name) {
@@ -700,9 +775,14 @@
         return null;
     }
 
-    /* Si l'utilisateur avait déjà accepté → GA se charge dès l'ouverture de la page */
-    if (getCookieLocal('cookie_consent') === 'accepted') {
+    /* Si l'utilisateur avait déjà accepté → GA se charge dès l'ouverture de la page.
+     * S'il a refusé, on efface aussi un cookie qu'un autre onglet, encore ouvert avec
+     * GA au moment du refus, aurait pu reposer. */
+    var choice = getCookieLocal('cookie_consent');
+    if (choice === 'audience') {
         loadGA();
+    } else if (choice === 'refused') {
+        stopGA();
     }
 }());
 </script>

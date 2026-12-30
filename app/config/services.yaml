@@ -9,8 +9,9 @@
 parameters:
     # Interrupteur de l'espace Lives. Gaëlle a mis les lives EN PAUSE (décembre 2026) :
     # à false, le site ne montre plus aucune entrée vers les lives (menu, pied de page,
-    # tuile du forum, agenda des événements). Les pages /lives et l'admin restent en
-    # place : pour relancer les lives, il suffit de repasser cette valeur à true.
+    # tuile du forum, agenda des événements) et la page Tarifs ne les promet plus. Les
+    # pages /lives et l'admin restent en place : pour relancer les lives, il suffit de
+    # repasser cette valeur à true.
     app.lives_enabled: false
     # Adresse de contact affichée sur le site et destinataire du formulaire de contact.
     app.contact_email: 'bonjourbazaart@gmail.com'

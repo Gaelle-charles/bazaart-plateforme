@@ -181,12 +181,15 @@
             <span class="pr-price__period">/ mois</span>
         </div>
 
-        {# Liste des avantages inclus dans l'abonnement mensuel #}
+        {# Liste des avantages inclus dans l'abonnement mensuel.
+           Les lives sont en pause : la page ne les promet que si lives_enabled vaut true
+           (app.lives_enabled, config/services.yaml). Même condition sur la carte annuelle,
+           dans le tableau comparatif et dans la note sous le tableau. #}
         <ul class="pr-features">
             <li>&#10003; Accès au forum communautaire</li>
             <li>&#10003; Ressourcerie complète (opportunités + alertes)</li>
             <li>&#10003; Messagerie privée entre membres</li>
-            <li>&#10003; Accès aux lives programmés</li>
+            {% if lives_enabled %}<li>&#10003; Accès aux lives programmés</li>{% endif %}
         </ul>
 
         {#
@@ -254,7 +257,7 @@
             <li>&#10003; Accès au forum communautaire</li>
             <li>&#10003; Ressourcerie complète (opportunités + alertes)</li>
             <li>&#10003; Messagerie privée entre membres</li>
-            <li>&#10003; Accès aux lives programmés</li>
+            {% if lives_enabled %}<li>&#10003; Accès aux lives programmés</li>{% endif %}
             {#
              # Avantage propre au plan annuel. 4 mois et pas 2 : les 39,80€ économisés
              # paient 4 mois de mensuel (4 x 9,90€ = 39,60€).
@@ -328,19 +331,22 @@
                 <td class="pr-compare__yes">&#10003;</td>
                 <td class="pr-compare__col-annual pr-compare__yes">&#10003;</td>
             </tr>
+            {% if lives_enabled %}
             <tr>
                 <th scope="row">Lives</th>
                 <td class="pr-compare__yes">&#10003;<sup>*</sup></td>
                 <td class="pr-compare__yes">&#10003;</td>
                 <td class="pr-compare__col-annual pr-compare__yes">&#10003;</td>
             </tr>
+            {% endif %}
         </tbody>
     </table>
 </div>
 <p class="pr-compare__note">
     <sup>*</sup> Accès complet pendant le 1er mois offert. Ensuite, l'accès gratuit
-    devient limité (consultation réduite des opportunités, sans alertes, messagerie
-    ni lives). Abonne-toi pour conserver l'accès illimité à tout Bazaart.
+    devient limité (consultation réduite des opportunités, sans
+    alertes{{ lives_enabled ? ', messagerie ni lives' : ' ni messagerie' }}).
+    Abonne-toi pour conserver l'accès illimité à tout Bazaart.
 </p>
 
 {# ── SECTION FORMATIONS — note de bas de page tarifaire ─────────────────────── #}

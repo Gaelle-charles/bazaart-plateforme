@@ -66,7 +66,7 @@
         <h3 class="legal-h3">Lors de la création de compte</h3>
         <ul class="legal-list">
             <li>Adresse email (identifiant de connexion, unique)</li>
-            <li>Mot de passe (hashé avec bcrypt (non lisible, même par notre équipe)</li>
+            <li>Mot de passe (hashé avec bcrypt : non lisible, même par notre équipe)</li>
         </ul>
 
         <h3 class="legal-h3">Via votre profil artiste</h3>
@@ -107,6 +107,7 @@
             <li>Adresse IP (journaux d'accès serveur, conservation 30 jours)</li>
             <li>Date et heure de votre dernière connexion (elle sert aussi à repérer les comptes inactifs depuis 3 ans)</li>
             <li>User-agent du navigateur (journaux serveur)</li>
+            <li>Si vous avez accepté la mesure d'audience : pages consultées, type d'appareil et de navigateur, zone géographique approximative</li>
         </ul>
     </section>
 
@@ -156,8 +157,8 @@
                         <td>Intérêt légitime (art. 6.1.f) : protection contre les abus</td>
                     </tr>
                     <tr>
-                        <td>Statistiques d'usage anonymes</td>
-                        <td>Intérêt légitime (art. 6.1.f)</td>
+                        <td>Mesure d'audience du site (Google Analytics)</td>
+                        <td>Consentement (art. 6.1.a) : seulement si vous cliquez sur « Accepter » dans le bandeau des cookies</td>
                     </tr>
                 </tbody>
             </table>
@@ -222,6 +223,11 @@
     <section class="legal-section" aria-labelledby="section-sous-traitants">
         <h2 id="section-sous-traitants" class="legal-h2">5. Sous-traitants et hébergeurs</h2>
 
+        {# Seulement les prestataires qui servent vraiment. Retirés le 29/12/2026 : Sentry
+           (jamais installé : ni dans composer.json, ni dans config/bundles.php) et
+           Bunny.net (lecteur vidéo pas encore intégré, voir course/lesson.html.twig).
+           Quand une formation avec vidéo sera publiée, ajouter ici l'hébergeur de la
+           vidéo (YouTube, Vimeo ou Bunny.net). #}
         <p>Vos données transitent ou sont hébergées chez les prestataires suivants :</p>
 
         <div class="legal-info-block">
@@ -251,20 +257,19 @@
                 Politique de confidentialité : <a href="https://stripe.com/fr/privacy" target="_blank" rel="noopener">stripe.com/fr/privacy</a>
             </p>
 
-            <h3 class="legal-h3">Hébergement vidéo (formations)</h3>
+            {# Google Analytics : base.html.twig, chargé seulement après « Accepter ». Le lien
+               vers partner-sites est celui que Google demande d'afficher dans ses
+               conditions d'utilisation. Connexion : GoogleAuthenticator, qui ne lit que
+               l'adresse e-mail. #}
+            <h3 class="legal-h3">Mesure d'audience et connexion avec Google</h3>
             <p>
-                <strong>Bunny.net (BunnyWay d.o.o.)</strong><br>
-                Utilisé pour l'hébergement des vidéos de formations.<br>
-                Vos vidéos de cours sont diffusées via leur réseau CDN.<br>
-                Politique de confidentialité : <a href="https://bunny.net/privacy" target="_blank" rel="noopener">bunny.net/privacy</a>
-            </p>
-
-            <h3 class="legal-h3">Suivi des erreurs</h3>
-            <p>
-                <strong>Sentry (Functional Software, Inc.)</strong><br>
-                Utilisé pour la détection et l'analyse des erreurs techniques.<br>
-                Les données de débogage peuvent inclure des traces de requêtes.<br>
-                Politique de confidentialité : <a href="https://sentry.io/privacy/" target="_blank" rel="noopener">sentry.io/privacy</a>
+                <strong>Google Ireland Limited</strong><br>
+                Gordon House, Barrow Street, Dublin 4, Irlande<br>
+                Google Analytics mesure la fréquentation du site, seulement si vous l'avez accepté (voir la section 7).
+                Google peut traiter ces données hors de l'Union européenne :
+                <a href="https://policies.google.com/technologies/partner-sites?hl=fr" target="_blank" rel="noopener">comment Google utilise ces données</a>.<br>
+                Si vous choisissez de vous connecter avec votre compte Google, nous gardons seulement votre adresse e-mail.<br>
+                Politique de confidentialité : <a href="https://policies.google.com/privacy?hl=fr" target="_blank" rel="noopener">policies.google.com/privacy</a>
             </p>
         </div>
     </section>
@@ -347,14 +352,25 @@
             </li>
             <li>
                 <strong>Cookie de consentement (cookie_consent) :</strong> mémorise votre
-                choix concernant les cookies analytiques. Durée : 1 an.
+                réponse au bandeau des cookies. Durée : 1 an.
             </li>
+            {# Noms et durée : aide de Google Analytics (support.google.com/analytics/answer/11397207).
+               La fin du second nom est l'identifiant de mesure (GA_ID, base.html.twig). #}
             <li>
-                <strong>Cookies analytiques :</strong> aucun cookie analytique ou de traçage
-                tiers n'est utilisé sur la plateforme en V1. Nous n'utilisons pas Google
-                Analytics, Matomo ni aucun autre outil de mesure d'audience.
+                <strong>Cookies de mesure d'audience (_ga et _ga_3X14NKYMLG) :</strong> posés
+                par Google Analytics seulement si vous cliquez sur « Accepter ». Ils servent à
+                compter les visiteurs et les pages consultées. Durée : 2 ans maximum.
+                Base légale : consentement.
             </li>
         </ul>
+
+        <p>
+            Vous pouvez changer d'avis à tout moment avec ce bouton, présent aussi en bas des
+            pages publiques du site. Si vous refusez après avoir accepté, la mesure d'audience
+            s'arrête et ses cookies sont effacés.
+        </p>
+        {# Rouvre la bannière : cookieConsentReopen(), défini dans base.html.twig. #}
+        <p><button type="button" class="pill pill--solid" onclick="cookieConsentReopen()">Gérer les cookies</button></p>
     </section>
 
     {# ── Section 8 : Modifications ───────────────────────────────────────── #}
@@ -401,6 +417,7 @@
 .legal-h2 {
     font-family: var(--display); font-weight: 800; text-transform: uppercase;
     font-size: clamp(20px, 2.2vw, 26px); line-height: 1.05; letter-spacing: -.02em; margin: 0 0 16px;
+    scroll-margin-top: 104px; /* arrivée par une ancre (#section-cookies) : le titre reste sous le menu fixe */
 }
 /* Sous-titres : étiquette mono (11.1, « Lors de la création de compte »…). */
 .legal-h3 { font-family: var(--mono); font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; line-height: 1.4; margin: 24px 0 10px; }

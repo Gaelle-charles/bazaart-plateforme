@@ -34,7 +34,7 @@ use Symfony\Component\Security\Http\Attribute\IsGranted;
  *   - La création d'une nouvelle formation
  *   - L'édition d'une formation existante (infos + modules + leçons)
  *   - L'ajout de modules et de leçons via des formulaires inline
- *   - La publication d'une formation
+ *   - La publication d'une formation, et son retrait du site
  *
  * IMPORTANT : #[IsGranted] est déclaré sur la CLASSE entière.
  * Cela signifie que toutes les routes de ce controller exigent ROLE_ADMIN.
@@ -656,8 +656,8 @@ class AdminCourseController extends AbstractController
     /**
      * POST /admin/formations/{id}/publish — Publier une formation.
      *
-     * Met isPublished = true et publishedAt = now().
-     * Pas de dépublication en V1 (action irréversible simple).
+     * Met isPublished = true, et publishedAt = now() à la PREMIÈRE publication.
+     * L'action inverse est unpublish(), juste en dessous.
      * Token CSRF : 'publish_course_{id}'
      *
      * En V2, ajouter une validation préalable :
@@ -717,12 +717,64 @@ class AdminCourseController extends AbstractController
 
         // ── Publication ───────────────────────────────────────────────────────
         $course->setIsPublished(true);
-        $course->setPublishedAt(new \DateTime());
+        // La date de première publication reste figée quand une formation retirée
+        // du site est remise en ligne (règle écrite dans l'entité Course).
+        if ($course->getPublishedAt() === null) {
+            $course->setPublishedAt(new \DateTime());
+        }
 
         // Pas de persist() nécessaire (entité managée par Doctrine)
         $this->em->flush();
 
         $this->addFlash('success', sprintf('Formation "%s" publiée.', $course->getTitle()));
+        return $this->redirectToRoute('app_admin_course_index');
+    }
+
+    // ─── Retrait du site ──────────────────────────────────────────────────────
+
+    /**
+     * POST /admin/formations/{id}/unpublish — Retirer une formation du site.
+     *
+     * L'inverse de publish() : la formation repasse en brouillon, rien n'est
+     * supprimé. Les règles (ce que gardent les inscrits, le refus pour un
+     * événement à venir qui a des inscrits) sont dans CourseService::unpublish().
+     * Token CSRF : 'unpublish_course_{id}'
+     */
+    #[Route('/{id}/unpublish', name: 'unpublish', methods: ['POST'])]
+    public function unpublish(int $id, Request $request): Response
+    {
+        $course = $this->courseRepository->find($id);
+        if ($course === null) {
+            throw $this->createNotFoundException(sprintf('Formation #%d introuvable.', $id));
+        }
+
+        // ── Validation CSRF ───────────────────────────────────────────────────
+        if (!$this->isCsrfTokenValid('unpublish_course_' . $id, $request->request->get('_token'))) {
+            $this->addFlash('error', 'Token de sécurité invalide.');
+            return $this->redirectToRoute('app_admin_course_index');
+        }
+
+        // ── Déjà retirée → idempotent (double clic, onglet resté ouvert) ──────
+        if (!$course->isPublished()) {
+            $this->addFlash('info', 'Cette formation n\'est déjà plus sur le site.');
+            return $this->redirectToRoute('app_admin_course_index');
+        }
+
+        // ── Délégation au service ─────────────────────────────────────────────
+        try {
+            $keptEnrollments = $this->courseService->unpublish($course);
+        } catch (\LogicException $e) {
+            // Événement à venir avec des inscrits : on ouvre sa fiche, c'est là
+            // que se trouve le bouton d'annulation.
+            $this->addFlash('error', $e->getMessage());
+            return $this->redirectToRoute('app_admin_course_edit', ['id' => $id]);
+        }
+
+        $this->addFlash('success', sprintf(
+            'Formation « %s » retirée du site. Inscriptions conservées : %d.',
+            $course->getTitle(),
+            $keptEnrollments,
+        ));
         return $this->redirectToRoute('app_admin_course_index');
     }
 }

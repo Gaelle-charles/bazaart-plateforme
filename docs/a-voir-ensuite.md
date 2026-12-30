@@ -31,7 +31,24 @@ formation, ou lui donner sa propre entité.
 
 En pause. Tout est masqué côté public par le paramètre `app.lives_enabled`
 (`app/config/services.yaml`). Le repasser à `true` réaffiche le menu, le pied
-de page, la tuile du forum et les lives dans l'agenda.
+de page, la tuile du forum, les lives dans l'agenda et ceux de la page Tarifs
+(les deux cartes, le tableau et sa note, depuis le 29/12/2026).
+
+## Page Confidentialité et cookies (29/12/2026)
+
+La page décrit ce que le site fait vraiment. À garder vrai, et à voir avec l'avocat
+qui relira ces textes en 2027 :
+
+- **Vidéos de formation** : quand une vraie formation avec vidéo sera publiée, ajouter
+  l'hébergeur (YouTube, Vimeo ou Bunny.net) aux prestataires de la section 5.
+- **Durée de conservation chez Google Analytics** : c'est un réglage du compte Google,
+  invisible dans le code. La page ne donne que la durée des cookies.
+- **Durée du choix** : `cookie_consent` garde la réponse 1 an. La CNIL cite 6 mois comme
+  bonne pratique, pas comme une obligation.
+- **Pages mesurées** : pour qui a accepté, Google Analytics reçoit l'adresse et le titre
+  des pages, espace membre et admin compris (`base.html.twig` est commun). Un titre
+  contient le nom d'un membre : « Démarrer une conversation avec … ».
+- **Section 8** : elle promet un email aux membres en cas de modification significative.
 
 ## Étapes suivantes annoncées par Gaëlle
 
@@ -141,10 +158,11 @@ Hors périmètre de la règle « Structure seulement », à discuter plus tard :
   Restent, antérieurs à ce lot :
   - PHPStan : plus d'erreur depuis l'intégration de main (28/12/2026), qui a corrigé
     `NotificationService` et retiré l'entrée de baseline de `DiscoverSourcesCommand`.
-  - 18 échecs E2E connus : `PaywallLotDTest` (9), `SwipeLotCTest` (4,
+  - 17 échecs E2E connus : `PaywallLotDTest` (9), `SwipeLotCTest` (4,
     `testAlertEndpoint_*`), `ResourceSubmissionTest` (3, voir « Soumission
-    d'opportunités par les artistes »), `CourseEnrollmentTest` (1),
-    `ProjectImportAndProfileTest` (1).
+    d'opportunités par les artistes »), `ProjectImportAndProfileTest` (1). Un 18e entre
+    0 h et 4 h UTC : `ProjectSpaceTest::testOverviewStaysLightWithManyTasks`, dont la
+    tâche « d'hier » est encore « d'aujourd'hui » en Guadeloupe (vu le 29/12/2026).
   - 40 notices PHPUnit dans les tests unitaires (`SubscriptionCheckerTest` 19,
     `CreatorPayoutServiceValidationTest` 11, `RgpdServiceTest` 10, dont les tests venus
     de main) : doubles sans attente, sans `#[AllowMockObjectsWithoutExpectations]`.

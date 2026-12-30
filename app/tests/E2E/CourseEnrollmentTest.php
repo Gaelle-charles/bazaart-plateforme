@@ -74,14 +74,9 @@ class CourseEnrollmentTest extends AbstractE2ETestCase
     /**
      * Vérifie que le catalogue des formations est accessible pour un utilisateur connecté.
      *
-     * CourseController::index() n'a PAS de #[IsGranted] au niveau du controller,
-     * mais la règle access_control globale `{ path: ^/, roles: ROLE_USER }` dans
-     * security.yaml s'applique à TOUTES les routes non explicitement exemptées.
-     *
-     * Résultat pratique : /formations requiert une authentification en V1.
-     * (Un futur ticket pourrait rendre /formations public — il faudra alors
-     * ajouter `{ path: ^/formations, roles: PUBLIC_ACCESS }` dans security.yaml
-     * et mettre à jour ce test.)
+     * Le catalogue est PUBLIC (`{ path: ^/formations, roles: PUBLIC_ACCESS }` dans
+     * security.yaml) : ce test couvre le cas d'un membre connecté, le test 5.3
+     * celui d'un visiteur.
      */
     public function testCatalogueIsAccessibleForAuthenticatedUser(): void
     {
@@ -114,25 +109,27 @@ class CourseEnrollmentTest extends AbstractE2ETestCase
         $this->assertResponseIsSuccessful();
     }
 
-    // ─── Test 5.3 : Non authentifié → redirect /login sur /formations ───────
+    // ─── Test 5.3 : Visiteur → page publique, invitation à se connecter ─────
 
     /**
-     * Vérifie que les visiteurs non connectés sont redirigés vers /login.
+     * Vérifie qu'un visiteur non connecté peut lire la page d'une formation, mais
+     * que pour s'inscrire il est invité à se connecter.
      *
-     * La règle `{ path: ^/, roles: ROLE_USER }` dans security.yaml s'applique
-     * à /formations et /formations/{slug}. C'est voulu en V1 : seuls les membres
-     * inscrits peuvent consulter les formations.
-     *
-     * Si on voulait rendre /formations public (V2 ?), il faudrait ajouter une règle
-     * PUBLIC_ACCESS AVANT la règle globale dans security.yaml.
+     * security.yaml ouvre le catalogue et les pages de présentation à tous
+     * (PUBLIC_ACCESS sur ^/formations) ; seules les sous-routes learn, enroll et
+     * payer demandent un compte (voir le test 5.5 pour l'inscription).
      */
-    public function testCourseDetailRedirectsToLoginWhenNotAuthenticated(): void
+    public function testCourseDetailIsPublicAndInvitesVisitorsToLogIn(): void
     {
         // Pas de loginAs() → visiteur anonyme
         $this->client->request('GET', '/formations/initiation-musique-test-e2e');
 
-        // Doit rediriger vers /login (pas de 200)
-        $this->assertResponseRedirects('/login');
+        // La page s'affiche…
+        $this->assertResponseIsSuccessful();
+        // … avec un lien vers la connexion, qui ramène ensuite à cette page…
+        $this->assertSelectorTextContains('.cf-aside-cta a[href^="/login?_target_path="]', 'Se connecter pour s\'inscrire');
+        // … et sans formulaire d'inscription.
+        $this->assertSelectorNotExists('.cf-aside-cta form');
     }
 
     // ─── Test 5.4 : Inscription crée un CourseEnrollment en BDD ─────────────
