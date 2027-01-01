@@ -314,7 +314,10 @@ class ScrapedResource
      * Vrai si l'opportunité est archivée.
      *
      * L'archivage est automatique (deadline passée, détectée par ScrapedResourceRepository::archiveExpired())
-     * ou manuel (futur bouton "Archiver" dans l'interface admin).
+     * ou manuel (bouton « Archive » de l'interface admin).
+     *
+     * Une opportunité archivée le reste tant que sa source n'annonce pas une nouvelle deadline
+     * (ScrapedResourcePersister, cas 2), ou que l'équipe ne la remet pas à vérifier.
      *
      * Pourquoi un statut distinct de Rejected ?
      *   Une opportunité archivée était valide — elle était bien dans le scope Bazaart.
@@ -341,16 +344,26 @@ class ScrapedResource
 
     public function getScrapedAt(): \DateTimeInterface { return $this->scrapedAt; }
 
-    /**
-     * Permet de rafraîchir la date de scraping lors d'une réactivation.
-     *
-     * Utilisé par ScrapeOpportunitiesCommand quand une opportunité archivée est retrouvée
-     * sur le site scrappé : on remet scrapedAt à "maintenant" pour que la protection
-     * 48h de archiveExpired() s'applique (empêche un ré-archivage immédiat).
-     */
     public function setScrapedAt(\DateTimeInterface $scrapedAt): static
     {
         $this->scrapedAt = $scrapedAt;
+        return $this;
+    }
+
+    /**
+     * Remet une opportunité archivée dans « À vérifier ».
+     *
+     * Appelée par la collecte, quand la source annonce une nouvelle deadline, et par le
+     * bouton « Remettre à vérifier » de l'interface admin.
+     *
+     * scrapedAt repart à maintenant : archiveExpired() attend 48 h avant d'archiver. Sans
+     * cela, une opportunité remise à la main serait archivée de nouveau dès la collecte suivante.
+     */
+    public function reactivate(): static
+    {
+        $this->status    = ScrapedResourceStatus::Pending;
+        $this->scrapedAt = new \DateTime();
+
         return $this;
     }
 

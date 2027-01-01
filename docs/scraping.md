@@ -339,7 +339,7 @@ GET https://cnm.fr/wp-json/wp/v2/posts?categories=42&per_page=20&page=1&orderby=
 |---|---|
 | URL **inconnue** | Insertion en BDD (status = `pending`) |
 | URL **connue**, status `pending` ou `rejected` | Mise à jour des champs (titre, description, deadline…) — le status n'est pas modifié |
-| URL **connue**, status `archived` | Retour en `pending` avec 48h de grâce — si sa deadline est passée, elle est ré-archivée ensuite |
+| URL **connue**, status `archived` | **Ignorée** : elle reste archivée, telle quelle. Seule exception : sa source annonce une nouvelle deadline (voir « Une opportunité archivée reste archivée ») → mise à jour et retour en `pending`, avec 48h de grâce |
 | URL **connue**, status `verified` | **Ignorée** — on préserve le travail de modération de l'admin |
 
 > C'est pourquoi un run peut afficher "0 nouvelle(s), 70 mise(s) à jour" : toutes les URLs étaient déjà connues, on a juste rafraîchi les données.
@@ -360,6 +360,15 @@ Après chaque run, `archiveExpired()` analyse les opportunités `pending` et arc
 **Règle de grâce de 48h :** une opportunité créée il y a moins de 48h n'est jamais archivée, même si sa deadline semble passée. Raison : certains scrapers stockaient la date de publication dans le champ deadline — sans cette protection, les nouvelles opportunités étaient archivées immédiatement avant que l'admin les voie.
 
 **Deadlines ignorées** : vide, `-`, `—`, format non reconnu, année hors limites → pas d'archivage (mieux vaut laisser l'admin décider).
+
+### Une opportunité archivée reste archivée
+
+Décision de Gaëlle du 1er janvier 2027. Beaucoup de sources laissent leurs offres en ligne après la clôture : les retrouver ne dit pas qu'elles sont de nouveau ouvertes. Une opportunité archivée, automatiquement ou avec le bouton « Archive », ne revient donc dans « À vérifier » que dans deux cas :
+
+1. **Sa source annonce une nouvelle deadline** : une date lisible, pas encore passée, et plus tardive que celle que l'on connaît (`ScrapedResourcePersister::announcesNewDeadline()`). C'est le cas d'une prolongation ou d'une nouvelle édition à la même adresse.
+2. **L'admin clique sur « Remettre à vérifier »** dans l'onglet « Archive », si elle a été archivée par erreur.
+
+**Limite connue :** sans date lisible, la collecte ne peut pas distinguer une nouvelle édition de l'ancienne. Plusieurs scrapers ne donnent jamais de deadline (CNAP, SAIF, ADAGP), et une date écrite sans année (« avant le 15 mars ») n'est pas lue. Publiée à la même adresse, la nouvelle édition reste alors archivée. À une autre adresse, elle arrive normalement dans « À vérifier », sauf si elle porte le même titre qu'une opportunité déjà connue et sans date, elle aussi : elle est prise pour un doublon (ADR-0024).
 
 ---
 
@@ -477,20 +486,23 @@ docker compose exec app php bin/console app:discover-sources --pool=all   # déf
 
 ### `/admin/scraped-opportunities` — La page principale
 
-4 onglets :
+5 onglets :
 
 | Onglet | Description |
 |---|---|
 | **À vérifier** | Opportunités `pending` — à valider ou rejeter |
 | **Vérifié** | Déjà publiées dans la Ressourcerie |
 | **Rejeté** | Rejetées par l'admin |
-| **Archivé** | Deadline passée (archivage automatique) |
+| **Archive** | Deadline passée (archivage automatique), ou bouton « Archive » |
+| **Deadline passée** | Opportunités à vérifier ou vérifiées dont la deadline est passée, pas encore archivées |
 
 **Actions disponibles :**
 - ▶ Lancer le scraping — avec card de statut temps réel (spinner + timer + résultat)
 - ✓ Vérifier — publie l'opportunité dans la Ressourcerie
 - ✗ Rejeter — marque comme rejeté (sera quand même mis à jour au prochain run)
 - ✎ Modifier — édite le contenu directement (titre, description, deadline, disciplines, URL)
+- ⏱ Archive — range une offre passée : elle ne revient que si sa source annonce une nouvelle deadline
+- ↺ Remettre à vérifier (onglet « Archive ») — annule un archivage fait par erreur
 
 ### `/admin/scraping-sources` — Gestion des sources
 
@@ -650,6 +662,13 @@ Le bouton "Lancer le scraping" dans l'admin lance la commande **dans le processu
 > Toutes les modifications significatives du système de scraping sont documentées ici.
 
 ### Janvier 2027
+
+#### 1er janvier 2027 — Une opportunité archivée reste archivée
+
+- **Problème** : une opportunité archivée que sa source affichait encore revenait en `pending` à chaque collecte, pour 48 h si sa deadline était passée. Le bouton « Archive » était annulé de la même façon, à la collecte suivante
+- **Règle** : elle reste archivée, sauf si sa source annonce une nouvelle deadline (§5)
+- **Bouton « Remettre à vérifier »** dans l'onglet « Archive » : avant, une opportunité archivée par erreur ne pouvait être récupérée qu'en SQL
+- **« Dernier scraping »** : la date vient des sources (dernière collecte réussie), et non plus des opportunités. Une collecte sans nouveauté n'en modifie plus aucune, et la date serait restée figée
 
 #### 1er janvier 2027 — Fix : dates limites non lues
 

@@ -55,7 +55,7 @@
     /* ── Pilule commune à tous les boutons de l'écran ─────────────────────
        Même dessin que .pill du kit (mono capitales, rayon 999 px) ; chaque
        bouton ajoute ensuite sa couleur. */
-    .adm-btn-run, .adm-btn-verify, .adm-btn-reject, .adm-btn-archive, .adm-btn-doc, .adm-btn-to-source {
+    .adm-btn-run, .adm-btn-verify, .adm-btn-reject, .adm-btn-archive, .adm-btn-doc, .adm-btn-to-source, .adm-btn-reactivate {
         display: inline-flex;
         align-items: center;
         gap: 5px;
@@ -72,7 +72,7 @@
         cursor: pointer;
         transition: background var(--transition-fast), color var(--transition-fast), border-color var(--transition-fast);
     }
-    .adm-btn-archive:hover, .adm-btn-doc:hover, .adm-btn-to-source:hover { background: var(--cafe); color: var(--papier); }
+    .adm-btn-archive:hover, .adm-btn-doc:hover, .adm-btn-to-source:hover, .adm-btn-reactivate:hover { background: var(--cafe); color: var(--papier); }
     /* Lancer le scraping : action principale de la page, pilule pleine Café. */
     .adm-btn-run { padding: 11px 18px; font-size: 12px; font-weight: 700; background: var(--cafe); color: var(--papier); }
     .adm-btn-run:hover { background: var(--piment); border-color: var(--piment); }
@@ -452,8 +452,8 @@ document.addEventListener('DOMContentLoaded', function () {
         </span>
     </button>
     {#
-      4eme onglet : opportunites archivees (deadline passee, detectee automatiquement).
-      Pas d'action disponible — consultation uniquement.
+      4eme onglet : opportunites archivees (deadline passee, detectee automatiquement,
+      ou bouton « Archive »). Seule action : les remettre a verifier.
       La couleur du compteur suit var(--ink-mute) pour indiquer que ces items sont "dormants".
     #}
     <button class="adm-tab-btn"
@@ -813,10 +813,12 @@ document.addEventListener('DOMContentLoaded', function () {
 
 {# ── Panneau : ARCHIVÉ (deadline passée) ─────────────────────────────────── #}
 {#
-  Ce panneau liste les opportunités dont la deadline a été détectée comme passée.
-  L'archivage est automatique : effectué à chaque run du scraper par archiveExpired().
-  Aucune action n'est disponible ici — c'est un historique en lecture seule.
-  L'admin peut cependant constater quels types d'opportunités récurrentes reviennent :
+  Ce panneau liste les opportunités archivées : par archiveExpired() à chaque run du
+  scraper (deadline passée), ou par l'équipe avec le bouton « Archive ».
+  Elles y restent même si leur source les affiche encore, sauf si celle-ci annonce une
+  nouvelle deadline (ScrapedResourcePersister, cas 2).
+  Seule action : « Remettre à vérifier », pour une opportunité archivée par erreur.
+  L'admin peut aussi constater quels types d'opportunités récurrentes reviennent :
   utile pour anticiper et configurer des alertes avant les prochaines sessions.
 #}
 <div id="tab-archived" class="adm-tab-panel" role="tabpanel">
@@ -829,8 +831,9 @@ document.addEventListener('DOMContentLoaded', function () {
     {% else %}
         {# Note informative : explique à l'admin d'où viennent ces entrées #}
         <p style="font-family:var(--mono);font-size:11px;color:var(--ink-mute);margin-bottom:14px;letter-spacing:.04em;">
-            Ces opportunités ont été archivées automatiquement car leur deadline est passée.
-            Elles restent consultables pour référence. Aucune action disponible.
+            Ces opportunités ont été archivées parce que leur deadline est passée, ou avec le bouton « Archive ».
+            Elles reviennent dans « À vérifier » seulement si leur source annonce une nouvelle deadline.
+            Archivée par erreur ? Utilisez « Remettre à vérifier ».
         </p>
         <div class="adm-table-wrap">
             <table class="adm-table">
@@ -843,6 +846,7 @@ document.addEventListener('DOMContentLoaded', function () {
                         <th>Score Afro</th>
                         <th>Scrapé le</th>
                         <th>Statut</th>
+                        <th>Action</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -886,6 +890,16 @@ document.addEventListener('DOMContentLoaded', function () {
                             <td class="adm-date">{{ opp.scrapedAt|date('d/m/Y') }}</td>
                             {# Badge "Archivé" — ton neutre (muted), légèrement transparent #}
                             <td><span class="adm-badge-archived">⏱ Archivé</span></td>
+                            {# Pas de confirm() : rien n'est publié, et « Archive » fait l'inverse #}
+                            <td>
+                                <form method="post"
+                                      data-turbo="false"
+                                      action="{{ path('app_admin_scraped_opportunity_reactivate', {id: opp.id}) }}">
+                                    <input type="hidden" name="_token"
+                                           value="{{ csrf_token('reactivate_scraped') }}">
+                                    <button type="submit" class="adm-btn-reactivate">↺ Remettre à vérifier</button>
+                                </form>
+                            </td>
                         </tr>
                     {% endfor %}
                 </tbody>

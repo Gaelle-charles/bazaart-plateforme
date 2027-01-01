@@ -36,6 +36,10 @@ enum ScrapedResourceStatus: string
      * à chaque run du scraper. Il permet de conserver l'historique des opportunités passées
      * sans encombrer l'onglet "À vérifier" avec des offres périmées.
      *
+     * Une opportunité archivée que sa source affiche encore reste archivée. Elle ne revient
+     * en Pending que si cette source annonce une nouvelle deadline (ScrapedResourcePersister,
+     * cas 2), ou par le bouton « Remettre à vérifier » de l'interface admin.
+     *
      * Différence avec Rejected :
      *   - Rejected = l'admin a jugé l'opportunité hors sujet ou invalide
      *   - Archived = l'opportunité était valide mais sa deadline est passée

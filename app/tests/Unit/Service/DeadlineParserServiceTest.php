@@ -29,6 +29,9 @@ use Symfony\Component\Clock\MockClock;
  *   Tests des limites, dont le 1er janvier : ce jour-là en 2027, toutes les dates
  *   de 2026 étaient devenues illisibles.
  *
+ * ── isUpcoming() ─────────────────────────────────────────────────────────────
+ *   Une date limite est-elle encore à venir ? Le dernier jour compte, en heure de Paris.
+ *
  * DATE DU JOUR : elle est arrêtée au 6 juillet 2026 (MockClock), jour où la borne
  * de plausibilité a été écrite. Les dates « 2026 » de ce fichier restent donc
  * valables toutes les années. Ne pas revenir à l'heure réelle : ces tests
@@ -528,5 +531,22 @@ class DeadlineParserServiceTest extends TestCase
             "$previousYear-12-15",
             (new DeadlineParserService())->parse("15/12/$previousYear")?->format('Y-m-d')
         );
+    }
+
+    // =========================================================================
+    // SECTION 4 — isUpcoming() : la date limite est-elle encore à venir ?
+    //
+    // Décide si une offre archivée revient dans « À vérifier ». Le jour est celui de
+    // Paris, comme pour l'archivage automatique : le serveur, lui, est à l'heure UTC.
+    // =========================================================================
+
+    #[TestWith(['2027-01-01 12:00 UTC', '2026-12-31', false], 'close la veille')]
+    #[TestWith(['2027-01-01 12:00 UTC', '2027-01-01', true], 'dernier jour')]
+    #[TestWith(['2027-01-01 12:00 UTC', '2027-01-02', true], 'le lendemain')]
+    #[TestWith(['2027-01-01 22:59 UTC', '2027-01-01', true], 'dernier jour, 23 h 59 à Paris')]
+    #[TestWith(['2027-01-01 23:00 UTC', '2027-01-01', false], 'minuit à Paris, encore la veille en UTC')]
+    public function testIsUpcoming_LeDernierJourCompte(string $now, string $deadline, bool $expected): void
+    {
+        $this->assertSame($expected, self::parserOn($now)->isUpcoming(new \DateTimeImmutable($deadline)));
     }
 }

@@ -28,6 +28,7 @@ use Psr\Log\NullLogger;
  *                                          dans une fenêtre d'années raisonnable
  *                                          (utilisé aussi par app:reclassify-resources
  *                                          pour auditer des deadlines déjà en BDD)
+ *   - isUpcoming(DateTimeInterface) : dit si une date limite n'est pas encore passée
  *
  * CONTRAT COMMUN :
  *   - Ne lève JAMAIS d'exception — retourne null en cas d'échec
@@ -140,7 +141,7 @@ class DeadlineParserService
      *                                — le défaut évite de casser ces instanciations
      *                                tout en laissant l'autowiring injecter le vrai
      *                                logger Monolog en production.
-     * @param ClockInterface|null $clock Donne l'année en cours. En production, Symfony
+     * @param ClockInterface|null $clock Donne la date du jour. En production, Symfony
      *                                injecte son horloge (l'heure réelle). Les tests en
      *                                donnent une arrêtée à une date choisie : avant elle,
      *                                13 tests écrits avec des dates de 2026 ont cassé le
@@ -458,9 +459,30 @@ class DeadlineParserService
             && $year <= $currentYear + self::YEARS_AHEAD;
     }
 
-    /** Année en cours, lue sur l'horloge injectée (heure réelle si aucune). */
+    /**
+     * Dit si une date limite n'est pas encore passée. Le jour même compte : on peut
+     * encore candidater ce jour-là.
+     *
+     * « Aujourd'hui » est celui de Paris, comme dans
+     * ScrapedResourceRepository::archiveExpired() : une date à venir pour l'un n'est
+     * jamais passée pour l'autre.
+     */
+    public function isUpcoming(\DateTimeInterface $date): bool
+    {
+        $today = $this->now()->setTimezone(new \DateTimeZone('Europe/Paris'));
+
+        return $date->format('Y-m-d') >= $today->format('Y-m-d');
+    }
+
+    /** Année en cours. */
     private function currentYear(): int
     {
-        return (int) ($this->clock?->now() ?? new \DateTimeImmutable())->format('Y');
+        return (int) $this->now()->format('Y');
+    }
+
+    /** Maintenant, lu sur l'horloge injectée (heure réelle si aucune). */
+    private function now(): \DateTimeImmutable
+    {
+        return $this->clock?->now() ?? new \DateTimeImmutable();
     }
 }
