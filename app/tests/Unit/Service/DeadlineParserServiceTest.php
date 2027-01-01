@@ -387,6 +387,35 @@ class DeadlineParserServiceTest extends TestCase
         );
     }
 
+    /**
+     * Une annonce longue, pleine d'accents : la date limite est lue quelle que soit
+     * sa place dans le texte, et la date d'un concert n'est pas prise pour elle,
+     * même quand le mot « échéance » la suit.
+     *
+     * @param int $sentences Nombre de phrases accentuées placées avant la date
+     */
+    #[TestWith([0], 'date en tête')]
+    #[TestWith([3], 'après 3 phrases')]
+    #[TestWith([10], 'après 10 phrases')]
+    public function testExtractFromText_LongTexteAccentue(int $sentences): void
+    {
+        $before = str_repeat(
+            'La Région lance un appel à résidences dédié aux artistes caribéens émergents, '
+            . 'hébergés à Pointe-à-Pitre et accompagnés par une équipe expérimentée. ',
+            $sentences
+        );
+
+        $this->assertSame(
+            '2026-09-30',
+            $this->parser->extractFromText(
+                $before . 'Date limite de candidature : 30 septembre 2026. Dossier en ligne.'
+            )?->format('Y-m-d')
+        );
+        $this->assertNull($this->parser->extractFromText(
+            $before . 'Concert le 15 octobre 2026 à Basse-Terre, échéance importante pour la scène locale.'
+        ));
+    }
+
     // =========================================================================
     // SECTION 3 — Borne de plausibilité : quelles années sont lues ?
     //

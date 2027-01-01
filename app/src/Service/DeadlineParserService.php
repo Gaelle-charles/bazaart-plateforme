@@ -277,7 +277,11 @@ class DeadlineParserService
         $previousYearDate = null;
 
         foreach ($tokens as $tokenData) {
-            $offset = $tokenData['offset'];
+            // preg_match_all donne la position en OCTETS, mb_substr compte en CARACTÈRES.
+            // Sans cette conversion, chaque lettre accentuée placée avant la date (2 octets)
+            // décale la fenêtre vers la droite : dans une longue annonce, le cue n'était plus
+            // vu, et c'est le texte APRÈS la date qui était lu à sa place.
+            $offset = mb_strlen(substr($text, 0, $tokenData['offset']));
             $token  = $tokenData['token'];
 
             // Fenêtre de contexte gauche : 80 caractères avant le token

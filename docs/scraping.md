@@ -656,6 +656,7 @@ Le bouton "Lancer le scraping" dans l'admin lance la commande **dans le processu
 - **Problème** : `DeadlineParserService` ne lisait que les années à partir de l'année en cours. Le 1er janvier 2027, toutes les deadlines de 2026 sont devenues illisibles : une offre close en décembre, encore affichée par sa source, revenait en `pending` sans `deadline_date`, n'était plus jamais ré-archivée, et s'affichait comme une offre sans date limite une fois « Vérifiée »
 - **Fix** : l'année précédente est lue aussi. Dans un texte libre, elle ne sert qu'en dernier recours, si aucune date plus récente n'est annoncée
 - **Rattrapage** : `app:backfill-deadline-date` remet les dates effacées (à lancer une fois à la mise en ligne)
+- **Flux RSS** : dans une longue annonce, les lettres accentuées décalaient la recherche des mots « date limite », « avant le »… La vraie deadline n'était plus lue, et la date d'un événement pouvait être prise pour elle
 - **Tests** : la date du jour y est arrêtée (`MockClock`), ils ne dépendent plus de l'année en cours
 
 ### Septembre 2026
