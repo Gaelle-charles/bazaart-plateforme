@@ -412,6 +412,29 @@ class DeadlineParserServiceTest extends TestCase
     }
 
     /**
+     * Le mot-clé (« jusqu'au », « date limite »…) ne vaut que pour SA phrase : la date d'une
+     * exposition annoncée juste après n'est pas une date limite.
+     */
+    #[TestWith(["Appel à projets. Candidatures jusqu'au 15 mars. Exposition le 3 juin 2027."], 'date limite sans année')]
+    #[TestWith(['Bourse ouverte. Date limite : voir le site. Concert le 3 juin 2027.'], 'date limite absente')]
+    #[TestWith(['En ligne.Date limite : voir le site.Concert le 3 juin 2027.'], 'paragraphes collés')]
+    #[TestWith(['Aide ; date limite : voir le site ;concert le 3 juin 2027.'], 'liste collée')]
+    #[TestWith(['Aide. Attention à la date limite (voir le site.) Concert le 3 juin 2027.'], 'parenthèse')]
+    public function testExtractFromText_CueDUnePhrasePrecedente_RetourneNull(string $text): void
+    {
+        $this->assertNull($this->parser->extractFromText($text));
+    }
+
+    /** Un point au milieu d'une adresse ou d'un nombre ne coupe pas la phrase en deux. */
+    #[TestWith(["Date limite d'envoi à contact@exemple.fr : 30 septembre 2026."], 'adresse e-mail')]
+    #[TestWith(['Appel ouvert. Date limite sur exemple.fr/appel?langue=fr : 30 septembre 2026.'], 'adresse de page')]
+    #[TestWith(['Date limite (budget de 1.500 euros maximum) : 30 septembre 2026.'], 'nombre')]
+    public function testExtractFromText_PointHorsFinDePhrase_RetourneLaDate(string $text): void
+    {
+        $this->assertSame('2026-09-30', $this->parser->extractFromText($text)?->format('Y-m-d'));
+    }
+
+    /**
      * Une annonce longue, pleine d'accents : la date limite est lue quelle que soit
      * sa place dans le texte, et la date d'un concert n'est pas prise pour elle,
      * même quand le mot « échéance » la suit.

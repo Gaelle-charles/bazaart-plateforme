@@ -288,17 +288,22 @@ class DeadlineParserService
             // On s'arrête à un signe de ponctuation forte (., ;, ?, !) pour rester
             // dans la même "clause" de phrase et éviter les faux-positifs inter-phrases.
             $contextStart = max(0, $offset - 80);
-            $leftContext  = mb_strtolower(mb_substr($text, $contextStart, $offset - $contextStart));
-
-            // « jusqu’au » : beaucoup de sites écrivent l'apostrophe courbe (WordPress la met
-            // tout seul), alors que DEADLINE_CUES contient l'apostrophe droite.
-            $leftContext = str_replace('’', "'", $leftContext);
+            $leftContext  = mb_substr($text, $contextStart, $offset - $contextStart);
 
             // Supprimer le contexte avant une ponctuation forte (on ne veut que
-            // la dernière clause avant le token)
-            if (preg_match('/[.;?!]\s*(.*)$/us', $leftContext, $clauseMatches)) {
+            // la dernière clause avant le token).
+            //   - Le « .* » du début va jusqu'à la DERNIÈRE ponctuation. Sans lui, la coupe se
+            //     faisait à la première : dans « Appel à projets. Candidatures jusqu'au 15 mars.
+            //     Exposition le 3 juin 2027. », le « jusqu'au » donnait le 3 juin pour date limite.
+            //   - Un point ou un « ? » collé à une minuscule ou à un chiffre ne termine pas une
+            //     phrase : contact@exemple.fr, 1.500 euros, exemple.fr/appel?langue=fr.
+            if (preg_match('/^.*(?:[;!]|[.?](?![\p{Ll}\d]))\s*(.*)$/us', $leftContext, $clauseMatches)) {
                 $leftContext = $clauseMatches[1];
             }
+
+            // Comparaison avec DEADLINE_CUES : en minuscules, et avec l'apostrophe droite
+            // (beaucoup de sites écrivent « jusqu’au » avec la courbe, WordPress la met seul).
+            $leftContext = str_replace('’', "'", mb_strtolower($leftContext));
 
             // Chercher si un cue de deadline est présent dans ce contexte gauche
             foreach (self::DEADLINE_CUES as $cue) {
