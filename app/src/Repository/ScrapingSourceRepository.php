@@ -106,4 +106,23 @@ class ScrapingSourceRepository extends ServiceEntityRepository
             ->getQuery()
             ->getResult();
     }
+
+    /**
+     * Retourne la date de la dernière collecte réussie, toutes sources confondues (sites et
+     * flux RSS), ou null si aucune n'a encore réussi.
+     *
+     * Affichée par l'admin : « Dernier scraping ». On ne la déduit pas des opportunités : une
+     * collecte qui n'en trouve aucune nouvelle n'en modifie aucune, et semblerait ne pas avoir
+     * tourné. Seules les réussites comptent : si toutes les sources échouent, la date vieillit
+     * et cela se voit.
+     */
+    public function findLatestSuccessfulFetch(): ?\DateTimeImmutable
+    {
+        $latest = $this->createQueryBuilder('s')
+            ->select('MAX(s.lastSuccessfulFetch)')
+            ->getQuery()
+            ->getSingleScalarResult();
+
+        return $latest !== null ? new \DateTimeImmutable((string) $latest) : null;
+    }
 }

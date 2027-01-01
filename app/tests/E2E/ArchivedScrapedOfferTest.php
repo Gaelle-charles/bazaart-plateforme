@@ -6,7 +6,9 @@ namespace App\Tests\E2E;
 
 use App\DTO\ScrapedOpportunity;
 use App\Entity\ScrapedResource;
+use App\Entity\ScrapingSource;
 use App\Enum\ScrapedResourceStatus;
+use App\Enum\ScrapingSourceType;
 use App\Repository\ScrapedResourceRepository;
 use App\Service\PersistResult;
 use App\Service\ScrapedResourcePersister;
@@ -24,7 +26,8 @@ use PHPUnit\Framework\Attributes\TestWith;
  * Ce que l'on vérifie, avec l'heure réelle et des dates calculées :
  *   1. la collecte laisse l'offre telle quelle, et n'efface pas la date connue ;
  *   2. une nouvelle date limite à venir la ramène ;
- *   3. « Remettre à vérifier » la ramène aussi, si elle a été archivée par erreur.
+ *   3. « Remettre à vérifier » la ramène aussi, si elle a été archivée par erreur ;
+ *   4. « Dernier scraping » donne la dernière collecte, même si elle n'a rien ramené.
  */
 class ArchivedScrapedOfferTest extends AbstractE2ETestCase
 {
@@ -150,6 +153,29 @@ class ArchivedScrapedOfferTest extends AbstractE2ETestCase
     }
 
     // ═════════════════════════════════════════════════════════════════════
+    // « Dernier scraping »
+    // ═════════════════════════════════════════════════════════════════════
+
+    public function testLastCollectionDateComesFromTheSourcesNotFromTheOffers(): void
+    {
+        $this->archivedOffer('-20 days');
+        $this->loginAs($this->createAdminUser());
+
+        $this->client->request('GET', '/admin/scraped-opportunities');
+        self::assertSelectorTextContains('.adm-scraping-info', 'jamais lancé');
+
+        $this->source('https://exemple.test/a', '2026-12-28 06:00');
+        $this->source('https://exemple.test/b', '2026-12-30 07:05');
+        $this->source('https://exemple.test/jamais-lue', null);
+
+        $this->client->request('GET', '/admin/scraped-opportunities');
+        self::assertSelectorTextContains('.adm-scraping-info', '30/12/2026 à 07:05');
+
+        $this->client->request('GET', '/admin');
+        self::assertSelectorTextContains('body', 'Aucune en attente · 30/12');
+    }
+
+    // ═════════════════════════════════════════════════════════════════════
     // Aides
     // ═════════════════════════════════════════════════════════════════════
 
@@ -189,6 +215,16 @@ class ArchivedScrapedOfferTest extends AbstractE2ETestCase
         self::assertNotNull($offer);
 
         return $offer;
+    }
+
+    private function source(string $url, ?string $lastSuccessfulFetch): void
+    {
+        $this->em->persist((new ScrapingSource())
+            ->setNom($url)
+            ->setUrl($url)
+            ->setType(ScrapingSourceType::RSS)
+            ->setLastSuccessfulFetch($lastSuccessfulFetch !== null ? new \DateTime($lastSuccessfulFetch) : null));
+        $this->em->flush();
     }
 
     /** Clique sur le premier bouton trouvé, puis suit la redirection vers la liste. */

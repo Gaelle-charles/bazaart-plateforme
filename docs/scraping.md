@@ -668,6 +668,7 @@ Le bouton "Lancer le scraping" dans l'admin lance la commande **dans le processu
 - **Problème** : une opportunité archivée que sa source affichait encore revenait en `pending` à chaque collecte, pour 48 h si sa deadline était passée. Le bouton « Archive » était annulé de la même façon, à la collecte suivante
 - **Règle** : elle reste archivée, sauf si sa source annonce une nouvelle deadline (§5)
 - **Bouton « Remettre à vérifier »** dans l'onglet « Archive » : avant, une opportunité archivée par erreur ne pouvait être récupérée qu'en SQL
+- **« Dernier scraping »** : la date vient des sources (dernière collecte réussie), et non plus des opportunités. Une collecte sans nouveauté n'en modifie plus aucune, et la date serait restée figée
 
 #### 1er janvier 2027 — Fix : dates limites non lues
 

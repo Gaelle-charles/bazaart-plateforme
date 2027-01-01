@@ -16,6 +16,7 @@ use App\Repository\ResourceAlertRepository;
 use App\Repository\ResourceRepository;
 use App\Repository\ResourceTypeRepository;
 use App\Repository\ScrapedResourceRepository;
+use App\Repository\ScrapingSourceRepository;
 use App\Repository\UserRepository;
 use App\Repository\DisciplineRepository;
 use App\Security\Voter\StructureVoter;
@@ -90,6 +91,8 @@ class AdminController extends AbstractController
         // d'une Resource déjà publiée), qui alimentent le même champ affiché en
         // `|raw` dans resource/show.html.twig.
         private readonly HtmlSanitizerService $htmlSanitizer,
+        // ScrapingSourceRepository : date de la dernière collecte réussie (« Dernier scraping »)
+        private readonly ScrapingSourceRepository $scrapingSourceRepository,
     ) {}
 
     /**
@@ -123,7 +126,7 @@ class AdminController extends AbstractController
             // Widget scraping : nombre d'opportunités en attente + date du dernier scraping
             // Utilisés dans le shortcut "Scraping Sheets" du dashboard pour enrichir l'affichage
             'scrapingPendingCount' => $this->scrapedResourceRepository->countPending(),
-            'latestScrapedAt'      => $this->scrapedResourceRepository->findLatestScrapedAt(),
+            'latestScrapedAt'      => $this->scrapingSourceRepository->findLatestSuccessfulFetch(),
             // Opportunites a deadline passee qui n'ont pas encore ete archivees/rejetees.
             // Affiche un avertissement sur le dashboard pour inciter l'admin au nettoyage.
             // COUNT SQL pur : pas de chargement d'entites.
@@ -520,7 +523,7 @@ class AdminController extends AbstractController
         // Onglet "Archive" : opportunites expirées (deadline passée, archivage automatique)
         // ou archivées manuellement. Seule action : les remettre à vérifier.
         $archived        = $this->scrapedResourceRepository->findArchived();
-        $latestScrapedAt = $this->scrapedResourceRepository->findLatestScrapedAt();
+        $latestScrapedAt = $this->scrapingSourceRepository->findLatestSuccessfulFetch();
 
         // Onglet 5 : "Deadline passée" — vue de nettoyage admin.
         // Opportunites en statut pending ou verified dont la deadlineDate est depassee.
