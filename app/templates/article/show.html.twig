@@ -24,7 +24,7 @@
  #   - isPreview : bool — true si l'auteur visualise son propre brouillon
  #}
 
-{% block title %}{{ article.title }} — Articles — BazaArt{% endblock %}
+{% block title %}{{ article.title }} — Articles — Bazaart{% endblock %}
 
 {#
  # Meta description — utilisee par Google dans les resultats de recherche.
@@ -36,7 +36,7 @@
  # Il faut mettre le if/else a l'interieur du bloc, pas l'inverse.
  # Twig auto-escape les valeurs dans les attributs HTML -> pas besoin de |e.
  #}
-{% block meta_description %}{{ article.excerpt|default('BazaArt, la plateforme des artistes de la diaspora afro-atlantique : opportunites, communaute et formation.') }}{% endblock %}
+{% block meta_description %}{{ article.excerpt|default('Bazaart, la plateforme des artistes de la diaspora afro-atlantique : opportunités, communauté et formation.') }}{% endblock %}
 
 {#
  # meta_extra : balises specifiques a la fiche article.
@@ -77,7 +77,7 @@
         #}
         <meta property="og:image" content="{{ absolute_url(asset(article.coverImagePath)) }}">
     {% endif %}
-    <meta property="og:site_name"   content="BazaArt">
+    <meta property="og:site_name"   content="Bazaart">
     <meta property="og:locale"      content="fr_FR">
 
     {# ── Twitter Card ─────────────────────────────────────────────────────── #}
@@ -329,7 +329,7 @@
                         <li><span class="art-sheet__key">Disciplines :</span> {{ fa.disciplines|map(d => d.name)|join(', ') }}</li>
                     {% endif %}
                 </ul>
-                <a class="pill art-artist-link" data-space="espace" href="{{ path('app_artist_profile_public', {id: fa.id}) }}">Voir sur BazaArt ↗</a>
+                <a class="pill art-artist-link" data-space="espace" href="{{ path('app_artist_profile_public', {id: fa.id}) }}">Voir sur Bazaart ↗</a>
             {% endif %}
 
             <ul class="kit-sheet">
@@ -360,9 +360,9 @@
             « Le média nourrit la plateforme » : après la lecture, on renvoie vers
             les opportunités. À droite du texte sur grand écran, en fin d'article
             sur mobile (c'est le dernier élément de la grille). #}
-        <aside class="art-side" aria-label="Sur BazaArt">
+        <aside class="art-side" aria-label="Sur Bazaart">
             <a class="for-you" href="{{ path('app_resource_index') }}">
-                <span class="for-you__label">Sur BazaArt</span>
+                <span class="for-you__label">Sur Bazaart</span>
                 <p class="kit-title kit-title--sm" style="margin:10px 0 6px;">Voir les <em>opportunités</em> →</p>
                 <p class="for-you__text">Appels, aides, résidences et financements.</p>
             </a>

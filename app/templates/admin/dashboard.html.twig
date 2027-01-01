@@ -25,7 +25,7 @@
  #   - expiredScrapedCount  : int          — opportunités scrapées dont la deadline est passée
  #}
 
-{% block title %}Administration — BazaArt{% endblock %}
+{% block title %}Administration — Bazaart{% endblock %}
 
 {# Le contenu de ce bloc est rendu par la topbar du layout parent dans un <h1 class="topbar__title"> #}
 {% block page_title %}Cockpit admin{% endblock %}
@@ -164,7 +164,7 @@
             <span>{{ "now"|date('d/m/Y') }}</span>
         </div>
         {# <p> et non <h2> : c'est une reprise décorative du <h1> « Cockpit admin » de la topbar. #}
-        <p class="tile__title">Cockpit <em>BazaArt.</em></p>
+        <p class="tile__title">Cockpit <em>Bazaart.</em></p>
         <div class="kit-label">
             {# |e = filtre Twig d'échappement XSS — toujours appliquer sur les données utilisateur #}
             Connecté comme <strong>{{ app.user.email|split('@')|first|upper|e }}</strong>

@@ -4,7 +4,7 @@
  # opportunities.html.twig : onglet « Opportunités » (AdminProjectOpportunityController, ADR-0038).
  #
  # Opportunités du catalogue (aides, bourses, appels à projets, résidences…) qui
- # correspondent à BazaArt Guadeloupe et/ou BazaArt Paris, triées par date limite.
+ # correspondent à Bazaart Guadeloupe et/ou Bazaart Paris, triées par date limite.
  # Chaque opportunité affiche POURQUOI elle est proposée (raisons du tri automatique).
  #
  # Variables : rows, counts, view, association (BazaartAssociation|null), associations,
@@ -13,7 +13,7 @@
  #}
 
 {% set pm_tab = 'opportunities' %}
-{% block title %}Opportunités · Espace projets · BazaArt{% endblock %}
+{% block title %}Opportunités · Espace projets · Bazaart{% endblock %}
 {% block page_title %}Opportunités{% endblock %}
 
 {% block pm_content %}
@@ -31,7 +31,7 @@
     <div>
         {# Titre de page : <h2> (le seul <h1> est dans la barre du haut de base_admin) au
            format du kit — capitales ExtraBold, et un mot en italique quand le titre en a plusieurs. #}
-        <h2 class="pm-title kit-title">Opportunités pour nos <em>associations</em> <small>{{ association ? association.label() : 'BazaArt Guadeloupe & BazaArt Paris' }}</small></h2>
+        <h2 class="pm-title kit-title">Opportunités pour nos <em>associations</em> <small>{{ association ? association.label() : 'Bazaart Guadeloupe & Bazaart Paris' }}</small></h2>
     </div>
     <div class="pm-head__actions">
         {# Fiches des associations : leurs critères affinent ce tri #}

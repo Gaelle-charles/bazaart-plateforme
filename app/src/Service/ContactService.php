@@ -106,7 +106,7 @@ class ContactService
             ->replyTo($data['email'])
             // Le nom vient d'un champ libre : on retire les retours à la ligne,
             // interdits dans l'objet d'un e-mail (protection contre l'injection d'en-têtes).
-            ->subject(sprintf('[BazaArt · %s] %s', $subjectLabel, str_replace(["\r", "\n"], ' ', $data['name'])))
+            ->subject(sprintf('[Bazaart · %s] %s', $subjectLabel, str_replace(["\r", "\n"], ' ', $data['name'])))
             ->text($body);
 
         try {
