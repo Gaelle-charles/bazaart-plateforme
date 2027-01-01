@@ -68,6 +68,10 @@ use Symfony\Component\Console\Style\SymfonyStyle;
  *     est pire qu'une absence de deadline : elle peut fausser le tri "urgence"
  *     du catalogue public ou masquer la ressource via hideExpired).
  *
+ * ⚠️ Une deadline vraiment passée depuis deux ans est, elle aussi, hors bornes.
+ * L'effacer ferait réapparaître l'offre dans le catalogue, comme une offre sans
+ * date limite : relire les dates du rapport avant de lancer --force.
+ *
  * ── MODE D'EXÉCUTION ──────────────────────────────────────────────────────
  *   --dry-run (défaut implicite) : affiche le rapport, n'écrit rien en base.
  *   --force                      : applique réellement les corrections.

@@ -339,6 +339,7 @@ GET https://cnm.fr/wp-json/wp/v2/posts?categories=42&per_page=20&page=1&orderby=
 |---|---|
 | URL **inconnue** | Insertion en BDD (status = `pending`) |
 | URL **connue**, status `pending` ou `rejected` | Mise à jour des champs (titre, description, deadline…) — le status n'est pas modifié |
+| URL **connue**, status `archived` | Retour en `pending` avec 48h de grâce — si sa deadline est passée, elle est ré-archivée ensuite |
 | URL **connue**, status `verified` | **Ignorée** — on préserve le travail de modération de l'admin |
 
 > C'est pourquoi un run peut afficher "0 nouvelle(s), 70 mise(s) à jour" : toutes les URLs étaient déjà connues, on a juste rafraîchi les données.
@@ -350,11 +351,15 @@ Après chaque run, `archiveExpired()` analyse les opportunités `pending` et arc
 **Formats de deadline reconnus :**
 1. ISO 8601 court : `2026-05-31`
 2. Français court : `31/05/2026`
-3. Français long : `31 mai 2026`
+3. Français long : `31 mai 2026` ou `1er juin 2026`
+
+**Années lues :** de l'année précédente à l'année en cours + 3. En dehors, c'est une erreur d'extraction (« 2020 », « 2099 ») : la date est ignorée, avec un avertissement dans les logs. L'année précédente compte : le 1er janvier 2027, elle n'était pas lue, et les offres closes en décembre revenaient sans date, comme des offres encore ouvertes.
+
+**Après un changement des règles de lecture :** lancer `app:backfill-deadline-date`. Une offre relue à l'identique n'est pas réenregistrée, donc sa date n'est pas recalculée par la collecte.
 
 **Règle de grâce de 48h :** une opportunité créée il y a moins de 48h n'est jamais archivée, même si sa deadline semble passée. Raison : certains scrapers stockaient la date de publication dans le champ deadline — sans cette protection, les nouvelles opportunités étaient archivées immédiatement avant que l'admin les voie.
 
-**Deadlines ignorées** : vide, `-`, `—`, format non reconnu → pas d'archivage (mieux vaut laisser l'admin décider).
+**Deadlines ignorées** : vide, `-`, `—`, format non reconnu, année hors limites → pas d'archivage (mieux vaut laisser l'admin décider).
 
 ---
 
@@ -643,6 +648,18 @@ Le bouton "Lancer le scraping" dans l'admin lance la commande **dans le processu
 ## 13. Changelog
 
 > Toutes les modifications significatives du système de scraping sont documentées ici.
+
+### Janvier 2027
+
+#### 1er janvier 2027 — Fix : dates limites non lues
+
+- **Problème** : `DeadlineParserService` ne lisait que les années à partir de l'année en cours. Le 1er janvier 2027, toutes les deadlines de 2026 sont devenues illisibles : une offre close en décembre, encore affichée par sa source, revenait en `pending` sans `deadline_date`, n'était plus jamais ré-archivée, et s'affichait comme une offre sans date limite une fois « Vérifiée »
+- **Fix** : l'année précédente est lue aussi. Dans un texte libre, elle ne sert qu'en dernier recours, si aucune date plus récente n'est annoncée
+- **Rattrapage** : `app:backfill-deadline-date` remet les dates effacées (à lancer une fois à la mise en ligne)
+- **Flux RSS** : dans une longue annonce, les lettres accentuées décalaient la recherche des mots « date limite », « avant le »… La vraie deadline n'était plus lue, et la date d'un événement pouvait être prise pour elle
+- **Une phrase, une date** : le mot-clé ne vaut plus que pour sa phrase. Dans « Candidatures jusqu'au 15 mars. Exposition le 3 juin 2027 », le 3 juin était pris pour la date limite
+- **Écritures courantes** : « 1er juin 2026 » est lu comme les autres jours, et « jusqu’au » est reconnu aussi avec l'apostrophe courbe (’) des sites WordPress
+- **Tests** : la date du jour y est arrêtée (`MockClock`), ils ne dépendent plus de l'année en cours
 
 ### Septembre 2026
 

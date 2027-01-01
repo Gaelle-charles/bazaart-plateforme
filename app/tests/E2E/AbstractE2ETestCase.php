@@ -107,8 +107,8 @@ abstract class AbstractE2ETestCase extends WebTestCase
 
         // Tronque les tables dans l'ordre inverse des dépendances.
         // ⚠️ Mettre à jour cette liste si de nouvelles tables sont créées.
-        //    Dernière mise à jour : page « Projets en cours » ADR-0039 (association_project_documents,
-        //    association_project_blocks, association_projects).
+        //    Dernière mise à jour : scraped_resources (ScrapedOfferClosedLastYearTest), qui
+        //    n'est liée à aucune autre table : CASCADE ne la vidait donc jamais.
         $conn->executeStatement('TRUNCATE TABLE
             association_project_documents,
             association_project_blocks,
@@ -149,6 +149,7 @@ abstract class AbstractE2ETestCase extends WebTestCase
             opportunity_applications,
             resources,
             resource_types,
+            scraped_resources,
             notifications,
             artist_disciplines,
             disciplines,

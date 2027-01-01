@@ -47,6 +47,12 @@ use Symfony\Component\Console\Style\SymfonyStyle;
  * Cette commande est idempotente : si elle est relancée, elle ne touche que les
  * lignes qui ont encore deadline_date = NULL (elle ne réécrase pas les valeurs déjà remplies).
  *
+ * QUAND LA RELANCER : à chaque fois que DeadlineParserService apprend à lire de
+ * nouvelles dates. La collecte ne suffit pas : une offre relue à l'identique n'est
+ * pas réenregistrée par Doctrine, donc sa date n'est pas recalculée. Relance à faire
+ * à la mise en ligne de la correction du 01/01/2027 (ce jour-là, les dates de 2026
+ * n'étaient plus lues et ont été effacées des offres réenregistrées).
+ *
  * Lancement :
  *   docker compose exec app php bin/console app:backfill-deadline-date
  *   docker compose exec app php bin/console app:backfill-deadline-date --dry-run
@@ -75,8 +81,8 @@ class BackfillDeadlineDateCommand extends Command
                 'Affiche ce qui serait mis à jour sans écrire en base de données'
             )
             ->setHelp(<<<'HELP'
-Cette commande est <info>one-shot</info> : elle ne doit être lancée qu'une seule fois
-après la migration qui ajoute la colonne deadline_date.
+À lancer après la migration qui ajoute la colonne deadline_date, puis à chaque fois
+que DeadlineParserService apprend à lire de nouvelles dates.
 
 <comment>SÉQUENCE DE DÉPLOIEMENT OBLIGATOIRE :</comment>
 
