@@ -66,7 +66,10 @@ Ajouter les lignes suivantes :
 
 ```cron
 # ── Flux RSS : toutes les 6h (léger, pas de LLM) ─────────────────────────────────
-0 */6 * * * /usr/bin/docker exec bazaart_platform_app php bin/console app:read-feeds >> /var/log/bazaart-scraping.log 2>&1
+# Minute 20 et non 0 : le scraping HTML+LLM démarre à l'heure pile ; on évite que les
+# deux commandes écrivent en base au même moment.
+# ⚠️ Cette ligne manquait sur le serveur jusqu'en janvier 2027 : aucun flux RSS n'était lu.
+20 */6 * * * /usr/bin/docker exec bazaart_platform_app php bin/console app:read-feeds --env=prod >> /var/log/bazaart-feeds.log 2>&1
 
 # ── Scraping HTML+LLM : 3x/semaine lun/mer/ven à 7h00 UTC (coûteux, clé API) ─────
 0 7 * * 1,3,5 /usr/bin/docker exec bazaart_platform_app php bin/console app:scrape-opportunities >> /var/log/bazaart-scraping.log 2>&1

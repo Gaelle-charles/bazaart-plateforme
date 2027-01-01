@@ -315,7 +315,10 @@ class FeedReaderService
         // getTitle() fonctionne pour RSS 2.0 et Atom.
         // EntryInterface::getTitle() retourne mixed (interface PHP 7 sans types déclarés).
         // Le cast (string) gère null → '' et tout scalaire → string, donc ?? '' est superflu.
-        $title = trim((string) $item->getTitle());
+        // Coupé à 250 caractères : la colonne title en accepte 255. Un titre de flux
+        // plus long faisait échouer l'enregistrement, et avec lui celui de toutes les
+        // sources lues ensuite pendant le même passage.
+        $title = mb_substr(trim((string) $item->getTitle()), 0, 250);
         if ($title === '') {
             return null;
         }
