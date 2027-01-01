@@ -173,6 +173,21 @@ class DeadlineParserServiceTest extends TestCase
     }
 
     /**
+     * Test parse-5 bis — Le premier du mois s'écrit « 1er », pas « 1 ».
+     */
+    public function testParse_PremierDuMois_RetourneLaDate(): void
+    {
+        $this->assertSame('2026-09-01', $this->parser->parse('1er septembre 2026')?->format('Y-m-d'));
+        $this->assertSame('2026-09-01', $this->parser->parse('1ER SEPTEMBRE 2026')?->format('Y-m-d'));
+        $this->assertSame(
+            '2026-09-01',
+            $this->parser->extractFromText(
+                'Dépôt des dossiers avant le 1er septembre 2026 à midi.'
+            )?->format('Y-m-d')
+        );
+    }
+
+    /**
      * Test parse-6 — Chaîne vide → null (pas de deadline renseignée).
      *
      * Cas trivial : le champ deadline n'a pas été renseigné.
@@ -384,6 +399,15 @@ class DeadlineParserServiceTest extends TestCase
         $this->assertNull(
             $result,
             "Une date d'événement sans cue de deadline ne doit PAS être retenue comme deadline_date"
+        );
+    }
+
+    /** WordPress remplace l'apostrophe droite (') par la courbe (’) : même lecture. */
+    public function testExtractFromText_ApostropheCourbe_RetourneLaDate(): void
+    {
+        $this->assertSame(
+            '2026-09-30',
+            $this->parser->extractFromText('Dossiers ouverts jusqu’au 30 septembre 2026.')?->format('Y-m-d')
         );
     }
 

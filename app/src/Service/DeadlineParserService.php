@@ -19,7 +19,7 @@ use Psr\Log\NullLogger;
  * FORMATS SUPPORTÉS (dans l'ordre de tentative) :
  *   1. ISO 8601 court :  "2026-05-31"
  *   2. Français court :  "31/05/2026" ou "1/5/2026"  ← format le plus fréquent en base
- *   3. Français long  :  "31 mai 2026" ou "15 décembre 2026"
+ *   3. Français long  :  "31 mai 2026", "15 décembre 2026" ou "1er juin 2026"
  *
  * MÉTHODES PUBLIQUES :
  *   - parse(string)           : attend une chaîne ENTIÈREMENT date (un seul token)
@@ -209,7 +209,7 @@ class DeadlineParserService
      *     (position de chaque token dans le texte, indispensable pour l'étape 2) :
      *       - ISO 8601 court  : "2026-05-31"
      *       - Français court  : "31/05/2026" ou "1/5/2026"
-     *       - Français long   : "31 mai 2026" ou "15 décembre 2026"
+     *       - Français long   : "31 mai 2026", "15 décembre 2026" ou "1er juin 2026"
      *
      *   Étape 2 — Retenir UNIQUEMENT les tokens précédés d'un cue de deadline.
      *     Pour chaque token date trouvé, on regarde si un mot-clé de DEADLINE_CUES
@@ -237,10 +237,10 @@ class DeadlineParserService
         //
         // Patterns (dans l'ordre, du plus spécifique au plus large) :
         //   1. ISO  : 4 chiffres - 2 chiffres - 2 chiffres
-        //   2. FR long : 1-2 chiffres + espace + nom de mois FR + espace + 4 chiffres
+        //   2. FR long : 1-2 chiffres (ou « 1er ») + espace + nom de mois FR + espace + 4 chiffres
         //   3. FR court : 1-2 chiffres / 1-2 chiffres / 4 chiffres
         $monthNames = implode('|', array_keys(self::MONTHS_FR));
-        $pattern    = '/(\d{4}-\d{2}-\d{2}|\d{1,2}\s+(?:' . $monthNames . ')\s+\d{4}|\d{1,2}\/\d{1,2}\/\d{4})/ui';
+        $pattern    = '/(\d{4}-\d{2}-\d{2}|(?:1er|\d{1,2})\s+(?:' . $monthNames . ')\s+\d{4}|\d{1,2}\/\d{1,2}\/\d{4})/ui';
 
         // $matches est typé implicitement par preg_match_all avec PREG_OFFSET_CAPTURE :
         // chaque entrée $matches[n] est un tableau de [string, int] (token + offset).
@@ -290,6 +290,10 @@ class DeadlineParserService
             $contextStart = max(0, $offset - 80);
             $leftContext  = mb_strtolower(mb_substr($text, $contextStart, $offset - $contextStart));
 
+            // « jusqu’au » : beaucoup de sites écrivent l'apostrophe courbe (WordPress la met
+            // tout seul), alors que DEADLINE_CUES contient l'apostrophe droite.
+            $leftContext = str_replace('’', "'", $leftContext);
+
             // Supprimer le contexte avant une ponctuation forte (on ne veut que
             // la dernière clause avant le token)
             if (preg_match('/[.;?!]\s*(.*)$/us', $leftContext, $clauseMatches)) {
@@ -332,7 +336,7 @@ class DeadlineParserService
      * Supporte les 3 mêmes formats que parse() :
      *   - ISO 8601 court  : "2026-05-31"
      *   - Français court  : "31/05/2026" (avec ou sans zéros de padding)
-     *   - Français long   : "31 mai 2026"
+     *   - Français long   : "31 mai 2026" ou "1er juin 2026"
      *
      * VALIDATION CALENDAIRE (checkdate) :
      *   createFromFormat() NE retourne PAS false pour une date invalide comme
@@ -382,13 +386,13 @@ class DeadlineParserService
         }
 
         // ── Format 3 : français long ("JJ mois AAAA") ────────────────────────
-        // Exemple : "31 mai 2026" ou "15 décembre 2026"
+        // Exemple : "31 mai 2026", "15 décembre 2026" ou "1er juin 2026"
         // On capture les 3 groupes : jour, nom du mois, année.
-        if ($parsed === null && preg_match('/^(\d{1,2})\s+(\w+)\s+(\d{4})$/iu', $token, $matches)) {
+        if ($parsed === null && preg_match('/^(1er|\d{1,2})\s+(\w+)\s+(\d{4})$/iu', $token, $matches)) {
             $monthStr = mb_strtolower($matches[2]);
 
             if (isset(self::MONTHS_FR[$monthStr])) {
-                $day       = (int) $matches[1];
+                $day       = (int) $matches[1]; // (int) "1er" vaut 1
                 $month     = (int) self::MONTHS_FR[$monthStr];
                 $year      = (int) $matches[3];
 
