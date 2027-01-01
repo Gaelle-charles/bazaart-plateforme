@@ -34,13 +34,15 @@ final readonly class PersistResult
         // Nouvelles URLs jamais vues → INSERT avec status pending
         public int $inserted,
 
-        // URLs connues qui étaient archivées → réactivées en pending
+        // URLs connues qui étaient archivées et dont la source annonce une nouvelle
+        // deadline → réactivées en pending
         public int $reactivated,
 
         // URLs connues (pending ou rejected) → données rafraîchies, statut inchangé
         public int $updated,
 
-        // URLs ignorées : déjà vérifiées par un admin, ou doublons intra-lot (URL)
+        // URLs ignorées : déjà vérifiées par un admin, archivées sans nouvelle deadline,
+        // ou doublons intra-lot (URL)
         public int $skipped,
 
         /**
@@ -60,7 +62,7 @@ final readonly class PersistResult
          * Elle complète la déduplication par URL (comptabilisée dans $skipped).
          *
          * Exposé séparément de $skipped pour faciliter le diagnostic :
-         *   - $skipped      → doublons URL (même lien) + déjà vérifiés par admin
+         *   - $skipped      → doublons URL (même lien) + déjà vérifiés par admin + archivés
          *   - $contentDedup → doublons contenu (même titre+deadline, URLs différentes)
          *
          * Exemple d'affichage dans les logs de commande :

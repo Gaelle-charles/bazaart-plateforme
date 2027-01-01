@@ -7,7 +7,6 @@ namespace App\Service;
 use App\DTO\ScrapedOpportunity;
 use App\Entity\ScrapedResource;
 use App\Enum\ExperienceLevel;
-use App\Enum\ScrapedResourceStatus;
 use App\Repository\ResourceRepository;
 use App\Repository\ScrapedResourceRepository;
 use Doctrine\ORM\EntityManagerInterface;
@@ -27,7 +26,8 @@ use Psr\Log\LoggerInterface;
  *
  * ── LES 5 CAS DE DÉDUPLICATION ──────────────────────────────────────────────
  *   1. URL inconnue en BDD         → INSERT, status = pending
- *   2. URL connue + status archived → réactivation en pending + reset scrapedAt
+ *   2. URL connue + status archived → reste archivée, sauf si sa source annonce une nouvelle
+ *                                     deadline : retour en pending + reset scrapedAt
  *   3. URL connue + status rejected → mise à jour des champs, status inchangé
  *   4. URL connue + status pending  → mise à jour des champs, status inchangé
  *   5. URL connue + status verified → skip complet (travail de modération protégé)
@@ -169,21 +169,27 @@ class ScrapedResourcePersister
                     continue;
                 }
 
-                // ── Cas 2 : archivée → réactivation en pending ───────────────
-                // L'opportunité avait expiré (deadline passée) ou avait été
-                // archivée manuellement. Le scraper la retrouve sur le site
-                // → elle est probablement de nouveau valide.
-                // On remet scrapedAt à "maintenant" pour que archiveExpired()
-                // ne la ré-archive pas immédiatement (protection 48h).
+                // ── Cas 2 : archivée → elle le reste, sauf nouvelle deadline ─
+                // Beaucoup de sources laissent leurs offres en ligne après la clôture :
+                // les retrouver ne dit pas qu'elles sont de nouveau ouvertes. Jusqu'en
+                // janvier 2027, chaque relecture les ramenait dans « À vérifier » pour
+                // 48 h, y compris celles que l'équipe avait archivées à la main.
+                // Décision de Gaëlle (01/01/2027) : seule une nouvelle deadline les ramène.
                 if ($existing->isArchived()) {
+                    if (!$this->announcesNewDeadline($existing, $deadlineDateDto)) {
+                        // Rien n'est mis à jour, exprès : une relecture moins bonne (date
+                        // non trouvée cette fois) ne doit pas effacer la date déjà connue.
+                        $skipped++;
+                        continue;
+                    }
+
                     $existing->setTitle($opp->title);
                     $existing->setDescription($opp->description ?: null);
                     $existing->setType($opp->type ?: null);
                     $existing->setDeadline($opp->deadline ?: null);
                     $existing->setRelevanceScore($opp->relevanceScore);
                     $existing->setDisciplines($opp->disciplines ?: null);
-                    $existing->setStatus(ScrapedResourceStatus::Pending); // réactivation
-                    $existing->setScrapedAt(new \DateTime());              // reset grâce 48h
+                    $existing->reactivate(); // retour en pending, avec 48 h de grâce
 
                     // Mise à jour de publishedAt uniquement si le nouveau scraping
                     // fournit une date (on ne pilonne pas une valeur existante par null).
@@ -356,6 +362,27 @@ class ScrapedResourcePersister
         // parse() retourne null si la deadline est vide, tiret, ou format inconnu.
         // Elle ne lève jamais d'exception (contrat de DeadlineParserService).
         return $this->deadlineParser->parse($deadline);
+    }
+
+    /**
+     * Dit si la source d'une opportunité archivée annonce une nouvelle deadline : une date
+     * lisible, pas encore passée, et plus tardive que celle que l'on connaît déjà.
+     *
+     * Pourquoi « plus tardive » et pas seulement « différente » ?
+     *   Sur une page qui donne deux dates, la lecture peut tomber tantôt sur l'une, tantôt
+     *   sur l'autre. Une offre archivée à la main reviendrait alors sans fin.
+     *
+     * @param \DateTimeImmutable|null $announced Deadline lue cette fois-ci, null si illisible
+     */
+    private function announcesNewDeadline(ScrapedResource $archived, ?\DateTimeImmutable $announced): bool
+    {
+        if ($announced === null || !$this->deadlineParser->isUpcoming($announced)) {
+            return false;
+        }
+
+        $known = $archived->getDeadlineDate();
+
+        return $known === null || $announced->format('Y-m-d') > $known->format('Y-m-d');
     }
 
     /**

@@ -28,11 +28,12 @@ use Symfony\Component\Console\Tester\CommandTester;
  *
  * Ce que l'on vérifie, avec l'heure réelle et des dates calculées (le test vaut
  * donc pour toutes les années) :
- *   1. relue, elle garde sa date et l'archivage automatique la reprend ;
+ *   1. relue, elle garde sa date et l'archivage automatique la prend ;
  *   2. « Vérifiée » par erreur, elle reste hors du catalogue ;
  *   3. app:backfill-deadline-date remet les dates effacées pendant la panne.
  *
  * Les limites exactes (quelles années sont lues) sont dans DeadlineParserServiceTest.
+ * Ce que devient l'offre une fois archivée est dans ArchivedScrapedOfferTest.
  */
 class ScrapedOfferClosedLastYearTest extends AbstractE2ETestCase
 {
@@ -61,19 +62,17 @@ class ScrapedOfferClosedLastYearTest extends AbstractE2ETestCase
     // La collecte et l'archivage automatique
     // ═════════════════════════════════════════════════════════════════════
 
-    public function testReadAgainThisYearItKeepsItsDateAndIsArchivedAgain(): void
+    public function testReadAgainThisYearItKeepsItsDateAndIsArchived(): void
     {
         $this->collect();
-        $this->offer()->setStatus(ScrapedResourceStatus::Archived);
-        $this->em->flush();
 
-        // La source l'affiche encore : la collecte la remet « à valider ».
-        self::assertSame(1, $this->collect()->reactivated);
+        // Personne ne l'a encore traitée, et la source l'affiche toujours.
+        self::assertSame(1, $this->collect()->updated);
         self::assertSame(ScrapedResourceStatus::Pending, $this->offer()->getStatus());
         self::assertSame($this->deadlineDay, $this->offer()->getDeadlineDate()?->format('Y-m-d'));
         self::assertSame(1, $this->repository->countExpired(), 'Elle est dans l\'onglet « Deadline passée »');
 
-        // L'équipe a 48 h pour la voir, puis l'archivage automatique la reprend.
+        // L'équipe a 48 h pour la voir, puis l'archivage automatique la prend.
         self::assertSame(0, $this->repository->archiveExpired());
         $this->offer()->setScrapedAt(new \DateTime('-3 days'));
         $this->em->flush();
