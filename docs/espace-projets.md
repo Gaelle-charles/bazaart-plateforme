@@ -144,7 +144,7 @@ Nginx : le conteneur est reconstruit automatiquement par `deploy.sh`.
   dans le Drive. Un projet peut avoir son **dossier Drive** (créé automatiquement à la
   création du projet si la case est cochée).
 - **Opportunités** (ADR-0038) : aides, bourses, appels à projets et résidences du catalogue
-  qui correspondent à **BazaArt Guadeloupe** et/ou **BazaArt Paris** (ouvertes aux
+  qui correspondent à **Bazaart Guadeloupe** et/ou **Bazaart Paris** (ouvertes aux
   associations / structures, ou liées à leur territoire), avec la raison affichée.
   Filtre par association, étapes « À étudier / Retenues / Candidatures / Écartées ».
   « Candidater » crée le projet avec le modèle « Candidature » planifié avant la date limite.

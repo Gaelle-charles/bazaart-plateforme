@@ -139,8 +139,8 @@ Hors périmètre de la règle « Structure seulement », à discuter plus tard :
   (`User::isAddressedAsStructure()`).
 - **Pages « Mot de passe oublié » et « Nouveau mot de passe »** (venues de main, vu le
   28/12/2026) : elles tutoient (« Saisis ton adresse e-mail », « Choisis un mot de
-  passe sécurisé pour ton compte »), et leur titre d'onglet garde l'ancienne graphie du
-  nom. Ce sont des pages publiques : la règle demande un texte neutre. Depuis le 28/12/2026, une structure
+  passe sécurisé pour ton compte »). Ce sont des pages publiques : la règle demande un
+  texte neutre. Depuis le 28/12/2026, une structure
   inscrite par le formulaire, jamais confirmée, qui essaie Google y est envoyée (avec
   un message neutre, ADR-0043) ; l'email de réinitialisation, lui, vouvoie. À reprendre
   dans un lot à part, avec les tests qui lisent ces textes.

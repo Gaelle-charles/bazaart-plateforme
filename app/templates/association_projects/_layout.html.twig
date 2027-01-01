@@ -18,14 +18,14 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{% block title %}Projets en cours · BazaArt{% endblock %}</title>
+    <title>{% block title %}Projets en cours · Bazaart{% endblock %}</title>
 
     {# Page privée : ni indexation, ni suivi des liens (doublé par l'en-tête X-Robots-Tag). #}
     <meta name="robots" content="noindex, nofollow">
     {# Aucun « referrer » envoyé quand on clique un lien : l'adresse (avec le jeton) ne fuit pas.
        Doublé par l'en-tête HTTP Referrer-Policy: no-referrer posé par le contrôleur. #}
     <meta name="referrer" content="no-referrer">
-    <meta name="description" content="{% block description %}Projets en cours de l'association BazaArt.{% endblock %}">
+    <meta name="description" content="{% block description %}Projets en cours de l'association Bazaart.{% endblock %}">
 
     <link rel="icon" type="image/png" href="{{ asset('images/favicon.png') }}">
 
@@ -44,7 +44,7 @@
     <a class="ap-skip" href="#contenu">Aller au contenu</a>
 
     <header class="ap-header">
-        <img class="ap-header__logo" src="{{ asset('images/logo-black.svg') }}" alt="BazaArt" width="132" height="24">
+        <img class="ap-header__logo" src="{{ asset('images/logo-black.svg') }}" alt="Bazaart" width="132" height="24">
     </header>
 
     <main id="contenu" class="ap-main">

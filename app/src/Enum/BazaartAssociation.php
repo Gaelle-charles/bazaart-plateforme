@@ -24,8 +24,8 @@ enum BazaartAssociation: string
     public function label(): string
     {
         return match ($this) {
-            self::Guadeloupe => 'BazaArt Guadeloupe',
-            self::Paris      => 'BazaArt Paris',
+            self::Guadeloupe => 'Bazaart Guadeloupe',
+            self::Paris      => 'Bazaart Paris',
         };
     }
 

@@ -21,7 +21,7 @@
  #   - XSS : toutes les valeurs affichées passent par l'autoescaping Twig.
  #}
 
-{% block title %}{{ article ? "Modifier l'article" : 'Écrire un article' }} — BazaArt{% endblock %}
+{% block title %}{{ article ? "Modifier l'article" : 'Écrire un article' }} — Bazaart{% endblock %}
 {% block page_title %}{{ article ? "Modifier l'article" : 'Écrire un article' }}{% endblock %}
 
 {% block stylesheets %}
@@ -140,7 +140,7 @@
     <div class="art-form-header">
         {# L'étiquette mono passe AU-DESSUS du titre (ordre du kit : étiquette, puis titre). #}
         <p class="kit-label art-form-header__sub">
-            {{ article ? 'Mise à jour · ' ~ article.title|slice(0, 50) : 'Nouvel article · BazaArt' }}
+            {{ article ? 'Mise à jour · ' ~ article.title|slice(0, 50) : 'Nouvel article · Bazaart' }}
         </p>
         <h1 class="kit-title">
             {% if article %}Modifier <em>l'article</em>{% else %}Écrire un <em>article</em>{% endif %}
@@ -238,7 +238,7 @@
                             <option value="{{ a.id }}"{{ currentArtist == a.id ? ' selected' : '' }}>{{ a.displayName }}</option>
                         {% endfor %}
                     </select>
-                    <span class="art-form-hint">Seuls les artistes inscrits sur BazaArt apparaissent ici.</span>
+                    <span class="art-form-hint">Seuls les artistes inscrits sur Bazaart apparaissent ici.</span>
                 </div>
             </div>
         </div>

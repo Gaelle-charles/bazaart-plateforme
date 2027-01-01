@@ -9,7 +9,7 @@ namespace App\Enum;
  *
  * POURQUOI UN ENUM ET PAS UNE TABLE ?
  * La liste des rubriques est fixée par la ligne éditoriale : six rubriques
- * + « BazaArt » pour les annonces de l'asso. Chacune a SA couleur du kit, qui
+ * + « Bazaart » pour les annonces de l'asso. Chacune a SA couleur du kit, qui
  * est une décision de design, pas une donnée saisie en admin. Un enum garantit
  * qu'un article ne peut pas porter une rubrique inconnue, et regroupe au même
  * endroit le libellé, l'accroche et la couleur.
@@ -40,7 +40,7 @@ enum ArticleRubrique: string
             self::Parole    => 'Parole',
             self::EcranSon  => 'Écran & son',
             self::Collabs   => 'Collabs',
-            self::Bazaart   => 'BazaArt',
+            self::Bazaart   => 'Bazaart',
         };
     }
 
@@ -61,7 +61,7 @@ enum ArticleRubrique: string
             self::Parole    => ['Pa', 'role'],
             self::EcranSon  => ['Écran & ', 'son'],
             self::Collabs   => ['Col', 'labs'],
-            self::Bazaart   => ['Baza', 'Art'],
+            self::Bazaart   => ['Baza', 'art'],
         };
     }
 
@@ -83,7 +83,7 @@ enum ArticleRubrique: string
      * Nom de l'« espace » CSS qui porte la couleur de la rubrique.
      * Les couleurs elles-mêmes sont déclarées dans public/css/bazaart-kit.css
      * (section 0) : Ta dose = Piment, Portraits = Bleu Caraïbe, Agenda = Moutarde,
-     * Parole = Vert Bwa, Écran & son = Lavande, Collabs = Sauge, BazaArt = Brun.
+     * Parole = Vert Bwa, Écran & son = Lavande, Collabs = Sauge, Bazaart = Brun.
      */
     public function space(): string
     {
