@@ -52,7 +52,9 @@
             <li>Forum communautaire : échanges entre membres</li>
             <li>Messagerie privée : communication entre utilisateurs</li>
             <li>Formations : accès à des contenus pédagogiques vidéo</li>
-            <li>Lives : webinaires et événements en direct</li>
+            {# Lives en pause : ligne affichée seulement si lives_enabled vaut true
+               (app.lives_enabled, config/services.yaml), comme sur la page Tarifs. #}
+            {% if lives_enabled %}<li>Lives : webinaires et événements en direct</li>{% endif %}
         </ul>
     </section>
 

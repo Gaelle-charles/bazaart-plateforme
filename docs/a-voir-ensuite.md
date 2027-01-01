@@ -31,8 +31,9 @@ formation, ou lui donner sa propre entité.
 
 En pause. Tout est masqué côté public par le paramètre `app.lives_enabled`
 (`app/config/services.yaml`). Le repasser à `true` réaffiche le menu, le pied
-de page, la tuile du forum, les lives dans l'agenda et ceux de la page Tarifs
-(les deux cartes, le tableau et sa note, depuis le 29/12/2026).
+de page, la tuile du forum, les lives dans l'agenda, ceux de la page Tarifs
+(les deux cartes, le tableau et sa note, depuis le 29/12/2026) et la ligne
+« Lives » des CGU (article 1, liste des services, depuis le 01/01/2027).
 
 ## Page Confidentialité et cookies (29/12/2026)
 
@@ -54,6 +55,18 @@ qui relira ces textes en 2027 :
   de `base.html.twig`). Le `session_id` des pages de retour de Stripe n'est pas un secret :
   il ne sert à rien sans la clé secrète de Stripe.
 - **Section 8** : elle promet un email aux membres en cas de modification significative.
+
+## Conditions générales d'utilisation (01/01/2027)
+
+À trancher par Gaëlle, et à voir avec l'avocat qui relira ces textes en 2027 :
+
+- **Email aux membres** : l'article 10 promet de prévenir par email, au moins 15 jours
+  avant, de toute modification significative. Aucun email de ce genre n'existe dans le
+  code : il serait à envoyer à la main.
+- **Date de la page** : elle affiche « Version en vigueur depuis : juin 2026 », alors que
+  deux passages ont changé depuis : l'article 8 (supprimer son compte arrête
+  l'abonnement, sans rembourser la période en cours, 21/12/2026) et l'article 1 (lives
+  retirés de la liste des services tant qu'ils sont en pause, 01/01/2027).
 
 ## Étapes suivantes annoncées par Gaëlle
 

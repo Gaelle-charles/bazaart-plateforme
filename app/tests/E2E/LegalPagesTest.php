@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace App\Tests\E2E;
 
+use PHPUnit\Framework\Attributes\TestWith;
+use Symfony\Component\DomCrawler\Crawler;
+
 /**
  * LegalPagesTest — les pages légales s'affichent et décrivent la suppression de
  * compte telle qu'elle se fait (ADR-0041, décision du 21/12/2026).
@@ -25,6 +28,8 @@ namespace App\Tests\E2E;
  *      ni Bunny.net)
  *   7. On peut changer d'avis : « Gérer les cookies » en pied de page et dans la
  *      politique, et refuser arrête la mesure
+ *   8. Les CGU ne citent les lives parmi les services que s'ils sont ouverts
+ *      (app.lives_enabled)
  *
  * Le clic sur « Accepter » ou « Refuser » est du JavaScript, que PHPUnit n'exécute
  * pas : les tests 5 et 7 vérifient le HTML servi et le branchement des boutons.
@@ -52,6 +57,31 @@ final class LegalPagesTest extends AbstractE2ETestCase
         $this->assertResponseIsSuccessful();
         $this->assertSelectorTextContains('#cgu-8 ~ p', 'Vos données personnelles');
         $this->assertAnySelectorTextContains('#cgu-8 ~ p', 'la suppression du compte l\'arrête immédiatement');
+    }
+
+    /**
+     * Les deux états de l'interrupteur sont vérifiés, quel que soit celui du site le jour
+     * du test (même méthode que PricingPageTest).
+     */
+    #[TestWith([false], 'lives en pause')]
+    #[TestWith([true], 'lives ouverts')]
+    public function testCgu_NeCitentLesLivesQueSIlsSontOuverts(bool $livesEnabled): void
+    {
+        // Même variable que celle de config/packages/twig.yaml. Elle vaut pour la première
+        // requête du test : le noyau n'est redémarré qu'à la suivante.
+        static::getContainer()->get('twig')->addGlobal('lives_enabled', $livesEnabled);
+
+        $crawler = $this->client->request('GET', '/cgu');
+        $this->assertResponseIsSuccessful();
+
+        $services = $crawler->filter('section[aria-labelledby="cgu-1"] .legal-list li')
+            ->each(static fn (Crawler $li): string => $li->text());
+        $this->assertCount($livesEnabled ? 5 : 4, $services);
+        $this->assertSame($livesEnabled, in_array('Lives : webinaires et événements en direct', $services, true));
+
+        // Nulle part ailleurs dans le texte des CGU : le menu et le pied de page, hors de
+        // .legal-page, ont leur propre condition.
+        $this->assertSame($livesEnabled, 1 === preg_match('/\blives?\b/iu', $crawler->filter('.legal-page')->text()));
     }
 
     public function testPolitiqueDeConfidentialite_DureesDeConservationAppliquees(): void
