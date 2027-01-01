@@ -68,14 +68,14 @@ class LlmExtractorService
      * ADR-0018 : on monte à 3 500 tokens pour accueillir les 3 nouveaux champs
      * (howToApply peut être verbeux) sans tronquer les opportunités en bout de liste.
      */
-    private const MAX_TOKENS = 3500;
+    private const MAX_TOKENS = 12000;
 
     /**
      * Taille maximale du texte envoyé au LLM (en caractères).
      * Limite : claude-haiku supporte ~190k tokens = ~800k chars.
      * On reste à 12000 chars pour maîtriser les coûts.
      */
-    private const MAX_TEXT_LENGTH = 12000;
+    private const MAX_TEXT_LENGTH = 24000;
 
     /**
      * Cache de la liste des disciplines pour le prompt LLM.
@@ -95,6 +95,15 @@ class LlmExtractorService
      */
     private ?string $disciplinesListCache = null;
 
+    /**
+     * Adresses des liens réellement présents sur la page en cours d'extraction.
+     * Remplie par extractFromHtml(), lue par mapItemsToOpportunities() pour refuser
+     * une adresse que l'IA aurait inventée.
+     *
+     * @var list<string>
+     */
+    private array $knownLinks = [];
+
     public function __construct(
         // Client HTTP Symfony (symfony/http-client) — injecté automatiquement par autowiring
         private readonly HttpClientInterface $httpClient,
@@ -105,6 +114,10 @@ class LlmExtractorService
         // Repository Discipline — pour passer la liste des disciplines au LLM (ADR-0016 Lot 1)
         // Utilisé dans buildDisciplinesListForPrompt() pour contraindre les choix du LLM.
         private readonly DisciplineRepository $disciplineRepository,
+        // Carnet de bord du scraping : on y note pourquoi une page n'a rien donné
+        // (clé absente, réponse illisible…) pour que l'admin voie la panne.
+        // Optionnel pour ne pas casser les tests qui construisent ce service à la main.
+        private readonly ?ScrapeRunReporter $reporter = null,
     ) {
     }
 
@@ -620,7 +633,15 @@ PROMPT;
         // accès aux attributs href — ils seraient perdus après le nettoyage.
         // extractPageLinksForLlm() retourne une string formatée "- url1\n- url2\n..."
         // (max 100 URLs pour limiter les tokens).
-        $pageLinksContext = $this->extractPageLinksForLlm($htmlContent, $sourceUrl);
+        //
+        // Pour une page de LISTE, on fournit aussi le TEXTE de chaque lien : c'est lui
+        // qui permet à l'IA de retrouver la page propre à chaque opportunité (champ url).
+        // Sans cela, toutes les opportunités d'une même page recevaient l'adresse de la
+        // page de liste, et la déduplication par adresse n'en gardait qu'UNE.
+        $pageLinks        = $this->extractPageLinksWithText($htmlContent, $sourceUrl);
+        $pageLinksContext = $this->formatLinksForPrompt($pageLinks);
+        // Liste des adresses réellement présentes : sert à refuser une adresse inventée.
+        $this->knownLinks = array_column($pageLinks, 'url');
 
         // ── Étape 2 : nettoyer le HTML ─────────────────────────────────────────
         // Supprime les balises HTML, les blocs nav/header/footer, et normalise les espaces.
@@ -632,6 +653,7 @@ PROMPT;
                 '[LlmExtractor] Texte vide après nettoyage du HTML.',
                 ['source' => $sourceSite, 'url' => $sourceUrl]
             );
+            $this->reporter?->fail('Page lue mais sans texte exploitable (contenu sans doute chargé par JavaScript).');
             return [];
         }
 
@@ -650,6 +672,7 @@ PROMPT;
                     . 'Rendez-vous sur /admin/settings pour la renseigner.',
                     ['source' => $sourceSite]
                 );
+                $this->reporter?->fail('Clé API Anthropic absente : à renseigner dans /admin/settings.', true);
                 return [];
             }
 
@@ -666,8 +689,135 @@ PROMPT;
                     'exception' => $e->getMessage(),
                 ]
             );
+            // Cause globale : c'est le service d'IA qui a échoué, pas la source.
+            $this->reporter?->fail('Appel à l\'IA en échec : ' . mb_substr($e->getMessage(), 0, 200), true);
             return [];
         }
+    }
+
+    /**
+     * Extrait les liens de la page avec leur TEXTE, pour une page de liste.
+     *
+     * Différence avec extractPageLinksForLlm() (gardée telle quelle pour
+     * l'enrichissement d'une page de détail) : on renvoie aussi le texte cliquable.
+     * « Résidence de création 2027 → https://… » permet à l'IA d'associer chaque
+     * opportunité à SA page, ce qu'une adresse seule ne permet pas.
+     *
+     * @return list<array{text: string, url: string}> 150 liens au plus, sans doublon d'adresse
+     */
+    private function extractPageLinksWithText(string $html, string $baseUrl): array
+    {
+        $crawler = new Crawler($html);
+
+        /** @var array<string, true> $seen */
+        $seen  = [];
+        /** @var list<array{text: string, url: string}> $links */
+        $links = [];
+
+        $crawler->filter('a[href]')->each(function (Crawler $node) use (&$seen, &$links, $baseUrl): void {
+            // Plafond : au-delà, le prompt grossit pour rien (menus, pieds de page).
+            if (count($links) >= 150) {
+                return;
+            }
+
+            $href = trim($node->attr('href') ?? '');
+            if ($href === '' || str_starts_with($href, '#')
+                || str_starts_with($href, 'mailto:')
+                || str_starts_with($href, 'tel:')
+                || str_starts_with($href, 'javascript:')) {
+                return;
+            }
+
+            $absolute = $this->resolveHrefToAbsolute($href, $baseUrl);
+            if ($absolute === null || isset($seen[$absolute])) {
+                return;
+            }
+            $seen[$absolute] = true;
+
+            // Texte du lien, espaces normalisés, 80 caractères au plus.
+            $text = mb_substr(trim((string) preg_replace('/\s+/u', ' ', $node->text(''))), 0, 80);
+
+            $links[] = ['text' => $text, 'url' => $absolute];
+        });
+
+        return $links;
+    }
+
+    /**
+     * Met en forme les liens pour le prompt : « - texte du lien → adresse ».
+     *
+     * @param list<array{text: string, url: string}> $links
+     */
+    private function formatLinksForPrompt(array $links): string
+    {
+        return implode("\n", array_map(
+            static fn (array $l): string => '- ' . ($l['text'] !== '' ? $l['text'] . ' → ' : '') . $l['url'],
+            $links,
+        ));
+    }
+
+    /**
+     * Récupère les opportunités complètes d'une réponse JSON coupée en plein milieu.
+     *
+     * Quand l'IA atteint sa limite de longueur, le JSON s'arrête net et json_decode
+     * refuse tout : on perdait alors TOUTES les opportunités de la page, y compris
+     * celles déjà écrites en entier. Ici on relit le texte caractère par caractère
+     * et on garde chaque objet { … } refermé correctement dans le premier tableau.
+     *
+     * @return array<int, array<string, mixed>> Objets complets (vide si rien de récupérable)
+     */
+    private function salvageTruncatedItems(string $raw): array
+    {
+        $start = strpos($raw, '[');
+        if ($start === false) {
+            return [];
+        }
+
+        $items    = [];
+        $depth    = 0;       // profondeur d'accolades à l'intérieur du tableau
+        $inString = false;   // sommes-nous dans une chaîne "…" ?
+        $escaped  = false;   // le caractère précédent était-il un antislash ?
+        $objStart = null;    // position de l'accolade ouvrante de l'objet en cours
+        $length   = strlen($raw);
+
+        for ($i = $start + 1; $i < $length; $i++) {
+            $char = $raw[$i];
+
+            if ($inString) {
+                // Dans une chaîne, seuls l'antislash et le guillemet fermant comptent.
+                if ($escaped) {
+                    $escaped = false;
+                } elseif ($char === '\\') {
+                    $escaped = true;
+                } elseif ($char === '"') {
+                    $inString = false;
+                }
+                continue;
+            }
+
+            if ($char === '"') {
+                $inString = true;
+            } elseif ($char === '{') {
+                if ($depth === 0) {
+                    $objStart = $i;
+                }
+                $depth++;
+            } elseif ($char === '}') {
+                $depth--;
+                if ($depth === 0 && $objStart !== null) {
+                    // Un objet entier vient de se refermer : on tente de le décoder.
+                    $decoded = json_decode(substr($raw, $objStart, $i - $objStart + 1), true);
+                    if (is_array($decoded)) {
+                        $items[] = $decoded;
+                    }
+                    $objStart = null;
+                }
+            } elseif ($char === ']' && $depth === 0) {
+                break; // fin normale du tableau
+            }
+        }
+
+        return $items;
     }
 
     /**
@@ -974,7 +1124,7 @@ Pour chaque opportunité, retourne un objet JSON avec exactement ces champs :
 - publicEligible (string) : public éligible si mentionné sinon ""
 - deadline (string) : date limite au format ISO 8601 (AAAA-MM-JJ) si trouvée sinon ""
 - description (string) : OBLIGATOIRE — description COMPLÈTE et STRUCTURÉE de l'opportunité en sections claires. Inclus TOUJOURS : présentation générale, objectifs/bénéfices, critères d'éligibilité, financement/dotation si précisé. Format : sections séparées par des sauts de ligne. Ne te contente PAS d'une phrase : produis une description détaillée à partir des informations de la page. Si une information manque, indique "non précisé" plutôt que de l'inventer. Max 1000 caractères.
-- url (string) : URL de l'opportunité si trouvée sinon celle de la page source
+- url (string) : adresse de la page PROPRE à cette opportunité, choisie UNIQUEMENT dans la liste de liens fournie (aide-toi du texte de chaque lien). Ne pas inventer d'adresse. Retourne "" si aucun lien ne correspond.
 
 TYPOGRAPHIE OBLIGATOIRE : n'utilise JAMAIS le tiret cadratin « — » (U+2014) ni le tiret demi-cadratin « – » (U+2013) dans aucun champ. Pour séparer deux parties dans un titre, utilise un deux-points (":") ou des parenthèses. Pour les autres champs, utilise une virgule ou une parenthèse. Un tiret simple ("-") est autorisé pour les plages de dates ou les traits d'union.
 
@@ -989,7 +1139,7 @@ PROMPT;
             "URL de la page source : %s\n\n%sContenu de la page :\n%s",
             $sourceUrl,
             $pageLinksContext !== ''
-                ? "Liens présents sur la page (pour applicationUrl UNIQUEMENT) :\n" . $pageLinksContext . "\n\n"
+                ? "Liens présents sur la page, sous la forme « texte du lien → adresse » (à utiliser pour url et applicationUrl UNIQUEMENT) :\n" . $pageLinksContext . "\n\n"
                 : '',
             $cleanText
         );
@@ -1082,7 +1232,12 @@ PROMPT;
                     'error'    => $e->getMessage(),
                 ]
             );
-            return [];
+            // Réponse coupée : on sauve les opportunités écrites en entier.
+            $items = $this->salvageTruncatedItems($rawText);
+            if ($items === []) {
+                $this->reporter?->fail('Réponse de l\'IA illisible (JSON invalide ou coupé).', true);
+                return [];
+            }
         }
 
         // ── Conversion des items en ScrapedOpportunity ─────────────────────────
@@ -1125,6 +1280,7 @@ PROMPT;
                 . 'Rendez-vous sur /admin/settings pour la renseigner.',
                 ['source' => $sourceSite]
             );
+            $this->reporter?->fail('Clé API Mistral absente : à renseigner dans /admin/settings.', true);
             return [];
         }
 
@@ -1157,7 +1313,7 @@ Retourne un objet JSON avec une clé "opportunites" contenant un tableau. Chaque
 - publicEligible (string) : public éligible si mentionné, sinon ""
 - deadline (string) : date limite ISO 8601 (AAAA-MM-JJ) si trouvée, sinon ""
 - description (string) : OBLIGATOIRE — description COMPLÈTE et STRUCTURÉE en sections claires (présentation, objectifs/bénéfices, éligibilité, financement). Sections séparées par des sauts de ligne. Ne te contente PAS d'une phrase : produis une description détaillée à partir du contenu de la page. Si une info manque, indique "non précisé" sans inventer. Max 1000 caractères.
-- url (string) : URL de l'opportunité ou URL de la page source si introuvable
+- url (string) : adresse de la page PROPRE à cette opportunité, choisie UNIQUEMENT dans la liste de liens fournie (aide-toi du texte de chaque lien). Ne pas inventer d'adresse. Retourne "" si aucun lien ne correspond.
 
 TYPOGRAPHIE OBLIGATOIRE : n'utilise JAMAIS le tiret cadratin « — » (U+2014) ni le tiret demi-cadratin « – » (U+2013) dans aucun champ. Pour séparer deux parties dans un titre, utilise un deux-points (":") ou des parenthèses. Pour les autres champs, utilise une virgule ou une parenthèse. Un tiret simple ("-") est autorisé pour les plages de dates ou les traits d'union.
 
@@ -1171,7 +1327,7 @@ PROMPT;
             "URL de la page source : %s\n\n%sContenu :\n%s",
             $sourceUrl,
             $pageLinksContext !== ''
-                ? "Liens présents sur la page (pour applicationUrl UNIQUEMENT) :\n" . $pageLinksContext . "\n\n"
+                ? "Liens présents sur la page, sous la forme « texte du lien → adresse » (à utiliser pour url et applicationUrl UNIQUEMENT) :\n" . $pageLinksContext . "\n\n"
                 : '',
             $cleanText
         );
@@ -1194,7 +1350,8 @@ PROMPT;
                     ['role' => 'user',   'content' => $userMessage],
                 ],
             ],
-            'timeout' => 60,
+            // 120 s : une page de liste fournie demande une réponse longue (MAX_TOKENS).
+            'timeout' => 120,
         ]);
 
         $statusCode = $response->getStatusCode();
@@ -1210,6 +1367,7 @@ PROMPT;
 
         if (empty($rawText)) {
             $this->logger->warning('[LlmExtractor] Réponse Mistral vide', ['source' => $sourceSite]);
+            $this->reporter?->fail('Réponse de l\'IA vide.', true);
             return [];
         }
 
@@ -1244,7 +1402,12 @@ PROMPT;
                 'error'  => $e->getMessage(),
                 'raw'    => mb_substr($rawText, 0, 500),
             ]);
-            return [];
+            // Réponse coupée : on sauve les opportunités écrites en entier.
+            $items = $this->salvageTruncatedItems($rawText);
+            if ($items === []) {
+                $this->reporter?->fail('Réponse de l\'IA illisible (JSON invalide ou coupé).', true);
+                return [];
+            }
         }
 
         return $this->mapItemsToOpportunities($items, $sourceUrl, $sourceSite);
@@ -1395,8 +1558,25 @@ PROMPT;
 
             // Récupération de l'URL — fallback sur sourceUrl si le LLM n'en a pas trouvé
             $url = trim((string) ($item['url'] ?? ''));
-            if (empty($url)) {
-                $url = $sourceUrl;
+
+            // On n'accepte que la page de liste elle-même ou une adresse réellement
+            // présente parmi les liens de la page : l'IA peut en inventer une.
+            // (Si la liste de liens est vide, on ne peut rien vérifier : on accepte.)
+            // Comparaison sans la barre oblique finale : « /appel » et « /appel/ » sont la même page.
+            if ($url !== '' && $url !== $sourceUrl && $this->knownLinks !== []
+                && !in_array(rtrim($url, '/'), array_map(static fn (string $l): string => rtrim($l, '/'), $this->knownLinks), true)) {
+                $url = '';
+            }
+
+            if ($url === '' || $url === $sourceUrl) {
+                // Pas de page propre à cette opportunité : on pointe vers la page de liste,
+                // suivie d'une ancre tirée du titre. L'ancre ne change rien pour la personne
+                // qui clique, mais rend l'adresse UNIQUE : sans elle, toutes les opportunités
+                // d'une même page partageaient une adresse et une seule était enregistrée.
+                $anchor = trim((string) preg_replace('/[^a-z0-9]+/', '-', mb_strtolower(
+                    (string) iconv('UTF-8', 'ASCII//TRANSLIT//IGNORE', $title)
+                )), '-');
+                $url = mb_substr($sourceUrl, 0, 380) . '#' . mb_substr($anchor !== '' ? $anchor : md5($title), 0, 100);
             }
 
             // ── ADR-0018 : description COMPLÈTE et STRUCTURÉE ─────────────────

@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace App\Command;
 
+use App\Entity\ScrapingSource;
 use App\Enum\ScrapingSourceType;
 use App\Repository\ScrapedResourceRepository;
 use App\Repository\ScrapingSourceRepository;
 use App\Service\GenericScraper;
 use App\Service\ScrapedResourcePersister;
+use App\Service\ScrapeRunReporter;
 use App\Service\ScraperRegistry;
 use App\Service\SettingService;
 use Doctrine\ORM\EntityManagerInterface;
@@ -82,6 +84,8 @@ class ScrapeOpportunitiesCommand extends Command
         // Le même pattern que ReadFeedsCommand : warning (pas critical) car c'est un
         // comportement normal du cycle de vie d'une source (URL morte, quota épuisé…).
         private readonly LoggerInterface $logger,
+        // Carnet de bord : les scrapers y notent pourquoi ils n'ont rien trouvé.
+        private readonly ScrapeRunReporter $reporter,
     ) {
         parent::__construct();
     }
@@ -147,6 +151,9 @@ class ScrapeOpportunitiesCommand extends Command
         /** @var \App\DTO\ScrapedOpportunity[] $allOpportunities */
         $allOpportunities = [];
 
+        // Compteurs d'enregistrement, cumulés source après source pour le résumé final.
+        $totals = ['inserted' => 0, 'reactivated' => 0, 'updated' => 0, 'skipped' => 0, 'contentDedup' => 0];
+
         // ── Boucle sur chaque source ──────────────────────────────────────────
         foreach ($sources as $source) {
 
@@ -174,6 +181,10 @@ class ScrapeOpportunitiesCommand extends Command
             $io->section(sprintf('Scraping : %s (%s)', $source->getNom(), $source->getType()->label()));
 
             $sourceOpportunities = [];
+
+            // On repart d'un carnet vierge : la raison d'échec notée pour la source
+            // précédente ne doit pas être attribuée à celle-ci.
+            $this->reporter->reset();
 
             try {
                 if ($source->hasCustomScraper()) {
@@ -239,6 +250,12 @@ class ScrapeOpportunitiesCommand extends Command
 
                     $sourceOpportunities = $scraper->scrape();
 
+                    // Un scraper dédié renvoie [] quand le site ne répond pas : on
+                    // récupère son erreur de téléchargement pour la rendre visible.
+                    if ($sourceOpportunities === [] && $scraper->getLastError() !== '') {
+                        $this->reporter->fail('Site injoignable : ' . mb_substr($scraper->getLastError(), 0, 200));
+                    }
+
                 } else {
                     // ── Source sans slug → GenericScraper ────────────────────
                     // GenericScraper dispatche selon le type : RSS ou HTML_LLM.
@@ -248,10 +265,48 @@ class ScrapeOpportunitiesCommand extends Command
 
                 $count = count($sourceOpportunities);
 
+                // ── 0 opportunité AVEC une raison d'échec : c'est une panne ─────
+                // Avant, ce cas était noté « Succès, 0 élément » : une source cassée
+                // ressemblait à une source sans appel en cours, et la désactivation
+                // automatique ne se déclenchait jamais.
+                $failureReason = $count === 0 ? $this->reporter->getReason() : null;
+
+                if ($failureReason !== null) {
+                    $io->error($failureReason);
+
+                    if (!$isDryRun) {
+                        if ($this->reporter->isGlobal()) {
+                            // Cause extérieure (clé ou service d'IA) : on l'affiche
+                            // sans pénaliser la source.
+                            $source->markRunBlocked($failureReason);
+                        } else {
+                            $source->markRunError($failureReason);
+                            $this->disableIfTooManyFailures($source, $failureReason, $io);
+                        }
+                        $this->em->flush();
+                    }
+                    continue;
+                }
+
                 if ($count === 0) {
-                    $io->warning('Aucune opportunité trouvée (site inaccessible ou aucun appel en cours).');
+                    // Page lue correctement, mais aucun appel en cours : vrai succès à 0.
+                    $io->warning('Page lue, aucune opportunité en cours trouvée.');
                 } else {
                     $io->success(sprintf('%d opportunité(s) trouvée(s)', $count));
+                }
+
+                // ── Enregistrement source par source ─────────────────────────────
+                // Avant, toutes les sources étaient enregistrées d'un seul coup à la
+                // fin : une seule ligne refusée par la base faisait perdre la récolte
+                // de TOUTES les sources, pourtant déjà notées « Succès ».
+                if (!$isDryRun && $count > 0) {
+                    $result = $this->persister->persistBatch($sourceOpportunities);
+                    $totals['inserted']     += $result->inserted;
+                    $totals['reactivated']  += $result->reactivated;
+                    $totals['updated']      += $result->updated;
+                    $totals['skipped']      += $result->skipped;
+                    $totals['contentDedup'] += $result->contentDedup;
+                    $io->text(sprintf('  → %d nouvelle(s), %d mise(s) à jour', $result->inserted, $result->updated));
                 }
 
                 // Mise à jour des stats de la source dans la BDD
@@ -337,23 +392,20 @@ class ScrapeOpportunitiesCommand extends Command
         //   FeedReaderService (WS2) produit des ScrapedOpportunity[] exactement comme
         //   ce pipeline. Un seul point de vérité évite de dupliquer 80 lignes de logique
         //   délicate (guard intra-lot, 5 cas de dédup, flush unique).
+        // L'enregistrement a déjà eu lieu source par source (voir la boucle) : on
+        // n'affiche ici que le cumul.
         if (!$isDryRun && !empty($allOpportunities)) {
             $io->section('Sauvegarde en base de données');
 
-            // persistBatch() gère : guard intra-lot, findByUrl(), les 5 cas, flush()
-            $result = $this->persister->persistBatch($allOpportunities);
-
             $io->success(sprintf(
-                // A2 : contentDedup ajouté au résumé pour tracer les doublons de contenu.
-                // Ce compteur est distinct de $skipped (doublons URL + déjà validés par admin).
-                // Exposer les deux facilite le diagnostic : si contentDedup est élevé,
-                // c'est que le même appel à projets circule sous plusieurs URLs.
+                // contentDedup est distinct de skipped (doublons d'adresse + déjà validés
+                // par l'admin) : s'il est élevé, le même appel circule sous plusieurs adresses.
                 '%d nouvelle(s) | %d réactivée(s) (archives) | %d mise(s) à jour | %d ignorée(s) (déjà validée par admin) | %d doublon(s) contenu',
-                $result->inserted,
-                $result->reactivated,
-                $result->updated,
-                $result->skipped,
-                $result->contentDedup,
+                $totals['inserted'],
+                $totals['reactivated'],
+                $totals['updated'],
+                $totals['skipped'],
+                $totals['contentDedup'],
             ));
         }
 
@@ -380,5 +432,36 @@ class ScrapeOpportunitiesCommand extends Command
 
         $io->success('Scraping terminé !');
         return Command::SUCCESS;
+    }
+
+    /**
+     * Désactive la source si elle vient d'atteindre le seuil d'échecs consécutifs.
+     *
+     * Une source qui échoue cinq fois de suite est mise hors service pour ne pas
+     * relancer indéfiniment une page morte ; l'admin peut la corriger puis la
+     * réactiver depuis /admin/scraping-sources.
+     */
+    private function disableIfTooManyFailures(ScrapingSource $source, string $lastError, SymfonyStyle $io): void
+    {
+        if (!$source->hasReachedFailureThreshold()) {
+            return;
+        }
+
+        $source->setActif(false);
+
+        $this->logger->warning(
+            sprintf('[scrape] Source désactivée après %d échecs consécutifs : %s', $source->getConsecutiveFailures(), $source->getNom()),
+            [
+                'source'              => $source->getNom(),
+                'consecutiveFailures' => $source->getConsecutiveFailures(),
+                'lastError'           => $lastError,
+            ]
+        );
+
+        $io->warning(sprintf(
+            'Source désactivée automatiquement après %d échecs consécutifs. '
+            . 'Réactivez-la depuis /admin/scraping-sources après correction.',
+            $source->getConsecutiveFailures()
+        ));
     }
 }

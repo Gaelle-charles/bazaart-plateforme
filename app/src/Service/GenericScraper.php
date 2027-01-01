@@ -65,6 +65,9 @@ class GenericScraper
         // ListingUrlDiscoverer — utilisé UNIQUEMENT pour isSafeHost() (garde SSRF).
         // Injecté pour le callback SSRF du repli API.
         private readonly ?ListingUrlDiscoverer $listingUrlDiscoverer = null,
+        // Carnet de bord du scraping : on y note pourquoi une source n'a rien donné,
+        // pour que la commande enregistre une vraie erreur au lieu d'un « succès, 0 ».
+        private readonly ?ScrapeRunReporter $reporter = null,
     ) {
         // ── Invariant SSRF (AV-1) ─────────────────────────────────────────────
         // Si le repli API est configuré mais que ListingUrlDiscoverer est absent,
@@ -98,8 +101,21 @@ class GenericScraper
             ScrapingSourceType::HtmlLlm => $this->scrapeHtmlLlm($source),
             // HTML_CSS exige toujours une classe dédiée — ce type ne peut pas être générique.
             // Si une source HTML_CSS se retrouve ici, elle a un bug de configuration.
-            ScrapingSourceType::HtmlCss => [],
+            ScrapingSourceType::HtmlCss => $this->failMisconfiguredHtmlCss(),
         };
+    }
+
+    /**
+     * Une source « HTML + sélecteurs » sans scraper dédié ne peut rien produire :
+     * on le signale au lieu de renvoyer une liste vide sans explication.
+     *
+     * @return ScrapedOpportunity[]
+     */
+    private function failMisconfiguredHtmlCss(): array
+    {
+        $this->reporter?->fail('Source de type « HTML + sélecteurs » sans scraper dédié : passer son type à « HTML + IA ».');
+
+        return [];
     }
 
     /**
@@ -302,6 +318,10 @@ class GenericScraper
     {
         $sourceUrl = $source->getUrl();
 
+        // Code HTTP de la dernière réponse du site, pour l'afficher à l'admin en cas
+        // d'échec (un 404 = page déplacée, un 403 = le site bloque les robots).
+        $lastStatus = null;
+
         // ── Fetch HTML via fetchHtmlRobust() (trait) ──────────────────────────────
         // 1. Tente d'abord le fetch direct avec en-têtes Chrome 124 + retry
         // 2. Si le direct échoue ET l'API de scraping est disponible → repli API
@@ -309,7 +329,7 @@ class GenericScraper
         $html = $this->fetchHtmlRobust(
             $sourceUrl,
             // Closure : fetch direct (logique inchangée)
-            function () use ($sourceUrl): ?string {
+            function () use ($sourceUrl, &$lastStatus): ?string {
                 // Options : en-têtes Chrome 124 + timeout généreux pour les sites lents
                 $options = [
                     // En-têtes Chrome 124 complets — via trait HttpBrowserFetchTrait.
@@ -330,7 +350,8 @@ class GenericScraper
                 }
 
                 try {
-                    if ($response->getStatusCode() !== 200) {
+                    $lastStatus = $response->getStatusCode();
+                    if ($lastStatus !== 200) {
                         return null;
                     }
 
@@ -355,6 +376,12 @@ class GenericScraper
 
         if ($html === null) {
             // fetch direct ET repli API ont tous les deux échoué
+            $this->reporter?->fail(match (true) {
+                $lastStatus === 404, $lastStatus === 410 => sprintf('Page introuvable (HTTP %d) : l\'adresse de la source a changé.', $lastStatus),
+                $lastStatus === 401, $lastStatus === 403 => sprintf('Le site refuse la lecture automatique (HTTP %d).', $lastStatus),
+                $lastStatus !== null                     => sprintf('Le site a répondu par une erreur (HTTP %d).', $lastStatus),
+                default                                  => 'Site injoignable (délai dépassé ou erreur réseau).',
+            });
             return [];
         }
 

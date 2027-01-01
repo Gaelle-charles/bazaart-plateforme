@@ -39,6 +39,17 @@ abstract class AbstractScraper
     }
 
     /**
+     * Dernière erreur de téléchargement rencontrée par ce scraper (chaîne vide si aucune).
+     *
+     * Les scrapers renvoient une liste vide quand le site ne répond pas : la commande
+     * lit cette erreur pour afficher la panne dans l'admin au lieu d'un « succès, 0 ».
+     */
+    public function getLastError(): string
+    {
+        return $this->lastError;
+    }
+
+    /**
      * Scrape le site et retourne la liste des opportunités trouvées.
      * Chaque scraper enfant doit implémenter cette méthode.
      *

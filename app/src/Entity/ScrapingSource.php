@@ -362,6 +362,22 @@ class ScrapingSource
     }
 
     /**
+     * Enregistre un passage bloqué par une cause EXTÉRIEURE à la source
+     * (clé de l'IA absente, service d'IA en panne…).
+     *
+     * Le message est affiché dans l'admin comme une erreur, mais on n'incrémente
+     * PAS consecutiveFailures : la source n'y est pour rien, elle ne doit pas être
+     * désactivée automatiquement parce qu'une clé manquait pendant cinq passages.
+     */
+    public function markRunBlocked(string $message): void
+    {
+        $this->derniereExecution = new \DateTime();
+        $this->nbItemsDernierRun = 0;
+        $this->statutDernierRun  = ScrapingRunStatus::Error;
+        $this->messageErreur     = $message;
+    }
+
+    /**
      * Indique si la source a atteint le seuil d'échecs consécutifs.
      *
      * Retourne true quand consecutiveFailures >= AUTO_DISABLE_THRESHOLD (5).

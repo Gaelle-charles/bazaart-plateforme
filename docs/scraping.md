@@ -607,7 +607,25 @@ Le certificat de resartis.org n'est pas reconnu par le container Docker (CA raci
 
 ### ⚠️ LLM — quota et instabilité
 
-Les scrapers LLM dépendent de clés API externes. Si la clé Mistral est absente ou épuisée, `LlmExtractorService` retourne `[]` avec un warning dans les logs. La source est marquée `markRunSuccess(0)` (pas d'erreur bloquante).
+Les scrapers LLM dépendent de clés API externes. Si la clé Mistral est absente ou épuisée, `LlmExtractorService` retourne `[]` et note la raison dans `ScrapeRunReporter`. La source est alors marquée en erreur **sans** compter d'échec consécutif (`markRunBlocked()`) : la cause est extérieure à la source, elle ne doit pas la désactiver.
+
+### Pannes visibles (janvier 2027)
+
+Avant, toute source qui ne rendait rien était notée « Succès, 0 élément », qu'elle soit en panne ou simplement sans appel en cours. Désormais :
+
+| Situation | Statut affiché | Échec consécutif compté |
+|---|---|---|
+| Page lue, aucun appel en cours | Succès, 0 | non |
+| Page introuvable, site qui bloque, site injoignable, page sans texte | Erreur + raison | oui (désactivation à 5) |
+| Clé d'IA absente, service d'IA en échec, réponse illisible | Erreur + raison | non |
+
+Les scrapers notent la raison dans `App\Service\ScrapeRunReporter` ; `ScrapeOpportunitiesCommand` la lit après chaque source. La raison s'affiche au survol du statut dans `/admin/scraping-sources`.
+
+### Pages de liste (janvier 2027)
+
+- L'IA reçoit les liens de la page **avec leur texte** et doit choisir, pour chaque opportunité, l'adresse de sa propre page. Une adresse absente de la page est refusée ; à défaut, l'opportunité reçoit l'adresse de la liste suivie d'une ancre tirée du titre (`…/appels#bourse-ete`). Avant, toutes les opportunités d'une page partageaient une adresse et une seule était enregistrée.
+- La limite de longueur de la réponse passe de 3 500 à 12 000 tokens, et le texte envoyé de 12 000 à 24 000 caractères. Si la réponse est quand même coupée, les opportunités écrites en entier sont conservées (`salvageTruncatedItems()`).
+- L'enregistrement se fait source par source, et non plus en un seul lot à la fin : une ligne refusée par la base ne fait plus perdre la récolte des autres sources.
 
 ### ℹ️ Performances — scraping bloquant en mode admin
 
