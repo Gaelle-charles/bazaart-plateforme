@@ -317,7 +317,7 @@ class ScrapedResource
      * ou manuel (bouton « Archive » de l'interface admin).
      *
      * Une opportunité archivée le reste tant que sa source n'annonce pas une nouvelle deadline
-     * (ScrapedResourcePersister, cas 2).
+     * (ScrapedResourcePersister, cas 2), ou que l'équipe ne la remet pas à vérifier.
      *
      * Pourquoi un statut distinct de Rejected ?
      *   Une opportunité archivée était valide — elle était bien dans le scope Bazaart.
@@ -353,8 +353,11 @@ class ScrapedResource
     /**
      * Remet une opportunité archivée dans « À vérifier ».
      *
-     * Appelée par la collecte, quand la source annonce une nouvelle deadline.
-     * scrapedAt repart à maintenant : archiveExpired() attend 48 h avant d'archiver.
+     * Appelée par la collecte, quand la source annonce une nouvelle deadline, et par le
+     * bouton « Remettre à vérifier » de l'interface admin.
+     *
+     * scrapedAt repart à maintenant : archiveExpired() attend 48 h avant d'archiver. Sans
+     * cela, une opportunité remise à la main serait archivée de nouveau dès la collecte suivante.
      */
     public function reactivate(): static
     {

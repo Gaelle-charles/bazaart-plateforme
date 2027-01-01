@@ -23,7 +23,8 @@ use PHPUnit\Framework\Attributes\TestWith;
  *
  * Ce que l'on vérifie, avec l'heure réelle et des dates calculées :
  *   1. la collecte laisse l'offre telle quelle, et n'efface pas la date connue ;
- *   2. une nouvelle date limite à venir la ramène.
+ *   2. une nouvelle date limite à venir la ramène ;
+ *   3. « Remettre à vérifier » la ramène aussi, si elle a été archivée par erreur.
  */
 class ArchivedScrapedOfferTest extends AbstractE2ETestCase
 {
@@ -87,7 +88,7 @@ class ArchivedScrapedOfferTest extends AbstractE2ETestCase
     }
 
     // ═════════════════════════════════════════════════════════════════════
-    // Le bouton « Archive »
+    // Les boutons « Archive » et « Remettre à vérifier »
     // ═════════════════════════════════════════════════════════════════════
 
     public function testTheArchiveButtonIsNotUndoneByTheNextCollection(): void
@@ -103,6 +104,49 @@ class ArchivedScrapedOfferTest extends AbstractE2ETestCase
         $this->client->request('GET', '/admin/scraped-opportunities');
         self::assertSelectorTextNotContains('#tab-pending', self::TITLE);
         self::assertSelectorTextContains('#tab-archived', self::TITLE);
+    }
+
+    #[TestWith(['-20 days', true], 'date passée')]
+    #[TestWith(['+20 days', false], 'date à venir')]
+    #[TestWith(['', false], 'sans date')]
+    public function testTheButtonPutsItBackToReview(string $deadline, bool $expectsWarning): void
+    {
+        $this->archivedOffer($deadline);
+        $this->loginAs($this->createAdminUser());
+
+        $this->click('#tab-archived .adm-btn-reactivate');
+
+        self::assertSelectorTextContains('#tab-pending', self::TITLE);
+        self::assertSelectorNotExists('#tab-archived .adm-btn-reactivate');
+        $message = $this->client->getCrawler()->filter('.flash--success')->text();
+        self::assertStringContainsString('est de nouveau dans "À vérifier"', $message);
+        self::assertSame($expectsWarning, str_contains($message, 'Sa deadline est passée'));
+
+        // L'archivage automatique ne la reprend pas tout de suite : l'équipe a 48 h.
+        self::assertSame(0, $this->repository->archiveExpired());
+        $this->offer()->setScrapedAt(new \DateTime('-3 days'));
+        $this->em->flush();
+        self::assertSame($expectsWarning ? 1 : 0, $this->repository->archiveExpired());
+    }
+
+    public function testTheButtonNeedsAValidTokenAndAnArchivedOffer(): void
+    {
+        $url = sprintf('/admin/scraped-opportunities/%d/reactivate', $this->archivedOffer('-20 days')->getId());
+        $this->loginAs($this->createAdminUser());
+
+        $this->client->request('POST', $url, ['_token' => 'jeton-invalide']);
+        self::assertResponseRedirects('/admin/scraped-opportunities');
+        self::assertSame(ScrapedResourceStatus::Archived, $this->offer()->getStatus());
+
+        // Publiée entre-temps par un autre admin : la remettre à vérifier permettrait de
+        // la publier une seconde fois.
+        $form = $this->client->request('GET', '/admin/scraped-opportunities')
+            ->filter('#tab-archived .adm-btn-reactivate')->form();
+        $this->offer()->setStatus(ScrapedResourceStatus::Verified);
+        $this->em->flush();
+
+        $this->client->submit($form);
+        self::assertSame(ScrapedResourceStatus::Verified, $this->offer()->getStatus());
     }
 
     // ═════════════════════════════════════════════════════════════════════

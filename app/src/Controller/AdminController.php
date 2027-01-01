@@ -518,7 +518,7 @@ class AdminController extends AbstractController
         // Onglet "Rejete" : opportunites jugees hors sujet par l'admin
         $rejected = $this->scrapedResourceRepository->findRejected();
         // Onglet "Archive" : opportunites expirées (deadline passée, archivage automatique)
-        // ou archivées manuellement. Consultation uniquement, pas d'action disponible.
+        // ou archivées manuellement. Seule action : les remettre à vérifier.
         $archived        = $this->scrapedResourceRepository->findArchived();
         $latestScrapedAt = $this->scrapedResourceRepository->findLatestScrapedAt();
 
@@ -1312,14 +1312,15 @@ class AdminController extends AbstractController
     // ─────────────────────────────────────────────────────────────────────────
     // ACTIONS DE RECLASSEMENT DES OPPORTUNITES SCRAPEES
     //
-    // Ces trois actions permettent à l'admin de reclasser une opportunité scrapée
+    // Ces quatre actions permettent à l'admin de reclasser une opportunité scrapée
     // sans la valider en tant qu'opportunité Bazaart standard.
     //
     //   1. archive     : marque l'opportunité comme "Archivée" (offre passée ou hors sujet)
+    //      reactivate  : l'inverse, pour une opportunité archivée par erreur
     //   2. documentation : la publie comme Resource de type "Documentation" (articles, guides…)
     //   3. to-source   : promeut l'organisme émetteur en source de scraping
     //
-    // Toutes les trois sont en POST avec vérification CSRF.
+    // Toutes sont en POST avec vérification CSRF.
     // La logique métier est dans les services (OpportunityToSourcePromoter, etc.),
     // le controller orchestre uniquement.
     // ─────────────────────────────────────────────────────────────────────────
@@ -1328,7 +1329,8 @@ class AdminController extends AbstractController
      * Reclassement 1 : Archive une opportunité scrapée ("offre passée").
      *
      * Différent du rejet (Rejected) : l'opportunité était valide mais son moment est révolu.
-     * L'archivage conserve l'URL en BDD (pas de re-scraping) sans polluer la file "À vérifier".
+     * L'archivage conserve l'URL en BDD sans polluer la file "À vérifier" : la collecte ne l'y
+     * ramène que si la source annonce une nouvelle deadline (ScrapedResourcePersister, cas 2).
      *
      * Peut s'appliquer à une opportunité en n'importe quel statut sauf Archived.
      */
@@ -1358,6 +1360,51 @@ class AdminController extends AbstractController
         $this->em->flush();
 
         $this->addFlash('success', sprintf('"%s" archivée (offre passée).', $scraped->getTitle()));
+        return $this->redirectToRoute('app_admin_scraped_opportunities');
+    }
+
+    /**
+     * Inverse de l'archivage : remet une opportunité archivée dans "À vérifier".
+     *
+     * Une opportunité archivée ne revient plus d'elle-même tant que sa source n'annonce pas
+     * une nouvelle deadline. Sans ce bouton, une opportunité archivée par erreur (mauvais clic,
+     * deadline mal lue) ne pourrait être récupérée qu'en base de données.
+     */
+    #[Route('/scraped-opportunities/{id}/reactivate', name: 'scraped_opportunity_reactivate', methods: ['POST'])]
+    public function reactivateScrapedOpportunity(int $id, Request $request): Response
+    {
+        // Vérification CSRF — un seul token pour toute la liste, et non un par opportunité : les
+        // archives s'accumulent, et chaque token distinct occupe la session de l'admin
+        if (!$this->isCsrfTokenValid('reactivate_scraped', $request->request->get('_token'))) {
+            $this->addFlash('error', 'Token de sécurité invalide. Veuillez réessayer.');
+            return $this->redirectToRoute('app_admin_scraped_opportunities');
+        }
+
+        // Récupère l'opportunité scrapée (404 si inexistante)
+        $scraped = $this->scrapedResourceRepository->find($id);
+        if ($scraped === null) {
+            throw $this->createNotFoundException('Opportunité introuvable.');
+        }
+
+        // Garde-fou : une opportunité déjà vérifiée qui redeviendrait "À vérifier" pourrait
+        // être publiée deux fois (page restée ouverte, double clic)
+        if (!$scraped->isArchived()) {
+            $this->addFlash('warning', 'Cette opportunité n\'est plus archivée.');
+            return $this->redirectToRoute('app_admin_scraped_opportunities');
+        }
+
+        $scraped->reactivate();
+        $this->em->flush();
+
+        $message  = sprintf('"%s" est de nouveau dans "À vérifier".', $scraped->getTitle());
+        $deadline = $scraped->getDeadlineDate();
+        if ($deadline !== null && !$this->deadlineParser->isUpcoming($deadline)) {
+            // archiveExpired() laisse 48 h, puis reprend les opportunités à la deadline passée
+            $message .= ' Sa deadline est passée : corrigez-la avec "Modifier", puis cliquez sur'
+                . ' "Vérifier". Sinon, elle sera archivée de nouveau après 48 h.';
+        }
+
+        $this->addFlash('success', $message);
         return $this->redirectToRoute('app_admin_scraped_opportunities');
     }
 

@@ -38,7 +38,7 @@ enum ScrapedResourceStatus: string
      *
      * Une opportunité archivée que sa source affiche encore reste archivée. Elle ne revient
      * en Pending que si cette source annonce une nouvelle deadline (ScrapedResourcePersister,
-     * cas 2).
+     * cas 2), ou par le bouton « Remettre à vérifier » de l'interface admin.
      *
      * Différence avec Rejected :
      *   - Rejected = l'admin a jugé l'opportunité hors sujet ou invalide
