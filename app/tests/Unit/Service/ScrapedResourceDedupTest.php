@@ -7,6 +7,7 @@ namespace App\Tests\Unit\Service;
 use App\Service\DeadlineParserService;
 use App\Service\TitleNormalizerService;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\Clock\MockClock;
 
 /**
  * ScrapedResourceDedupTest — Tests unitaires de la logique de déduplication par contenu.
@@ -51,10 +52,13 @@ class ScrapedResourceDedupTest extends TestCase
 
     protected function setUp(): void
     {
-        // Aucune dépendance injectée dans ces deux services → instanciation directe
+        // Instanciation directe des deux services
         // (c'est exactement ce qu'on veut pour des tests UNITAIRES)
         $this->titleNormalizer = new TitleNormalizerService();
-        $this->deadlineParser  = new DeadlineParserService();
+        // Date du jour arrêtée au 6 juillet 2026 : le parser ne lit que les années
+        // proches, et les dates « 2026 » de ces tests doivent rester valables les
+        // années suivantes (voir DeadlineParserServiceTest).
+        $this->deadlineParser  = new DeadlineParserService(clock: new MockClock('2026-07-06 12:00:00'));
     }
 
     // =========================================================================

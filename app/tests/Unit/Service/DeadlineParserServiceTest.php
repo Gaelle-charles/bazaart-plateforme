@@ -5,12 +5,14 @@ declare(strict_types=1);
 namespace App\Tests\Unit\Service;
 
 use App\Service\DeadlineParserService;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\Clock\MockClock;
 
 /**
  * DeadlineParserServiceTest — Tests unitaires de DeadlineParserService.
  *
- * Ce fichier couvre DEUX méthodes publiques de DeadlineParserService :
+ * Ce fichier couvre les méthodes publiques de DeadlineParserService :
  *
  * ── parse() (ADR-0024) ───────────────────────────────────────────────────────
  *   Convertit une chaîne deadline en DateTimeImmutable.
@@ -22,9 +24,18 @@ use PHPUnit\Framework\TestCase;
  *   Tests du cas avec cue (date extraite) et sans cue (null — pas de fallback).
  *   Le guard anti-fallback protège contre les archivages prématurés.
  *
+ * ── Borne de plausibilité (isDatePlausible(), appliquée par les deux autres) ──
+ *   Une date de l'année précédente à l'année courante + 3 est lue, les autres non.
+ *   Tests des limites, dont le 1er janvier : ce jour-là en 2027, toutes les dates
+ *   de 2026 étaient devenues illisibles.
+ *
+ * DATE DU JOUR : elle est arrêtée au 6 juillet 2026 (MockClock), jour où la borne
+ * de plausibilité a été écrite. Les dates « 2026 » de ce fichier restent donc
+ * valables toutes les années. Ne pas revenir à l'heure réelle : ces tests
+ * échoueraient de nouveau au changement d'année.
+ *
  * Classe testée : App\Service\DeadlineParserService
- * Type de test : Unitaire (pas de Kernel, pas de BDD — DeadlineParserService
- *               n'a aucune dépendance injectée → instanciation directe)
+ * Type de test : Unitaire (pas de Kernel, pas de BDD → instanciation directe)
  */
 class DeadlineParserServiceTest extends TestCase
 {
@@ -33,8 +44,13 @@ class DeadlineParserServiceTest extends TestCase
 
     protected function setUp(): void
     {
-        // Aucune dépendance injectée → instanciation directe, pas de mock nécessaire.
-        $this->parser = new DeadlineParserService();
+        $this->parser = self::parserOn('2026-07-06 12:00:00');
+    }
+
+    /** Le service tel qu'il se comporte à une date donnée. */
+    private static function parserOn(string $now): DeadlineParserService
+    {
+        return new DeadlineParserService(clock: new MockClock($now));
     }
 
     // =========================================================================
@@ -368,6 +384,73 @@ class DeadlineParserServiceTest extends TestCase
         $this->assertNull(
             $result,
             "Une date d'événement sans cue de deadline ne doit PAS être retenue comme deadline_date"
+        );
+    }
+
+    // =========================================================================
+    // SECTION 3 — Borne de plausibilité : quelles années sont lues ?
+    //
+    // Trop large, une faute d'extraction (« 2020 », « 2099 ») devient une deadline.
+    // Trop étroite, une offre close perd sa date et revient comme une offre ouverte.
+    // =========================================================================
+
+    /**
+     * Les deux bords de la borne, à des dates de lecture choisies.
+     *
+     * @param string      $now      Date et heure de la lecture
+     * @param string      $raw      Deadline telle que la source l'écrit
+     * @param string|null $expected Date lue (Y-m-d), ou null si elle est refusée
+     */
+    #[TestWith(['2026-12-31 23:59:59', '15/12/2026', '2026-12-15'], 'la veille du Nouvel An')]
+    #[TestWith(['2027-01-01 00:00:00', '15/12/2026', '2026-12-15'], 'le 1er janvier, panne du 01/01/2027')]
+    #[TestWith(['2027-01-01 00:00:00', '31 décembre 2026', '2026-12-31'], 'close la veille, format long')]
+    #[TestWith(['2027-12-31 23:59:59', '2026-01-10', '2026-01-10'], 'toute l\'année précédente, jusqu\'au bout')]
+    #[TestWith(['2028-01-01 00:00:00', '15/12/2026', null], 'deux ans plus tôt')]
+    #[TestWith(['2026-07-06 12:00:00', '31/05/2020', null], 'année aberrante, bug d\'origine')]
+    #[TestWith(['2026-07-06 12:00:00', '31/12/2029', '2029-12-31'], 'trois ans plus tard')]
+    #[TestWith(['2026-07-06 12:00:00', '01/01/2030', null], 'quatre ans plus tard')]
+    #[TestWith(['2026-07-06 12:00:00', '31/05/2099', null], 'siècle aberrant')]
+    public function testParse_BorneDePlausibilite(string $now, string $raw, ?string $expected): void
+    {
+        $this->assertSame($expected, self::parserOn($now)->parse($raw)?->format('Y-m-d'));
+    }
+
+    /**
+     * Même règle dans un texte libre : c'est par là que passent les flux RSS. Une
+     * date refusée ici laisse l'offre sans aucune date, même en toutes lettres.
+     */
+    public function testExtractFromText_DeadlineDeLAnneePrecedente_EstLueEnJanvier(): void
+    {
+        $text = 'Résidence d\'hiver. Date limite de candidature : 15 décembre 2026. Dossier en ligne.';
+
+        $this->assertSame(
+            '2026-12-15',
+            self::parserOn('2027-01-02 08:00:00')->extractFromText($text)?->format('Y-m-d')
+        );
+    }
+
+    /**
+     * L'annonce rappelle l'édition passée, puis donne la nouvelle date : c'est la
+     * nouvelle qui compte, sinon une offre ouverte serait archivée.
+     */
+    public function testExtractFromText_DeuxEditions_LaPlusRecenteLEmporte(): void
+    {
+        $text = 'L\'an dernier, dépôt avant le 30 juin 2026. Cette année, dépôt avant le 30 avril 2027.';
+
+        $this->assertSame(
+            '2027-04-30',
+            self::parserOn('2027-01-02 08:00:00')->extractFromText($text)?->format('Y-m-d')
+        );
+    }
+
+    /** Sans horloge fournie, le service prend l'année réelle. */
+    public function testParse_SansHorloge_UtiliseLAnneeReelle(): void
+    {
+        $previousYear = (int) (new \DateTimeImmutable())->format('Y') - 1;
+
+        $this->assertSame(
+            "$previousYear-12-15",
+            (new DeadlineParserService())->parse("15/12/$previousYear")?->format('Y-m-d')
         );
     }
 }

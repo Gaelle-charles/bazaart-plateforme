@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Service;
 
+use Psr\Clock\ClockInterface;
 use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
 
@@ -41,11 +42,19 @@ use Psr\Log\NullLogger;
  * FORMAT, pas la VRAISEMBLANCE de la date.
  *
  * Règle retenue : une date parsée est acceptée uniquement si son année est
- * comprise entre l'année courante (inclus, même si le mois est déjà passé —
- * ex : une deadline "10 janvier 2026" parsée en juillet 2026 reste plausible,
- * il ne s'agit pas d'archiver mais de ne pas la rejeter comme aberrante)
- * et l'année courante + 3 (au-delà, c'est plus probablement une erreur
- * d'extraction qu'une vraie opportunité à si long terme).
+ * comprise entre l'année précédente (incluse) et l'année courante + 3 (au-delà,
+ * c'est plus probablement une erreur d'extraction qu'une vraie opportunité à si
+ * long terme).
+ *
+ * POURQUOI L'ANNÉE PRÉCÉDENTE (correction du 01/01/2027) ?
+ *   La première version s'arrêtait à l'année courante. Le 1er janvier 2027,
+ *   toutes les deadlines de 2026 sont donc devenues illisibles d'un coup, y
+ *   compris celles de la veille. Or une date illisible ne veut pas dire
+ *   « passée », elle veut dire « inconnue » : une offre close le 15 décembre et
+ *   relue en janvier perdait sa date, n'était plus archivée, et s'affichait
+ *   comme une offre sans date limite dans le catalogue une fois « Vérifiée ».
+ *   Accepter une date passée n'est pas dire que l'offre est ouverte : c'est ce
+ *   qui permet de l'archiver et de la masquer.
  *
  * Une date hors bornes est traitée comme NON PARSABLE : parse() et
  * extractFromText() retournent null (comme pour un format inconnu), avec un
@@ -53,6 +62,16 @@ use Psr\Log\NullLogger;
  */
 class DeadlineParserService
 {
+    /**
+     * Nombre d'années passées encore lues (voir « BORNE DE PLAUSIBILITÉ »).
+     * Ne pas descendre à 0 : le 1er janvier, les dates de décembre deviendraient
+     * illisibles, et les offres closes reviendraient comme des offres sans date.
+     */
+    private const YEARS_BACK = 1;
+
+    /** Nombre d'années futures encore lues : au-delà, c'est une erreur d'extraction. */
+    private const YEARS_AHEAD = 3;
+
     /**
      * Noms des mois français → numéros (pour le format "31 mai 2026").
      * Constante de classe : construite une seule fois, partagée entre toutes les instances.
@@ -121,9 +140,15 @@ class DeadlineParserService
      *                                — le défaut évite de casser ces instanciations
      *                                tout en laissant l'autowiring injecter le vrai
      *                                logger Monolog en production.
+     * @param ClockInterface|null $clock Donne l'année en cours. En production, Symfony
+     *                                injecte son horloge (l'heure réelle). Les tests en
+     *                                donnent une arrêtée à une date choisie : avant elle,
+     *                                13 tests écrits avec des dates de 2026 ont cassé le
+     *                                1er janvier 2027. Null = heure réelle.
      */
     public function __construct(
         private readonly LoggerInterface $logger = new NullLogger(),
+        private readonly ?ClockInterface $clock = null,
     ) {
     }
 
@@ -190,7 +215,8 @@ class DeadlineParserService
      *     Pour chaque token date trouvé, on regarde si un mot-clé de DEADLINE_CUES
      *     apparaît AVANT lui dans le même "segment" de phrase (≤ 80 caractères
      *     en arrière, sans point/point-virgule intermédiaire).
-     *     Si oui → token retenu et retourné immédiatement.
+     *     Si oui → token retenu et retourné immédiatement, sauf s'il date de
+     *     l'année précédente : on cherche alors plus récent avant de s'en contenter.
      *     Si aucun token n'est associé à un cue → retour null (pas de fallback).
      *
      * @param string $text Texte libre combinant titre et description de l'opportunité
@@ -243,6 +269,13 @@ class DeadlineParserService
         // Les articles de blog, annonces et actualités contiennent régulièrement
         // des dates de mention, d'événement ou de publication qui ne sont PAS des
         // dates limites. Sans cue, les retenir provoque des archivages prématurés.
+        //
+        // Une date de l'année PRÉCÉDENTE n'est retenue qu'en dernier recours : une
+        // annonce de janvier peut rappeler l'édition passée (« dépôt avant le
+        // 30 juin 2026 ») avant d'annoncer la nouvelle (« avant le 30 avril 2027 »).
+        // Garder la première archiverait une offre encore ouverte.
+        $previousYearDate = null;
+
         foreach ($tokens as $tokenData) {
             $offset = $tokenData['offset'];
             $token  = $tokenData['token'];
@@ -265,21 +298,25 @@ class DeadlineParserService
                     // Cue trouvé → ce token est probablement une vraie deadline.
                     // On tente de le parser et on retourne immédiatement si valide.
                     $parsed = $this->parseDateToken($token);
-                    if ($parsed !== null) {
+                    if ($parsed !== null && (int) $parsed->format('Y') >= $this->currentYear()) {
                         return $parsed;
                     }
-                    // Token non parseable malgré le cue → on continue (autre token)
+                    // Année précédente → on la garde, mais on cherche encore plus récent.
+                    // Token non parseable malgré le cue → on continue (autre token).
+                    $previousYearDate ??= $parsed;
                     break;
                 }
             }
         }
 
-        // ── Aucun token associé à un cue → null ──────────────────────────────
+        // ── Aucun token récent associé à un cue ───────────────────────────────
+        // Soit la seule date annoncée est de l'année précédente (l'offre est close,
+        // et il faut le savoir), soit aucune date n'est précédée d'un cue → null.
         // PAS DE FALLBACK — c'est intentionnel et documenté dans le docblock.
         // Si ce retour null vous surprend, relisez l'explication en haut de la méthode :
         // un faux deadline_date cause un archivage prématuré qui masque la ressource
         // à la modération — comportement strictement interdit par la cheffe de projet.
-        return null;
+        return $previousYearDate;
     }
 
     /**
@@ -371,7 +408,7 @@ class DeadlineParserService
         if (!$this->isDatePlausible($parsed)) {
             $this->logger->warning(
                 '[DeadlineParserService] Date rejetée (hors borne de plausibilité) : '
-                . '"{token}" → {parsed} (année {year} hors de [année courante ; année courante + 3])',
+                . '"{token}" → {parsed} (année {year} hors de [année précédente ; année courante + 3])',
                 [
                     'token'  => $token,
                     'parsed' => $parsed->format('Y-m-d'),
@@ -389,8 +426,8 @@ class DeadlineParserService
      * Vérifie qu'une date reste dans une fenêtre d'années raisonnable pour une
      * deadline d'opportunité culturelle.
      *
-     * Règle : année >= année courante (tolère un mois déjà passé dans l'année
-     * en cours) ET année <= année courante + 3.
+     * Règle : année >= année précédente ET année <= année courante + 3. Le
+     * docblock de classe explique pourquoi l'année précédente compte.
      *
      * Utilisée en interne par parseDateToken() (parsing texte → date), et
      * exposée publiquement pour auditer une date DÉJÀ stockée en base
@@ -401,9 +438,16 @@ class DeadlineParserService
      */
     public function isDatePlausible(\DateTimeInterface $date): bool
     {
-        $currentYear = (int) (new \DateTimeImmutable())->format('Y');
+        $currentYear = $this->currentYear();
         $year        = (int) $date->format('Y');
 
-        return $year >= $currentYear && $year <= $currentYear + 3;
+        return $year >= $currentYear - self::YEARS_BACK
+            && $year <= $currentYear + self::YEARS_AHEAD;
+    }
+
+    /** Année en cours, lue sur l'horloge injectée (heure réelle si aucune). */
+    private function currentYear(): int
+    {
+        return (int) ($this->clock?->now() ?? new \DateTimeImmutable())->format('Y');
     }
 }
